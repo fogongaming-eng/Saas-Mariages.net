@@ -410,6 +410,31 @@ export const constitutionViolations = pgTable(
   (t) => [index('violations_team_rule_idx').on(t.teamId, t.ruleId, t.createdAt)]
 );
 
+// ── Plateforme (pas de team_id : ces tables appartiennent à Aumatly, pas à un prestataire) ──────
+
+/** Événements Stripe déjà traités : Stripe renvoie parfois deux fois le même, on ne l'applique qu'une fois. */
+export const processedWebhookEvents = pgTable('processed_webhook_events', {
+  id: text('id').primaryKey(),
+  type: varchar('type', { length: 80 }).notNull(),
+  processedAt: timestamp('processed_at').notNull().defaultNow(),
+});
+
+/** Messages envoyés depuis le formulaire de contact du site, lus dans l'espace fondateur. */
+export const contactMessages = pgTable(
+  'contact_messages',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 100 }).notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    message: text('message').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    readAt: timestamp('read_at'),
+  },
+  (t) => [index('contact_messages_created_idx').on(t.createdAt)]
+);
+
+export type ContactMessage = typeof contactMessages.$inferSelect;
+
 export type Agent = typeof agents.$inferSelect;
 export type RuntimeProfile = typeof runtimeProfiles.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;

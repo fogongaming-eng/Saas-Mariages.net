@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { redirect } from 'next/navigation';
 import { Team } from '@/lib/db/schema';
-import { getTeamByStripeCustomerId, getUser, updateTeamSubscription } from '@/lib/db/queries';
+import { getUser } from '@/lib/db/queries';
 
 // Repris de nextjs/saas-starter (MIT). Adapté : euros, français, essai offert une seule fois,
 // nom du forfait toujours résolu, application utilisable sans clé Stripe (paiement désactivé).
@@ -35,7 +35,9 @@ export async function createCheckoutSession({ team, priceId }: { team: Team | nu
     customer: team.stripeCustomerId || undefined,
     customer_email: team.stripeCustomerId ? undefined : user.email,
     customer_update: team.stripeCustomerId ? { name: 'auto', address: 'auto' } : undefined,
-    client_reference_id: user.id.toString(),
+    // L'équipe payée : le webhook s'en sert pour rattacher l'abonnement même si la page de retour n'est jamais vue.
+    client_reference_id: team.id.toString(),
+    metadata: { teamId: String(team.id), userId: String(user.id) },
     billing_address_collection: 'required',
     tax_id_collection: { enabled: true },
     allow_promotion_codes: true,
@@ -91,25 +93,33 @@ async function productName(product: string | Stripe.Product | Stripe.DeletedProd
   return (await getStripe().products.retrieve(product)).name;
 }
 
-export async function handleSubscriptionChange(subscription: Stripe.Subscription) {
-  const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
-  const team = await getTeamByStripeCustomerId(customerId);
-  if (!team) {
-    console.error('Équipe introuvable pour le client Stripe', customerId);
-    return;
-  }
-  const status = subscription.status;
-  if (status === 'active' || status === 'trialing' || status === 'past_due') {
-    const product = subscription.items.data[0]?.price.product;
-    await updateTeamSubscription(team.id, {
-      stripeSubscriptionId: subscription.id,
-      stripeProductId: product ? (typeof product === 'string' ? product : product.id) : null,
-      planName: product ? await productName(product) : null,
-      subscriptionStatus: status,
-    });
-  } else if (status === 'canceled' || status === 'unpaid' || status === 'incomplete_expired') {
-    await updateTeamSubscription(team.id, { stripeSubscriptionId: null, stripeProductId: null, planName: null, subscriptionStatus: status });
-  }
+/** Traduit un abonnement Stripe dans le format du service (`lib/payments/billing.ts`). */
+export async function subscriptionChangeFrom(subscription: Stripe.Subscription) {
+  const product = subscription.items.data[0]?.price.product;
+  return {
+    customerId: typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id,
+    subscriptionId: subscription.id,
+    status: subscription.status,
+    productId: product ? (typeof product === 'string' ? product : product.id) : null,
+    planName: product ? (await productName(product))?.slice(0, 50) ?? null : null,
+  };
+}
+
+/** Lit un paiement terminé chez Stripe et renvoie ce qu'il faut rattacher à l'équipe. */
+export async function checkoutLinkFrom(sessionId: string) {
+  const stripe = getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription.items.data.price.product'] });
+  const subscription = session.subscription;
+  if (!session.customer || !subscription || typeof subscription === 'string') return null;
+  const change = await subscriptionChangeFrom(subscription);
+  return {
+    teamId: Number(session.metadata?.teamId ?? session.client_reference_id),
+    customerId: typeof session.customer === 'string' ? session.customer : session.customer.id,
+    subscriptionId: subscription.id,
+    productId: change.productId,
+    planName: change.planName,
+    status: subscription.status,
+  };
 }
 
 export type StripePrice = { id: string; productName: string; unitAmount: number | null; currency: string; interval?: string };

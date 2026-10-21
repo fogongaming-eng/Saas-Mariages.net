@@ -48,3 +48,8 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Style appliqué partout, avec les composants fournis copiés tels quels (bouton, badge, menu déroulant
   et ses animations) ; anciennes couleurs et coins arrondis retirés de toutes les pages ; Connexions entièrement dans
   le cadre de référence ; 18 pages vérifiées sur ordinateur et téléphone (aucun débordement, aucune erreur).
+- 2026-10-21 — Paiement fiable (repris d'Open SaaS) : chaque événement Stripe enregistré et appliqué une seule fois
+  (`processed_webhook_events`), libéré si le traitement échoue pour que Stripe le renvoie ; le webhook rattache
+  lui-même le paiement à l'équipe (`checkout.session.completed`), même si le client ferme l'onglet avant le retour.
+  Corrigé : la page de retour connectait l'utilisateur à partir d'un identifiant Stripe ; elle exige maintenant
+  d'être déjà connecté à l'équipe payée.
