@@ -68,7 +68,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         ))}
       </div>
       <div className="grid gap-6">
-        <Card>
+        <Card id="reception" className="scroll-mt-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Inbox className="text-primary size-4" /> Réception automatique des demandes</CardTitle>
             <CardDescription>Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.</CardDescription>
@@ -85,7 +85,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <p className="text-muted-foreground text-xs">Aumatly ne se connecte pas à votre compte et n’agit jamais sur le site Mariages.net : il lit uniquement les e-mails reçus à cette adresse.</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card id="connexions" className="scroll-mt-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Send className="text-primary size-4" /> Connexions</CardTitle>
             <CardDescription>À chaque nouvelle demande, réponse prête ou relance, un récapitulatif part automatiquement vers ces destinations. Depuis la notification, vous générez une réponse IA, vous répondez, ou vous fermez pour plus tard.</CardDescription>

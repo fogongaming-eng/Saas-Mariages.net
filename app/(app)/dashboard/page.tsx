@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
-import { ArrowRight, CheckCircle2, Circle, Clock, Euro, Inbox, Plus, Repeat, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, Clock, Euro, Inbox, Plus, Repeat, Sparkles, Trophy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { businessProfiles, destinations, LEAD_STATUSES, leadMessages, leads, notifications } from '@/lib/db/schema';
+import { LEAD_STATUSES, leadMessages, leads, notifications } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { SubmitButton } from '@/components/submit-button';
@@ -34,9 +34,8 @@ function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: st
   );
 }
 
-export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ bienvenue?: string }> }) {
+export default async function OverviewPage() {
   const { user, team } = await requireTeam();
-  const { bienvenue } = await searchParams;
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const now = new Date();
 
@@ -48,26 +47,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     revenue: sql<number>`coalesce(sum(${leads.signedAmount}) filter (where ${leads.status} = 'gagne' and ${leads.updatedAt} >= date_trunc('year', now())), 0)::int`,
   }).from(leads).where(eq(leads.teamId, team.id));
 
-  const [unanswered, dueFollowUps, drafts, pipeline, profile, total, [{ value: destCount }], [{ value: openCount }]] = await Promise.all([
+  const [unanswered, dueFollowUps, drafts, pipeline, total, [{ value: openCount }]] = await Promise.all([
     db.select().from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))).orderBy(asc(leads.createdAt)).limit(6),
     db.select().from(leads).where(and(eq(leads.teamId, team.id), isNotNull(leads.nextFollowUpAt), lte(leads.nextFollowUpAt, now), inArray(leads.status, ['repondu', 'devis']))).orderBy(asc(leads.nextFollowUpAt)).limit(6),
     db.selectDistinct({ leadId: leadMessages.leadId }).from(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft'))),
     db.select({ status: leads.status, value: count() }).from(leads).where(and(eq(leads.teamId, team.id), gte(leads.createdAt, new Date(Date.now() - 365 * 24 * 60 * 60 * 1000)))).groupBy(leads.status),
-    db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
     db.select({ value: count() }).from(leads).where(eq(leads.teamId, team.id)),
-    db.select({ value: count() }).from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
   ]);
   const draftIds = new Set(drafts.map((draft) => draft.leadId));
   const pipelineMax = Math.max(1, ...pipeline.map((row) => row.value));
-  const hasProfile = Boolean(profile[0]?.offers || profile[0]?.pricing);
-  const onboarding = [
-    { done: hasProfile, label: 'Décrire vos offres et tarifs', hint: 'L’IA ne cite que ce que vous renseignez.', href: '/dashboard/profil' },
-    { done: destCount > 0, label: 'Brancher un outil (téléphone, Discord, Google…)', hint: 'Être prévenu et remplir agenda et tableurs.', href: '/dashboard/automatisations' },
-    { done: Boolean(team.inboundToken) && total[0].value > 0, label: 'Recevoir vos demandes automatiquement', hint: 'Adresse à ajouter dans Mariages.net.', href: '/dashboard/automatisations' },
-    { done: total[0].value > 0, label: 'Traiter une première demande', hint: 'Générez une réponse en un clic.', href: '/dashboard/notifications' },
-  ];
-  const showOnboarding = bienvenue === '1' || onboarding.some((step) => !step.done);
   const firstName = user.name?.split(' ')[0];
 
   const todo = [
@@ -102,20 +91,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           <span><span className="font-display block text-xl font-semibold">{openCount} {openCount > 1 ? 'demandes attendent' : 'demande attend'} votre réponse</span><span className="text-sm opacity-80">Générez une réponse avec l’IA, répondez ou reportez, en un clic.</span></span>
           <span className="flex shrink-0 items-center gap-2 text-sm font-medium">Ouvrir <ArrowRight className="size-4" /></span>
         </Link>
-      )}
-
-      {showOnboarding && (
-        <Card className="bg-grain mb-8">
-          <CardHeader><CardTitle className="font-display text-xl">Bien démarrer avec Aumatly</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {onboarding.map((step, index) => (
-              <Link key={step.label} href={step.href} className="bg-card hover:border-primary flex items-center gap-3 rounded-xl border p-4 text-sm transition-colors">
-                {step.done ? <CheckCircle2 className="text-success size-5 shrink-0" /> : <Circle className="text-muted-foreground size-5 shrink-0" />}
-                <span><span className={step.done ? 'text-muted-foreground line-through' : 'font-medium'}>{index + 1}. {step.label}</span><span className="text-muted-foreground block text-xs">{step.hint}</span></span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -13,7 +13,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 1. ✅ Plan de contrôle v1 : constitution, garde-fous déterministes, exécutions IA tracées et plafonnées
 2. ✅ Profils de fonctionnement (`prudent`, `standard`, `libre`) : relâcher les garde-fous en une commande
 3. ✅ Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
-4. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, arrivée guidée, pages vides utiles
+4. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, pages vides utiles (arrivée guidée ✅)
 5. Écran « Ce que l'IA a fait » : exécutions, points bloqués, escalades à traiter
 6. Catalogue de prestations + devis à partir du modèle Word du prestataire (`docs/FONCTION-DEVIS.md`), prix calculés par le code
 7. Pilote avec 1 prestataire réel en profil `prudent` ; passage à `standard` seulement après 2 semaines sans incident et suite d'évaluation au vert
@@ -29,3 +29,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Suite d'évaluation : 8 cas dans `evals/cases` (dont 6 golden), vérifications déterministes,
   `npm run evals` sur la vraie IA, porte (golden 100 %, score ≥ 85 %, régression ≤ 5 % face à `evals/reference.json`),
   tests automatiques sur GitHub à chaque envoi.
+- 2026-10-21 — Mise en place guidée : bulles en bas à droite de l'espace pro, une étape à la fois (activité et
+  tarifs, réception des demandes, agenda Google en un clic, alertes téléphone, première réponse), cochées d'après la
+  base ; « Plus tard » réduit le guide en pastille, qui se rouvre quand une étape vient d'être faite.

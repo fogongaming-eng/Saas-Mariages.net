@@ -28,7 +28,7 @@ export default async function ProfilePage() {
           <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>
           <CardContent><ProfileForm teamName={team.name} profile={profile[0] ?? null} canEdit={role === 'owner'} /></CardContent>
         </Card>
-        <Card className="h-fit">
+        <Card id="agenda" className="h-fit scroll-mt-6">
           <CardHeader><CardTitle>Dates déjà réservées</CardTitle><CardDescription>Les demandes sur ces dates sont signalées.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
             <BlockedDateForm />
