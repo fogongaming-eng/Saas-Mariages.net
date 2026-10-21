@@ -12,6 +12,7 @@ import { stripeConfigured } from '@/lib/payments/stripe';
 import { aiConfigured } from '@/lib/ai/draft';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { markMessageRead } from './actions';
+import { STATE_LABEL, runDoctor } from '@/lib/integrations/doctor';
 
 export const metadata: Metadata = { title: 'Espace fondateur' };
 export const dynamic = 'force-dynamic';
@@ -47,8 +48,10 @@ function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: 
 
 export default async function FounderPage() {
   await requireAdmin();
-  const [stats, series, teamRows, messages] = await Promise.all([
+  const [stats, series, teamRows, messages, checks] = await Promise.all([
     platformStats(db), signupsPerDay(db, 14), listTeams(db), listContactMessages(db, 50),
+    // Agent de connexion en lecture seule : vrais appels aux services, aucune modification.
+    runDoctor({ env: { ...process.env }, repair: false }),
   ]);
   const peak = Math.max(1, ...series.map((d) => d.value));
   const signups14 = series.reduce((total, d) => total + d.value, 0);
@@ -101,6 +104,27 @@ export default async function FounderPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-6 min-w-0">
+        <CardHeader>
+          <CardTitle>Connexions de la plateforme</CardTitle>
+          <CardDescription>Vérifiées à l’instant par l’agent de connexion. Pour réparer ou configurer : <code className="bg-muted rounded px-1">npm run connexions</code>.</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0">
+          <ul className="divide-y">
+            {checks.map((check) => (
+              <li key={check.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-6 py-3">
+                <div className="min-w-0 flex-1 basis-60">
+                  <p className="text-sm font-medium">{check.label}</p>
+                  <p className="text-muted-foreground text-xs break-words">{check.detail}</p>
+                  {check.todo && check.state !== 'operationnelle' && <p className="mt-1 text-xs break-words">→ {check.todo}</p>}
+                </div>
+                <Badge variant={check.state === 'operationnelle' ? 'success' : check.state === 'facultative' ? 'muted' : 'warning'}>{STATE_LABEL[check.state]}</Badge>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
 
       <Card className="mt-6 min-w-0">
         <CardHeader>

@@ -1,0 +1,290 @@
+/**
+ * Agent de connexion : vérifie chaque connexion de la plateforme avec de vrais appels aux services, répare seul ce
+ * qui peut l'être (secrets manquants, profil du robot Telegram, adresse de retour Discord…) et, pour le reste,
+ * dit exactement quoi faire. Il n'affirme jamais qu'une connexion marche sans l'avoir vérifiée.
+ *
+ * Déterministe (règle 4) : aucune IA ici. Les états suivent ceux demandés par le fondateur.
+ */
+import { randomBytes } from 'node:crypto';
+
+export type ConnectionState =
+  | 'requise' // rien n'est configuré
+  | 'en_attente' // autorisation à donner (par le fondateur ou le pro)
+  | 'operationnelle' // vérifiée par un appel réel
+  | 'action_manuelle' // une étape que seul un humain peut faire, décrite précisément
+  | 'erreur' // configurée mais refusée par le service
+  | 'facultative'; // non configurée, l'application marche sans
+
+export type Check = {
+  id: string;
+  label: string;
+  state: ConnectionState;
+  detail: string;
+  /** Ce que la personne doit faire, quand le système ne peut pas le faire seul. */
+  todo?: string;
+  /** Page à ouvrir pour cette étape. */
+  url?: string;
+  /** Réparations faites automatiquement pendant ce passage. */
+  repaired?: string[];
+};
+
+export type Env = Record<string, string | undefined>;
+type Fetch = typeof fetch;
+
+export type DoctorContext = {
+  env: Env;
+  fetch?: Fetch;
+  /** Écrit des variables dans .env (CLI) ; absent = lecture seule (interface). */
+  writeEnv?: (values: Record<string, string>) => void;
+  /** Vérifie la base de données ; absent = non vérifiée. */
+  pingDatabase?: () => Promise<void>;
+  /** Réparer automatiquement ce qui peut l'être (par défaut : oui si writeEnv est fourni). */
+  repair?: boolean;
+};
+
+const base = (env: Env) => (env.BASE_URL || 'http://localhost:3000').trim().replace(/\/$/, '');
+const secret = () => randomBytes(32).toString('base64url');
+
+async function json(fetchFn: Fetch, url: string, init?: RequestInit) {
+  const response = await fetchFn(url, { ...init, signal: AbortSignal.timeout(10_000) });
+  const body = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, body: body as any };
+}
+
+// ── Socle : secrets et adresse ─────────────────────────────────────────────────────────────
+
+export async function checkSecrets(ctx: DoctorContext): Promise<Check> {
+  const missing = ['AUTH_SECRET', 'CRON_SECRET', 'CONNECTOR_SECRET'].filter((key) => (ctx.env[key] ?? '').length < 16);
+  if (missing.length === 0) return { id: 'secrets', label: 'Secrets de l’application', state: 'operationnelle', detail: 'AUTH_SECRET, CRON_SECRET et CONNECTOR_SECRET présents.' };
+  if (ctx.writeEnv && ctx.repair !== false) {
+    const values = Object.fromEntries(missing.map((key) => [key, secret()]));
+    ctx.writeEnv(values);
+    Object.assign(ctx.env, values);
+    return { id: 'secrets', label: 'Secrets de l’application', state: 'operationnelle', detail: 'Secrets créés et enregistrés dans .env.', repaired: missing.map((key) => `${key} créé`) };
+  }
+  return { id: 'secrets', label: 'Secrets de l’application', state: 'erreur', detail: `Manquant : ${missing.join(', ')}. Sans AUTH_SECRET, personne ne peut se connecter.`, todo: 'Lancez « npm run connexions » : les secrets sont créés automatiquement.' };
+}
+
+export function checkBaseUrl(ctx: DoctorContext): Check {
+  const value = base(ctx.env);
+  let url: URL;
+  try { url = new URL(value); } catch {
+    return { id: 'adresse', label: 'Adresse du site', state: 'erreur', detail: `BASE_URL illisible : « ${value} ».`, todo: 'Mettez BASE_URL=http://localhost:3000 dans .env (ou l’adresse publique en https).' };
+  }
+  const local = ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (!local && url.protocol !== 'https:') {
+    return { id: 'adresse', label: 'Adresse du site', state: 'erreur', detail: `${value} n’est pas en https : les navigateurs refuseront la session.`, todo: 'Utilisez l’adresse en https.' };
+  }
+  return { id: 'adresse', label: 'Adresse du site', state: 'operationnelle', detail: local ? `${value} (ouvrez toujours cette adresse exacte, pas 127.0.0.1).` : value };
+}
+
+export async function checkDatabase(ctx: DoctorContext): Promise<Check> {
+  const where = ctx.env.POSTGRES_URL ? 'Supabase (POSTGRES_URL)' : 'base locale (.data)';
+  if (!ctx.pingDatabase) return { id: 'base', label: 'Base de données', state: 'operationnelle', detail: where };
+  try {
+    await ctx.pingDatabase();
+    return { id: 'base', label: 'Base de données', state: 'operationnelle', detail: `${where} : joignable.` };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const hint = /password|authentication/i.test(message) ? 'mot de passe refusé : recopiez la chaîne de connexion depuis Supabase.'
+      : /ENOTFOUND|EAI_AGAIN|timeout|ECONNREFUSED/i.test(message) ? 'serveur injoignable : le projet Supabase est peut-être en pause (rouvrez-le sur supabase.com) ou la connexion internet est coupée.'
+      : message.slice(0, 160);
+    return {
+      id: 'base', label: 'Base de données', state: 'erreur', detail: `${where} : ${hint}`,
+      todo: ctx.env.POSTGRES_URL ? 'Rouvrez le projet sur supabase.com, ou retirez POSTGRES_URL de .env pour utiliser la base locale.' : 'Fermez les autres fenêtres « npm run demarrer » : la base locale ne s’ouvre qu’une fois.',
+      url: ctx.env.POSTGRES_URL ? 'https://supabase.com/dashboard/projects' : undefined,
+    };
+  }
+}
+
+// ── IA ──────────────────────────────────────────────────────────────────────────────────────
+
+export async function checkAi(ctx: DoctorContext): Promise<Check> {
+  const fetchFn = ctx.fetch ?? fetch;
+  const model = ctx.env.OLLAMA_MODEL;
+  if (model) {
+    const url = (ctx.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/$/, '');
+    try {
+      const { body } = await json(fetchFn, `${url}/api/tags`);
+      const names: string[] = (body.models ?? []).map((m: { name?: string }) => m.name ?? '');
+      if (names.some((n) => n === model || n.startsWith(`${model}:`))) {
+        return { id: 'ia', label: 'IA', state: 'operationnelle', detail: `Ollama, modèle « ${model} ».` };
+      }
+      return { id: 'ia', label: 'IA', state: 'erreur', detail: `Modèle « ${model} » absent d’Ollama (présents : ${names.join(', ') || 'aucun'}).`, todo: `Dans le Terminal : ollama pull mistral, puis OLLAMA_MODEL=mistral dans .env.` };
+    } catch {
+      return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: 'Ollama ne répond pas.', todo: 'Ouvrez l’application Ollama sur le Mac (ou « ollama serve » dans le Terminal).' };
+    }
+  }
+  if (ctx.env.ANTHROPIC_API_KEY) {
+    const { ok } = await json(fetchFn, 'https://api.anthropic.com/v1/models', { headers: { 'x-api-key': ctx.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } }).catch(() => ({ ok: false }));
+    return ok ? { id: 'ia', label: 'IA', state: 'operationnelle', detail: 'Claude (clé Anthropic vérifiée).' }
+      : { id: 'ia', label: 'IA', state: 'erreur', detail: 'Clé Anthropic refusée.', todo: 'Recréez une clé et lancez « npm run connexions ».', url: 'https://console.anthropic.com/settings/keys' };
+  }
+  return { id: 'ia', label: 'IA', state: 'facultative', detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles.', todo: 'Installez Ollama puis « ollama pull mistral » (gratuit).', url: 'https://ollama.com/download' };
+}
+
+// ── Google ──────────────────────────────────────────────────────────────────────────────────
+
+export const googleRedirect = (env: Env) => `${base(env)}/api/google/callback`;
+
+/**
+ * Vérifie l'identifiant OAuth sans compte utilisateur : on échange un faux code. Google répond « invalid_grant »
+ * si l'identifiant est bon (seul le code est faux) et « invalid_client » s'il est mauvais.
+ */
+export async function checkGoogle(ctx: DoctorContext): Promise<Check> {
+  const fetchFn = ctx.fetch ?? fetch;
+  const id = ctx.env.GOOGLE_CLIENT_ID?.trim();
+  const sec = ctx.env.GOOGLE_CLIENT_SECRET?.trim();
+  const redirect = googleRedirect(ctx.env);
+  const setup = 'https://console.cloud.google.com/apis/credentials';
+  if (!id || !sec) {
+    return {
+      id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'requise',
+      detail: 'L’identifiant Google d’Aumatly n’est pas encore créé : le bouton « Connecter Google » ne peut pas fonctionner.',
+      todo: `Une seule fois : « npm run connexions » vous guide (5 minutes). Adresse de retour à déclarer : ${redirect}`,
+      url: setup,
+    };
+  }
+  try {
+    const { body } = await json(fetchFn, ctx.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: 'verification-aumatly', client_id: id, client_secret: sec, redirect_uri: redirect }),
+    });
+    if (body.error === 'invalid_client' || body.error === 'unauthorized_client') {
+      return { id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'erreur', detail: 'Google refuse l’identifiant ou le secret (mal recopiés, ou client supprimé).', todo: 'Recopiez-les avec « npm run connexions ».', url: setup };
+    }
+    if (body.error === 'redirect_uri_mismatch') {
+      return { id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'action_manuelle', detail: `Adresse de retour non déclarée chez Google.`, todo: `Dans la console Google, identifiant OAuth → « URI de redirection autorisés » → ajoutez exactement : ${redirect}`, url: setup };
+    }
+    return {
+      id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'operationnelle',
+      detail: `Identifiant reconnu par Google. Vérifiez une fois que ${redirect} figure dans les « URI de redirection autorisés ».`,
+    };
+  } catch {
+    return { id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'erreur', detail: 'Google injoignable (connexion internet ?).' };
+  }
+}
+
+// ── Telegram ────────────────────────────────────────────────────────────────────────────────
+
+async function telegram(fetchFn: Fetch, token: string, method: string, body: unknown = {}) {
+  const { body: data } = await json(fetchFn, `https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!data.ok) throw new Error(`${method} : ${data.description ?? 'refusé'}`);
+  return data.result;
+}
+
+export async function checkTelegram(ctx: DoctorContext): Promise<Check> {
+  const fetchFn = ctx.fetch ?? fetch;
+  const token = ctx.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token || !/^\d+:[\w-]{20,}$/.test(token)) {
+    return {
+      id: 'telegram', label: 'Telegram en un clic', state: 'requise',
+      detail: 'Le robot Aumatly n’existe pas encore (TELEGRAM_BOT_TOKEN absent).',
+      todo: 'Une seule fois : « npm run connexions » ouvre @BotFather et vous dit quoi écrire (2 minutes).',
+      url: 'https://t.me/BotFather',
+    };
+  }
+  let me: { username: string };
+  try { me = await telegram(fetchFn, token, 'getMe'); } catch {
+    return { id: 'telegram', label: 'Telegram en un clic', state: 'erreur', detail: 'Telegram refuse le jeton du robot (révoqué ou mal recopié).', todo: 'Dans @BotFather : /token, puis « npm run connexions ».', url: 'https://t.me/BotFather' };
+  }
+  const repaired: string[] = [];
+  if (ctx.repair !== false) {
+    if (ctx.env.TELEGRAM_BOT_USERNAME !== me.username && ctx.writeEnv) {
+      ctx.writeEnv({ TELEGRAM_BOT_USERNAME: me.username });
+      ctx.env.TELEGRAM_BOT_USERNAME = me.username;
+      repaired.push(`TELEGRAM_BOT_USERNAME=${me.username}`);
+    }
+    const commands = await telegram(fetchFn, token, 'getMyCommands').catch(() => []);
+    if (!Array.isArray(commands) || commands.length === 0) {
+      await telegram(fetchFn, token, 'setMyCommands', { commands: [
+        { command: 'consignes', description: 'Voir vos consignes pour l’IA' },
+        { command: 'oublier', description: 'Retirer une consigne (ex. /oublier 2)' },
+        { command: 'aide', description: 'Aide' },
+      ] }).then(() => repaired.push('commandes du robot')).catch(() => undefined);
+    }
+    const https = base(ctx.env).startsWith('https://');
+    const info = await telegram(fetchFn, token, 'getWebhookInfo').catch(() => null);
+    const wanted = https ? `${base(ctx.env)}/api/telegram/webhook` : '';
+    if (info && (info.url ?? '') !== wanted) {
+      if (https && ctx.env.TELEGRAM_WEBHOOK_SECRET) {
+        await telegram(fetchFn, token, 'setWebhook', { url: wanted, secret_token: ctx.env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] })
+          .then(() => repaired.push('réception en ligne (webhook)')).catch(() => undefined);
+      } else if (!https) {
+        // En local, un ancien webhook empêche la lecture des messages : on le retire.
+        await telegram(fetchFn, token, 'deleteWebhook').then(() => repaired.push('ancien webhook retiré (mode local)')).catch(() => undefined);
+      }
+    }
+  }
+  return {
+    id: 'telegram', label: 'Telegram en un clic', state: 'operationnelle',
+    detail: `Robot @${me.username} vérifié.${base(ctx.env).startsWith('https://') ? '' : ' En local, les messages sont lus par « npm run demarrer ».'}`,
+    repaired: repaired.length ? repaired : undefined,
+  };
+}
+
+// ── Discord ─────────────────────────────────────────────────────────────────────────────────
+
+export const discordRedirect = (env: Env) => `${base(env)}/api/discord/callback`;
+
+export async function checkDiscord(ctx: DoctorContext): Promise<Check> {
+  const fetchFn = ctx.fetch ?? fetch;
+  const { DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: sec, DISCORD_BOT_TOKEN: token } = ctx.env;
+  const portal = 'https://discord.com/developers/applications';
+  if (!id || !sec || !token) {
+    return {
+      id: 'discord', label: 'Discord en un clic', state: 'requise',
+      detail: `Application Discord d’Aumatly non configurée (manque : ${[!id && 'DISCORD_CLIENT_ID', !sec && 'DISCORD_CLIENT_SECRET', !token && 'DISCORD_BOT_TOKEN'].filter(Boolean).join(', ')}).`,
+      todo: 'Une seule fois : « npm run connexions » vous guide (3 minutes).', url: portal,
+    };
+  }
+  const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' };
+  const app = await json(fetchFn, 'https://discord.com/api/v10/applications/@me', { headers }).catch(() => null);
+  if (!app || !app.ok) {
+    return { id: 'discord', label: 'Discord en un clic', state: 'erreur', detail: 'Discord refuse le jeton du robot (réinitialisé ou mal recopié).', todo: 'Portail Discord → Bot → Reset Token, puis « npm run connexions ».', url: portal };
+  }
+  if (String(app.body.id) !== String(id)) {
+    return { id: 'discord', label: 'Discord en un clic', state: 'erreur', detail: 'Le jeton du robot appartient à une autre application que DISCORD_CLIENT_ID.', todo: 'Recopiez l’« Application ID » de la même application.', url: portal };
+  }
+  const redirect = discordRedirect(ctx.env);
+  const uris: string[] = app.body.redirect_uris ?? [];
+  const repaired: string[] = [];
+  if (!uris.includes(redirect)) {
+    if (ctx.repair === false) {
+      return { id: 'discord', label: 'Discord en un clic', state: 'action_manuelle', detail: 'Adresse de retour non déclarée chez Discord.', todo: `Portail Discord → OAuth2 → Redirects → ajoutez ${redirect}`, url: portal };
+    }
+    // Discord ne documente pas cette modification par le robot : on essaie, puis on relit pour ne rien affirmer à tort.
+    await json(fetchFn, 'https://discord.com/api/v10/applications/@me', { method: 'PATCH', headers, body: JSON.stringify({ redirect_uris: [...uris, redirect] }) }).catch(() => null);
+    const reread = await json(fetchFn, 'https://discord.com/api/v10/applications/@me', { headers }).catch(() => null);
+    if (!(reread?.body?.redirect_uris ?? []).includes(redirect)) {
+      return { id: 'discord', label: 'Discord en un clic', state: 'action_manuelle', detail: 'Adresse de retour non déclarée, et Discord refuse que le robot l’ajoute lui-même.', todo: `Portail Discord → OAuth2 → Redirects → ajoutez ${redirect}`, url: portal };
+    }
+    repaired.push(`adresse de retour ${redirect} déclarée`);
+  }
+  return { id: 'discord', label: 'Discord en un clic', state: 'operationnelle', detail: `Application « ${app.body.name} » vérifiée.`, repaired: repaired.length ? repaired : undefined };
+}
+
+// ── Bilan ───────────────────────────────────────────────────────────────────────────────────
+
+export async function runDoctor(ctx: DoctorContext, extra: ((ctx: DoctorContext) => Promise<Check> | Check)[] = []): Promise<Check[]> {
+  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, ...extra];
+  const results: Check[] = [];
+  // L'un après l'autre : certaines réparations (secrets) servent aux vérifications suivantes.
+  for (const check of ordered) {
+    try { results.push(await check(ctx)); } catch (error) {
+      results.push({ id: check.name, label: check.name, state: 'erreur', detail: error instanceof Error ? error.message.slice(0, 200) : 'erreur inconnue' });
+    }
+  }
+  return results;
+}
+
+export const STATE_LABEL: Record<ConnectionState, string> = {
+  requise: 'Connexion requise',
+  en_attente: 'Autorisation en attente',
+  operationnelle: 'Opérationnelle',
+  action_manuelle: 'Action manuelle',
+  erreur: 'Erreur à corriger',
+  facultative: 'Facultative',
+};

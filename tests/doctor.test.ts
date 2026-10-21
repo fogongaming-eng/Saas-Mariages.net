@@ -1,0 +1,109 @@
+/**
+ * Agent de connexion : chaque verdict vient d'une réponse réelle du service (ici simulée), les réparations sont
+ * vérifiées, et rien n'est déclaré « opérationnel » sans preuve.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkSecrets, checkTelegram, runDoctor } from '../lib/integrations/doctor';
+
+type Route = (url: string, init?: RequestInit) => { status?: number; body: unknown } | undefined;
+function fakeFetch(...routes: Route[]) {
+  const calls: { url: string; method: string; body?: string }[] = [];
+  const fn = (async (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? init.body : init?.body?.toString() });
+    for (const route of routes) {
+      const hit = route(url, init);
+      if (hit) return new Response(JSON.stringify(hit.body), { status: hit.status ?? 200 });
+    }
+    throw new Error(`réseau coupé : ${url}`);
+  }) as typeof fetch;
+  return Object.assign(fn, { calls });
+}
+
+test('secrets manquants : créés et écrits dans .env, jamais affichés', async () => {
+  const written: Record<string, string> = {};
+  const env: Record<string, string | undefined> = { AUTH_SECRET: 'x'.repeat(40) };
+  const check = await checkSecrets({ env, writeEnv: (values) => Object.assign(written, values) });
+  assert.equal(check.state, 'operationnelle');
+  assert.deepEqual(Object.keys(written).sort(), ['CONNECTOR_SECRET', 'CRON_SECRET']);
+  assert.ok(written.CRON_SECRET!.length >= 32);
+  assert.ok(!JSON.stringify(check).includes(written.CRON_SECRET!), 'le secret n’apparaît pas dans le bilan');
+});
+
+test('secrets manquants en lecture seule : erreur expliquée, rien écrit', async () => {
+  const check = await checkSecrets({ env: {} });
+  assert.equal(check.state, 'erreur');
+  assert.match(check.detail, /AUTH_SECRET/);
+});
+
+test('adresse du site : http accepté en local, refusé en ligne', () => {
+  assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://localhost:3000' } }).state, 'operationnelle');
+  assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://app.aumatly.fr' } }).state, 'erreur');
+});
+
+test('base Supabase en pause : diagnostic compréhensible', async () => {
+  const check = await checkDatabase({ env: { POSTGRES_URL: 'postgres://x' }, pingDatabase: async () => { throw new Error('getaddrinfo ENOTFOUND db.supabase.co'); } });
+  assert.equal(check.state, 'erreur');
+  assert.match(check.detail, /pause/);
+});
+
+test('Google non configuré : « connexion requise » avec l’adresse de retour exacte', async () => {
+  const check = await checkGoogle({ env: { BASE_URL: 'http://localhost:3000' } });
+  assert.equal(check.state, 'requise');
+  assert.match(check.todo!, /http:\/\/localhost:3000\/api\/google\/callback/);
+});
+
+test('Google : identifiant reconnu (invalid_grant) = opérationnel ; invalid_client = erreur ; mauvaise adresse = action', async () => {
+  const env = { GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 's' };
+  const answer = (error: string) => fakeFetch((url) => url.includes('oauth2.googleapis.com/token') ? { status: 400, body: { error } } : undefined);
+  assert.equal((await checkGoogle({ env, fetch: answer('invalid_grant') })).state, 'operationnelle');
+  assert.equal((await checkGoogle({ env, fetch: answer('invalid_client') })).state, 'erreur');
+  assert.equal((await checkGoogle({ env, fetch: answer('redirect_uri_mismatch') })).state, 'action_manuelle');
+});
+
+const tgToken = '123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+test('Telegram : jeton vérifié, nom du robot enregistré, ancien webhook retiré en local', async () => {
+  const written: Record<string, string> = {};
+  const fetchFn = fakeFetch((url) => {
+    if (url.endsWith('/getMe')) return { body: { ok: true, result: { username: 'AumatlyBot' } } };
+    if (url.endsWith('/getMyCommands')) return { body: { ok: true, result: [] } };
+    if (url.endsWith('/setMyCommands')) return { body: { ok: true, result: true } };
+    if (url.endsWith('/getWebhookInfo')) return { body: { ok: true, result: { url: 'https://ancien.exemple/hook' } } };
+    if (url.endsWith('/deleteWebhook')) return { body: { ok: true, result: true } };
+    return undefined;
+  });
+  const check = await checkTelegram({ env: { TELEGRAM_BOT_TOKEN: tgToken, BASE_URL: 'http://localhost:3000' }, fetch: fetchFn, writeEnv: (v) => Object.assign(written, v) });
+  assert.equal(check.state, 'operationnelle');
+  assert.equal(written.TELEGRAM_BOT_USERNAME, 'AumatlyBot');
+  assert.ok(fetchFn.calls.some((c) => c.url.endsWith('/deleteWebhook')));
+  assert.ok(check.repaired!.length >= 2);
+});
+
+test('Telegram : jeton refusé = erreur, pas de réparation', async () => {
+  const fetchFn = fakeFetch((url) => url.endsWith('/getMe') ? { status: 401, body: { ok: false, description: 'Unauthorized' } } : undefined);
+  const check = await checkTelegram({ env: { TELEGRAM_BOT_TOKEN: tgToken }, fetch: fetchFn });
+  assert.equal(check.state, 'erreur');
+  assert.equal(fetchFn.calls.length, 1);
+});
+
+test('Discord : adresse de retour absente et non modifiable = action manuelle, jamais « réparé » à tort', async () => {
+  const fetchFn = fakeFetch((url, init) => url.endsWith('/applications/@me')
+    ? { body: init?.method === 'PATCH' ? {} : { id: '42', name: 'Aumatly', redirect_uris: [] } } : undefined);
+  const check = await checkDiscord({ env: { DISCORD_CLIENT_ID: '42', DISCORD_CLIENT_SECRET: 's', DISCORD_BOT_TOKEN: 't', BASE_URL: 'http://localhost:3000' }, fetch: fetchFn });
+  assert.equal(check.state, 'action_manuelle');
+  assert.match(check.todo!, /api\/discord\/callback/);
+});
+
+test('Discord : jeton d’une autre application = erreur', async () => {
+  const fetchFn = fakeFetch((url) => url.endsWith('/applications/@me') ? { body: { id: '99', redirect_uris: [] } } : undefined);
+  const check = await checkDiscord({ env: { DISCORD_CLIENT_ID: '42', DISCORD_CLIENT_SECRET: 's', DISCORD_BOT_TOKEN: 't' }, fetch: fetchFn });
+  assert.equal(check.state, 'erreur');
+});
+
+test('bilan complet sans réseau : chaque connexion a un état, aucune exception', async () => {
+  const results = await runDoctor({ env: { AUTH_SECRET: 'a'.repeat(40), CRON_SECRET: 'b'.repeat(40), CONNECTOR_SECRET: 'c'.repeat(40) }, fetch: fakeFetch() });
+  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord']);
+  assert.ok(results.every((r) => r.state && r.detail));
+});

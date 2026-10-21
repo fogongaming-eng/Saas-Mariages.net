@@ -1,0 +1,170 @@
+#!/usr/bin/env tsx
+/**
+ * Agent de connexion — « npm run connexions »
+ * Vérifie toutes les connexions avec de vrais appels, répare seul ce qui peut l'être, puis guide pas à pas
+ * (page ouverte, saisie masquée, vérification immédiate, enregistrement dans .env) pour ce qui demande un humain.
+ *   --auto   : vérifier et réparer sans poser de question (utilisé par « npm run demarrer »)
+ */
+import { execFile } from 'node:child_process';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import readline from 'node:readline';
+import {
+  STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
+} from '../lib/integrations/doctor';
+
+const ENV_FILE = '.env';
+const auto = process.argv.includes('--auto') || !process.stdin.isTTY;
+
+function readEnv(): Record<string, string> {
+  if (!existsSync(ENV_FILE)) return {};
+  const out: Record<string, string> = {};
+  for (const line of readFileSync(ENV_FILE, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m) out[m[1]!] = m[2]!.replace(/^['"]|['"]$/g, '');
+  }
+  return out;
+}
+
+/** Met à jour ou ajoute des lignes de .env sans toucher au reste ; droits 600 ; jamais affiché. */
+function writeEnv(values: Record<string, string>) {
+  let text = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, 'utf8') : '';
+  for (const [key, value] of Object.entries(values)) {
+    const line = `${key}=${/[\s#"']/.test(value) ? JSON.stringify(value) : value}`;
+    const pattern = new RegExp(`^\\s*${key}\\s*=.*$`, 'm');
+    text = pattern.test(text) ? text.replace(pattern, line) : `${text.replace(/\n?$/, '\n')}${line}\n`;
+  }
+  writeFileSync(ENV_FILE, text);
+  try { chmodSync(ENV_FILE, 0o600); } catch { /* Windows */ }
+}
+
+const open = (url: string) => execFile(process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open', [url], () => {});
+
+function ask(question: string, hidden = false): Promise<string> {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    if (hidden) (rl as any)._writeToOutput = (text: string) => { if (text.includes(question)) process.stdout.write(text); };
+    rl.question(question, (answer) => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(answer.trim()); });
+  });
+}
+
+async function pingDatabase(env: Record<string, string | undefined>) {
+  if (env.POSTGRES_URL) {
+    const { default: postgres } = await import('postgres');
+    const sql = postgres(env.POSTGRES_URL, { prepare: false, connect_timeout: 10, max: 1 });
+    try { await sql`select 1`; } finally { await sql.end({ timeout: 2 }); }
+    return;
+  }
+  // Base locale : si une autre fenêtre « npm run demarrer » l'a déjà ouverte, on ne la rouvre pas.
+  if (!existsSync(env.PGLITE_DIR || './.data/pglite')) return;
+}
+
+const ICON: Record<Check['state'], string> = { operationnelle: '✓', facultative: '○', requise: '•', en_attente: '…', action_manuelle: '!', erreur: '✗' };
+
+function print(results: Check[]) {
+  for (const r of results) {
+    console.log(`  ${ICON[r.state]} ${r.label} — ${STATE_LABEL[r.state]}\n      ${r.detail}`);
+    for (const fix of r.repaired ?? []) console.log(`      ↺ réparé : ${fix}`);
+    if (r.todo && r.state !== 'operationnelle') console.log(`      → ${r.todo}`);
+  }
+}
+
+// ── Parcours guidés (une seule fois, par le fondateur) ─────────────────────────────────────
+
+async function setupGoogle(ctx: DoctorContext) {
+  console.log(`
+Google — créer l’identifiant d’Aumatly (une seule fois, gratuit)
+  1. Sur la page qui s’ouvre : créez un projet « Aumatly » (menu en haut à gauche), puis
+     « API et services » → « Bibliothèque » : activez Gmail API, Google Calendar API, Google Sheets API, Google Docs API.
+  2. « Écran de consentement OAuth » : type Externe, nom Aumatly, votre e-mail ; dans « Utilisateurs test »,
+     ajoutez votre adresse Gmail et celle du prestataire pilote.
+  3. « Identifiants » → « Créer des identifiants » → « ID client OAuth » → type « Application Web ».
+     URI de redirection autorisés : ${googleRedirect(ctx.env)}
+  4. Copiez l’ID client et le code secret ci-dessous.`);
+  open('https://console.cloud.google.com/apis/credentials');
+  const id = await ask('  ID client (…apps.googleusercontent.com) : ');
+  if (!id) return;
+  const secret = await ask('  Code secret du client : ', true);
+  const env = { ...ctx.env, GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret };
+  const verdict = await checkGoogle({ ...ctx, env });
+  if (verdict.state === 'operationnelle' || verdict.state === 'action_manuelle') {
+    writeEnv({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
+    Object.assign(ctx.env, { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
+    console.log(`  ✓ Google reconnaît l’identifiant. ${verdict.state === 'action_manuelle' ? verdict.todo : ''}`);
+  } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+}
+
+async function setupTelegram(ctx: DoctorContext) {
+  console.log(`
+Telegram — créer le robot Aumatly (une seule fois, 2 minutes)
+  1. Dans Telegram (la page s’ouvre), écrivez à @BotFather : /newbot
+  2. Nom : Aumatly   —   identifiant : par exemple AumatlyPiloteBot (doit finir par « bot »)
+  3. @BotFather répond avec un jeton (123456:ABC…) : copiez-le ci-dessous.`);
+  open('https://t.me/BotFather');
+  const token = await ask('  Jeton du robot : ', true);
+  if (!token) return;
+  const verdict = await checkTelegram({ ...ctx, env: { ...ctx.env, TELEGRAM_BOT_TOKEN: token } });
+  if (verdict.state === 'operationnelle') {
+    writeEnv({ TELEGRAM_BOT_TOKEN: token });
+    ctx.env.TELEGRAM_BOT_TOKEN = token;
+    console.log(`  ✓ ${verdict.detail}`);
+    for (const fix of verdict.repaired ?? []) console.log(`  ↺ ${fix}`);
+  } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+}
+
+async function setupDiscord(ctx: DoctorContext) {
+  console.log(`
+Discord — créer l’application Aumatly (une seule fois, 3 minutes)
+  1. Sur la page qui s’ouvre : « New Application », nom Aumatly.
+  2. « General Information » : copiez l’APPLICATION ID.
+  3. « OAuth2 » : copiez le CLIENT SECRET (Reset Secret), et dans « Redirects » ajoutez : ${discordRedirect(ctx.env)}
+  4. « Bot » : « Reset Token » et copiez le jeton.`);
+  open('https://discord.com/developers/applications');
+  const id = await ask('  APPLICATION ID : ');
+  if (!id) return;
+  const secret = await ask('  CLIENT SECRET : ', true);
+  const token = await ask('  Jeton du robot : ', true);
+  const values = { DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: secret, DISCORD_BOT_TOKEN: token };
+  const verdict = await checkDiscord({ ...ctx, env: { ...ctx.env, ...values } });
+  if (verdict.state === 'operationnelle' || verdict.state === 'action_manuelle') {
+    writeEnv(values);
+    Object.assign(ctx.env, values);
+    console.log(`  ✓ ${verdict.detail}${verdict.state === 'action_manuelle' ? `\n  ! ${verdict.todo}` : ''}`);
+  } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+}
+
+// ── Programme ───────────────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const env: Record<string, string | undefined> = { ...readEnv() };
+  const ctx: DoctorContext = { env, writeEnv, repair: true, pingDatabase: () => pingDatabase(env) };
+
+  console.log('\nAumatly — agent de connexion\n');
+  let results = await runDoctor(ctx);
+  print(results);
+
+  if (!auto) {
+    const todo = results.filter((r) => ['requise', 'erreur'].includes(r.state));
+    const guided: Record<string, (ctx: DoctorContext) => Promise<void>> = { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
+    for (const item of todo.filter((r) => guided[r.id])) {
+      const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
+      if (answer.startsWith('o')) await guided[item.id]!(ctx);
+    }
+    if (!env.ADMIN_EMAILS) {
+      const email = await ask('\nVotre adresse de connexion à Aumatly (pour l’Espace fondateur, Entrée pour passer) : ');
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { writeEnv({ ADMIN_EMAILS: email.toLowerCase() }); env.ADMIN_EMAILS = email.toLowerCase(); console.log('  ✓ Espace fondateur activé pour cette adresse.'); }
+    }
+    if (todo.length) {
+      console.log('\nNouveau bilan :\n');
+      results = await runDoctor({ ...ctx, repair: false });
+      print(results);
+    }
+  }
+
+  const blocking = results.filter((r) => r.state === 'erreur');
+  console.log(blocking.length ? `\n${blocking.length} point(s) à corriger ci-dessus.` : '\nTout ce qui est configuré fonctionne.');
+  if (auto && results.some((r) => r.state === 'requise')) console.log('Pour configurer le reste en quelques minutes : npm run connexions');
+  console.log('');
+  process.exit(0);
+}
+
+main().catch((error) => { console.error('Agent de connexion :', error instanceof Error ? error.message : error); process.exit(1); });
