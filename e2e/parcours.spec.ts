@@ -68,3 +68,12 @@ test('une adresse hors ADMIN_EMAILS ne voit pas l’espace fondateur', async ({ 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('link', { name: 'Espace fondateur' })).toHaveCount(0);
 });
+
+test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', async ({ page }) => {
+  await login(page);
+  await page.goto('/dashboard/demandes');
+  const hrefs = await page.locator('a[href^="/dashboard/demandes/"]').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
+  await page.goto(hrefs.find((h) => /\/\d+$/.test(h))!);
+  await expect(page.getByRole('button', { name: /Rédiger une réponse|Rédiger une relance/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Rédiger la (réponse|relance)|Réécrire avec l’IA/ })).toHaveCount(1);
+});

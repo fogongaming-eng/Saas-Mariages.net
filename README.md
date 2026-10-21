@@ -10,7 +10,7 @@ SaaS qui automatise le suivi des demandes Mariages.net pour les prestataires de 
 - suivi par statut (nouveau, répondu, rendez-vous, devis, signé, perdu), modèles de réponse, agenda des dates bloquées, statistiques (délai de réponse, taux de signature, chiffre signé) ;
 - comptes, équipes, invitations, mot de passe oublié, journal d’activité, abonnements Stripe (Découverte gratuit, Essentiel 29 €, Pro 59 €, essai de 14 jours).
 
-Aumatly ne se connecte jamais au compte Mariages.net et n’automatise pas le site : il travaille uniquement à partir des e-mails que le prestataire reçoit déjà, ce qui respecte les conditions d’utilisation de la plateforme.
+Aumatly lit les demandes dans la boîte Gmail du prestataire, une fois qu’il a connecté Google, et les trie automatiquement. Pour répondre sur Mariages.net, un robot (Playwright) poste la réponse que le prestataire a validée, dans sa propre session : aucun mot de passe Mariages.net n’est demandé, et le robot s’arrête devant toute vérification anti-robot.
 
 ## Base et licence
 

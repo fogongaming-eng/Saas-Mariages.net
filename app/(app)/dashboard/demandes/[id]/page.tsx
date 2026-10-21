@@ -10,6 +10,7 @@ import { db } from '@/lib/db/drizzle';
 import { templates } from '@/lib/db/schema';
 import { aiConfigured } from '@/lib/ai/draft';
 import { nextDraftMode } from '@/lib/leads/render';
+import { SEND_REASON_LABEL, latestSend } from '@/lib/mariages/sends';
 import { emailConfigured } from '@/lib/email';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
@@ -33,6 +34,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   ]);
   const draft = messages.find((message) => message.kind === 'draft');
   const conversation = messages.filter((message) => message.kind !== 'draft');
+  const lastSend = await latestSend(db as never, team.id, lead.id);
+  const sendNote = lastSend && draft && lastSend.draftId === draft.id
+    ? lastSend.status === 'en_cours' ? 'Le robot est en train de poster cette réponse sur Mariages.net…'
+      : lastSend.status === 'a_terminer' || lastSend.status === 'erreur' ? `Pas encore parti : ${SEND_REASON_LABEL[lastSend.reason ?? ''] ?? lastSend.reason ?? 'à vérifier'} Vous pouvez relancer.`
+      : null
+    : null;
   const followUpDue = Boolean(lead.nextFollowUpAt && lead.nextFollowUpAt <= new Date());
 
   return (
@@ -66,7 +73,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               {draft?.aiGenerated && <Badge variant="secondary">Rédigé par l’IA</Badge>}
             </CardHeader>
             <CardContent className="space-y-5">
-              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} />}
+              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} mariages={lead.sourceUrl ? { status: lastSend?.draftId === draft.id ? lastSend.status : null, note: sendNote } : null} />}
               <div className={cn(draft && 'border-t pt-5')}>
                 <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} mode={nextDraftMode(conversation)} hasDraft={Boolean(draft)} />
               </div>

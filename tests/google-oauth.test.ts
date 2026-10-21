@@ -48,7 +48,9 @@ test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
 });
 
 test('services : seuls les services connus sont gardés', () => {
-  assert.deepEqual(parseServices(['sheets', 'gmail', 'calendar', 'sheets']), ['calendar', 'sheets']);
+  // Gmail (tri) fait partie des services depuis le 21 oct. 2026 ; « drive » n'en fait pas partie.
+  assert.deepEqual(parseServices(['sheets', 'drive', 'calendar', 'sheets']), ['calendar', 'sheets']);
+  assert.deepEqual(parseServices(['gmail']), ['gmail']);
   assert.deepEqual(parseServices(['calendar docs']), ['calendar', 'docs']);
   assert.deepEqual(parseServices([]), []);
   assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.docs.scope} https://www.googleapis.com/auth/gmail.readonly`), ['docs']);

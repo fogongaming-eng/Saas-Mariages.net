@@ -77,13 +77,14 @@ function ConnectedRow({ item, canEdit, onAddAnother, onResult }: {
 
 
 const GOOGLE_HINTS: Record<GoogleService, string> = {
+  gmail: 'Vos e-mails triés automatiquement (Demandes, Couples, Administratif, Publicités) et les demandes ajoutées à Aumatly.',
   calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
   sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
   docs: 'Un compte rendu par demande, dans un document créé pour vous.',
 };
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
-  const [checked, setChecked] = useState<GoogleService[]>(['calendar']);
+  const [checked, setChecked] = useState<GoogleService[]>(['gmail', 'calendar']);
   const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
   return (
     <form action="/api/google/start" method="get" className="space-y-5 rounded-lg border p-5">
@@ -104,11 +105,11 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
           </label>
         ))}
       </fieldset>
-      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly n’accède jamais à votre boîte Gmail. Vous pouvez retirer l’accès à tout moment avec le bouton « Supprimer » de la connexion.</p>
+      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly ne lit votre boîte Gmail que si vous cochez Gmail : il pose des libellés, sans rien envoyer, supprimer ni archiver. Vous pouvez retirer l’accès à tout moment avec « Supprimer ».</p>
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
       ) : (
-        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit renseigner <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> (voir DEVELOPPEMENT.md).</p>
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit lancer <code className="bg-muted rounded px-1">npm run connexions</code> une fois (5 minutes).</p>
       )}
     </form>
   );

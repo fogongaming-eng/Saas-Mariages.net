@@ -12,6 +12,8 @@ export type ParsedLead = {
   budget: number | null;
   message: string;
   fromMariagesNet: boolean;
+  /** Lien vers la conversation sur la plateforme, s'il y en a un dans l'e-mail. */
+  sourceUrl: string | null;
 };
 
 export type InboundEmail = {
@@ -138,10 +140,22 @@ export function parseLeadEmail(email: InboundEmail): ParsedLead {
     budget: budgetText ? parseAmount(budgetText) : null,
     message: (messageBlock(text) || text).slice(0, 10000),
     fromMariagesNet,
+    sourceUrl: fromMariagesNet ? platformLink(`${email.html ?? ''} ${text}`) : null,
   };
 }
 
 /** Jeton de l'espace dans l'adresse de destination : …+<24 caractères hexadécimaux>@… */
 export function tokenFromRecipients(recipients: string): string | null {
   return recipients.match(/(?:\+|^|\s)([a-f0-9]{24})(?=@|\s|$)/i)?.[1]?.toLowerCase() ?? null;
+}
+
+const LINK = /https?:\/\/[^\s"'<>()]*(?:mariages\.net|bodas\.net)[^\s"'<>()]*/gi;
+const NOT_CONVERSATION = /\.(?:png|jpe?g|gif|svg|css|js)(?:\?|$)|unsubscribe|desinscri|d%C3%A9sinscri|privacy|confidentialit|cgu|aide|help|facebook|instagram/i;
+const CONVERSATION = /message|messagerie|conversation|demande|solicitud|mensaje|lead|contact|inbox|repondre|r%C3%A9pondre/i;
+
+/** Lien vers la conversation sur Mariages.net : on préfère un lien de messagerie, jamais une image ou un désabonnement. */
+export function platformLink(content: string): string | null {
+  const links = [...new Set((content.match(LINK) ?? []).map((l) => l.replace(/&amp;/g, '&').replace(/[.,;]+$/, '')))]
+    .filter((l) => !NOT_CONVERSATION.test(l) && l.length <= 500);
+  return links.find((l) => CONVERSATION.test(l)) ?? null;
 }

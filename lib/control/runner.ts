@@ -16,6 +16,8 @@ export const AGENT_DEFINITIONS = {
   // v2 (21 oct. 2026) : règles durcies après la 1re évaluation (vouvoiement, montants, consignes cachées, date inconnue).
   // v3 (21 oct. 2026) : consignes permanentes du prestataire ajoutées aux consignes de rédaction.
   redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 3 },
+  // L1 : poser un libellé Gmail est réversible et n'envoie rien. Appelé seulement quand aucune règle du code ne tranche.
+  tri: { name: 'tri', role: 'Classe les e-mails du prestataire quand les règles du code ne suffisent pas.', maxAutonomy: 'L1', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

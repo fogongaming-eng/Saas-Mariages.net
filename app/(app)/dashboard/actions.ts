@@ -1,6 +1,7 @@
 'use server';
 
 import { nextDraftMode } from '@/lib/leads/render';
+import { requestMariagesSend } from '@/lib/mariages/run';
 
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -145,6 +146,19 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   const [draft] = await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1);
   const message = { ...parsed.data, isFollowUp: draft?.isFollowUp ?? false, aiGenerated: draft?.aiGenerated ?? false };
+
+  if (formData.get('via') === 'mariages') {
+    // Ce clic est la validation du prestataire : le texte relu est enregistré, puis le robot le poste.
+    if (!draft) return { error: 'Aucun brouillon à envoyer.' };
+    if (!lead.sourceUrl) return { error: 'Pas de lien Mariages.net pour cette demande.' };
+    await db.update(leadMessages).set({ subject: message.subject, body: message.body })
+      .where(and(eq(leadMessages.id, draft.id), eq(leadMessages.teamId, team.id)));
+    const result = await requestMariagesSend({ teamId: team.id, leadId: lead.id, userId: user.id }, (task) => after(task));
+    revalidatePath(`/dashboard/demandes/${lead.id}`);
+    return result.ok
+      ? { success: 'Validé. Une fenêtre Mariages.net s’ouvre : le robot poste la réponse puis vérifie qu’elle est bien partie. Si Mariages.net vous demande de vous connecter, faites-le dans cette fenêtre.' }
+      : { error: result.error };
+  }
 
   if (formData.get('via') === 'manuel' || !emailConfigured() || !lead.email) {
     // Envoi depuis la messagerie du pro : on prépare le lien, puis on enregistre l'envoi.

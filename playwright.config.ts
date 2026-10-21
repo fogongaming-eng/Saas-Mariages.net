@@ -23,6 +23,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     timeout: 240_000,
     reuseExistingServer: !process.env.CI,
-    env: { PGLITE_DIR: DB, ADMIN_EMAILS: 'demo@aumatly.fr', AGENTS_DISABLED: 'true', POSTGRES_URL: '' },
+    env: { PGLITE_DIR: DB, ADMIN_EMAILS: 'demo@aumatly.fr', AGENTS_DISABLED: 'true', POSTGRES_URL: '', BASE_URL: `http://localhost:${PORT}`, TEMPORAL_DISABLED: 'true' },
   },
 });

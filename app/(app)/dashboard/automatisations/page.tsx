@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { asc, eq } from 'drizzle-orm';
+import { asc, count, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { destinations } from '@/lib/db/schema';
+import { destinations, mailItems, mailboxSyncs } from '@/lib/db/schema';
+import { MailboxStatus } from './mailbox-status';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
@@ -25,6 +26,7 @@ export const dynamic = 'force-dynamic';
 // Messages de retour après la liaison Google (paramètre « google » de l'adresse).
 const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   ok: { tone: 'ok', text: 'Google est connecté. Cliquez sur « Tester » : une demande d’exemple arrive dans les services reliés.' },
+  tri: { tone: 'ok', text: 'Google est connecté : Aumatly trie maintenant vos e-mails (libellés « Aumatly/… » dans Gmail). Les nouvelles demandes arrivent dans Demandes, avec une réponse préparée.' },
   partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document n’a pas pu être créé. Relancez la connexion Google pour réessayer.' },
   annule: { tone: 'warn', text: 'Connexion annulée : rien n’a été relié à votre compte Google.' },
   erreur: { tone: 'warn', text: 'La connexion à Google n’a pas abouti. Réessayez ; si cela continue, contactez le support.' },
@@ -60,7 +62,11 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
   });
 
-  const [aiOk, online, autoSendAllowed] = await Promise.all([ollamaAvailable(), connectorOnline(), aiAutoSendAllowed()]);
+  const [aiOk, online, autoSendAllowed, syncs, sorted] = await Promise.all([
+    ollamaAvailable(), connectorOnline(), aiAutoSendAllowed(),
+    db.select().from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)),
+    db.select({ category: mailItems.category, value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
+  ]);
 
   return (
     <>
@@ -78,10 +84,14 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           </div>
         ))}
       </div>
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div id="connexions" className="min-w-0 scroll-mt-6">
           <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
         </div>
+        {syncs.length > 0 && (
+          <MailboxStatus syncs={syncs.map((s) => ({ email: s.email, status: s.status, lastSyncAt: s.lastSyncAt?.toISOString() ?? null, lastError: s.lastError }))}
+            counts={Object.fromEntries(sorted.map((row) => [row.category, Number(row.value)]))} />
+        )}
         <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
           description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">
@@ -93,7 +103,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <li>Ouvrez les réglages de votre compte, rubrique des <strong className="text-foreground">adresses e-mail de réception des demandes</strong>.</li>
               <li>Ajoutez l’adresse ci-dessus et enregistrez. Vos demandes suivantes arriveront dans Aumatly.</li>
             </ol>
-            <p className="text-muted-foreground text-xs">Aumatly ne se connecte pas à votre compte et n’agit jamais sur le site Mariages.net : il lit uniquement les e-mails reçus à cette adresse.</p>
+            <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net. Si vous l’utilisez, le robot d’envoi n’agit qu’après votre validation, dans votre propre session. Plus simple encore : connectez Gmail ci-dessus, les demandes sont lues directement.</p>
           </div>
         </Integrations>
         <Integrations className="max-w-none" title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">

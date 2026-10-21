@@ -78,6 +78,8 @@ export const leads = pgTable(
     firstResponseAt: timestamp('first_response_at'),
     lastContactAt: timestamp('last_contact_at'),
     notes: text('notes'),
+    /** Lien vers la conversation sur la plateforme (Mariages.net), lu dans l'e-mail de notification. */
+    sourceUrl: varchar('source_url', { length: 500 }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -409,6 +411,79 @@ export const constitutionViolations = pgTable(
   },
   (t) => [index('violations_team_rule_idx').on(t.teamId, t.ruleId, t.createdAt)]
 );
+
+// ── Boîte Gmail du prestataire (lue seulement après sa connexion Google) ────────────────────────
+
+export const MAIL_CATEGORIES = ['demande', 'couple', 'administratif', 'publicite', 'autre'] as const;
+export type MailCategory = (typeof MAIL_CATEGORIES)[number];
+
+/** Un e-mail trié : jamais le contenu complet, seulement ce qu'il faut pour l'afficher et ne pas le traiter deux fois. */
+export const mailItems = pgTable(
+  'mail_items',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    gmailId: varchar('gmail_id', { length: 64 }).notNull(),
+    threadId: varchar('thread_id', { length: 64 }),
+    sender: varchar('sender', { length: 255 }),
+    subject: varchar('subject', { length: 255 }),
+    receivedAt: timestamp('received_at'),
+    category: varchar('category', { length: 20 }).$type<MailCategory>().notNull(),
+    /** Qui a décidé : une règle du code, ou l'IA quand aucune règle ne suffisait. */
+    decidedBy: varchar('decided_by', { length: 10 }).$type<'regle' | 'ia' | 'defaut'>().notNull(),
+    reason: varchar('reason', { length: 200 }),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    labeled: boolean('labeled').notNull().default(false),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mail_items_team_gmail_idx').on(t.teamId, t.gmailId), index('mail_items_team_time_idx').on(t.teamId, t.createdAt)]
+);
+
+/** Où en est la lecture de la boîte : point de reprise Gmail (historyId), dernier passage, dernière erreur. */
+export const mailboxSyncs = pgTable(
+  'mailbox_syncs',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    destinationId: integer('destination_id').notNull().references(() => destinations.id, { onDelete: 'cascade' }),
+    email: varchar('email', { length: 255 }).notNull(),
+    historyId: varchar('history_id', { length: 32 }),
+    status: varchar('status', { length: 20 }).$type<'en_cours' | 'operationnelle' | 'a_reconnecter' | 'erreur'>().notNull().default('en_cours'),
+    lastSyncAt: timestamp('last_sync_at'),
+    lastError: varchar('last_error', { length: 200 }),
+    /** Libellés Gmail créés par Aumatly : catégorie → identifiant du libellé. */
+    labels: jsonb('labels').$type<Partial<Record<MailCategory, string>>>().notNull().default({}),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mailbox_syncs_destination_idx').on(t.destinationId), index('mailbox_syncs_team_idx').on(t.teamId)]
+);
+
+export type MailItem = typeof mailItems.$inferSelect;
+export type MailboxSync = typeof mailboxSyncs.$inferSelect;
+
+// ── Envois sur Mariages.net par le robot (après validation du prestataire) ─────────────────────
+
+export const MARIAGES_SEND_STATUSES = ['validee', 'en_cours', 'envoye', 'a_terminer', 'refuse', 'expire', 'erreur'] as const;
+export type MariagesSendStatus = (typeof MARIAGES_SEND_STATUSES)[number];
+
+/** Un brouillon ne peut partir qu'une fois sur Mariages.net (team_id + brouillon = clé d'idempotence). */
+export const mariagesSends = pgTable(
+  'mariages_sends',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+    draftId: integer('draft_id').notNull(),
+    status: varchar('status', { length: 12 }).$type<MariagesSendStatus>().notNull().default('validee'),
+    reason: varchar('reason', { length: 200 }),
+    approvedBy: integer('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mariages_sends_team_draft_idx').on(t.teamId, t.draftId), index('mariages_sends_team_lead_idx').on(t.teamId, t.leadId)]
+);
+
+export type MariagesSend = typeof mariagesSends.$inferSelect;
 
 // ── Plateforme (pas de team_id : ces tables appartiennent à Aumatly, pas à un prestataire) ──────
 

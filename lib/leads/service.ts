@@ -82,7 +82,7 @@ async function logActivity(teamId: number, action: ActivityType, userId: number 
   await db.insert(activityLogs).values({ teamId, userId, action });
 }
 
-export type LeadInput = Pick<NewLead, 'coupleName' | 'email' | 'phone' | 'weddingDate' | 'guests' | 'location' | 'budget' | 'message'>;
+export type LeadInput = Pick<NewLead, 'coupleName' | 'email' | 'phone' | 'weddingDate' | 'guests' | 'location' | 'budget' | 'message'> & { sourceUrl?: string | null };
 
 /**
  * Enregistre une demande (formulaire, e-mail reçu ou import). Renvoie null si `externalId`

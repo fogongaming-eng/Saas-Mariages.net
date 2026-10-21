@@ -136,6 +136,64 @@ permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou da
 Le salon « Devis » sera ajouté quand la fonction devis existera (`lib/messaging/channels.ts`, une ligne).
 L'ancienne méthode manuelle (webhook Discord, jeton de robot personnel) reste accessible via « Utiliser la méthode manuelle ».
 
+## Agent de connexion (« npm run connexions »)
+
+Vérifie chaque connexion avec un vrai appel au service, répare seul ce qui peut l'être, et guide pour le reste.
+
+| Connexion | Vérification réelle | Réparation automatique |
+|---|---|---|
+| Secrets | présence de AUTH_SECRET, CRON_SECRET, CONNECTOR_SECRET | les crée dans `.env` |
+| Adresse | BASE_URL lisible, https en ligne | — |
+| Base | `select 1` sur Supabase | — (dit si le projet est en pause) |
+| IA | modèle présent dans Ollama, ou clé Anthropic valide | — |
+| Google | échange d'un faux code : `invalid_grant` = identifiant bon | guide la création (5 min) |
+| Telegram | `getMe` | nom du robot, commandes, webhook/local |
+| Discord | `/applications/@me` | essaie d'ajouter l'adresse de retour, relit pour confirmer |
+
+`npm run demarrer` le lance en mode automatique (sans question). L'Espace fondateur affiche le même bilan.
+Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
+
+## Tri Gmail (après connexion Google)
+
+1. Le prestataire coche « Gmail (tri des e-mails) » en connectant Google (portée `gmail.modify` : lire et poser
+   des libellés ; jamais envoyer, archiver ni supprimer).
+2. Au retour de Google, le tri démarre aussitôt : workflow Temporal `mailboxWorkflow` (toutes les 2 minutes), ou,
+   sans Temporal, tri direct puis `/api/cron/boite`.
+3. Chaque e-mail passe dans le graphe LangGraph `lib/mailbox/triage.ts` : règles du code d'abord (Mariages.net,
+   couple déjà suivi, facture, lettre d'information, demande directe), IA seulement si aucune règle ne tranche
+   (agent « tri », tracé et plafonné par `runAgent`, réponse validée par zod).
+4. Demandes et réponses de couples entrent dans Aumatly (même chemin que les e-mails transférés) ; libellés
+   `Aumatly/Demandes`, `Aumatly/Couples`, `Aumatly/Administratif`, `Aumatly/Publicités`, `Aumatly/Autres`.
+5. Idempotence : table `mail_items` (team_id + identifiant Gmail) ; reprise par `historyId`.
+
+Limite Google : `gmail.modify` est une autorisation « restreinte ». En mode Test, jusqu'à 100 testeurs ajoutés à la
+main et des jetons qui expirent au bout de 7 jours. Pour ouvrir au public : vérification Google et évaluation de
+sécurité annuelle (CASA), payante. À prévoir avant le lancement commercial.
+
+## Temporal (workflows durables)
+
+- Local : `npm run demarrer` installe le CLI Temporal dans `~/Claude/outils/temporal` (ou `~/.aumatly/outils`),
+  lance `temporal server start-dev` (données dans `.data/temporal.db`, tableau de bord http://localhost:8233) et le
+  worker (`npm run worker`).
+- Il faut Supabase (POSTGRES_URL) : la base locale PGlite ne s'ouvre que dans un seul programme. Sans Temporal,
+  tout marche en mode direct (même code, sans reprise durable).
+- Workflows : `temporal/workflows.ts` (déterministes) ; effets dans `temporal/activities.ts`.
+- En ligne : Temporal Cloud est facturé à l'usage (pas d'abonnement fixe), ou un serveur auto-hébergé.
+
+## Robot Mariages.net
+
+- Sur la fiche d'une demande venue de Mariages.net (lien de conversation lu dans la notification) :
+  « Valider et envoyer sur Mariages.net ». Ce clic est la validation.
+- Le robot ouvre une fenêtre Chromium visible avec le profil `~/.aumatly/mariages-net` (la session du prestataire),
+  remplit la réponse, clique « Envoyer », puis vérifie que le texte est dans la conversation. Sinon : « à terminer »,
+  avec la raison et la fenêtre laissée ouverte.
+- Si Mariages.net demande de se connecter, le prestataire le fait dans la fenêtre ; le robot attend 10 minutes.
+- Contrôle anti-robot détecté : arrêt immédiat, jamais de contournement.
+- `MARIAGES_ENVOI=manuel` : le robot remplit, le prestataire clique lui-même sur « Envoyer ».
+- Une réponse ne peut partir qu'une fois (`mariages_sends`, clé team_id + brouillon) ; 30 secondes au moins entre
+  deux envois d'un même prestataire.
+- Les sélecteurs sont génériques (zone de texte, bouton « Envoyer ») : à valider sur un vrai compte Mariages.net.
+
 ## Ce qui vient d'Open SaaS (et ce qui n'en vient pas)
 
 Open SaaS (wasp-lang/open-saas, licence MIT) a servi de référence. On a repris les idées, pas le code Wasp :

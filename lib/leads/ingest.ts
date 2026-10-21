@@ -24,7 +24,11 @@ export async function ingestEmail(email: IncomingEmail): Promise<IngestResult> {
   if (!token) return { status: 'unknown_recipient' };
   const team = (await db.select().from(teams).where(eq(teams.inboundToken, token)).limit(1))[0];
   if (!team) return { status: 'unknown_recipient' };
+  return ingestForTeam(team, email);
+}
 
+/** Même traitement, pour un e-mail lu directement dans la boîte Gmail du prestataire (équipe déjà connue). */
+export async function ingestForTeam(team: Team, email: InboundEmail & { messageId: string | null }): Promise<IngestResult> {
   const parsed = parseLeadEmail(email);
   const externalId = (email.messageId || createHash('sha256').update(`${email.from}|${email.subject}|${email.text ?? email.html}`).digest('hex')).slice(0, 255);
 
@@ -45,7 +49,7 @@ export async function ingestEmail(email: IncomingEmail): Promise<IngestResult> {
 
   const lead = await createLead(team, {
     coupleName: parsed.coupleName, email: parsed.email, phone: parsed.phone, weddingDate: parsed.weddingDate,
-    guests: parsed.guests, location: parsed.location, budget: parsed.budget, message: parsed.message,
+    guests: parsed.guests, location: parsed.location, budget: parsed.budget, message: parsed.message, sourceUrl: parsed.sourceUrl,
   }, { source: parsed.fromMariagesNet ? 'mariages_net' : 'email', externalId });
   if (!lead) return { status: 'duplicate' };
   return { status: 'created', leadId: lead.id, team, lead };

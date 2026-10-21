@@ -18,13 +18,21 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 - IA : Ollama en local (gratuit) en priorité, Claude (API Anthropic) sinon
 - Connecteur local sans dépendance (`connector/`) pour Discord, Telegram, webhook, Google
 - Stripe (activé seulement après les premiers clients)
+- Temporal (moteur de workflows, MIT, serveur local gratuit) pour les processus longs : tri Gmail, envois Mariages.net
+- LangGraph (MIT) pour la partie IA du tri des e-mails, toujours appelé via `runAgent`
+- Playwright pour le robot Mariages.net et les tests de bout en bout
 
 ## Interdit
-- Automatiser le site Mariages.net ou contourner sa protection anti-robot (décision du fondateur).
+- Contourner la protection anti-robot de Mariages.net, demander ou stocker le mot de passe Mariages.net d'un
+  prestataire, ou poster sans sa validation explicite. Le robot Mariages.net (décision du fondateur, 21 oct. 2026)
+  n'agit qu'après validation, dans la session du prestataire, sur son ordinateur, un envoi à la fois, et s'arrête
+  devant toute vérification humaine.
 - Toute nouvelle dépendance à abonnement mensuel fixe sans accord.
 - Un prix calculé ou modifié par l'IA : les montants viennent du catalogue du prestataire.
 - Un appel IA hors de `runAgent` (`lib/control/runner.ts`) : il doit être tracé et plafonné.
 - Une action automatique sans clé d'idempotence.
+- Lire la boîte Gmail d'un prestataire avant qu'il ait connecté Google en cochant Gmail ; envoyer, archiver ou
+  supprimer un de ses e-mails (le tri pose seulement des libellés).
 - Un agent qui modifie ses propres consignes en production.
 - Retirer une fondation, quel que soit le profil : idempotence, filtre `team_id`, trace des exécutions,
   arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par profil, jamais dans le code.

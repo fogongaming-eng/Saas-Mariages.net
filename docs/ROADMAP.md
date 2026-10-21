@@ -63,3 +63,17 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Corrigé : « Rédiger une réponse » et « Rédiger une relance » semblaient faire la même chose. Un seul
   bouton ; le code décide d'après la conversation (dernier message du prestataire sans réponse = relance, sinon
   réponse), le titre et le message de confirmation le disent.
+- 2026-10-21 — Connexion à Aumatly fiabilisée : cookie de session « Secure » seulement en https (Safari refusait la
+  session sur http://localhost), redirection de 127.0.0.1 vers l'adresse de BASE_URL (cookies et retours
+  Google/Discord), secret de repli en local uniquement.
+- 2026-10-21 — Agent de connexion (`npm run connexions`, lancé aussi par `npm run demarrer`) : vérifie secrets,
+  adresse, base, IA, Google, Telegram, Discord par de vrais appels ; crée les secrets manquants, règle le robot
+  Telegram, guide pas à pas (page ouverte, saisie masquée, vérification immédiate) ; bilan dans l'Espace fondateur.
+- 2026-10-21 — Tri Gmail à la connexion Google (LangGraph) : règles du code puis IA tracée (agent « tri »),
+  libellés « Aumatly/… », demandes créées automatiquement ; lecture seulement après connexion Google avec Gmail
+  coché ; reprise par historyId ; « à reconnecter » si Google retire l'accès ; état visible dans Connexions.
+- 2026-10-21 — Temporal : workflows durables (tri Gmail toutes les 2 min, envoi Mariages.net après validation),
+  worker et serveur local lancés et installés par `npm run demarrer` ; repli direct sans Temporal.
+- 2026-10-21 — Robot Mariages.net (Playwright, décision du fondateur) : poste la réponse validée dans la session du
+  prestataire, vérifie l'envoi, s'arrête devant un contrôle anti-robot, aucun mot de passe stocké, un envoi par
+  brouillon ; testé sur de fausses pages, à valider sur un vrai compte.

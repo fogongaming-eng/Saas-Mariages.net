@@ -43,7 +43,7 @@ export function AiPanel({ leadId, templates, aiReady, mode, hasDraft }: { leadId
             {mode === 'relance' ? 'Le couple n’a pas répondu à votre dernier message : l’IA prépare une relance.' : 'L’IA prépare une réponse à leur dernier message.'}
           </p>
         </div>
-        {!aiReady && <p className="text-muted-foreground text-xs">L’IA sera disponible une fois la clé ANTHROPIC_API_KEY configurée sur le serveur.</p>}
+        {!aiReady && <p className="text-muted-foreground text-xs">IA indisponible : ouvrez Ollama sur votre ordinateur (ou lancez « npm run connexions » pour voir ce qui manque).</p>}
         <Feedback state={state} />
         {state.checks && state.checks.length > 0 && (
           <div className="bg-accent/60 rounded-lg p-3 text-sm">
@@ -64,7 +64,7 @@ export function AiPanel({ leadId, templates, aiReady, mode, hasDraft }: { leadId
   );
 }
 
-export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean }) {
+export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, mariages }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean; mariages?: { status: string | null; note: string | null } | null }) {
   const [state, action] = useActionState(sendDraftAction, {});
   useEffect(() => { if (state.mailto) window.location.href = state.mailto; }, [state.mailto]);
   return (
@@ -75,9 +75,11 @@ export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { lead
         <Textarea name="body" defaultValue={draft.body} rows={14} aria-label="Message" className="leading-relaxed" />
         <Feedback state={state} />
         <div className="flex flex-wrap gap-2">
-          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> Envoyer</SubmitButton>}
-          <SubmitButton name="via" value="manuel" variant={canSendDirect && hasEmail ? 'outline' : 'default'}><Mail /> {hasEmail ? 'Ouvrir dans ma messagerie' : 'Marquer comme envoyé'}</SubmitButton>
+          {mariages && <SubmitButton name="via" value="mariages" pendingLabel="Validation…" disabled={mariages.status === 'en_cours'}><Send /> Valider et envoyer sur Mariages.net</SubmitButton>}
+          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" variant={mariages ? 'outline' : 'default'} pendingLabel="Envoi…"><Send /> Envoyer par e-mail</SubmitButton>}
+          <SubmitButton name="via" value="manuel" variant={(canSendDirect && hasEmail) || mariages ? 'outline' : 'default'}><Mail /> {hasEmail ? 'Ouvrir dans ma messagerie' : 'Marquer comme envoyé'}</SubmitButton>
         </div>
+        {mariages?.note && <p className="text-muted-foreground text-xs" role="status">{mariages.note}</p>}
       </form>
       <form action={discardDraftAction}>
         <input type="hidden" name="leadId" value={leadId} />
