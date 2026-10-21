@@ -53,7 +53,7 @@ Le connecteur (`connector/`) est un petit service local, gratuit et sans dépend
 1. Dans `.env` : `CONNECTOR_SECRET` (déjà généré en local) et, si besoin, `CONNECTOR_URL` (défaut `http://localhost:4710`).
 2. Dans un second Terminal : `npm run connecteur` (à laisser ouvert).
 3. Dans l'application : **Automatisations → Être prévenu et relier vos outils** → ajouter une destination (un message de test part immédiatement).
-4. Google : `node connector/google-auth.mjs <clientId> <clientSecret>` (identifiants OAuth « application de bureau », créés gratuitement dans Google Cloud avec les API Agenda, Sheets et Docs activées), puis coller les trois valeurs affichées.
+4. Google : bouton « Connecter mon compte Google » dans **Connexions** (aucune valeur à copier). Le fondateur crée une seule fois l'identifiant OAuth : voir « Liaison Google en un clic » dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md). L'ancien script `connector/google-auth.mjs` reste utilisable pour une connexion manuelle.
 
 **À traiter** (`/dashboard/notifications`) : chaque événement y crée une carte avec le récapitulatif ; le professionnel peut *générer une réponse IA*, *répondre*, ou fermer avec ✕ pour y revenir plus tard.
 **Rapports** (`/dashboard/rapports`) : chaque semaine, indicateurs, évaluation de vos critères, ce qui fonctionne / ne fonctionne pas, actions, objectifs proposés par l'IA. Même rapport partagé aux destinations.

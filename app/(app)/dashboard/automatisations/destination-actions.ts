@@ -6,6 +6,9 @@ import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { checkDestination, KIND_LABELS, type DestinationKind } from '@/lib/connector/destinations';
 import { sendTestEvent } from '@/lib/connector/notify';
+import { decryptSecret } from '@/lib/google/crypto';
+import { isOAuthGoogle } from '@/lib/google/destination';
+import { revokeToken } from '@/lib/google/oauth';
 import { requireTeam } from '@/lib/team';
 
 export type DestinationState = { error?: string; success?: string };
@@ -37,7 +40,14 @@ async function ownDestination(formData: FormData) {
 
 export async function removeDestinationAction(formData: FormData) {
   const own = await ownDestination(formData);
-  if (own) await db.delete(destinations).where(eq(destinations.id, own.row.id));
+  if (own) {
+    // Google « en un clic » : l'accès est d'abord retiré chez Google, puis le jeton est supprimé.
+    if (isOAuthGoogle(own.row.kind, own.row.config) && own.row.config.refreshTokenEnc) {
+      const token = decryptSecret(own.row.config.refreshTokenEnc);
+      if (token) await revokeToken(token);
+    }
+    await db.delete(destinations).where(eq(destinations.id, own.row.id));
+  }
   revalidatePath('/dashboard/automatisations');
 }
 

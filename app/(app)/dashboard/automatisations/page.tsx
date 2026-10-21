@@ -4,6 +4,8 @@ import { Inbox, Repeat, Send } from 'lucide-react';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
+import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
+import { googleCredentials } from '@/lib/google/oauth';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
@@ -19,17 +21,40 @@ import { DestinationsPanel } from './destinations-panel';
 export const metadata: Metadata = { title: 'Connexions' };
 export const dynamic = 'force-dynamic';
 
-export default async function AutomationsPage() {
+// Messages de retour après la liaison Google (paramètre « google » de l'adresse).
+const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
+  ok: { tone: 'ok', text: 'Google est connecté. Cliquez sur « Tester » : une demande d’exemple arrive dans les services reliés.' },
+  partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document n’a pas pu être créé. Relancez la connexion Google pour réessayer.' },
+  annule: { tone: 'warn', text: 'Connexion annulée : rien n’a été relié à votre compte Google.' },
+  erreur: { tone: 'warn', text: 'La connexion à Google n’a pas abouti. Réessayez ; si cela continue, contactez le support.' },
+  aucun_service: { tone: 'warn', text: 'Google n’a accordé aucun des services demandés. Relancez la connexion et acceptez les cases proposées.' },
+  non_configure: { tone: 'warn', text: 'La liaison Google n’est pas encore activée sur ce serveur.' },
+  refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier un compte Google.' },
+  limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
+};
+
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const { team, role, plan } = await requireTeam();
+  const { google } = await searchParams;
+  const notice = google ? GOOGLE_NOTICES[google] : undefined;
   const token = await ensureInboundToken(team);
   const address = inboundAddress(token);
-  const targets = await db.select({ id: destinations.id, kind: destinations.kind, label: destinations.label, enabled: destinations.enabled }).from(destinations).where(eq(destinations.teamId, team.id)).orderBy(asc(destinations.createdAt));
+  const rows = await db.select().from(destinations).where(eq(destinations.teamId, team.id)).orderBy(asc(destinations.createdAt));
+  // Seule une vue sans secret part vers l'interface : jamais le jeton, même chiffré.
+  const targets = rows.map((row) => {
+    const base = { id: row.id, kind: row.kind, label: row.label, enabled: row.enabled };
+    if (!isOAuthGoogle(row.kind, row.config)) return base;
+    const view = googleView(row.config);
+    const query = googleServicesOf(row.config).map((service) => `services=${service}`).join('&');
+    return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
+  });
 
   const [aiOk, online] = await Promise.all([ollamaAvailable(), connectorOnline()]);
 
   return (
     <>
       <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient, remplit votre agenda et vos tableurs, et prépare les réponses." />
+      {notice && <p role="status" className={`mb-6 rounded-xl px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[
           { ok: aiOk, label: 'IA de rédaction', on: 'Prête (Ollama)', off: aiConfigured() ? 'Ollama éteint — brouillons de secours' : 'Non configurée' },
@@ -66,7 +91,7 @@ export default async function AutomationsPage() {
             <CardDescription>À chaque nouvelle demande, réponse prête ou relance, un récapitulatif part automatiquement vers ces destinations. Depuis la notification, vous générez une réponse IA, vous répondez, ou vous fermez pour plus tard.</CardDescription>
           </CardHeader>
           <CardContent>
-            <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} />
+            <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} />
           </CardContent>
         </Card>
         <Card>

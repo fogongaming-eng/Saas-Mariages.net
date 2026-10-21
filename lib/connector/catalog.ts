@@ -9,6 +9,8 @@ export type Connection = {
   cost: 'Gratuit' | 'Gratuit (quota)' | 'Payant à l’usage';
   steps: string[];
   fields: Field[];
+  /** Liaison par bouton (OAuth) : aucun champ à remplir à la main. */
+  oneClick?: boolean;
   hint: (config: Record<string, string>) => string;
 };
 
@@ -88,7 +90,8 @@ export const CATALOG: Connection[] = [
   {
     kind: 'google', label: 'Google (Agenda, Sheets, Docs)', group: 'google', cost: 'Gratuit',
     tagline: 'Date bloquée dans l’agenda, ligne dans un tableur, compte rendu dans un document.',
-    steps: ['Sur votre ordinateur : « node connector/google-auth.mjs <clientId> <clientSecret> » (identifiants OAuth « application de bureau », gratuits, créés dans Google Cloud).', 'Collez les trois valeurs affichées, puis indiquez l’agenda, le tableur et/ou le document à remplir.'],
+    oneClick: true,
+    steps: ['Cochez les services que vous voulez relier, puis cliquez sur « Connecter mon compte Google ».', 'Choisissez votre compte sur la page de Google et acceptez : rien à copier.'],
     fields: [
       { name: 'clientId', label: 'clientId', pattern: /\S/, error: 'clientId manquant.' },
       { name: 'clientSecret', label: 'clientSecret', secret: true, pattern: /\S/, error: 'clientSecret manquant.' },

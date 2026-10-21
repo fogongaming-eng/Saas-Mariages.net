@@ -43,11 +43,28 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Demandes, brouillons, envoi, relances | `lib/leads/service.ts` |
 | Consignes données à l’IA | `lib/ai/draft.ts` |
 | Envoi des e-mails (Gmail, Brevo, Resend) | `lib/email.ts` |
+| Liaison Google (OAuth, jeton chiffré, fichiers créés) | `lib/google/`, `app/api/google/` |
 | Actions des formulaires de l’espace client | `app/(app)/dashboard/actions.ts` |
 | Comptes, équipe, invitations | `app/(auth)/actions.ts` |
 | Tables de la base | `lib/db/schema.ts`, puis `npm run db:generate` et `npm run db:migrate` |
 
 Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
+
+## Liaison Google en un clic
+
+Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, Sheets et/ou Docs, choisit son compte chez Google, et c'est fini : aucune valeur à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l'agenda principal.
+
+**À faire une seule fois par le fondateur (gratuit)** :
+
+1. Console Google Cloud : créer un projet « Aumatly ».
+2. Activer les API Google Calendar, Google Sheets et Google Docs.
+3. Écran de consentement OAuth : type « Externe », nom Aumatly, logo, liens vers la politique de confidentialité et les mentions légales du site.
+4. Créer l'identifiant OAuth de type « Application Web ». Redirections autorisées : `http://localhost:3000/api/google/callback` et, plus tard, `<adresse publique>/api/google/callback`.
+5. Mettre `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, puis relancer `npm run demarrer`.
+
+**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'envoyer un événement au connecteur. L'interface ne reçoit jamais le jeton ni l'identifiant client. Aumatly ne demande pas la lecture de la boîte Gmail. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
+
+**Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
 
 ## Le jour de la publication
 

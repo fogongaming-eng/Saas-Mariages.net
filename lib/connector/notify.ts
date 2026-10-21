@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
+import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
 
 export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
@@ -38,20 +39,52 @@ function baseUrl(): string {
 
 export type ConnectorResult = { id: number; kind: string; ok: boolean; error?: string };
 
+type EventDestination = { id: number; kind: string; config: Record<string, string> };
+
+/** Les destinations Google « en un clic » sont déchiffrées ici, au dernier moment, et jamais ailleurs. */
+function withConnectorConfigs(event: unknown): { event: unknown; broken: number[] } {
+  const record = event as { destinations?: EventDestination[] };
+  if (!Array.isArray(record?.destinations)) return { event, broken: [] };
+  const broken: number[] = [];
+  const mapped = record.destinations.map((destination) => {
+    const resolved = connectorConfig(destination.kind, destination.config);
+    if (resolved.broken) broken.push(destination.id);
+    return { ...destination, config: resolved.config };
+  });
+  return { event: { ...record, destinations: mapped }, broken };
+}
+
+/** Google a refusé le jeton (révoqué, expiré) ou il est illisible : la ligne passe en « À reconnecter ». */
+async function flagGoogleReconnect(results: ConnectorResult[], broken: number[]) {
+  const ids = new Set(broken);
+  for (const result of results) {
+    if (result.kind === 'google' && !result.ok && /Autorisation Google refusée|Configuration Google incomplète/.test(result.error ?? '')) ids.add(result.id);
+  }
+  for (const id of ids) {
+    const [row] = await db.select().from(destinations).where(eq(destinations.id, id)).limit(1);
+    if (row && isOAuthGoogle(row.kind, row.config) && row.config.reconnect !== 'true') {
+      await db.update(destinations).set({ config: { ...row.config, reconnect: 'true' } }).where(eq(destinations.id, id));
+    }
+  }
+}
+
 /** Envoie un événement au connecteur local et renvoie le résultat par destination. */
 export async function postToConnector(event: unknown): Promise<{ ok: true; results: ConnectorResult[] } | { ok: false; error: string }> {
   if (!connectorConfigured()) return { ok: false, error: 'Connecteur non configuré (CONNECTOR_SECRET manquant).' };
   const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
   try {
+    const prepared = withConnectorConfigs(event);
     const response = await fetch(`${url}/v1/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-connector-secret': process.env.CONNECTOR_SECRET! },
-      body: JSON.stringify(event),
+      body: JSON.stringify(prepared.event),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) return { ok: false, error: `Le connecteur a répondu ${response.status}.` };
     const data = (await response.json()) as { results?: ConnectorResult[] };
-    return { ok: true, results: data.results ?? [] };
+    const results = data.results ?? [];
+    await flagGoogleReconnect(results, prepared.broken).catch(() => undefined);
+    return { ok: true, results };
   } catch {
     return { ok: false, error: 'Connecteur injoignable : lancez « npm run demarrer » (ou « npm run connecteur ») sur cet ordinateur.' };
   }

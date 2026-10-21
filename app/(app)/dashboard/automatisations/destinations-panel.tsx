@@ -8,9 +8,11 @@ import { Label } from '@/components/ui/label';
 import { BrandIcon } from '@/components/brand-icon';
 import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
+import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
 import { addDestinationAction, removeDestinationAction, testDestinationAction, toggleDestinationAction } from './destination-actions';
 
-type Item = { id: number; kind: string; label: string; enabled: boolean };
+type GoogleInfo = { email: string; services: string[]; reconnectHref: string | null };
+type Item = { id: number; kind: string; label: string; enabled: boolean; google?: GoogleInfo };
 
 function TestButton({ id }: { id: number }) {
   const [state, action] = useActionState(testDestinationAction, {});
@@ -20,6 +22,44 @@ function TestButton({ id }: { id: number }) {
       <SubmitButton variant="outline" size="sm" pendingLabel="Envoi…"><Send /> Tester</SubmitButton>
       {state.success && <span className="text-success text-xs">{state.success}</span>}
       {state.error && <span className="text-destructive text-xs">{state.error}</span>}
+    </form>
+  );
+}
+
+const GOOGLE_HINTS: Record<GoogleService, string> = {
+  calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
+  sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
+  docs: 'Un compte rendu par demande, dans un document créé pour vous.',
+};
+
+function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
+  const [checked, setChecked] = useState<GoogleService[]>(['calendar']);
+  const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
+  return (
+    <form action="/api/google/start" method="get" className="space-y-5 rounded-2xl border p-5">
+      <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour</button>
+      <div className="flex items-center gap-3">
+        <BrandIcon kind={entry.kind} />
+        <div>
+          <h3 className="text-lg font-semibold">Connecter Google</h3>
+          <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
+        </div>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-medium">Que voulez-vous relier ?</legend>
+        {SERVICE_KEYS.map((service) => (
+          <label key={service} className="hover:bg-muted flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors">
+            <input type="checkbox" name="services" value={service} checked={checked.includes(service)} onChange={() => toggle(service)} className="accent-primary mt-1 size-4" />
+            <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_HINTS[service]}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly n’accède jamais à votre boîte Gmail. Vous pouvez retirer l’accès à tout moment avec le bouton « Supprimer » de la connexion.</p>
+      {ready ? (
+        <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
+      ) : (
+        <p className="bg-warning/10 rounded-xl px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit renseigner <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> (voir DEVELOPPEMENT.md).</p>
+      )}
     </form>
   );
 }
@@ -54,7 +94,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
   );
 }
 
-export function DestinationsPanel({ items, canEdit, connectorReady }: { items: Item[]; canEdit: boolean; connectorReady: boolean }) {
+export function DestinationsPanel({ items, canEdit, connectorReady, googleReady }: { items: Item[]; canEdit: boolean; connectorReady: boolean; googleReady: boolean }) {
   const [selected, setSelected] = useState<Connection | null>(null);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
@@ -75,10 +115,14 @@ export function DestinationsPanel({ items, canEdit, connectorReady }: { items: I
             <li key={item.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 <BrandIcon kind={item.kind} />
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{item.label}</p><p className="text-muted-foreground text-xs">{label(item.kind)}</p></div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{item.label}</p>
+                  <p className="text-muted-foreground text-xs">{item.google ? (item.google.services.length ? item.google.services.join(' · ') : 'Google') : label(item.kind)}</p>
+                  {item.google?.reconnectHref && <p className="text-warning mt-0.5 text-xs font-medium">L’accès Google a été refusé : à reconnecter.</p>}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <TestButton id={item.id} />
+                {item.google?.reconnectHref ? <Button asChild size="sm"><a href={item.google.reconnectHref}>Reconnecter</a></Button> : <TestButton id={item.id} />}
                 <form action={toggleDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant={item.enabled ? 'secondary' : 'outline'} size="sm" disabled={!canEdit}>{item.enabled ? <><Check /> Active</> : 'En pause'}</Button></form>
                 <form action={removeDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant="ghost" size="icon" aria-label="Supprimer" disabled={!canEdit}><Trash2 /></Button></form>
               </div>
@@ -89,7 +133,9 @@ export function DestinationsPanel({ items, canEdit, connectorReady }: { items: I
       {items.length === 0 && !picking && !selected && (
         <p className="text-muted-foreground text-sm">Aucune connexion pour l’instant. C’est facultatif : vous pouvez en ajouter une quand vous voulez.</p>
       )}
-      {canEdit && selected && <ConnectForm key={selected.kind} entry={selected} onBack={() => { setSelected(null); close(); }} />}
+      {canEdit && selected && (selected.oneClick
+        ? <GoogleConnect key={selected.kind} entry={selected} ready={googleReady} onBack={() => { setSelected(null); close(); }} />
+        : <ConnectForm key={selected.kind} entry={selected} onBack={() => { setSelected(null); close(); }} />)}
       {canEdit && !selected && !picking && (
         <Button type="button" variant="outline" onClick={() => setPicking(true)}><Plus /> Ajouter une connexion</Button>
       )}
