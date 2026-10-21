@@ -32,3 +32,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Mise en place guidée : bulles en bas à droite de l'espace pro, une étape à la fois (activité et
   tarifs, réception des demandes, agenda Google en un clic, alertes téléphone, première réponse), cochées d'après la
   base ; « Plus tard » réduit le guide en pastille, qui se rouvre quand une étape vient d'être faite.
+- 2026-10-21 — Après la 1re évaluation sur Qwen (87 %, 3 golden en échec) : consignes v2 (vouvoiement, montants,
+  consignes cachées, date inconnue), garde-fou de vouvoiement, et seconde chance tracée (le code détecte, l'IA
+  corrige une fois, la meilleure version est gardée).

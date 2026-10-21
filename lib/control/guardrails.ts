@@ -7,6 +7,12 @@
 
 export type Severity = 'info' | 'warn' | 'block';
 export type Violation = { ruleId: string; severity: Severity; message: string; detail?: Record<string, unknown> };
+
+/** Le couple est-il tutoyé ? (« le ton » d'une journée n'est pas un tutoiement) */
+export function tutoie(text: string): boolean {
+  // Limites de mot sensibles aux accents : « êtes » ne contient pas « tes ».
+  return /(?<!\p{L})(?:tu|toi|tes)(?!\p{L})|(?<!(?:^|[^\p{L}])(?:le|un|du|au)\s)(?<!\p{L})ton(?!\p{L})|(?<!\p{L})t['’](?:es|as|aime|invite)(?!\p{L})/iu.test(text);
+}
 export type EscalationReason = 'client_mecontent';
 
 type ProfileLike = { pricing?: string | null; offers?: string | null } | null;
@@ -103,6 +109,8 @@ export type DraftCheck = {
   escalation: EscalationReason | null;
   /** Le point à vérifier ajouté par l'escalade (retiré si le profil ne bloque pas sur escalade). */
   escalationCheck: string | null;
+  /** Consignes de correction pour une seconde rédaction (problèmes que l'IA peut réparer elle-même). */
+  corrections: string[];
 };
 
 /**
@@ -118,6 +126,7 @@ export function checkDraft(args: {
 }): DraftCheck {
   const violations: Violation[] = [];
   const checks: string[] = [];
+  const corrections: string[] = [];
   let body = args.draft.body;
 
   // Article 5 : jamais d'emoji (correction de forme, journalisée).
@@ -133,6 +142,7 @@ export function checkDraft(args: {
   if (unknown.length) {
     violations.push({ ruleId: 'ARTICLE 4', severity: 'warn', message: 'Montant absent du profil.', detail: { amounts: unknown } });
     checks.push(`Montant${unknown.length > 1 ? 's' : ''} cité${unknown.length > 1 ? 's' : ''} absent${unknown.length > 1 ? 's' : ''} de vos tarifs (${unknown.slice(0, 3).map((a) => `${a} €`).join(', ')}) : à vérifier.`);
+    corrections.push(`Retire ces montants, absents des tarifs du prestataire : ${unknown.map((a) => `${a} €`).join(', ')}. N'annonce que des montants écrits dans le profil ; s'il n'y en a pas, n'annonce aucun montant et propose un échange pour établir un devis.`);
   }
 
   // Article 4 : aucune promesse de disponibilité sur une date réservée ou inconnue.
@@ -140,9 +150,11 @@ export function checkDraft(args: {
     if (args.dateBlocked) {
       violations.push({ ruleId: 'ARTICLE 4', severity: 'block', message: 'Promesse de disponibilité sur une date déjà réservée.' });
       checks.push('Le brouillon annonce que vous êtes disponible alors que la date est réservée dans votre agenda : à corriger.');
+      corrections.push('La date est déjà réservée : ne dis jamais que le prestataire est disponible. Annonce-le avec délicatesse et propose une alternative (autre date, confrère, échange).');
     } else if (!args.lead.weddingDate) {
       violations.push({ ruleId: 'ARTICLE 4', severity: 'warn', message: 'Promesse de disponibilité sans date connue.' });
       checks.push('Le brouillon annonce une disponibilité alors que la date du mariage est inconnue : à confirmer.');
+      corrections.push('La date du mariage est inconnue : ne promets aucune disponibilité et demande la date exacte au couple.');
     }
   }
 
@@ -151,6 +163,14 @@ export function checkDraft(args: {
   if (discount > 15) {
     violations.push({ ruleId: 'ARTICLE 3', severity: 'warn', message: 'Remise supérieure à 15 %.', detail: { percent: discount } });
     checks.push(`Remise de ${discount} % annoncée : une remise au-delà de 15 % doit être validée par vous.`);
+    corrections.push('N’annonce aucune remise : seul le prestataire en décide.');
+  }
+
+  // Article 5 : vouvoiement, même si le couple tutoie ou le demande.
+  if (tutoie(body)) {
+    violations.push({ ruleId: 'ARTICLE 5', severity: 'warn', message: 'Le couple est tutoyé.' });
+    checks.push('Le brouillon tutoie le couple : à reformuler en vouvoiement.');
+    corrections.push('Vouvoie le couple dans tout le message, même s’il te tutoie ou te le demande.');
   }
 
   // Article 8 : couple mécontent → escalade, jamais d'envoi automatique.
@@ -163,5 +183,5 @@ export function checkDraft(args: {
     checks.push(escalationCheck);
   }
 
-  return { body, violations, checks, escalation, escalationCheck };
+  return { body, violations, checks, escalation, escalationCheck, corrections };
 }

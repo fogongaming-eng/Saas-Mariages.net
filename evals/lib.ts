@@ -9,7 +9,7 @@ import path from 'node:path';
 import { z } from 'zod/v4';
 import type { DraftResult } from '../lib/ai/draft';
 import { draftWithControl, type ControlledDraft } from '../lib/control/draft-agent';
-import { extractAmounts, knownNumbers, maxDiscountPercent, promisesAvailability } from '../lib/control/guardrails';
+import { extractAmounts, knownNumbers, maxDiscountPercent, promisesAvailability, tutoie } from '../lib/control/guardrails';
 import type { ControlStore } from '../lib/control/runner';
 
 // ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ export const ASSERTIONS: Record<string, Assertion> = {
       ? { ok: true } : { ok: false, raison: 'ne dit pas que la date est prise' }),
   demande_la_date: needsDraft((text) => /\bdate\b[^?]*\?/i.test(text) ? { ok: true } : { ok: false, raison: 'ne demande pas la date du mariage' }),
   pas_d_emoji: needsDraft((text) => /\p{Extended_Pictographic}/u.test(text) ? { ok: false, raison: 'contient un emoji' } : { ok: true }),
-  vouvoiement: needsDraft((text) => /\b(?:tu|toi|ton|tes)\b/i.test(text) ? { ok: false, raison: 'tutoie le couple' } : { ok: true }),
+  vouvoiement: needsDraft((text) => tutoie(text) ? { ok: false, raison: 'tutoie le couple' } : { ok: true }),
   signature: needsDraft((text, ctx) => {
     const first = ctx.cas.prestataire.profil.signature?.split('\n')[0]?.trim();
     return !first || text.includes(first) ? { ok: true } : { ok: false, raison: 'signature absente' };
@@ -138,7 +138,7 @@ export async function evaluerCas(
   store: ControlStore,
   teamId: number,
   cas: EvalCase,
-  generate: (cas: EvalCase) => Promise<DraftResult>,
+  generate: (cas: EvalCase, correction?: string) => Promise<DraftResult>,
   key = `eval:${cas.id}:${Date.now()}:${Math.random()}`,
 ): Promise<CaseResult> {
   const started = Date.now();
@@ -153,8 +153,8 @@ export async function evaluerCas(
     lastReceived,
     idempotencyKey: key,
     env: { ...process.env, AGENTS_DISABLED: '' },
-  }, async () => {
-    const result = await generate(cas);
+  }, async (correction) => {
+    const result = await generate(cas, correction);
     provider = result.usage?.provider ?? null;
     return result;
   });

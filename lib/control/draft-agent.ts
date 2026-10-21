@@ -45,7 +45,8 @@ export async function draftWithControl(
     env?: Record<string, string | undefined>;
     now?: Date;
   },
-  generate: () => Promise<DraftResult>,
+  /** `correction` : consignes ajoutées pour une seconde rédaction quand les garde-fous ont trouvé un problème réparable. */
+  generate: (correction?: string) => Promise<DraftResult>,
 ): Promise<ControlledDraft> {
   const run: RunResult<Inner> = await runAgent<Inner>(store, {
     agent: 'redaction',
@@ -64,13 +65,27 @@ export async function draftWithControl(
     if (blocking) return { ok: false, error: blocking.message, code: 'refused_by_rule' };
 
     // 2. Rédaction par le modèle.
-    const result = await ctx.llm('rediger_brouillon', { mode: args.mode, leadId: args.lead.id }, generate, (r) => r.usage ?? null);
+    let result = await ctx.llm('rediger_brouillon', { mode: args.mode, leadId: args.lead.id }, () => generate(), (r) => r.usage ?? null);
     if (!result.ok) return { ok: false, error: DRAFT_ERRORS[result.reason], code: 'ai_error' };
 
     // 3. Garde-fous déterministes sur le brouillon.
-    const check = checkDraft({
-      draft: result.draft, profile: args.profile, lead: args.lead, dateBlocked: args.dateBlocked, lastReceived: args.lastReceived,
+    const inspect = (draft: Draft) => checkDraft({
+      draft, profile: args.profile, lead: args.lead, dateBlocked: args.dateBlocked, lastReceived: args.lastReceived,
     });
+    let check = inspect(result.draft);
+
+    // 3 bis. Une seule seconde chance : le code détecte, l'IA corrige, le code revérifie. On garde le meilleur des deux.
+    if (check.corrections.length) {
+      await ctx.guard('controle_premier_brouillon', check.violations, 'retried');
+      const correction = `Ta première version a été refusée par les contrôles. Corrige-la :\n- ${check.corrections.join('\n- ')}`;
+      const retry = await ctx.llm('corriger_brouillon', { corrections: check.corrections }, () => generate(correction), (r) => r.usage ?? null);
+      if (retry.ok) {
+        const retryCheck = inspect(retry.draft);
+        const better = retryCheck.corrections.length < check.corrections.length;
+        await ctx.decision('choix_version', { retenue: better ? 'corrigee' : 'premiere', restants: (better ? retryCheck : check).corrections.length });
+        if (better) { result = retry; check = retryCheck; }
+      }
+    }
     // Selon le profil, une escalade bloque l'envoi automatique (block) ou non (notify, log) ; elle est toujours enregistrée.
     const blocksSend = ctx.policy.escalationMode === 'block';
     const checks = check.checks.filter((c) => blocksSend || c !== check.escalationCheck);

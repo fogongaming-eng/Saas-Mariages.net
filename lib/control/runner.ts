@@ -13,7 +13,8 @@ export type AgentDefinition = { name: string; role: string; maxAutonomy: Autonom
 /** Agents connus du système. Changer `promptVersion` à chaque modification de leurs consignes. */
 export const AGENT_DEFINITIONS = {
   // L2 au maximum : envoyer un e-mail est irréversible, mais plafonné à un message sans point à vérifier.
-  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 1 },
+  // v2 (21 oct. 2026) : règles durcies après la 1re évaluation (vouvoiement, montants, consignes cachées, date inconnue).
+  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 2 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

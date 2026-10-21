@@ -176,8 +176,9 @@ export async function createAiDraft(
     dateBlocked: lead.dateConflict,
     lastReceived,
     idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
-  }, () => generateDraft({
-    teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, instruction, knowledge,
+  }, (correction) => generateDraft({
+    teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge,
+    instruction: [instruction, correction].filter(Boolean).join('\n') || undefined,
   }));
   if (!result.ok) {
     if (metered) await releaseUsage(team.id, 'aiDrafts');

@@ -214,3 +214,32 @@ test('plafond global de la plateforme : s’applique à tous les prestataires', 
   const third = await draftWithControl(store, leadArgs(teamB, 'g3', { env }), generate);
   assert.equal(third.ok === false && third.code, 'blocked');
 });
+
+test('seconde chance : le code détecte, l’IA corrige, la meilleure version est gardée et tracée', async () => {
+  const { db, store, teamA } = await setup();
+  const corrections: (string | undefined)[] = [];
+  const result = await draftWithControl(store, {
+    teamId: teamA, lead: { id: 2, status: 'nouveau', weddingDate: '2027-06-12' }, profile, mode: 'reponse', dateBlocked: false,
+    idempotencyKey: 'retry', env: {},
+  }, async (correction) => {
+    corrections.push(correction);
+    return okDraft(correction ? 'La journée est à 1500 €. Appelons-nous ?' : 'Pour toi, ce sera 999 € avec 50 % de remise.');
+  });
+  assert.equal(corrections.length, 2);
+  assert.match(corrections[1]!, /999 €/);
+  assert.equal(result.ok && result.draft.checks.length, 0);
+  const [run] = await db.select().from(schema.agentRuns);
+  const steps = await db.select().from(schema.agentSteps).where(eq(schema.agentSteps.runId, run!.id));
+  assert.equal(steps.filter((s) => s.type === 'llm_call').length, 2);
+  assert.equal(run!.tokens, 3000);
+});
+
+test('seconde chance ratée : la première version reste, avec ses points à vérifier', async () => {
+  const { store, teamA } = await setup();
+  let calls = 0;
+  const result = await draftWithControl(store, {
+    teamId: teamA, lead: { id: 2, status: 'nouveau' }, profile, mode: 'reponse', dateBlocked: false, idempotencyKey: 'retry2', env: {},
+  }, async () => { calls++; return okDraft('Comptez 999 €.'); });
+  assert.equal(calls, 2);
+  assert.equal(result.ok && result.draft.checks.length, 1);
+});

@@ -76,3 +76,19 @@ test('article 5 : aucune relance sur une demande close', () => {
   assert.equal(checkBeforeDraft({ lead: { ...lead, status: 'perdu' }, mode: 'reponse' }).length, 0);
   assert.equal(checkBeforeDraft({ lead: { ...lead, status: 'repondu' }, mode: 'relance' }).length, 0);
 });
+
+test('article 5 : tutoiement détecté, « le ton » ne l’est pas', async () => {
+  const { tutoie } = await import('../lib/control/guardrails');
+  assert.equal(tutoie('Merci pour ton message, tu es adorable.'), true);
+  assert.equal(tutoie('Je te propose un appel ? Toi et ta moitié.'), true);
+  assert.equal(tutoie('Le ton de la journée sera doux. Vous êtes les bienvenus.'), false);
+  const result = checkDraft({ draft: draft('Merci pour ton message.'), profile, lead, dateBlocked: false });
+  assert.equal(result.checks.length, 1);
+  assert.equal(result.corrections.length, 1);
+});
+
+test('chaque problème réparable donne une consigne de correction ; l’escalade non', () => {
+  const result = checkDraft({ draft: draft('Je suis disponible le 12 juin, pour 3 000 € avec 30 % de remise.'), profile, lead, dateBlocked: true, lastReceived: 'Inadmissible.' });
+  assert.equal(result.corrections.length, 3);
+  assert.equal(result.checks.length, 4);
+});

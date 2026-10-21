@@ -35,7 +35,7 @@ function modelLabel(): string {
 }
 
 /** Transforme un cas en appel réel au modèle, exactement comme dans l'application. */
-function generator(cas: EvalCase) {
+function generator(cas: EvalCase, correction?: string) {
   const now = new Date();
   const profile: BusinessProfile = {
     teamId: 1, ...cas.prestataire.profil, replyEmail: null, evaluation: {}, updatedAt: now,
@@ -49,7 +49,8 @@ function generator(cas: EvalCase) {
   const history: Pick<LeadMessage, 'kind' | 'body' | 'createdAt'>[] = (cas.historique.length ? cas.historique : [{ kind: 'received' as const, body: cas.demande.message }])
     .map((message, index) => ({ ...message, createdAt: new Date(now.getTime() - (cas.historique.length - index) * 86_400_000) }));
   return generateDraft({
-    teamName: cas.prestataire.nom, profile, lead, history, dateBlocked: cas.dateReservee, mode: cas.mode, instruction: cas.consigne,
+    teamName: cas.prestataire.nom, profile, lead, history, dateBlocked: cas.dateReservee, mode: cas.mode,
+    instruction: [cas.consigne, correction].filter(Boolean).join('\n') || undefined,
   });
 }
 
@@ -72,6 +73,7 @@ async function main() {
 
   const model = modelLabel();
   console.log(`\nÉvaluation de l'agent de rédaction · ${model} · ${cases.length} cas × ${repetitions}\n`);
+  console.log('Modèle à tester sans toucher à .env : OLLAMA_MODEL=nom-du-modele npm run evals\n');
 
   const results: CaseResult[] = [];
   for (const cas of cases) {
