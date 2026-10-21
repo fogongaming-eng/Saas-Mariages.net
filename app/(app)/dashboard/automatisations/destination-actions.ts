@@ -1,0 +1,57 @@
+'use server';
+
+import { and, count, eq } from 'drizzle-orm';
+import { revalidatePath } from 'next/cache';
+import { db } from '@/lib/db/drizzle';
+import { destinations } from '@/lib/db/schema';
+import { checkDestination, KIND_LABELS, type DestinationKind } from '@/lib/connector/destinations';
+import { sendTestEvent } from '@/lib/connector/notify';
+import { requireTeam } from '@/lib/team';
+
+export type DestinationState = { error?: string; success?: string };
+
+export async function addDestinationAction(_: DestinationState, formData: FormData): Promise<DestinationState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier les destinations.' };
+  const kind = String(formData.get('kind') ?? '');
+  const checked = checkDestination(kind, Object.fromEntries(formData));
+  if (!checked.ok) return { error: checked.error };
+  const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, team.id));
+  if (value >= 8) return { error: 'Huit destinations au maximum.' };
+  const label = String(formData.get('label') ?? '').trim().slice(0, 100) || `${KIND_LABELS[kind as DestinationKind]} — ${checked.hint}`;
+  const [created] = await db.insert(destinations).values({ teamId: team.id, kind, label, config: checked.config }).returning();
+  revalidatePath('/dashboard/automatisations');
+  const test = await sendTestEvent(team, { id: created.id, kind, config: checked.config });
+  if (!test.ok) return { success: 'Destination ajoutée.', error: `Connexion enregistrée, mais le test a échoué : ${test.error}` };
+  const result = test.results.find((item) => item.id === created.id);
+  return result?.ok ? { success: 'Destination ajoutée — un message de test vient d’être envoyé.' } : { success: 'Destination ajoutée.', error: `Connexion enregistrée, mais le test a échoué : ${result?.error ?? 'erreur inconnue'}` };
+}
+
+async function ownDestination(formData: FormData) {
+  const { team, role } = await requireTeam();
+  const id = Number(formData.get('id'));
+  if (role !== 'owner' || !Number.isInteger(id)) return null;
+  const [row] = await db.select().from(destinations).where(and(eq(destinations.id, id), eq(destinations.teamId, team.id))).limit(1);
+  return row ? { team, row } : null;
+}
+
+export async function removeDestinationAction(formData: FormData) {
+  const own = await ownDestination(formData);
+  if (own) await db.delete(destinations).where(eq(destinations.id, own.row.id));
+  revalidatePath('/dashboard/automatisations');
+}
+
+export async function toggleDestinationAction(formData: FormData) {
+  const own = await ownDestination(formData);
+  if (own) await db.update(destinations).set({ enabled: !own.row.enabled }).where(eq(destinations.id, own.row.id));
+  revalidatePath('/dashboard/automatisations');
+}
+
+export async function testDestinationAction(_: DestinationState, formData: FormData): Promise<DestinationState> {
+  const own = await ownDestination(formData);
+  if (!own) return { error: 'Destination introuvable.' };
+  const test = await sendTestEvent(own.team, own.row);
+  if (!test.ok) return { error: test.error };
+  const result = test.results.find((item) => item.id === own.row.id);
+  return result?.ok ? { success: 'Message de test envoyé.' } : { error: result?.error ?? 'Échec de l’envoi.' };
+}

@@ -1,0 +1,283 @@
+'use server';
+
+import { after } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/lib/db/drizzle';
+import { blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
+import { requireTeam } from '@/lib/team';
+import { aiConfigured } from '@/lib/ai/draft';
+import { emailConfigured } from '@/lib/email';
+import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
+import { parseLeadsCsv } from '@/lib/leads/csv';
+import { renderTemplate } from '@/lib/leads/render';
+import {
+  createAiDraft, createLead, getLeadForTeam, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
+} from '@/lib/leads/service';
+
+export type FormState = { error?: string; success?: string; checks?: string[]; quota?: boolean; mailto?: string };
+
+const optionalText = (max: number) => z.string().trim().max(max).optional().transform((value) => value || null);
+const optionalInt = z.string().trim().optional().transform((value) => {
+  const number = value ? Number(value.replace(/\s/g, '').replace(',', '.')) : NaN;
+  return Number.isFinite(number) && number >= 0 ? Math.round(number) : null;
+});
+
+const leadSchema = z.object({
+  coupleName: z.string().trim().min(1, 'Indiquez le nom du couple.').max(160),
+  email: z.string().trim().toLowerCase().email('Adresse e-mail invalide.').max(255).optional().or(z.literal('')).transform((value) => value || null),
+  phone: optionalText(40),
+  weddingDate: z.string().optional().transform((value) => (value ? parseFrenchDate(value) : null)),
+  guests: optionalInt,
+  location: optionalText(200),
+  budget: optionalInt,
+  message: optionalText(10000),
+});
+
+function scheduleAutoDraft(team: Awaited<ReturnType<typeof requireTeam>>['team'], lead: Awaited<ReturnType<typeof createLead>>) {
+  if (lead) after(() => handleNewLead(team, lead));
+}
+
+export async function createLeadAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, user } = await requireTeam();
+  const parsed = leadSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  const lead = await createLead(team, parsed.data, { source: 'manuel', userId: user.id });
+  if (!lead) return { error: 'La demande n’a pas pu être créée.' };
+  scheduleAutoDraft(team, lead);
+  redirect(`/dashboard/demandes/${lead.id}`);
+}
+
+// Demande fictive pour découvrir l'outil en une minute : clairement marquée « exemple », supprimable.
+export async function createSampleLeadAction() {
+  const { team, user } = await requireTeam();
+  const day = new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const lead = await createLead(team, {
+    coupleName: 'Camille et Julien (exemple)',
+    email: null,
+    phone: null,
+    weddingDate: day,
+    guests: 90,
+    location: 'Lyon',
+    budget: 2500,
+    message: 'Bonjour, nous nous marions l’an prochain et cherchons un prestataire disponible à cette date. Pouvez-vous nous envoyer vos offres et vos tarifs ? Merci d’avance, Camille et Julien.',
+  }, { source: 'exemple', externalId: `exemple-${Date.now()}`, userId: user.id });
+  if (!lead) redirect('/dashboard/demandes/nouvelle');
+  redirect(`/dashboard/demandes/${lead.id}`);
+}
+
+export async function importEmailAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, user } = await requireTeam();
+  const raw = String(formData.get('raw') ?? '').trim().slice(0, 50000);
+  if (raw.length < 20) return { error: 'Collez le contenu complet de l’e-mail de demande.' };
+  const parsed = parseLeadEmail({ text: raw, subject: raw.match(/^(?:objet|subject)\s*:\s*(.+)$/im)?.[1] ?? null, from: raw.match(/^(?:de|from)\s*:\s*(.+)$/im)?.[1] ?? null });
+  const { fromMariagesNet, ...fields } = parsed;
+  const lead = await createLead(team, fields, { source: fromMariagesNet ? 'mariages_net' : 'email', userId: user.id });
+  if (!lead) return { error: 'La demande n’a pas pu être créée.' };
+  scheduleAutoDraft(team, lead);
+  redirect(`/dashboard/demandes/${lead.id}`);
+}
+
+export async function importCsvAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, user } = await requireTeam();
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choisissez un fichier CSV.' };
+  if (file.size > 2_000_000) return { error: 'Fichier trop volumineux (2 Mo maximum).' };
+  const rows = parseLeadsCsv(await file.text());
+  if (rows.length === 0) return { error: 'Aucune demande reconnue. Vérifiez que la première ligne contient les noms de colonnes (Nom, E-mail, Date…).' };
+  let created = 0;
+  for (const row of rows.slice(0, 1000)) {
+    const externalId = row.email ? `csv:${row.email}:${row.weddingDate ?? ''}` : null;
+    if (await createLead(team, row, { source: 'import', externalId, userId: user.id })) created++;
+  }
+  revalidatePath('/dashboard/demandes');
+  return { success: `${created} demande${created > 1 ? 's' : ''} importée${created > 1 ? 's' : ''}${rows.length - created > 0 ? ` (${rows.length - created} déjà présente${rows.length - created > 1 ? 's' : ''})` : ''}.` };
+}
+
+async function leadFromForm(formData: FormData) {
+  const context = await requireTeam();
+  const leadId = Number(formData.get('leadId'));
+  const lead = Number.isInteger(leadId) ? await getLeadForTeam(context.team.id, leadId) : null;
+  return { ...context, lead };
+}
+
+export async function generateDraftAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const mode = formData.get('mode') === 'relance' ? 'relance' : 'reponse';
+  const instruction = String(formData.get('instruction') ?? '').trim().slice(0, 500) || undefined;
+  const result = await createAiDraft(team, lead, mode, instruction);
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  return result.ok ? { success: 'Brouillon prêt.', checks: result.checks } : { error: result.error, quota: result.quota };
+}
+
+export async function applyTemplateAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const [template] = await db.select().from(templates).where(and(eq(templates.id, Number(formData.get('templateId'))), eq(templates.teamId, team.id))).limit(1);
+  if (!template) return { error: 'Modèle introuvable.' };
+  const [profile] = await db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1);
+  const values = { name: team.name, signature: profile?.signature };
+  await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+  await db.insert(leadMessages).values({
+    teamId: team.id, leadId: lead.id, kind: 'draft', isFollowUp: template.kind === 'relance',
+    subject: renderTemplate(template.subject, lead, values), body: renderTemplate(template.body, lead, values),
+  });
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  return { success: 'Modèle appliqué : relisez et complétez avant l’envoi.' };
+}
+
+const draftSchema = z.object({ subject: z.string().trim().min(1, 'Indiquez un objet.').max(255), body: z.string().trim().min(1, 'Le message est vide.').max(20000) });
+
+export async function sendDraftAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead, user } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const parsed = draftSchema.safeParse({ subject: formData.get('subject'), body: formData.get('body') });
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  const [draft] = await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1);
+  const message = { ...parsed.data, isFollowUp: draft?.isFollowUp ?? false, aiGenerated: draft?.aiGenerated ?? false };
+
+  if (formData.get('via') === 'manuel' || !emailConfigured() || !lead.email) {
+    // Envoi depuis la messagerie du pro : on prépare le lien, puis on enregistre l'envoi.
+    await recordSentMessage(team, lead, message, user.id);
+    revalidatePath(`/dashboard/demandes/${lead.id}`);
+    const mailto = lead.email ? `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.body)}` : undefined;
+    return { success: lead.email ? 'Message enregistré. Votre messagerie s’ouvre pour l’envoyer.' : 'Message enregistré comme envoyé.', mailto };
+  }
+  const result = await sendLeadEmail(team, lead, message, user.id);
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  return result.ok ? { success: 'E-mail envoyé. La relance est programmée.' } : { error: result.error };
+}
+
+export async function discardDraftAction(formData: FormData) {
+  const { lead } = await leadFromForm(formData);
+  if (!lead) return;
+  await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+}
+
+export async function addReceivedMessageAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const body = String(formData.get('body') ?? '').trim().slice(0, 20000);
+  if (!body) return { error: 'Collez la réponse du couple.' };
+  await recordReceivedMessage(team, lead, body);
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  return { success: 'Réponse ajoutée : la relance est suspendue.' };
+}
+
+export async function updateStatusAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead, user } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const status = String(formData.get('status'));
+  if (!(LEAD_STATUSES as readonly string[]).includes(status)) return { error: 'Statut inconnu.' };
+  const amount = optionalInt.parse(String(formData.get('signedAmount') ?? ''));
+  await updateLeadStatus(team, lead, status as typeof LEAD_STATUSES[number], amount, user.id);
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  revalidatePath('/dashboard');
+  return { success: 'Statut mis à jour.' };
+}
+
+export async function updateLeadAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, lead } = await leadFromForm(formData);
+  if (!lead) return { error: 'Demande introuvable.' };
+  const parsed = leadSchema.omit({ message: true }).extend({ notes: optionalText(5000) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  const dateConflict = await isDateBlocked(team.id, parsed.data.weddingDate);
+  await db.update(leads).set({ ...parsed.data, dateConflict, updatedAt: new Date() }).where(eq(leads.id, lead.id));
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  return { success: 'Fiche enregistrée.' };
+}
+
+export async function deleteLeadAction(formData: FormData) {
+  const { team, lead } = await leadFromForm(formData);
+  if (lead) await db.delete(leads).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
+  redirect('/dashboard/demandes');
+}
+
+const templateSchema = z.object({
+  name: z.string().trim().min(1, 'Donnez un nom au modèle.').max(100),
+  kind: z.enum(['reponse', 'relance']),
+  subject: z.string().trim().min(1, 'Indiquez un objet.').max(255),
+  body: z.string().trim().min(1, 'Le modèle est vide.').max(20000),
+});
+
+export async function saveTemplateAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team } = await requireTeam();
+  const parsed = templateSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  const id = Number(formData.get('id'));
+  if (id) await db.update(templates).set(parsed.data).where(and(eq(templates.id, id), eq(templates.teamId, team.id)));
+  else await db.insert(templates).values({ ...parsed.data, teamId: team.id });
+  revalidatePath('/dashboard/modeles');
+  return { success: 'Modèle enregistré.' };
+}
+
+export async function deleteTemplateAction(formData: FormData) {
+  const { team } = await requireTeam();
+  await db.delete(templates).where(and(eq(templates.id, Number(formData.get('id'))), eq(templates.teamId, team.id)));
+  revalidatePath('/dashboard/modeles');
+}
+
+const profileSchema = z.object({
+  teamName: z.string().trim().min(1, 'Indiquez le nom de votre entreprise.').max(100),
+  trade: optionalText(100),
+  city: optionalText(100),
+  serviceArea: optionalText(200),
+  description: optionalText(3000),
+  offers: optionalText(5000),
+  pricing: optionalText(3000),
+  tone: z.enum(['chaleureux', 'professionnel', 'decontracte']),
+  signature: optionalText(500),
+  replyEmail: z.string().trim().toLowerCase().email('Adresse de réponse invalide.').max(255).optional().or(z.literal('')).transform((value) => value || null),
+});
+
+export async function saveProfileAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier le profil.' };
+  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  const { teamName, ...profile } = parsed.data;
+  await db.update(teams).set({ name: teamName, updatedAt: new Date() }).where(eq(teams.id, team.id));
+  await db.insert(businessProfiles).values({ teamId: team.id, ...profile, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: businessProfiles.teamId, set: { ...profile, updatedAt: new Date() } });
+  revalidatePath('/dashboard', 'layout');
+  return { success: 'Profil enregistré : il sera utilisé pour vos prochaines réponses.' };
+}
+
+export async function addBlockedDateAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team } = await requireTeam();
+  const day = parseFrenchDate(String(formData.get('day') ?? ''));
+  if (!day) return { error: 'Date invalide.' };
+  const note = String(formData.get('note') ?? '').trim().slice(0, 120) || null;
+  await db.insert(blockedDates).values({ teamId: team.id, day, note }).onConflictDoNothing();
+  await db.update(leads).set({ dateConflict: true }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, day)));
+  revalidatePath('/dashboard/profil');
+  return { success: 'Date bloquée.' };
+}
+
+export async function removeBlockedDateAction(formData: FormData) {
+  const { team } = await requireTeam();
+  const [removed] = await db.delete(blockedDates).where(and(eq(blockedDates.id, Number(formData.get('id'))), eq(blockedDates.teamId, team.id))).returning();
+  if (removed) await db.update(leads).set({ dateConflict: false }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, removed.day)));
+  revalidatePath('/dashboard/profil');
+}
+
+export async function saveAutomationsAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier les automatisations.' };
+  const days = [formData.get('day1'), formData.get('day2'), formData.get('day3')]
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value > 0 && value <= 60);
+  await db.update(teams).set({
+    autoDraft: formData.get('autoDraft') === 'on',
+    autoFollowUp: formData.get('autoFollowUp') === 'on',
+    autoReply: formData.get('autoReply') === 'on',
+    followUpDays: days,
+    updatedAt: new Date(),
+  }).where(eq(teams.id, team.id));
+  revalidatePath('/dashboard/automatisations');
+  return { success: 'Automatisations enregistrées.' };
+}

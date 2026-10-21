@@ -1,0 +1,119 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { asc, eq } from 'drizzle-orm';
+import { AlertTriangle, ArrowLeft, CalendarClock, Sparkles, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
+import { db } from '@/lib/db/drizzle';
+import { templates } from '@/lib/db/schema';
+import { aiConfigured } from '@/lib/ai/draft';
+import { emailConfigured } from '@/lib/email';
+import { formatWeddingDate } from '@/lib/leads/render';
+import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
+import { requireTeam } from '@/lib/team';
+import { cn } from '@/lib/utils';
+import { deleteLeadAction } from '../../actions';
+import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from './lead-forms';
+
+export const metadata: Metadata = { title: 'Demande' };
+export const dynamic = 'force-dynamic';
+
+const dateTime = (date: Date) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(date);
+
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  const { team, plan } = await requireTeam();
+  const lead = await getLeadForTeam(team.id, Number((await params).id));
+  if (!lead) notFound();
+  const [messages, teamTemplates] = await Promise.all([
+    getLeadMessages(team.id, lead.id),
+    db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name)),
+  ]);
+  const draft = messages.find((message) => message.kind === 'draft');
+  const conversation = messages.filter((message) => message.kind !== 'draft');
+  const followUpDue = Boolean(lead.nextFollowUpAt && lead.nextFollowUpAt <= new Date());
+
+  return (
+    <>
+      <Link href="/dashboard/demandes" className="text-muted-foreground hover:text-foreground mb-5 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" /> Demandes</Link>
+      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-semibold">{lead.coupleName}</h1>
+          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span>{formatWeddingDate(lead.weddingDate) || 'Date inconnue'}</span>
+            {lead.location && <span>· {lead.location}</span>}
+            {lead.guests && <span>· {lead.guests} invités</span>}
+            <span>· {SOURCE_LABELS[lead.source] ?? lead.source}</span>
+          </p>
+        </div>
+        <Badge variant={STATUS_META[lead.status].variant} className="self-start text-sm sm:self-auto">{STATUS_META[lead.status].label}</Badge>
+      </div>
+
+      {lead.dateConflict && (
+        <div className="bg-destructive/8 text-destructive mb-6 flex items-start gap-3 rounded-xl border border-destructive/20 p-4 text-sm">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <p><strong>Cette date est déjà bloquée dans votre agenda.</strong> Les réponses rédigées par l’IA le mentionnent et proposent une alternative.</p>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <Card className={cn(draft && 'ring-gold/50 ring-2')}>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2">{draft ? <><Sparkles className="text-gold size-4" /> Brouillon {draft.isFollowUp ? 'de relance' : 'de réponse'}</> : 'Préparer une réponse'}</CardTitle>
+              {draft?.aiGenerated && <Badge variant="gold">Rédigé par l’IA</Badge>}
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} />}
+              <div className={cn(draft && 'border-t pt-5')}>
+                <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} followUpDue={followUpDue} />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Conversation</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {conversation.length === 0 && <p className="text-muted-foreground text-sm">Aucun message pour l’instant.</p>}
+              {conversation.map((message) => (
+                <div key={message.id} className={cn('rounded-xl border p-4', message.kind === 'sent' ? 'bg-secondary/50 ml-6 border-transparent' : 'bg-card mr-6')}>
+                  <div className="text-muted-foreground mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-foreground font-medium">{message.kind === 'sent' ? (message.isFollowUp ? 'Votre relance' : 'Votre réponse') : lead.coupleName}</span>
+                    <span>{dateTime(message.createdAt)}</span>
+                  </div>
+                  {message.subject && <p className="mb-1 text-sm font-medium">{message.subject}</p>}
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.body}</p>
+                </div>
+              ))}
+              <ReceivedForm leadId={lead.id} />
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card className="gap-4">
+            <CardHeader><CardTitle>Statut</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <StatusForm lead={lead} />
+              {lead.nextFollowUpAt && (
+                <p className="text-muted-foreground flex items-start gap-2 text-xs">
+                  <CalendarClock className="mt-0.5 size-3.5 shrink-0" />
+                  <span>Relance n°{lead.followUpCount + 1} {followUpDue ? 'à envoyer maintenant' : `prévue le ${dateTime(lead.nextFollowUpAt)}`}{team.autoFollowUp && plan.autoFollowUp ? ' (automatique)' : ''}.</span>
+                </p>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="gap-4">
+            <CardHeader><CardTitle>Informations</CardTitle></CardHeader>
+            <CardContent><LeadInfoForm lead={lead} /></CardContent>
+          </Card>
+          <form action={deleteLeadAction}>
+            <input type="hidden" name="leadId" value={lead.id} />
+            <button type="submit" className="text-muted-foreground hover:text-destructive inline-flex items-center gap-1.5 text-sm"><Trash2 className="size-4" /> Supprimer la demande</button>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+}

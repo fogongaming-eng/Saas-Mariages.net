@@ -1,0 +1,151 @@
+import 'server-only';
+
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from '@/lib/db/drizzle';
+import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
+import { buildRecap } from './recap';
+
+export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
+export type ReportEventType = 'report.ready';
+
+const TITLES: Record<ConnectorEventType, string> = {
+  'lead.created': 'Nouvelle demande',
+  'draft.ready': 'Réponse prête',
+  'reply.sent': 'Réponse envoyée',
+  'followup.due': 'Relance à faire',
+};
+
+/** Le connecteur répond-il vraiment ? (et pas seulement : le secret est-il défini) */
+export async function connectorOnline(): Promise<boolean> {
+  if (!connectorConfigured()) return false;
+  const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
+  try {
+    const response = await fetch(`${url}/v1/health`, { signal: AbortSignal.timeout(1500), cache: 'no-store' });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function connectorConfigured(): boolean {
+  return Boolean(process.env.CONNECTOR_SECRET);
+}
+
+function baseUrl(): string {
+  return (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+}
+
+export type ConnectorResult = { id: number; kind: string; ok: boolean; error?: string };
+
+/** Envoie un événement au connecteur local et renvoie le résultat par destination. */
+export async function postToConnector(event: unknown): Promise<{ ok: true; results: ConnectorResult[] } | { ok: false; error: string }> {
+  if (!connectorConfigured()) return { ok: false, error: 'Connecteur non configuré (CONNECTOR_SECRET manquant).' };
+  const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
+  try {
+    const response = await fetch(`${url}/v1/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-connector-secret': process.env.CONNECTOR_SECRET! },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return { ok: false, error: `Le connecteur a répondu ${response.status}.` };
+    const data = (await response.json()) as { results?: ConnectorResult[] };
+    return { ok: true, results: data.results ?? [] };
+  } catch {
+    return { ok: false, error: 'Connecteur injoignable : lancez « npm run demarrer » (ou « npm run connecteur ») sur cet ordinateur.' };
+  }
+}
+
+/** Message de test vers une seule destination. */
+export async function sendTestEvent(team: Team, destination: { id: number; kind: string; config: Record<string, string> }) {
+  const base = baseUrl();
+  const lead = { id: 0, coupleName: 'Léa & Thomas (test)', email: null, phone: null, weddingDate: '2027-06-14', location: 'Lyon', guests: 100, budget: 2500, message: 'Ceci est un message de test envoyé par Aumatly.', source: 'manuel', dateConflict: false };
+  return postToConnector({
+    id: `evt_test_${randomUUID()}`, type: 'lead.created', occurredAt: new Date().toISOString(), teamName: team.name, lead,
+    recap: buildRecap(lead), links: { lead: `${base}/dashboard/demandes`, generateReply: `${base}/dashboard/notifications`, notifications: `${base}/dashboard/notifications` },
+    draft: null, destinations: [{ id: destination.id, kind: destination.kind, config: destination.config }],
+  });
+}
+
+/** Crée (ou met à jour) la notification « À traiter » d'une demande. */
+export async function upsertNotification(team: Team, lead: Lead, type: ConnectorEventType, extra?: string) {
+  const title = `${TITLES[type]} — ${lead.coupleName}`.slice(0, 200);
+  const body = [buildRecap(lead), extra].filter(Boolean).join('\n\n');
+  const existing = (await db.select().from(notifications)
+    .where(and(eq(notifications.teamId, team.id), eq(notifications.leadId, lead.id), eq(notifications.status, 'open')))
+    .orderBy(desc(notifications.createdAt)).limit(1))[0];
+  if (existing && type !== 'followup.due' && existing.type !== 'followup') {
+    await db.update(notifications).set({ title, body, type: type.split('.')[0], updatedAt: new Date() }).where(eq(notifications.id, existing.id));
+    return;
+  }
+  if (existing && existing.type === 'followup' && type === 'followup.due') return; // une seule relance en attente
+  await db.insert(notifications).values({ teamId: team.id, leadId: lead.id, type: type.split('.')[0], title, body });
+}
+
+/** Clôture les notifications ouvertes d'une demande (réponse envoyée). */
+export async function resolveNotifications(teamId: number, leadId: number) {
+  await db.update(notifications).set({ status: 'done', updatedAt: new Date() })
+    .where(and(eq(notifications.teamId, teamId), eq(notifications.leadId, leadId), eq(notifications.status, 'open')));
+}
+
+/**
+ * Prévient les destinations du professionnel via le connecteur. Ne lève jamais : une panne du
+ * connecteur ne doit jamais bloquer la réception d'une demande ni l'envoi d'une réponse.
+ */
+export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEventType, extra?: { draft?: { subject: string; body: string; plan?: string[] } | null }) {
+  try {
+    if (type === 'followup.due' && lead.nextFollowUpAt) {
+      // Une seule alerte par échéance de relance, même si le professionnel l'a fermée (✕).
+      const last = (await db.select({ createdAt: notifications.createdAt }).from(notifications)
+        .where(and(eq(notifications.leadId, lead.id), eq(notifications.type, 'followup'))).orderBy(desc(notifications.createdAt)).limit(1))[0];
+      if (last && last.createdAt >= lead.nextFollowUpAt) return { sent: false as const, reason: 'already_notified' as const };
+    }
+    if (type !== 'reply.sent') {
+      const plan = extra?.draft?.plan?.length ? `Plan de réponse :\n${extra.draft.plan.map((step, index) => `${index + 1}. ${step}`).join('\n')}` : undefined;
+      await upsertNotification(team, lead, type, plan);
+    } else {
+      await resolveNotifications(team.id, lead.id);
+    }
+    if (!connectorConfigured()) return { sent: false as const, reason: 'not_configured' as const };
+    const targets = await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true)));
+    if (targets.length === 0) return { sent: false as const, reason: 'no_destination' as const };
+    const base = baseUrl();
+    const event = {
+      id: `evt_${randomUUID()}`,
+      type,
+      occurredAt: new Date().toISOString(),
+      teamName: team.name,
+      lead: {
+        id: lead.id, coupleName: lead.coupleName, email: lead.email, phone: lead.phone, weddingDate: lead.weddingDate,
+        location: lead.location, guests: lead.guests, budget: lead.budget, message: lead.message, source: lead.source, dateConflict: lead.dateConflict,
+      },
+      recap: buildRecap(lead),
+      links: { lead: `${base}/dashboard/demandes/${lead.id}`, generateReply: `${base}/dashboard/demandes/${lead.id}?ia=1`, notifications: `${base}/dashboard/notifications` },
+      draft: extra?.draft ?? null,
+      destinations: targets.map((target) => ({ id: target.id, kind: target.kind, config: target.config })),
+    };
+    const result = await postToConnector(event);
+    return result.ok ? { sent: true as const } : { sent: false as const, reason: 'error' as const };
+  } catch (error) {
+    console.error('Connecteur', error instanceof Error ? error.message : error);
+    return { sent: false as const, reason: 'error' as const };
+  }
+}
+
+/** Partage un rapport (récapitulatif, diagnostic, critères) avec les destinations du professionnel. Ne lève jamais. */
+export async function emitReportEvent(team: Team, text: string) {
+  try {
+    if (!connectorConfigured()) return;
+    const targets = await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true)));
+    if (targets.length === 0) return;
+    await postToConnector({
+      id: `evt_${randomUUID()}`, type: 'report.ready' satisfies ReportEventType, occurredAt: new Date().toISOString(), teamName: team.name,
+      lead: { id: 0, coupleName: 'Rapport', email: null, phone: null, weddingDate: null, location: null, guests: null, budget: null, message: null, source: 'rapport', dateConflict: false },
+      recap: text, links: { notifications: `${baseUrl()}/dashboard/rapports` }, draft: null,
+      destinations: targets.map((target) => ({ id: target.id, kind: target.kind, config: target.config })),
+    });
+  } catch (error) {
+    console.error('Rapport (connecteur)', error instanceof Error ? error.message : error);
+  }
+}
