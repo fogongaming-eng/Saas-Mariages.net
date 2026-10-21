@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BrandIcon } from '@/components/brand-icon';
+import { IntegrationRow, Integrations } from '@/components/ui/integrations';
 import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
@@ -18,6 +19,10 @@ import {
 
 type GoogleInfo = { email: string; services: string[]; reconnectHref: string | null };
 type Item = { id: number; kind: string; label: string; enabled: boolean; google?: GoogleInfo };
+
+// Les trois liaisons « en un clic » affichées d'emblée ; tout le reste est dans « Autres applications ».
+const FEATURED = ['google', 'telegram', 'discord'] as const;
+const FEATURED_TITLES: Record<string, string> = { google: 'Google Agenda, Sheets et Docs' };
 
 function TestButton({ id }: { id: number }) {
   const [state, action] = useActionState(testDestinationAction, {});
@@ -231,36 +236,16 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
   const needle = query.trim().toLowerCase();
   const matches = (entry: Connection) => !needle || `${entry.label} ${entry.tagline}`.toLowerCase().includes(needle);
   const close = () => { setPicking(false); setQuery(''); };
+  const featured = FEATURED.map((kind) => CATALOG.find((entry) => entry.kind === kind)!).filter(Boolean);
   return (
-    <div className="space-y-5">
+    <Integrations
+      title="Vos intégrations"
+      description="Reliez vos outils en un clic : à chaque demande, réponse prête ou relance, Aumatly vous prévient au bon endroit."
+    >
       {!connectorReady && (
-        <p className="bg-warning/10 text-foreground rounded-xl px-4 py-3 text-sm">
+        <p className="bg-warning/10 text-foreground rounded-lg px-4 py-3 text-sm">
           <strong>Le connecteur est arrêté.</strong> Lancez <code className="bg-muted rounded px-1">npm run demarrer</code> (il démarre tout) — ou ajoutez <code className="bg-muted rounded px-1">CONNECTOR_SECRET</code> dans <code className="bg-muted rounded px-1">.env</code>.
         </p>
-      )}
-      {items.length > 0 && (
-        <ul className="divide-y rounded-xl border">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <BrandIcon kind={item.kind} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{item.label}</p>
-                  <p className="text-muted-foreground text-xs">{item.google ? (item.google.services.length ? item.google.services.join(' · ') : 'Google') : label(item.kind)}</p>
-                  {item.google?.reconnectHref && <p className="text-warning mt-0.5 text-xs font-medium">L’accès Google a été refusé : à reconnecter.</p>}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {item.google?.reconnectHref ? <Button asChild size="sm"><a href={item.google.reconnectHref}>Reconnecter</a></Button> : <TestButton id={item.id} />}
-                <form action={toggleDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant={item.enabled ? 'secondary' : 'outline'} size="sm" disabled={!canEdit}>{item.enabled ? <><Check /> Active</> : 'En pause'}</Button></form>
-                <form action={removeDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant="ghost" size="icon" aria-label="Supprimer" disabled={!canEdit}><Trash2 /></Button></form>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {items.length === 0 && !picking && !selected && (
-        <p className="text-muted-foreground text-sm">Aucune connexion pour l’instant. C’est facultatif : vous pouvez en ajouter une quand vous voulez.</p>
       )}
       {canEdit && selected && (() => {
         const back = () => { setSelected(null); setManual(false); close(); };
@@ -269,8 +254,32 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         if (!manual && selected.oneClick === 'discord') return <DiscordConnect key={selected.kind} entry={selected} ready={discordReady} onBack={back} onManual={() => setManual(true)} />;
         return <ConnectForm key={selected.kind} entry={selected} onBack={back} />;
       })()}
-      {canEdit && !selected && !picking && (
-        <Button type="button" variant="outline" onClick={() => setPicking(true)}><Plus /> Ajouter une connexion</Button>
+      {!selected && !picking && (
+        <>
+          {featured.map((entry) => (
+            <IntegrationRow
+              key={entry.kind}
+              icon={<BrandIcon kind={entry.kind === 'google' ? 'google' : entry.kind} className="size-8 rounded-md" />}
+              title={FEATURED_TITLES[entry.kind] ?? entry.label}
+              description={entry.tagline}
+              connected={items.some((item) => item.kind === entry.kind && item.enabled)}
+              onConnect={() => setSelected(entry)}
+              disabled={!canEdit}
+            />
+          ))}
+          <IntegrationRow
+            icon={(
+              <span className="flex -space-x-2">
+                {['whatsapp', 'slack', 'ntfy'].map((kind) => <BrandIcon key={kind} kind={kind} className="ring-card size-8 rounded-md ring-2" />)}
+              </span>
+            )}
+            title="Autres applications"
+            description="WhatsApp, Slack, Teams, notification téléphone, SMS, webhook…"
+            connectLabel="Parcourir"
+            onConnect={() => setPicking(true)}
+            disabled={!canEdit}
+          />
+        </>
       )}
       {canEdit && !selected && picking && (
         <div className="rounded-2xl border">
@@ -306,6 +315,30 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
           </div>
         </div>
       )}
-    </div>
+      {items.length > 0 && !selected && !picking && (
+        <div className="mt-3 space-y-2">
+          <p className="text-sm font-medium">Vos connexions actives</p>
+        <ul className="divide-y rounded-xl border">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                <BrandIcon kind={item.kind} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{item.label}</p>
+                  <p className="text-muted-foreground text-xs">{item.google ? (item.google.services.length ? item.google.services.join(' · ') : 'Google') : label(item.kind)}</p>
+                  {item.google?.reconnectHref && <p className="text-warning mt-0.5 text-xs font-medium">L’accès Google a été refusé : à reconnecter.</p>}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {item.google?.reconnectHref ? <Button asChild size="sm"><a href={item.google.reconnectHref}>Reconnecter</a></Button> : <TestButton id={item.id} />}
+                <form action={toggleDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant={item.enabled ? 'secondary' : 'outline'} size="sm" disabled={!canEdit}>{item.enabled ? <><Check /> Active</> : 'En pause'}</Button></form>
+                <form action={removeDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant="ghost" size="icon" aria-label="Supprimer" disabled={!canEdit}><Trash2 /></Button></form>
+              </div>
+            </li>
+          ))}
+        </ul>
+        </div>
+      )}
+    </Integrations>
   );
 }

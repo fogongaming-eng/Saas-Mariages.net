@@ -101,7 +101,7 @@ export default async function OverviewPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>À faire maintenant</CardTitle>
             <Link href="/dashboard/demandes" className="text-primary text-sm font-medium hover:underline">Toutes les demandes</Link>

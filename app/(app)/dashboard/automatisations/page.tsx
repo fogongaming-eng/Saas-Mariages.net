@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Inbox, Repeat, Send } from 'lucide-react';
+import { Inbox, Repeat } from 'lucide-react';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
@@ -80,6 +80,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         ))}
       </div>
       <div className="grid gap-6">
+        <div id="connexions" className="min-w-0 scroll-mt-6">
+          <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
+        </div>
         <Card id="reception" className="scroll-mt-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Inbox className="text-primary size-4" /> Réception automatique des demandes</CardTitle>
@@ -95,15 +98,6 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <li>Ajoutez l’adresse ci-dessus et enregistrez. Vos demandes suivantes arriveront dans Aumatly.</li>
             </ol>
             <p className="text-muted-foreground text-xs">Aumatly ne se connecte pas à votre compte et n’agit jamais sur le site Mariages.net : il lit uniquement les e-mails reçus à cette adresse.</p>
-          </CardContent>
-        </Card>
-        <Card id="connexions" className="scroll-mt-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Send className="text-primary size-4" /> Connexions</CardTitle>
-            <CardDescription>À chaque nouvelle demande, réponse prête ou relance, un récapitulatif part automatiquement vers ces destinations. Depuis la notification, vous générez une réponse IA, vous répondez, ou vous fermez pour plus tard.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
           </CardContent>
         </Card>
         <Card>

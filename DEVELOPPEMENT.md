@@ -31,6 +31,7 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Connexion, inscription, mot de passe | `app/(auth)/` |
 | Espace client (une page par dossier) | `app/(app)/dashboard/` |
 | Menu latéral | `components/app/sidebar.tsx` |
+| Présentation des intégrations (style de référence des blocs de réglages) | `components/ui/integrations.tsx` ; liste et liaisons : `app/(app)/dashboard/automatisations/destinations-panel.tsx` |
 | Mise en place guidée (bulles) : textes et ordre des étapes | `lib/onboarding.ts` ; affichage : `components/app/setup-guide.tsx` |
 | Libellés et couleurs des statuts | `components/app/lead-status.ts` |
 | Forfaits, limites et prix affichés | `lib/plans.ts` |

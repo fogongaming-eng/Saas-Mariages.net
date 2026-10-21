@@ -39,3 +39,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   choix des messages, un salon par type (sujets Telegram, salons Discord), consignes écrites au robot Telegram et
   appliquées par l'IA (consignes v3), visibles dans Mon activité ; le robot quitte le serveur ou le groupe à la
   suppression. Corrigé : faux positifs de l'évaluation (remise refusée, budget du couple), date inconnue à demander.
+- 2026-10-21 — Intégrations présentées en tête de Connexions dans le style choisi par le fondateur
+  (`components/ui/integrations.tsx`) : Google, Telegram, Discord, puis « Autres applications » ; style de référence
+  pour les prochains blocs. Corrigé : débordement horizontal sur téléphone (Connexions et Accueil).
