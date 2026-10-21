@@ -1,23 +1,42 @@
-import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3', {
-  variants: {
-    variant: {
-      default: 'border-transparent bg-primary text-primary-foreground',
-      secondary: 'border-transparent bg-secondary text-secondary-foreground',
-      outline: 'text-foreground',
-      gold: 'border-transparent bg-accent text-accent-foreground',
-      success: 'border-transparent bg-success/12 text-success',
-      warning: 'border-transparent bg-warning/15 text-[oklch(0.5_0.12_60)] dark:text-warning',
-      destructive: 'border-transparent bg-destructive/12 text-destructive',
-      muted: 'border-transparent bg-muted text-muted-foreground',
+import { cn } from "@/lib/utils"
+
+// Composant shadcn fourni par le fondateur, copié tel quel. Ajouts : trois variantes d'état utilisées par
+// l'application (success, warning, muted), dans les couleurs du badge « Connecté » des intégrations.
+const badgeVariants = cva(
+  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 [&_svg]:size-3",
+  {
+    variants: {
+      variant: {
+        default:
+          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
+        secondary:
+          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        destructive:
+          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
+        outline: "text-foreground",
+        success: "border-transparent bg-emerald-600/10 text-emerald-600",
+        warning: "border-transparent bg-amber-500/10 text-amber-600",
+        muted: "border-transparent bg-muted text-muted-foreground",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
     },
   },
-  defaultVariants: { variant: 'secondary' },
-});
+)
 
-export function Badge({ className, variant, ...props }: React.ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
-  return <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} {...props} />;
+// Rendu en <span> (et non <div>) : un badge se place souvent dans un paragraphe, où un <div> casse la page.
+export interface BadgeProps
+  extends React.HTMLAttributes<HTMLSpanElement>,
+    VariantProps<typeof badgeVariants> {}
+
+function Badge({ className, variant, ...props }: BadgeProps) {
+  return (
+    <span className={cn(badgeVariants({ variant }), className)} {...props} />
+  )
 }
+
+export { Badge, badgeVariants }

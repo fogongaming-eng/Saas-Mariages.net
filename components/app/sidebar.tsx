@@ -65,7 +65,7 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
       </div>
       <aside className={cn('bg-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="flex h-16 items-center px-5"><Brand href="/dashboard" /></div>
-        <div className="mx-3 mb-4 rounded-xl border bg-card px-3 py-2.5">
+        <div className="mx-3 mb-4 rounded-lg border bg-card px-3 py-2.5">
           <p className="truncate text-sm font-medium">{teamName}</p>
           <p className="text-muted-foreground text-xs">Forfait {planName}</p>
         </div>

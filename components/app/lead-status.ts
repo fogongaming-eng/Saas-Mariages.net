@@ -1,9 +1,9 @@
 import type { LeadStatus } from '@/lib/db/schema';
 
-export const STATUS_META: Record<LeadStatus, { label: string; variant: 'default' | 'secondary' | 'gold' | 'success' | 'warning' | 'muted' | 'destructive' }> = {
+export const STATUS_META: Record<LeadStatus, { label: string; variant: 'default' | 'secondary' | 'success' | 'warning' | 'muted' | 'destructive' }> = {
   nouveau: { label: 'Nouveau', variant: 'default' },
   repondu: { label: 'Répondu', variant: 'secondary' },
-  rdv: { label: 'Rendez-vous', variant: 'gold' },
+  rdv: { label: 'Rendez-vous', variant: 'secondary' },
   devis: { label: 'Devis envoyé', variant: 'warning' },
   gagne: { label: 'Signé', variant: 'success' },
   perdu: { label: 'Perdu', variant: 'muted' },

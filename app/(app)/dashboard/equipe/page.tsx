@@ -31,7 +31,7 @@ export default async function TeamPage() {
                 <li key={member.id} className="flex items-center gap-3 py-3">
                   <span className="bg-secondary text-primary flex size-9 items-center justify-center rounded-full text-xs font-semibold">{(member.name || member.email).charAt(0).toUpperCase()}</span>
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{member.name || member.email}{member.userId === user.id && ' (vous)'}</p><p className="text-muted-foreground truncate text-xs">{member.email}</p></div>
-                  <Badge variant={member.role === 'owner' ? 'gold' : 'muted'}>{member.role === 'owner' ? 'Propriétaire' : 'Membre'}</Badge>
+                  <Badge variant={member.role === 'owner' ? 'secondary' : 'muted'}>{member.role === 'owner' ? 'Propriétaire' : 'Membre'}</Badge>
                   {isOwner && member.userId !== user.id && <RemoveMemberButton memberId={member.id} />}
                 </li>
               ))}

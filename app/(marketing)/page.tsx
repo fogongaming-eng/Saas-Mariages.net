@@ -33,11 +33,10 @@ const faq = [
 function ProductPreview() {
   return (
     <div className="relative">
-      <div className="bg-gold/20 absolute -inset-6 -z-10 rounded-[2rem] blur-3xl" />
-      <div className="bg-card overflow-hidden rounded-2xl border shadow-[0_30px_80px_-30px] shadow-primary/35">
+      <div className="bg-card overflow-hidden rounded-lg border shadow-[0_30px_80px_-30px] shadow-primary/35">
         <div className="flex items-center justify-between border-b px-5 py-3">
           <div className="flex items-center gap-2 text-sm font-medium"><Inbox className="text-primary size-4" /> Demandes</div>
-          <Badge variant="gold"><Sparkles /> 3 brouillons prêts</Badge>
+          <Badge variant="secondary"><Sparkles /> 3 brouillons prêts</Badge>
         </div>
         <div className="divide-y">
           {[
@@ -53,8 +52,8 @@ function ProductPreview() {
           ))}
         </div>
         <div className="bg-muted/60 border-t p-5">
-          <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-medium"><Sparkles className="text-gold size-3.5" /> Réponse proposée à Léa & Thomas</p>
-          <p className="bg-card rounded-xl border p-4 text-sm leading-relaxed">Bonjour Léa et Thomas, merci pour votre message ! Le 14 juin 2027 est encore libre et le Domaine de Rochevieille est un lieu que je connais bien. Seriez-vous disponibles pour un appel cette semaine ?</p>
+          <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-medium"><Sparkles className="text-muted-foreground size-3.5" /> Réponse proposée à Léa & Thomas</p>
+          <p className="bg-card rounded-lg border p-4 text-sm leading-relaxed">Bonjour Léa et Thomas, merci pour votre message ! Le 14 juin 2027 est encore libre et le Domaine de Rochevieille est un lieu que je connais bien. Seriez-vous disponibles pour un appel cette semaine ?</p>
           <div className="mt-3 flex gap-2"><span className="bg-primary text-primary-foreground rounded-lg px-3 py-1.5 text-xs font-medium">Envoyer</span><span className="bg-card rounded-lg border px-3 py-1.5 text-xs">Modifier</span></div>
         </div>
       </div>
@@ -65,11 +64,11 @@ function ProductPreview() {
 export default function HomePage() {
   return (
     <>
-      <section className="bg-grain">
-        <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+      <section>
+        <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24 [&>*]:min-w-0">
           <div>
-            <Badge variant="outline" className="bg-card mb-6 py-1"><span className="bg-success size-1.5 rounded-full" /> Pour les prestataires présents sur Mariages.net</Badge>
-            <h1 className="text-balance text-[2.6rem] leading-[1.05] font-semibold sm:text-6xl">
+            <Badge variant="outline" className="bg-card mb-6 max-w-full py-1"><span className="bg-success size-1.5 rounded-full" /> Pour les prestataires présents sur Mariages.net</Badge>
+            <h1 className="text-balance text-4xl leading-[1.05] font-semibold break-words sm:text-6xl">
               Répondez à chaque demande de mariage <em className="text-primary font-medium">en deux minutes</em>.
             </h1>
             <p className="text-muted-foreground mt-6 max-w-xl text-lg leading-relaxed">
@@ -102,7 +101,7 @@ export default function HomePage() {
             { icon: Users, title: 'Une relance oubliée, un contrat perdu', body: 'Beaucoup de couples ne répondent pas au premier message. Sans relance, ils signent ailleurs.' },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title}>
-              <Icon className="text-gold size-6" />
+              <Icon className="text-muted-foreground size-6" />
               <h3 className="mt-4 text-xl font-semibold">{title}</h3>
               <p className="text-muted-foreground mt-2 leading-relaxed">{body}</p>
             </div>
@@ -116,10 +115,10 @@ export default function HomePage() {
             <p className="text-primary text-sm font-semibold tracking-wide uppercase">Fonctionnalités</p>
             <h2 className="mt-3 text-4xl font-semibold text-balance sm:text-5xl">Tout le suivi commercial, sans le travail répétitif.</h2>
           </div>
-          <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-3">
             {features.map(({ icon: Icon, title, body }) => (
               <div key={title} className="bg-card p-7">
-                <span className="bg-secondary text-primary flex size-10 items-center justify-center rounded-xl"><Icon className="size-5" /></span>
+                <span className="bg-secondary text-primary flex size-10 items-center justify-center rounded-lg"><Icon className="size-5" /></span>
                 <h3 className="mt-5 font-sans text-base font-semibold tracking-normal">{title}</h3>
                 <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{body}</p>
               </div>
@@ -136,19 +135,19 @@ export default function HomePage() {
         <ol className="mt-14 grid gap-8 md:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.title} className="relative">
-              <span className="font-display text-gold text-5xl font-semibold">{String(index + 1).padStart(2, '0')}</span>
+              <span className="font-display text-muted-foreground text-5xl font-semibold">{String(index + 1).padStart(2, '0')}</span>
               <h3 className="mt-3 text-xl font-semibold">{step.title}</h3>
               <p className="text-muted-foreground mt-2 leading-relaxed">{step.body}</p>
             </li>
           ))}
         </ol>
-        <div className="bg-secondary/60 mt-14 flex items-start gap-3 rounded-2xl p-5 text-sm">
+        <div className="bg-secondary/60 mt-14 flex items-start gap-3 rounded-lg p-5 text-sm">
           <ShieldCheck className="text-primary mt-0.5 size-5 shrink-0" />
           <p><strong>Respectueux de votre compte Mariages.net.</strong> {siteConfig.name} ne se connecte pas à votre espace et n’utilise aucun robot sur le site : il travaille uniquement à partir des e-mails que vous recevez déjà.</p>
         </div>
       </section>
 
-      <section id="tarifs" className="bg-grain scroll-mt-16 border-y">
+      <section id="tarifs" className="scroll-mt-16 border-y">
         <div className="mx-auto max-w-6xl px-5 py-24">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-primary text-sm font-semibold tracking-wide uppercase">Tarifs</p>
@@ -177,11 +176,10 @@ export default function HomePage() {
       </section>
 
       <section className="px-5 pb-24">
-        <div className="bg-primary text-primary-foreground relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] px-8 py-16 text-center sm:px-16">
-          <div className="bg-gold/30 absolute -right-20 -top-20 size-72 rounded-full blur-3xl" />
+        <div className="bg-primary text-primary-foreground relative mx-auto max-w-6xl overflow-hidden rounded-lg px-8 py-16 text-center sm:px-16">
           <h2 className="relative text-4xl font-semibold text-balance sm:text-5xl">La saison arrive. Vos réponses sont prêtes.</h2>
           <p className="relative mx-auto mt-4 max-w-xl opacity-85">Créez votre espace en deux minutes et recevez votre prochaine demande avec un brouillon déjà rédigé.</p>
-          <Button asChild size="lg" variant="gold" className="relative mt-9"><Link href="/inscription">Créer mon espace gratuitement <ArrowRight /></Link></Button>
+          <Button asChild size="lg" variant="secondary" className="relative mt-9"><Link href="/inscription">Créer mon espace gratuitement <ArrowRight /></Link></Button>
         </div>
       </section>
     </>

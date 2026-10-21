@@ -24,7 +24,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Abonnement" description="Votre forfait, votre consommation et vos factures." />
-      {paiement && NOTICES[paiement] && <p className={`mb-6 rounded-xl px-4 py-3 text-sm ${paiement === 'confirme' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>{NOTICES[paiement]}</p>}
+      {paiement && NOTICES[paiement] && <p className={`mb-6 rounded-lg px-4 py-3 text-sm ${paiement === 'confirme' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>{NOTICES[paiement]}</p>}
       <Card className="mb-10">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2"><CreditCard className="text-primary size-4" /> Forfait {plan.name}</CardTitle>
@@ -45,7 +45,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <h2 className="mb-5 text-2xl font-semibold">Changer de forfait</h2>
         <PricingTable />
       </> : (
-        <p className="bg-secondary/60 rounded-2xl p-5 text-sm">Aumatly est gratuit pendant le lancement : toutes les fonctions sont incluses. Des forfaits payants arriveront plus tard ; vous serez prévenu à l’avance et rien ne sera prélevé sans votre accord.</p>
+        <p className="bg-secondary/60 rounded-lg p-5 text-sm">Aumatly est gratuit pendant le lancement : toutes les fonctions sont incluses. Des forfaits payants arriveront plus tard ; vous serez prévenu à l’avance et rien ne sera prélevé sans votre accord.</p>
       )}
     </>
   );

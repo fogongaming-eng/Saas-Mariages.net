@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <article className="mx-auto max-w-3xl px-5 py-20 [&_h2]:mt-10 [&_h2]:text-2xl [&_h2]:font-semibold [&_p]:text-muted-foreground [&_p]:mt-3 [&_p]:leading-relaxed">
       <h1 className="text-4xl font-semibold">Mentions légales</h1>
-      <p className="bg-accent text-accent-foreground! mt-6 rounded-xl px-4 py-3 text-sm">Modèle à compléter et à faire valider avant toute commercialisation : les éléments entre crochets dépendent de votre statut.</p>
+      <p className="bg-accent text-accent-foreground! mt-6 rounded-lg px-4 py-3 text-sm">Modèle à compléter et à faire valider avant toute commercialisation : les éléments entre crochets dépendent de votre statut.</p>
       <h2>Éditeur</h2>
       <p>{siteConfig.name} est édité par [nom ou raison sociale], [forme juridique], [adresse]. SIREN : [numéro]. TVA : [numéro ou « TVA non applicable, art. 293 B du CGI »]. Directeur de la publication : [nom]. Contact : {siteConfig.supportEmail}.</p>
       <h2>Hébergement</h2>

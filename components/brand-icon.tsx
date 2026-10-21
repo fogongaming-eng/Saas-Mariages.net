@@ -36,7 +36,7 @@ export function BrandIcon({ kind, className, plain = false }: { kind: string; cl
     );
   }
   return (
-    <span aria-hidden='true' className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-xl', className)} style={{ backgroundColor: color }}>
+    <span aria-hidden='true' className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-lg', className)} style={{ backgroundColor: color }}>
       {glyph ? <svg viewBox='0 0 24 24' className='size-5 fill-white'><path d={glyph.path} /></svg> : Fallback ? <Fallback className='size-5 text-white' /> : null}
     </span>
   );

@@ -38,7 +38,7 @@ export function TemplateList({ templates }: { templates: Template[] }) {
   return (
     <div className="space-y-4">
       {templates.map((template) => (
-        <div key={template.id} className="bg-card rounded-2xl border p-5">
+        <div key={template.id} className="bg-card rounded-lg border p-5">
           {editing === template.id ? <Editor template={template} onDone={() => setEditing(null)} /> : (
             <>
               <div className="flex items-start justify-between gap-3">
@@ -56,7 +56,7 @@ export function TemplateList({ templates }: { templates: Template[] }) {
           )}
         </div>
       ))}
-      {editing === 'new' ? <div className="bg-card rounded-2xl border p-5"><Editor onDone={() => setEditing(null)} /></div> : <Button variant="outline" onClick={() => setEditing('new')}><Plus /> Nouveau modèle</Button>}
+      {editing === 'new' ? <div className="bg-card rounded-lg border p-5"><Editor onDone={() => setEditing(null)} /></div> : <Button variant="outline" onClick={() => setEditing('new')}><Plus /> Nouveau modèle</Button>}
     </div>
   );
 }

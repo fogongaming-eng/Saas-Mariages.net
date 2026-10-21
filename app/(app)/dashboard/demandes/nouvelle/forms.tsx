@@ -46,7 +46,7 @@ export function CsvImportForm() {
   const [state, action] = useActionState(importCsvAction, {});
   return (
     <form action={action} className="space-y-4">
-      <label className="hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm">
+      <label className="hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm">
         <FileUp className="text-primary size-6" />
         <span className="font-medium">Choisir un fichier CSV</span>
         <span className="text-muted-foreground text-xs">Export Excel de vos demandes Mariages.net, enregistré au format CSV.</span>

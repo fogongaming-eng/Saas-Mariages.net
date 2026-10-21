@@ -51,7 +51,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       </div>
 
       {lead.dateConflict && (
-        <div className="bg-destructive/8 text-destructive mb-6 flex items-start gap-3 rounded-xl border border-destructive/20 p-4 text-sm">
+        <div className="bg-destructive/8 text-destructive mb-6 flex items-start gap-3 rounded-lg border border-destructive/20 p-4 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <p><strong>Cette date est déjà bloquée dans votre agenda.</strong> Les réponses rédigées par l’IA le mentionnent et proposent une alternative.</p>
         </div>
@@ -59,10 +59,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <Card className={cn(draft && 'ring-gold/50 ring-2')}>
+          <Card className={cn(draft && 'ring-ring/40 ring-2')}>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="flex items-center gap-2">{draft ? <><Sparkles className="text-gold size-4" /> Brouillon {draft.isFollowUp ? 'de relance' : 'de réponse'}</> : 'Préparer une réponse'}</CardTitle>
-              {draft?.aiGenerated && <Badge variant="gold">Rédigé par l’IA</Badge>}
+              <CardTitle className="flex items-center gap-2">{draft ? <><Sparkles className="text-muted-foreground size-4" /> Brouillon {draft.isFollowUp ? 'de relance' : 'de réponse'}</> : 'Préparer une réponse'}</CardTitle>
+              {draft?.aiGenerated && <Badge variant="secondary">Rédigé par l’IA</Badge>}
             </CardHeader>
             <CardContent className="space-y-5">
               {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} />}
@@ -77,7 +77,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <CardContent className="space-y-4">
               {conversation.length === 0 && <p className="text-muted-foreground text-sm">Aucun message pour l’instant.</p>}
               {conversation.map((message) => (
-                <div key={message.id} className={cn('rounded-xl border p-4', message.kind === 'sent' ? 'bg-secondary/50 ml-6 border-transparent' : 'bg-card mr-6')}>
+                <div key={message.id} className={cn('rounded-lg border p-4', message.kind === 'sent' ? 'bg-secondary/50 ml-6 border-transparent' : 'bg-card mr-6')}>
                   <div className="text-muted-foreground mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-foreground font-medium">{message.kind === 'sent' ? (message.isFollowUp ? 'Votre relance' : 'Votre réponse') : lead.coupleName}</span>
                     <span>{dateTime(message.createdAt)}</span>

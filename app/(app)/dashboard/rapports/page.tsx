@@ -35,7 +35,7 @@ export default async function ReportsPage() {
             <CardHeader><CardTitle>Du {metrics.periodStart} au {metrics.periodEnd}</CardTitle><CardDescription>{metrics.received} demande(s) reçue(s) · {metrics.answered} répondue(s) · {metrics.won} signée(s) · {metrics.lost} perdue(s){metrics.signedTotal > 0 ? ` · ${metrics.signedTotal.toLocaleString('fr-FR')} € signés` : ''}</CardDescription></CardHeader>
             <CardContent className="space-y-6">
               {report.narrative && <pre className="font-sans text-sm whitespace-pre-wrap">{report.narrative}</pre>}
-              <ul className="divide-y rounded-xl border">
+              <ul className="divide-y rounded-lg border">
                 {criteria.map((criterion) => (
                   <li key={criterion.key} className="flex items-center gap-3 px-4 py-3 text-sm">
                     {criterion.status === 'ok' ? <Check className="text-success size-4" /> : criterion.status === 'ko' ? <X className="text-destructive size-4" /> : <CircleHelp className="text-muted-foreground size-4" />}

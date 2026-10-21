@@ -15,8 +15,8 @@ async function LaunchPricing() {
   const user = await getUser();
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
-      <div className="bg-card border-primary ring-primary relative flex flex-col rounded-2xl border p-8 shadow-[0_20px_50px_-20px] shadow-primary/30 ring-1">
-        <Badge variant="gold" className="absolute -top-3 left-8">Offre de lancement</Badge>
+      <div className="bg-card border-primary ring-primary relative flex flex-col rounded-lg border p-8 shadow-[0_20px_50px_-20px] shadow-primary/30 ring-1">
+        <Badge variant="secondary" className="absolute -top-3 left-8">Offre de lancement</Badge>
         <h3 className="text-2xl font-semibold">Gratuit pendant le lancement</h3>
         <p className="text-muted-foreground mt-2">{LAUNCH_PLAN.description} Aucune carte bancaire demandée.</p>
         <p className="mt-6 flex items-baseline gap-2"><span className="font-display text-6xl font-semibold tracking-tight">0 €</span><span className="text-muted-foreground text-sm">sans engagement</span></p>
@@ -25,7 +25,7 @@ async function LaunchPricing() {
         </ul>
         <Button asChild size="lg" className="mt-8"><Link href={user ? '/dashboard' : '/inscription'}>{user ? 'Accéder à mon espace' : 'Créer mon espace gratuitement'} <ArrowRight /></Link></Button>
       </div>
-      <div className="rounded-2xl border border-dashed p-7">
+      <div className="rounded-lg border border-dashed p-7">
         <p className="font-medium">Après le lancement</p>
         <p className="text-muted-foreground mt-1 text-sm">Les forfaits payants arriveront plus tard. Vous serez prévenu à l’avance, et rien ne sera jamais prélevé sans votre accord.</p>
         <ul className="mt-5 divide-y text-sm">
@@ -53,8 +53,8 @@ export async function PricingTable() {
         const featured = plan.key === 'essentiel';
         const amount = price?.unitAmount != null ? price.unitAmount / 100 : plan.priceEur;
         return (
-          <div key={plan.key} className={cn('bg-card relative flex flex-col rounded-2xl border p-7', featured && 'border-primary shadow-[0_20px_50px_-20px] shadow-primary/30 ring-primary ring-1')}>
-            {featured && <Badge variant="gold" className="absolute -top-3 left-7">Le plus choisi</Badge>}
+          <div key={plan.key} className={cn('bg-card relative flex flex-col rounded-lg border p-7', featured && 'border-primary shadow-[0_20px_50px_-20px] shadow-primary/30 ring-primary ring-1')}>
+            {featured && <Badge variant="secondary" className="absolute -top-3 left-7">Le plus choisi</Badge>}
             <h3 className="text-xl font-semibold">{plan.name}</h3>
             <p className="text-muted-foreground mt-1.5 min-h-10 text-sm">{plan.description}</p>
             <p className="mt-6 flex items-baseline gap-1">

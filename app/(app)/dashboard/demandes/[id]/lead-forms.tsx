@@ -36,7 +36,7 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
         <Input name="instruction" maxLength={500} placeholder="Consigne facultative : « propose un appel jeudi », « mentionne la formule Signature »…" disabled={!aiReady} />
         <div className="flex flex-wrap gap-2">
           <SubmitButton name="mode" value="reponse" disabled={!aiReady} pendingLabel="Rédaction…"><Sparkles /> Rédiger une réponse</SubmitButton>
-          <SubmitButton name="mode" value="relance" variant={followUpDue ? 'gold' : 'outline'} disabled={!aiReady} pendingLabel="Rédaction…"><Repeat /> Rédiger une relance</SubmitButton>
+          <SubmitButton name="mode" value="relance" variant={followUpDue ? 'default' : 'outline'} disabled={!aiReady} pendingLabel="Rédaction…"><Repeat /> Rédiger une relance</SubmitButton>
         </div>
         {!aiReady && <p className="text-muted-foreground text-xs">L’IA sera disponible une fois la clé ANTHROPIC_API_KEY configurée sur le serveur.</p>}
         <Feedback state={state} />

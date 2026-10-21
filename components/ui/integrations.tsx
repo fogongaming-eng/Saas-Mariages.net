@@ -16,10 +16,10 @@ export function Integrations({ title, description, children, className, ...props
 } & Omit<React.ComponentProps<'section'>, 'title'>) {
   return (
     <section className={cn('mx-auto flex w-full max-w-md flex-col rounded-lg border bg-muted p-1 shadow-lg/2', className)} {...props}>
-      <div className="rounded-md border bg-card p-6">
+      <div className="rounded-md border bg-card p-4 sm:p-6">
         <h2 className="font-medium text-2xl tracking-tight">{title}</h2>
         {description && <p className="mt-1.5 text-pretty text-muted-foreground">{description}</p>}
-        <div className="mx-auto mt-8 flex w-full flex-col gap-3">{children}</div>
+        <div className="mx-auto mt-6 flex w-full flex-col gap-3 sm:mt-8">{children}</div>
       </div>
     </section>
   );

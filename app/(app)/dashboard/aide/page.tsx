@@ -38,7 +38,7 @@ export default function HelpPage() {
   return (
     <>
       <PageHeader title="Guide d’utilisation" description="L’essentiel d’Aumatly en cinq points." />
-      <section className="mx-auto flex w-full max-w-2xl flex-col rounded-lg border bg-muted p-1 shadow-lg/2">
+      <section className="flex w-full flex-col rounded-lg border bg-muted p-1 shadow-lg/2">
         <div className="rounded-md border bg-card p-6">
           <div className="flex flex-col gap-3">
             {SECTIONS.map((section) => (

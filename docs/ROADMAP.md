@@ -45,3 +45,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Nouveau style graphique partout (neutre shadcn, police unique) à la demande du fondateur ;
   intégrations à l'identique du composant fourni (logos, « Connecté » émeraude, menu ⋯ pour tester, mettre en
   pause, supprimer) ; menu « Besoin d'aide ? » dans la barre latérale et sur téléphone ; page Guide d'utilisation.
+- 2026-10-21 — Style appliqué partout, avec les composants fournis copiés tels quels (bouton, badge, menu déroulant
+  et ses animations) ; anciennes couleurs et coins arrondis retirés de toutes les pages ; Connexions entièrement dans
+  le cadre de référence ; 18 pages vérifiées sur ordinateur et téléphone (aucun débordement, aucune erreur).

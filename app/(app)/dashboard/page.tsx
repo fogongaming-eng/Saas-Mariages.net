@@ -26,7 +26,7 @@ function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: st
   return (
     <Card className="gap-0 py-5">
       <CardContent className="px-5">
-        <div className="text-muted-foreground flex items-center gap-2 text-sm"><Icon className="text-gold size-4" />{label}</div>
+        <div className="text-muted-foreground flex items-center gap-2 text-sm"><Icon className="text-muted-foreground size-4" />{label}</div>
         <p className="font-display mt-3 text-3xl font-semibold">{value}</p>
         <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
       </CardContent>
@@ -87,7 +87,7 @@ export default async function OverviewPage() {
       </PageHeader>
 
       {openCount > 0 && (
-        <Link href="/dashboard/notifications" className="bg-primary text-primary-foreground mb-8 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm transition-opacity hover:opacity-95">
+        <Link href="/dashboard/notifications" className="bg-primary text-primary-foreground mb-8 flex items-center justify-between gap-4 rounded-lg px-6 py-5 shadow-sm transition-opacity hover:opacity-95">
           <span><span className="font-display block text-xl font-semibold">{openCount} {openCount > 1 ? 'demandes attendent' : 'demande attend'} votre réponse</span><span className="text-sm opacity-80">Générez une réponse avec l’IA, répondez ou reportez, en un clic.</span></span>
           <span className="flex shrink-0 items-center gap-2 text-sm font-medium">Ouvrir <ArrowRight className="size-4" /></span>
         </Link>
@@ -121,7 +121,7 @@ export default async function OverviewPage() {
                         <p className="truncate text-sm font-medium">{lead.coupleName}</p>
                         <p className="text-muted-foreground truncate text-xs">{kind === 'relance' ? `Relance n°${lead.followUpCount + 1} à envoyer` : 'Attend votre réponse'}{lead.weddingDate ? ` · ${formatWeddingDate(lead.weddingDate)}` : ''}</p>
                       </div>
-                      {draftIds.has(lead.id) && <Badge variant="gold"><Sparkles /> Brouillon prêt</Badge>}
+                      {draftIds.has(lead.id) && <Badge variant="secondary"><Sparkles /> Brouillon prêt</Badge>}
                       {lead.dateConflict && <Badge variant="destructive">Date prise</Badge>}
                       <ArrowRight className="text-muted-foreground size-4" />
                     </Link>

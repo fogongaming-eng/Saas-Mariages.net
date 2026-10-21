@@ -7,7 +7,7 @@ export function BrandMark({ className }: { className?: string }) {
     <svg viewBox="0 0 32 32" aria-hidden="true" className={cn('size-8', className)}>
       <rect width="32" height="32" rx="9" className="fill-primary" />
       <circle cx="12.5" cy="17" r="6" fill="none" strokeWidth="2.2" className="stroke-primary-foreground" />
-      <circle cx="19.5" cy="15" r="6" fill="none" strokeWidth="2.2" className="stroke-gold" />
+      <circle cx="19.5" cy="15" r="6" fill="none" strokeWidth="2.2" className="stroke-primary-foreground" />
     </svg>
   );
 }

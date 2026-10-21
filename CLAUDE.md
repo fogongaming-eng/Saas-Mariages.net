@@ -41,6 +41,10 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
    à l'identique : `components/ui/integrations.tsx` (cadre `bg-muted p-1` autour d'une carte, une ligne par
    élément avec logo, nom, action à droite) et `components/app/help-menu.tsx` (menu déroulant sobre).
    Ne pas réintroduire l'ancienne identité (prune, champagne, police à empattement).
+   Les primitives `components/ui/button.tsx`, `badge.tsx` et `dropdown-menu.tsx` sont les versions fournies par le
+   fondateur (animations comprises), avec trois ajouts seulement : icônes alignées dans les boutons, variantes
+   d'état du badge (success, warning, muted) et badge rendu en `<span>`. Toute page vérifiée sur ordinateur
+   (1366 px) et sur téléphone (390 px) sans débordement horizontal.
 
 ## Protocole
 - Avant de coder : plan en 5 lignes maximum.

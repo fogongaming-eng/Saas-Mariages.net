@@ -86,7 +86,7 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
   const [checked, setChecked] = useState<GoogleService[]>(['calendar']);
   const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
   return (
-    <form action="/api/google/start" method="get" className="space-y-5 rounded-2xl border p-5">
+    <form action="/api/google/start" method="get" className="space-y-5 rounded-lg border p-5">
       <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour</button>
       <div className="flex items-center gap-3">
         <BrandIcon kind={entry.kind} />
@@ -98,7 +98,7 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
       <fieldset className="space-y-2">
         <legend className="mb-1 text-sm font-medium">Que voulez-vous relier ?</legend>
         {SERVICE_KEYS.map((service) => (
-          <label key={service} className="hover:bg-muted flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors">
+          <label key={service} className="hover:bg-muted flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors">
             <input type="checkbox" name="services" value={service} checked={checked.includes(service)} onChange={() => toggle(service)} className="accent-primary mt-1 size-4" />
             <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_HINTS[service]}</span></span>
           </label>
@@ -108,7 +108,7 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
       ) : (
-        <p className="bg-warning/10 rounded-xl px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit renseigner <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> (voir DEVELOPPEMENT.md).</p>
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit renseigner <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> (voir DEVELOPPEMENT.md).</p>
       )}
     </form>
   );
@@ -132,7 +132,7 @@ function ConnectHeader({ entry, title, onBack }: { entry: Connection; title: str
 function NotReady({ entry, variables, onManual }: { entry: Connection; variables: string[]; onManual: () => void }) {
   return (
     <div className="space-y-3">
-      <p className="bg-warning/10 rounded-xl px-4 py-3 text-sm">
+      <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
         La liaison {entry.label} en un clic n’est pas encore activée sur ce serveur : l’administrateur doit renseigner{' '}
         {variables.map((v, i) => <span key={v}>{i > 0 && ', '}<code className="bg-muted rounded px-1">{v}</code></span>)} (voir DEVELOPPEMENT.md).
       </p>
@@ -168,12 +168,12 @@ function TelegramConnect({ entry, ready, onBack, onManual }: { entry: Connection
   useEffect(() => { if (status === 'linked') { const t = setTimeout(onBack, 4000); return () => clearTimeout(t); } }, [status, onBack]);
 
   return (
-    <div className="space-y-5 rounded-2xl border p-5">
+    <div className="space-y-5 rounded-lg border p-5">
       <ConnectHeader entry={entry} title="Connecter Telegram" onBack={onBack} />
       {!ready ? <NotReady entry={entry} variables={['TELEGRAM_BOT_TOKEN', 'TELEGRAM_BOT_USERNAME']} onManual={onManual} />
         : link?.error ? <p className="text-destructive text-sm" role="alert">{link.error}</p>
         : status === 'linked' ? (
-          <div className="bg-success/10 flex items-start gap-3 rounded-xl px-4 py-3 text-sm" role="status">
+          <div className="bg-success/10 flex items-start gap-3 rounded-lg px-4 py-3 text-sm" role="status">
             <Check className="text-success mt-0.5 size-4 shrink-0" />
             <span><strong>Telegram est relié</strong> ({label}). Aumatly vient de vous écrire : choisissez dans Telegram les messages que vous voulez recevoir.</span>
           </div>
@@ -181,18 +181,18 @@ function TelegramConnect({ entry, ready, onBack, onManual }: { entry: Connection
           <>
             <ol className="text-muted-foreground grid gap-2 text-sm sm:grid-cols-3">
               {['Ouvrez Telegram avec le bouton', 'Appuyez sur « Démarrer »', 'C’est tout : Aumatly vous guide'].map((step, index) => (
-                <li key={step} className="bg-muted/50 flex items-center gap-2 rounded-xl px-3 py-2.5"><span className="bg-background text-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{index + 1}</span>{step}</li>
+                <li key={step} className="bg-muted/50 flex items-center gap-2 rounded-lg px-3 py-2.5"><span className="bg-background text-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{index + 1}</span>{step}</li>
               ))}
             </ol>
             <div className="grid gap-3 sm:grid-cols-2">
               <a href={link?.privateUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} aria-disabled={!link?.privateUrl || pending}
-                className="hover:border-primary bg-background group flex flex-col gap-1 rounded-xl border p-4 transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-50">
+                className="hover:border-primary bg-background group flex flex-col gap-1 rounded-lg border p-4 transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-50">
                 <span className="flex items-center gap-2 text-sm font-semibold"><Send className="text-primary size-4" /> Dans une conversation privée <span className="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-[11px] font-medium">Recommandé</span></span>
                 <span className="text-muted-foreground text-xs">Le plus simple : Aumatly vous écrit directement.</span>
                 <span className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium">Ouvrir Telegram <ExternalLink className="size-3.5" /></span>
               </a>
               <a href={link?.groupUrl} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} aria-disabled={!link?.groupUrl || pending}
-                className="hover:border-primary bg-background flex flex-col gap-1 rounded-xl border p-4 transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-50">
+                className="hover:border-primary bg-background flex flex-col gap-1 rounded-lg border p-4 transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-50">
                 <span className="flex items-center gap-2 text-sm font-semibold"><Users className="text-primary size-4" /> Dans un groupe, rangé par salons</span>
                 <span className="text-muted-foreground text-xs">Un sujet par type : {CHANNELS.map((c) => c.label).join(', ')}. Pratique à plusieurs.</span>
                 <span className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium">Choisir un groupe <ExternalLink className="size-3.5" /></span>
@@ -214,11 +214,11 @@ function TelegramConnect({ entry, ready, onBack, onManual }: { entry: Connection
 /** Discord : choisir son serveur, accepter, et le robot Aumatly crée lui-même ses salons. */
 function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection; ready: boolean; onBack: () => void; onManual: () => void }) {
   return (
-    <div className="space-y-5 rounded-2xl border p-5">
+    <div className="space-y-5 rounded-lg border p-5">
       <ConnectHeader entry={entry} title="Connecter Discord" onBack={onBack} />
       {!ready ? <NotReady entry={entry} variables={['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_BOT_TOKEN']} onManual={onManual} /> : (
         <>
-          <div className="bg-muted/50 rounded-xl p-4">
+          <div className="bg-muted/50 rounded-lg p-4">
             <p className="text-sm font-medium">Ce qu’Aumatly va créer sur votre serveur</p>
             <p className="text-muted-foreground mt-1 text-xs">Une catégorie « Aumatly » et un salon par type de message, chacun avec une explication épinglée.</p>
             <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
@@ -239,7 +239,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
   const [state, action] = useActionState(addDestinationAction, {});
   useEffect(() => { if (state.success && !state.error) { const t = setTimeout(onBack, 1800); return () => clearTimeout(t); } }, [state, onBack]);
   return (
-    <form action={action} className="space-y-5 rounded-2xl border p-5">
+    <form action={action} className="space-y-5 rounded-lg border p-5">
       <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour</button>
       <div className="flex items-center gap-3">
         <BrandIcon kind={entry.kind} />
@@ -248,7 +248,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
           <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
         </div>
       </div>
-      <ol className="bg-muted/50 list-decimal space-y-1.5 rounded-xl py-3 pr-4 pl-8 text-sm">{entry.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+      <ol className="bg-muted/50 list-decimal space-y-1.5 rounded-lg py-3 pr-4 pl-8 text-sm">{entry.steps.map((step) => <li key={step}>{step}</li>)}</ol>
       <input type="hidden" name="kind" value={entry.kind} />
       <div className="grid gap-4 sm:grid-cols-2">
         {entry.fields.map((field) => (
@@ -282,7 +282,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
     <Integrations
       title="Vos intégrations"
       description="Reliez vos outils en un clic : Aumatly vous prévient au bon endroit à chaque demande, réponse prête ou relance."
-      className={flowOpen ? 'max-w-2xl' : undefined}
+      className="max-w-none"
     >
       {!connectorReady && (
         <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-sm">
@@ -328,7 +328,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         </>
       )}
       {canEdit && !selected && picking && (
-        <div className="rounded-2xl border">
+        <div className="rounded-lg border">
           <div className="flex items-center gap-2 border-b px-3 py-2">
             <Search className="text-muted-foreground size-4 shrink-0" />
             <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher : Google, Discord, WhatsApp…" aria-label="Rechercher une connexion" className="placeholder:text-muted-foreground h-9 w-full bg-transparent text-sm outline-none" />
@@ -344,7 +344,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
                   {entries.map((entry) => {
                     const count = items.filter((item) => item.kind === entry.kind).length;
                     return (
-                      <button key={entry.kind} type="button" onClick={() => setSelected(entry)} className="hover:bg-muted flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors">
+                      <button key={entry.kind} type="button" onClick={() => setSelected(entry)} className="hover:bg-muted flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors">
                         <BrandIcon kind={entry.kind} className="size-9" />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 text-sm font-medium">{entry.label}{count > 0 && <span className="bg-success/15 text-success rounded-full px-2 py-0.5 text-[11px] font-medium">{count} connecté{count > 1 ? 's' : ''}</span>}</span>

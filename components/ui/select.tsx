@@ -9,7 +9,7 @@ export function Select({ className, children, ...props }: React.ComponentProps<'
       <select
         data-slot="select"
         className={cn(
-          'border-input bg-card h-10 w-full appearance-none rounded-lg border pl-3 pr-9 text-base shadow-xs outline-none md:text-sm',
+          'border-input bg-background h-10 w-full appearance-none rounded-md border pl-3 pr-9 text-base shadow-xs outline-none md:text-sm',
           'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:opacity-50',
           className
         )}

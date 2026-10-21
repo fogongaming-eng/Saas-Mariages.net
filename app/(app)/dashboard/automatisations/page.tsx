@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Inbox, Repeat } from 'lucide-react';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
@@ -9,8 +8,8 @@ import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
 import { discordConfigured } from '@/lib/messaging/discord';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
+import { Integrations } from '@/components/ui/integrations';
 import { emailConfigured } from '@/lib/email';
 import { aiAutoSendAllowed, ensureInboundToken, inboundAddress } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
@@ -66,14 +65,14 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient, remplit votre agenda et vos tableurs, et prépare les réponses." />
-      {notice && <p role="status" className={`mb-6 rounded-xl px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
+      {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[
           { ok: aiOk, label: 'IA de rédaction', on: 'Prête (Ollama)', off: aiConfigured() ? 'Ollama éteint — brouillons de secours' : 'Non configurée' },
           { ok: online, label: 'Connecteur', on: 'Actif', off: connectorConfigured() ? 'Arrêté : lancez npm run demarrer' : 'CONNECTOR_SECRET manquant dans .env' },
           { ok: targets.some((t) => t.enabled), label: 'Destinations', on: `${targets.filter((t) => t.enabled).length} active(s)`, off: 'Aucune connexion' },
         ].map((item) => (
-          <div key={item.label} className="flex items-center gap-3 rounded-xl border px-4 py-3">
+          <div key={item.label} className="flex items-center gap-3 rounded-lg border px-4 py-3">
             <span className={`size-2.5 shrink-0 rounded-full ${item.ok ? 'bg-success' : 'bg-warning'}`} />
             <div><p className="text-sm font-medium">{item.label}</p><p className="text-muted-foreground text-xs">{item.ok ? item.on : item.off}</p></div>
           </div>
@@ -83,14 +82,11 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         <div id="connexions" className="min-w-0 scroll-mt-6">
           <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
         </div>
-        <Card id="reception" className="scroll-mt-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Inbox className="text-primary size-4" /> Réception automatique des demandes</CardTitle>
-            <CardDescription>Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
+        <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
+          description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
+          <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">
             {address ? <CopyField value={address} /> : (
-              <p className="bg-accent text-accent-foreground rounded-xl px-4 py-3 text-sm">L’adresse de réception sera disponible dès que le service de réception des e-mails sera configuré sur le serveur (INBOUND_EMAIL_ADDRESS). En attendant, utilisez <Link href="/dashboard/demandes/nouvelle" className="underline">Coller un e-mail</Link>.</p>
+              <p className="rounded-md bg-muted px-4 py-3 text-sm">L’adresse de réception sera disponible dès que le service de réception des e-mails sera configuré sur le serveur (INBOUND_EMAIL_ADDRESS). En attendant, utilisez <Link href="/dashboard/demandes/nouvelle" className="underline">Coller un e-mail</Link>.</p>
             )}
             <ol className="text-muted-foreground list-decimal space-y-2 pl-5 text-sm">
               <li>Connectez-vous à votre espace professionnel <strong className="text-foreground">Mariages.net</strong>.</li>
@@ -98,16 +94,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <li>Ajoutez l’adresse ci-dessus et enregistrez. Vos demandes suivantes arriveront dans Aumatly.</li>
             </ol>
             <p className="text-muted-foreground text-xs">Aumatly ne se connecte pas à votre compte et n’agit jamais sur le site Mariages.net : il lit uniquement les e-mails reçus à cette adresse.</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Repeat className="text-primary size-4" /> Réponses et relances</CardTitle>
-          </CardHeader>
-          <CardContent>
+          </div>
+        </Integrations>
+        <Integrations className="max-w-none" title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">
+          <div className="rounded-lg border bg-card p-3 sm:p-4">
             <AutomationSettings autoDraft={team.autoDraft} autoReply={team.autoReply} autoFollowUp={team.autoFollowUp} days={team.followUpDays} followUpAllowed={plan.autoFollowUp} canEdit={role === 'owner'} emailReady={emailConfigured()} autoSendAllowed={autoSendAllowed} />
-          </CardContent>
-        </Card>
+          </div>
+        </Integrations>
       </div>
     </>
   );

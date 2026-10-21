@@ -80,7 +80,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           ) : 'Essayez un autre filtre ou une autre recherche.'}
         </EmptyState>
       ) : (
-        <div className="bg-card overflow-hidden rounded-2xl border">
+        <div className="bg-card overflow-hidden rounded-lg border">
           <table className="w-full text-sm">
             <thead className="text-muted-foreground bg-muted/50 text-left text-xs">
               <tr>

@@ -57,7 +57,7 @@ function ProgressRing({ value, total }: { value: number; total: number }) {
   return (
     <svg viewBox="0 0 24 24" className="size-6 -rotate-90" aria-hidden="true">
       <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" className="stroke-primary-foreground/25" />
-      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-gold transition-[stroke-dashoffset] duration-700"
+      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-primary-foreground transition-[stroke-dashoffset] duration-700"
         strokeDasharray={c} strokeDashoffset={c * (1 - value / Math.max(1, total))} />
     </svg>
   );
@@ -65,7 +65,7 @@ function ProgressRing({ value, total }: { value: number; total: number }) {
 
 function Typing() {
   return (
-    <div className="bg-muted inline-flex items-center gap-1 rounded-2xl rounded-bl-md px-3.5 py-3" aria-hidden="true">
+    <div className="bg-muted inline-flex items-center gap-1 rounded-lg rounded-bl-md px-3.5 py-3" aria-hidden="true">
       {[0, 1, 2].map((i) => (
         <span key={i} className="bg-muted-foreground/60 size-1.5 animate-bounce rounded-full motion-reduce:animate-none" style={{ animationDelay: `${i * 140}ms` }} />
       ))}
@@ -75,7 +75,7 @@ function Typing() {
 
 function Bubble({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none bg-muted text-foreground max-w-[92%] rounded-2xl rounded-bl-md px-3.5 py-2.5 text-sm leading-relaxed duration-300', className)}>
+    <div className={cn('animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none bg-muted text-foreground max-w-[92%] rounded-lg rounded-bl-md px-3.5 py-2.5 text-sm leading-relaxed duration-300', className)}>
       {children}
     </div>
   );
@@ -171,7 +171,7 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
       ref={panelRef}
       role="dialog"
       aria-label="Mise en place d’Aumatly"
-      className="bg-card text-card-foreground animate-in fade-in slide-in-from-bottom-4 fixed inset-x-4 bottom-4 z-40 overflow-hidden rounded-2xl border shadow-xl duration-300 motion-reduce:animate-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[370px]"
+      className="bg-card text-card-foreground animate-in fade-in slide-in-from-bottom-4 fixed inset-x-4 bottom-4 z-40 overflow-hidden rounded-lg border shadow-xl duration-300 motion-reduce:animate-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[370px]"
     >
       <div className="flex items-center gap-2.5 border-b px-4 py-3">
         <BrandMark className="size-7" />
@@ -189,7 +189,7 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
         {second && (revealed >= 2 ? <Bubble>{second}</Bubble> : revealed === 1 ? <Typing /> : null)}
 
         {current && revealed >= 3 && (
-          <div className="animate-in fade-in slide-in-from-bottom-2 bg-background rounded-2xl border p-4 shadow-xs duration-300 motion-reduce:animate-none">
+          <div className="animate-in fade-in slide-in-from-bottom-2 bg-background rounded-lg border p-4 shadow-xs duration-300 motion-reduce:animate-none">
             <div className="flex items-start gap-3">
               <StepIcon step={current} />
               <div className="min-w-0">
@@ -219,7 +219,7 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
 
       <div className="border-t px-4 py-2.5">
         <div className="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
-          <div className="bg-gold h-full rounded-full transition-[width] duration-700" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          <div className="bg-primary h-full rounded-full transition-[width] duration-700" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
         </div>
         <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList}
           className="text-muted-foreground hover:text-foreground mt-2 flex w-full items-center justify-between text-xs">
