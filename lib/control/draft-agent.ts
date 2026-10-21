@@ -1,0 +1,93 @@
+/**
+ * Agent « rédaction » (niveau L0) : prépare une réponse ou une relance, toujours relue par le prestataire.
+ * Enchaînement tracé : garde-fou avant rédaction → appel IA → garde-fous sur le brouillon → escalade éventuelle.
+ */
+import type { Draft, DraftResult } from '../ai/draft';
+import { checkBeforeDraft, checkDraft } from './guardrails';
+import { runAgent, type ControlStore, type RunResult } from './runner';
+
+type LeadLike = { id: number; status: string; weddingDate?: string | null; message?: string | null };
+type ProfileLike = { pricing?: string | null; offers?: string | null } | null;
+
+export const DRAFT_ERRORS: Record<Exclude<DraftResult, { ok: true }>['reason'], string> = {
+  not_configured: 'L’IA n’est pas encore configurée (OLLAMA_MODEL pour l’IA locale gratuite, ou ANTHROPIC_API_KEY).',
+  refused: 'L’IA n’a pas pu rédiger cette réponse. Écrivez-la manuellement ou reformulez la consigne.',
+  unavailable: 'Le service de rédaction est momentanément indisponible. Réessayez dans un instant.',
+  invalid: 'Le brouillon reçu était incomplet. Réessayez.',
+};
+
+const BLOCKED: Record<string, string> = {
+  disabled: 'L’assistant IA est en pause. Vos modèles de réponse restent disponibles.',
+  paused: 'L’assistant IA est en pause. Vos modèles de réponse restent disponibles.',
+  kill_switch: 'L’assistant IA est en pause. Vos modèles de réponse restent disponibles.',
+  call_cap: 'Le plafond quotidien de l’assistant IA est atteint : la rédaction est reportée. Vos modèles restent disponibles.',
+  budget: 'Le budget quotidien de l’assistant IA est atteint : la rédaction est reportée. Vos modèles restent disponibles.',
+};
+
+export type ControlledDraft =
+  | { ok: true; draft: Draft; runId: number; escalated: boolean }
+  | { ok: false; error: string; code: 'blocked' | 'duplicate' | 'refused_by_rule' | 'ai_error' | 'failed' };
+
+type Inner = { ok: true; draft: Draft } | { ok: false; error: string; code: 'refused_by_rule' | 'ai_error' };
+
+export async function draftWithControl(
+  store: ControlStore,
+  args: {
+    teamId: number;
+    lead: LeadLike;
+    profile: ProfileLike;
+    mode: 'reponse' | 'relance';
+    dateBlocked: boolean;
+    lastReceived?: string | null;
+    idempotencyKey: string;
+    env?: Record<string, string | undefined>;
+    now?: Date;
+  },
+  generate: () => Promise<DraftResult>,
+): Promise<ControlledDraft> {
+  const run: RunResult<Inner> = await runAgent<Inner>(store, {
+    agent: 'redaction',
+    teamId: args.teamId,
+    trigger: args.mode === 'relance' ? 'draft.relance' : 'draft.reponse',
+    idempotencyKey: args.idempotencyKey,
+    entity: { type: 'lead', id: args.lead.id },
+    env: args.env,
+    now: args.now,
+    summarize: (value) => value.ok ? { ok: true, checks: value.draft.checks.length } : { ok: false, code: value.code },
+  }, async (ctx) => {
+    // 1. Ce qui est interdit par principe ne coûte même pas un appel à l'IA.
+    const before = checkBeforeDraft({ lead: args.lead, mode: args.mode });
+    await ctx.guard('avant_redaction', before, 'blocked');
+    const blocking = before.find((v) => v.severity === 'block');
+    if (blocking) return { ok: false, error: blocking.message, code: 'refused_by_rule' };
+
+    // 2. Rédaction par le modèle.
+    const result = await ctx.llm('rediger_brouillon', { mode: args.mode, leadId: args.lead.id }, generate, (r) => r.usage ?? null);
+    if (!result.ok) return { ok: false, error: DRAFT_ERRORS[result.reason], code: 'ai_error' };
+
+    // 3. Garde-fous déterministes sur le brouillon.
+    const check = checkDraft({
+      draft: result.draft, profile: args.profile, lead: args.lead, dateBlocked: args.dateBlocked, lastReceived: args.lastReceived,
+    });
+    await ctx.guard('controle_brouillon', check.violations, 'flagged');
+    const draft: Draft = { ...result.draft, body: check.body, checks: [...result.draft.checks, ...check.checks] };
+    await ctx.decision('brouillon_pret', { checks: draft.checks, envoiAutomatiquePossible: draft.checks.length === 0 });
+
+    // 4. Escalade : jamais silencieuse, et elle empêche tout envoi automatique (un point à vérifier a été ajouté).
+    if (check.escalation) {
+      await ctx.escalate(check.escalation, 'block', { leadId: args.lead.id, extrait: (args.lastReceived ?? '').slice(0, 500) });
+    }
+    return { ok: true, draft };
+  });
+
+  switch (run.status) {
+    case 'blocked': return { ok: false, error: BLOCKED[run.reason] ?? BLOCKED.disabled!, code: 'blocked' };
+    case 'duplicate': return { ok: false, error: 'Ce brouillon a déjà été préparé.', code: 'duplicate' };
+    case 'failed': return { ok: false, error: DRAFT_ERRORS.unavailable, code: 'failed' };
+    default: {
+      const value = run.value;
+      if (!value.ok) return value;
+      return { ok: true, draft: value.draft, runId: run.runId, escalated: run.status === 'escalated' };
+    }
+  }
+}

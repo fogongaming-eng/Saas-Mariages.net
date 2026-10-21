@@ -50,6 +50,21 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 
 Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
 
+## Plan de contrôle de l'IA
+
+Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `lib/control/` :
+
+| Quoi | Où |
+| --- | --- |
+| Garde-fous (montants, disponibilité, remises, emoji, mécontentement) | `lib/control/guardrails.ts` — tests dans `tests/guardrails.test.ts` |
+| Exécution tracée, plafonds, arrêt d'urgence, idempotence | `lib/control/runner.ts` — tests dans `tests/control-plane.test.ts` |
+| Agent de rédaction | `lib/control/draft-agent.ts` |
+
+- Chaque rédaction crée une ligne dans `agent_runs` et ses étapes dans `agent_steps` (visible avec `npm run db:studio`).
+- Arrêter tous les agents : `AGENTS_DISABLED=true` dans `.env`. Arrêter un seul agent : `kill_switch = true` dans la table `agents`.
+- Plafonds par prestataire et par jour : colonnes `daily_call_cap` et `daily_budget_cents` de la table `agents`.
+- Modifier les consignes d'un agent : augmenter `promptVersion` dans `AGENT_DEFINITIONS` (`lib/control/runner.ts`).
+
 ## Liaison Google en un clic
 
 Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, Sheets et/ou Docs, choisit son compte chez Google, et c'est fini : aucune valeur à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l'agenda principal.

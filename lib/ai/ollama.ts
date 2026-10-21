@@ -7,7 +7,9 @@ export function ollamaConfig(): OllamaConfig | null {
   return { baseUrl, model };
 }
 
-export async function ollamaChatJson(args: { system: string; user: string; timeoutMs?: number }): Promise<{ ok: true; data: unknown } | { ok: false; reason: 'not_configured' | 'unavailable' | 'invalid' }> {
+export type OllamaUsage = { inputTokens: number; outputTokens: number };
+
+export async function ollamaChatJson(args: { system: string; user: string; timeoutMs?: number }): Promise<{ ok: true; data: unknown; usage?: OllamaUsage } | { ok: false; reason: 'not_configured' | 'unavailable' | 'invalid' }> {
   const config = ollamaConfig();
   if (!config) return { ok: false, reason: 'not_configured' };
 
@@ -33,11 +35,16 @@ export async function ollamaChatJson(args: { system: string; user: string; timeo
 
     if (!response.ok) return { ok: false, reason: 'unavailable' };
 
-    const envelope = (await response.json()) as { message?: { content?: unknown } };
+    const envelope = (await response.json()) as { message?: { content?: unknown }; prompt_eval_count?: number; eval_count?: number };
     const content = envelope?.message?.content;
     if (typeof content !== 'string') return { ok: false, reason: 'invalid' };
     try {
-      return { ok: true, data: JSON.parse(content.replace(/```(?:json)?/gi, '').trim()) };
+      const data = JSON.parse(content.replace(/```(?:json)?/gi, '').trim());
+      // Jetons consommés, quand Ollama les renvoie : tracés par le plan de contrôle.
+      const usage = typeof envelope.eval_count === 'number'
+        ? { inputTokens: envelope.prompt_eval_count ?? 0, outputTokens: envelope.eval_count }
+        : undefined;
+      return usage ? { ok: true, data, usage } : { ok: true, data };
     } catch {
       return { ok: false, reason: 'invalid' };
     }

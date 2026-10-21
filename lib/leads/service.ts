@@ -1,13 +1,15 @@
 import 'server-only';
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
   activityLogs, ActivityType, blockedDates, businessProfiles, leadMessages, leads, teams, templates, usageCounters,
   type Lead, type NewLead, type Team,
 } from '@/lib/db/schema';
-import { aiConfigured, generateDraft, type DraftResult } from '@/lib/ai/draft';
+import { aiConfigured, generateDraft } from '@/lib/ai/draft';
+import { draftWithControl } from '@/lib/control/draft-agent';
+import { drizzleControlStore } from '@/lib/control/store';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
@@ -112,12 +114,6 @@ export async function getLeadMessages(teamId: number, leadId: number) {
 
 export type DraftOutcome = { ok: true; checks: string[]; subject: string; body: string; plan: string[] } | { ok: false; error: string; quota?: boolean };
 
-const DRAFT_ERRORS: Record<Exclude<DraftResult, { ok: true }>['reason'], string> = {
-  not_configured: 'L’IA n’est pas encore configurée (OLLAMA_MODEL pour l’IA locale gratuite, ou ANTHROPIC_API_KEY).',
-  refused: 'L’IA n’a pas pu rédiger cette réponse. Écrivez-la manuellement ou reformulez la consigne.',
-  unavailable: 'Le service de rédaction est momentanément indisponible. Réessayez dans un instant.',
-  invalid: 'Le brouillon reçu était incomplet. Réessayez.',
-};
 
 /**
  * Mémoire de l'IA : compile automatiquement l'historique du prestataire (demandes, messages, issues)
@@ -147,38 +143,50 @@ export async function buildKnowledgeText(teamId: number): Promise<string> {
   }
 }
 
-/** Prépare un brouillon IA et le range dans la conversation (remplace le brouillon précédent). */
-export async function createAiDraft(team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string): Promise<DraftOutcome> {
+/**
+ * Prépare un brouillon IA et le range dans la conversation (remplace le brouillon précédent).
+ * Passe par le plan de contrôle (CONSTITUTION.md) : plafonds, arrêt d'urgence, garde-fous, trace.
+ * `idempotencyKey` : obligatoire pour les traitements automatiques (une seule exécution par événement).
+ */
+export async function createAiDraft(
+  team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string, options: { idempotencyKey?: string } = {},
+): Promise<DraftOutcome> {
   const plan = planForTeam(team);
   const metered = !ollamaConfig(); // l'IA locale est gratuite : pas de quota
   if (metered && !(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
     return { ok: false, quota: true, error: `Vous avez utilisé vos ${plan.aiDraftsPerMonth} réponses IA du mois (forfait ${plan.name}).` };
   }
-  const [profile, history, knowledge] = await Promise.all([
+  const [profileRows, history, knowledge] = await Promise.all([
     db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
     getLeadMessages(team.id, lead.id),
     buildKnowledgeText(team.id),
   ]);
-  const result = await generateDraft({
-    teamName: team.name,
-    profile: profile[0] ?? null,
+  const profile = profileRows[0] ?? null;
+  const conversation = history.filter((message) => message.kind !== 'draft');
+  const lastReceived = [...conversation].reverse().find((message) => message.kind === 'received')?.body ?? lead.message;
+
+  const result = await draftWithControl(drizzleControlStore(db), {
+    teamId: team.id,
     lead,
-    history: history.filter((message) => message.kind !== 'draft'),
-    dateBlocked: lead.dateConflict,
+    profile,
     mode,
-    instruction,
-    knowledge,
-  });
+    dateBlocked: lead.dateConflict,
+    lastReceived,
+    idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
+  }, () => generateDraft({
+    teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, instruction, knowledge,
+  }));
   if (!result.ok) {
     if (metered) await releaseUsage(team.id, 'aiDrafts');
-    return { ok: false, error: DRAFT_ERRORS[result.reason] };
+    return { ok: false, error: result.error };
   }
+  const { draft } = result;
   await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
   await db.insert(leadMessages).values({
-    teamId: team.id, leadId: lead.id, kind: 'draft', subject: result.draft.subject, body: result.draft.body,
+    teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
     aiGenerated: true, isFollowUp: mode === 'relance',
   });
-  return { ok: true, checks: result.draft.checks, subject: result.draft.subject, body: result.draft.body, plan: result.draft.plan };
+  return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan };
 }
 
 /**
@@ -191,7 +199,7 @@ export async function handleNewLead(team: Team, lead: Lead) {
   await emitLeadEvent(team, lead, 'lead.created');
   if ((!team.autoDraft && !team.autoReply) || !aiConfigured() || !lead.message) return;
   // 2. L'IA prépare la réponse et son plan.
-  const draft = await createAiDraft(team, lead, 'reponse');
+  const draft = await createAiDraft(team, lead, 'reponse', undefined, { idempotencyKey: `auto:reponse:lead:${lead.id}` });
   if (!draft.ok) return;
   await emitLeadEvent(team, lead, 'draft.ready', { draft: { subject: draft.subject, body: draft.body, plan: draft.plan } });
   // 3. Envoi automatique seulement si tout est sûr ; sinon le brouillon attend le professionnel.
@@ -290,8 +298,9 @@ export async function processDueFollowUps(now = new Date()) {
       subject = renderTemplate(template.subject, lead, { name: team.name, signature: profile?.signature });
       body = renderTemplate(template.body, lead, { name: team.name, signature: profile?.signature });
     } else {
-      const draft = await createAiDraft(team, lead, 'relance');
-      if (!draft.ok) { skipped++; continue; }
+      const draft = await createAiDraft(team, lead, 'relance', undefined, { idempotencyKey: `auto:relance:lead:${lead.id}:${lead.followUpCount}` });
+      // Article 7 : un brouillon avec un point à vérifier attend le prestataire, il ne part jamais seul.
+      if (!draft.ok || draft.checks.length > 0) { skipped++; continue; }
       const saved = (await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1))[0];
       if (!saved) { skipped++; continue; }
       subject = saved.subject ?? `Suite à votre demande — ${team.name}`;

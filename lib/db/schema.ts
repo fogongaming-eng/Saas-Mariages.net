@@ -239,6 +239,131 @@ export const invitations = pgTable('invitations', {
   status: varchar('status', { length: 20 }).notNull().default('pending'),
 });
 
+// ---------------------------------------------------------------------------
+// Plan de contrôle des agents IA (CONSTITUTION.md, articles 2, 8, 9, 11, 12)
+// ---------------------------------------------------------------------------
+
+export const AUTONOMY_LEVELS = ['L0', 'L1', 'L2', 'L3', 'L4'] as const;
+export type AutonomyLevel = (typeof AUTONOMY_LEVELS)[number];
+export const RUN_STATUSES = ['running', 'succeeded', 'failed', 'blocked', 'escalated'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export type StepType = 'llm_call' | 'tool_call' | 'decision' | 'guardrail_check' | 'escalation';
+export type Severity = 'info' | 'warn' | 'block';
+
+// Un agent = un rôle (rédaction, rapport…) avec son niveau d'autonomie et ses plafonds. Agents plateforme : pas de team_id.
+export const agents = pgTable('agents', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 50 }).notNull().unique(),
+  role: text('role').notNull(),
+  status: varchar('status', { length: 10 }).$type<'active' | 'paused'>().notNull().default('active'),
+  maxAutonomy: varchar('max_autonomy', { length: 2 }).$type<AutonomyLevel>().notNull().default('L0'),
+  promptVersion: integer('prompt_version').notNull().default(1),
+  dailyCallCap: integer('daily_call_cap').notNull().default(200),
+  dailyBudgetCents: integer('daily_budget_cents').notNull().default(50),
+  killSwitch: boolean('kill_switch').notNull().default(false),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    id: serial('id').primaryKey(),
+    agentId: integer('agent_id').notNull().references(() => agents.id),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    promptVersion: integer('prompt_version').notNull(),
+    entityType: varchar('entity_type', { length: 20 }),
+    entityId: integer('entity_id'),
+    trigger: varchar('trigger', { length: 40 }).notNull(),
+    idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
+    status: varchar('status', { length: 10 }).$type<RunStatus>().notNull().default('running'),
+    costCents: integer('cost_cents').notNull().default(0),
+    tokens: integer('tokens').notNull().default(0),
+    outcome: jsonb('outcome').$type<Record<string, unknown>>(),
+    error: text('error'),
+    startedAt: timestamp('started_at').notNull().defaultNow(),
+    finishedAt: timestamp('finished_at'),
+  },
+  (t) => [
+    uniqueIndex('agent_runs_idempotency_idx').on(t.teamId, t.idempotencyKey),
+    index('agent_runs_team_time_idx').on(t.teamId, t.startedAt),
+    index('agent_runs_entity_idx').on(t.teamId, t.entityType, t.entityId),
+  ]
+);
+
+export const agentSteps = pgTable(
+  'agent_steps',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id').notNull().references(() => agentRuns.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    type: varchar('type', { length: 20 }).$type<StepType>().notNull(),
+    name: varchar('name', { length: 80 }),
+    input: jsonb('input').$type<unknown>(),
+    output: jsonb('output').$type<unknown>(),
+    model: varchar('model', { length: 80 }),
+    tokens: integer('tokens').notNull().default(0),
+    costCents: integer('cost_cents').notNull().default(0),
+    latencyMs: integer('latency_ms'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('agent_steps_run_seq_idx').on(t.runId, t.seq)]
+);
+
+// Compteur journalier par agent et par prestataire : la base du plafond de l'article 2.
+export const agentBudget = pgTable(
+  'agent_budget',
+  {
+    id: serial('id').primaryKey(),
+    agentId: integer('agent_id').notNull().references(() => agents.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    calls: integer('calls').notNull().default(0),
+    spentCents: integer('spent_cents').notNull().default(0),
+  },
+  (t) => [uniqueIndex('agent_budget_agent_team_day_idx').on(t.agentId, t.teamId, t.day)]
+);
+
+export const escalations = pgTable(
+  'escalations',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    agentId: integer('agent_id').references(() => agents.id, { onDelete: 'set null' }),
+    runId: integer('run_id').references(() => agentRuns.id, { onDelete: 'set null' }),
+    entityType: varchar('entity_type', { length: 20 }),
+    entityId: integer('entity_id'),
+    reasonCode: varchar('reason_code', { length: 40 }).notNull(),
+    priority: varchar('priority', { length: 5 }).$type<Severity>().notNull().default('warn'),
+    status: varchar('status', { length: 10 }).$type<'open' | 'resolved' | 'dismissed'>().notNull().default('open'),
+    context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
+    resolution: text('resolution'),
+    resolvedAt: timestamp('resolved_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('escalations_team_status_idx').on(t.teamId, t.status, t.createdAt)]
+);
+
+export const constitutionViolations = pgTable(
+  'constitution_violations',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    agentId: integer('agent_id').notNull().references(() => agents.id, { onDelete: 'cascade' }),
+    runId: integer('run_id').references(() => agentRuns.id, { onDelete: 'set null' }),
+    ruleId: varchar('rule_id', { length: 40 }).notNull(),
+    severity: varchar('severity', { length: 5 }).$type<Severity>().notNull(),
+    actionTaken: varchar('action_taken', { length: 20 }).notNull(),
+    detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('violations_team_rule_idx').on(t.teamId, t.ruleId, t.createdAt)]
+);
+
+export type Agent = typeof agents.$inferSelect;
+export type AgentRun = typeof agentRuns.$inferSelect;
+export type Escalation = typeof escalations.$inferSelect;
+
 export const teamsRelations = relations(teams, ({ many }) => ({
   teamMembers: many(teamMembers),
   activityLogs: many(activityLogs),
