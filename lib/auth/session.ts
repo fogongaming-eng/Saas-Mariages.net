@@ -2,8 +2,10 @@ import { compare, hash } from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import { NewUser } from '@/lib/db/schema';
+import { cookieSecure } from '@/lib/http/site';
 
-const key = new TextEncoder().encode(process.env.AUTH_SECRET);
+// `npm run demarrer` crée AUTH_SECRET s'il manque. Repli local uniquement : en production, pas de secret = pas de session.
+const key = new TextEncoder().encode(process.env.AUTH_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'aumatly-dev-local-uniquement'));
 const SALT_ROUNDS = 10;
 
 export async function hashPassword(password: string) {
@@ -53,7 +55,7 @@ export async function setSession(user: NewUser) {
   (await cookies()).set('session', encryptedSession, {
     expires: expiresInOneDay,
     httpOnly: true,
-    secure: true,
+    secure: cookieSecure(),
     sameSite: 'lax',
   });
 }

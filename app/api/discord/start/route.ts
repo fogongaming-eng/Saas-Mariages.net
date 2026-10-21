@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { cookieSecure } from '@/lib/http/site';
 import { appUrl, currentOwner, RETURN_PATH } from '@/lib/google/session';
 import { DISCORD_STATE_COOKIE, authorizeUrl, discordConfigured, discordRedirectUri, signDiscordState } from '@/lib/messaging/discord';
 
@@ -16,7 +17,7 @@ export async function GET() {
     clientId: process.env.DISCORD_CLIENT_ID!, redirectUri: discordRedirectUri(process.env.BASE_URL || 'http://localhost:3000'), state: nonce,
   }));
   response.cookies.set(DISCORD_STATE_COOKIE, await signDiscordState({ uid: owner.user.id, tid: owner.team.id, nonce }), {
-    httpOnly: true, secure: true, sameSite: 'lax', path: '/api/discord', maxAge: 600,
+    httpOnly: true, secure: cookieSecure(), sameSite: 'lax', path: '/api/discord', maxAge: 600,
   });
   return response;
 }

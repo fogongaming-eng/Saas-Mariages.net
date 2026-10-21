@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { signToken, verifyToken } from '@/lib/auth/session';
+import { canonicalUrl, cookieSecure } from '@/lib/http/site';
 
 const protectedRoutes = '/dashboard';
 
 export async function middleware(request: NextRequest) {
+  const canonical = canonicalUrl(request.url);
+  if (canonical) return NextResponse.redirect(canonical);
+
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get('session');
   const isProtectedRoute = pathname.startsWith(protectedRoutes);
@@ -27,7 +31,7 @@ export async function middleware(request: NextRequest) {
           expires: expiresInOneDay.toISOString()
         }),
         httpOnly: true,
-        secure: true,
+        secure: cookieSecure(),
         sameSite: 'lax',
         expires: expiresInOneDay
       });

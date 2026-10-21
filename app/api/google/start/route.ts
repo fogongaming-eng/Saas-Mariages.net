@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cookieSecure } from '@/lib/http/site';
 import { OAUTH_COOKIE, RETURN_PATH, appUrl, currentOwner } from '@/lib/google/session';
 import { buildAuthUrl, createPkce, googleCredentials, newNonce, parseServices, redirectUri, signOAuthCookie } from '@/lib/google/oauth';
 
@@ -23,6 +24,6 @@ export async function GET(request: NextRequest) {
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),
     services, state: nonce, challenge,
   }));
-  response.cookies.set(OAUTH_COOKIE, cookie, { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/google', maxAge: 600 });
+  response.cookies.set(OAUTH_COOKIE, cookie, { httpOnly: true, secure: cookieSecure(), sameSite: 'lax', path: '/api/google', maxAge: 600 });
   return response;
 }
