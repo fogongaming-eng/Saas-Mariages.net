@@ -16,7 +16,8 @@
     "cles": "node scripts/configurer-cles.mjs",
     "profil": "tsx scripts/profil.ts",
     "evals": "tsx --conditions=react-server evals/run.ts",
-    "telegram": "node scripts/telegram.mjs"
+    "telegram": "node scripts/telegram.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
@@ -64,6 +65,7 @@
     "fsevents@2.3.3": true
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@types/mailparser": "^3.9.0",
     "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15"

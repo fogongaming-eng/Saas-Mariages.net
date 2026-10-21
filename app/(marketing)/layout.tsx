@@ -8,6 +8,7 @@ const nav = [
   { href: '/#fonctionnement', label: 'Comment ça marche' },
   { href: '/tarifs', label: 'Tarifs' },
   { href: '/#faq', label: 'FAQ' },
+  { href: '/#contact', label: 'Contact' },
 ];
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               <li><Link href="/#fonctionnalites" className="hover:text-foreground">Fonctionnalités</Link></li>
               <li><Link href="/tarifs" className="hover:text-foreground">Tarifs</Link></li>
               <li><Link href="/connexion" className="hover:text-foreground">Connexion</Link></li>
+              <li><Link href="/#contact" className="hover:text-foreground">Contact</Link></li>
             </ul>
           </div>
           <div className="text-sm">

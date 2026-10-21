@@ -30,7 +30,8 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
   arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par profil, jamais dans le code.
 
 ## Règles de construction
-1. Toute table d'un prestataire porte `team_id` et toutes ses requêtes filtrent dessus.
+1. Toute table d'un prestataire porte `team_id` et toutes ses requêtes filtrent dessus. Seule exception :
+   l'espace fondateur (`lib/admin/service.ts`), en lecture, réservé à `ADMIN_EMAILS`.
 2. Toute migration est un fichier SQL versionné (`npm run db:generate`), jamais un push automatique.
 3. Toute sortie d'IA est du JSON validé par zod, puis passée aux garde-fous de `lib/control/guardrails.ts`.
 4. Le déterministe avant l'IA : une règle qu'on peut coder ne se demande pas au modèle.
@@ -57,5 +58,5 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 2. Service avec validation zod
 3. Tests : cas nominal, cas d'erreur, isolation entre prestataires
 4. Exécution IA tracée (`agent_runs` / `agent_steps`) si appel IA
-5. `npm test` et `npm run typecheck` au vert
+5. `npm test` et `npm run typecheck` au vert ; `npm run e2e` si une page change
 6. Ligne ajoutée dans `docs/ROADMAP.md`

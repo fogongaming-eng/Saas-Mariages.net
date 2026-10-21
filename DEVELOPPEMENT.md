@@ -136,6 +136,36 @@ permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou da
 Le salon « Devis » sera ajouté quand la fonction devis existera (`lib/messaging/channels.ts`, une ligne).
 L'ancienne méthode manuelle (webhook Discord, jeton de robot personnel) reste accessible via « Utiliser la méthode manuelle ».
 
+## Ce qui vient d'Open SaaS (et ce qui n'en vient pas)
+
+Open SaaS (wasp-lang/open-saas, licence MIT) a servi de référence. On a repris les idées, pas le code Wasp :
+
+| Repris | Où |
+|---|---|
+| Webhook Stripe idempotent (événement enregistré avant d'être appliqué) et rattachement par le webhook | `lib/payments/billing.ts`, `app/api/stripe/webhook` |
+| Tableau de bord admin : prestataires, abonnés, demandes, coût IA, état de la plateforme | `lib/admin/service.ts`, `/dashboard/fondateur` |
+| Messages de contact lus dans l'admin (avec champ piège et 3 messages/heure au plus) | `app/(marketing)/contact-action.ts` |
+| Pages d'erreur et 404 propres, `robots.txt`, `sitemap.xml`, données structurées (FAQ) | `app/error.tsx`, `app/robots.ts`, `app/sitemap.ts` |
+| Tests de bout en bout Playwright | `e2e/`, `npm run e2e` |
+
+Laissé de côté exprès : bandeau cookies et Plausible (aucun traceur sur le site, donc pas de bandeau à afficher :
+si on ajoute un outil de mesure un jour, le bandeau vient avec), envoi de fichiers S3, crédits, autres moyens de
+paiement (Stripe suffit), vérification d'e-mail à l'inscription (friction en plus ; à ajouter si les faux comptes
+deviennent un problème).
+
+### Espace fondateur
+Mettre son adresse dans `ADMIN_EMAILS` (`.env`), se reconnecter : « Espace fondateur » apparaît en bas du menu.
+Toute autre adresse reçoit une page 404. C'est la seule partie du code qui lit plusieurs équipes à la fois
+(exception assumée à la règle `team_id`) ; elle n'écrit rien chez un prestataire.
+
+### Test de bout en bout
+```
+npx playwright install chromium   # la première fois seulement
+npm run e2e
+```
+Lance l'application sur une base jetable (`.data/e2e`), parcourt les pages publiques et toutes les pages de
+l'espace sur ordinateur (1366 px) et téléphone (390 px) : aucune erreur dans la console, aucun débordement.
+
 ## Le jour de la publication
 
 1. **Hébergement** : Netlify gratuit (usage commercial accepté) ou Vercel (offre gratuite non commerciale). Renseigner les variables de `.env.example`, avec `BASE_URL` = adresse publique.

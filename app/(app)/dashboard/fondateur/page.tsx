@@ -1,0 +1,167 @@
+import type { Metadata } from 'next';
+import { AlertTriangle, CheckCircle2, CreditCard, Euro, Inbox, Mail, ShieldAlert, Store } from 'lucide-react';
+import { PageHeader } from '@/components/app/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { db } from '@/lib/db/drizzle';
+import { requireAdmin } from '@/lib/admin/guard';
+import { listContactMessages, listTeams, platformStats, signupsPerDay } from '@/lib/admin/service';
+import { isPaying } from '@/lib/payments/billing';
+import { stripeConfigured } from '@/lib/payments/stripe';
+import { aiConfigured } from '@/lib/ai/draft';
+import { ollamaConfig } from '@/lib/ai/ollama';
+import { markMessageRead } from './actions';
+
+export const metadata: Metadata = { title: 'Espace fondateur' };
+export const dynamic = 'force-dynamic';
+
+const dateFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' });
+const dateTimeFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' });
+const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const euros = (cents: number) => `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: string; value: string; hint: string }) {
+  return (
+    <Card className="gap-0 py-5">
+      <CardContent className="px-5">
+        <div className="text-muted-foreground flex items-center gap-2 text-sm"><Icon className="size-4" />{label}</div>
+        <p className="mt-3 text-3xl font-semibold tabular-nums">{value}</p>
+        <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
+  return (
+    <li className="flex items-start gap-3 px-4 py-3">
+      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <AlertTriangle className="text-warning mt-0.5 size-4 shrink-0" />}
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-muted-foreground text-xs">{detail}</p>
+      </div>
+    </li>
+  );
+}
+
+export default async function FounderPage() {
+  await requireAdmin();
+  const [stats, series, teamRows, messages] = await Promise.all([
+    platformStats(db), signupsPerDay(db, 14), listTeams(db), listContactMessages(db, 50),
+  ]);
+  const peak = Math.max(1, ...series.map((d) => d.value));
+  const signups14 = series.reduce((total, d) => total + d.value, 0);
+  const agentsOff = process.env.AGENTS_DISABLED === 'true';
+  const ai = ollamaConfig() ? 'Ollama (local, gratuit)' : aiConfigured() ? 'Claude (API Anthropic)' : null;
+
+  return (
+    <>
+      <PageHeader title="Espace fondateur" description="La plateforme d’un coup d’œil : prestataires, abonnements, IA et messages reçus. Visible seulement par les adresses de ADMIN_EMAILS." />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi icon={Store} label="Prestataires" value={String(stats.teamsTotal)} hint={`+${stats.teamsNew} ces 7 derniers jours`} />
+        <Kpi icon={CreditCard} label="Abonnés payants" value={String(stats.paying)} hint={stats.teamsTotal ? `${Math.round((stats.paying / stats.teamsTotal) * 100)} % des prestataires` : 'Aucun prestataire'} />
+        <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.leadsWeek)} hint={`7 derniers jours · ${stats.leadsMonth} sur 30 jours`} />
+        <Kpi icon={Euro} label="Coût IA" value={euros(stats.costMonth)} hint={`30 jours · ${stats.runsMonth} exécution${stats.runsMonth > 1 ? 's' : ''}, ${stats.failedMonth} en échec`} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>Inscriptions</CardTitle>
+            <CardDescription>{signups14} sur les 14 derniers jours</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex h-36 items-end gap-0.5" role="img" aria-label={`Inscriptions par jour : ${series.map((d) => `${dayFmt.format(new Date(d.day))} ${d.value}`).join(', ')}`}>
+              {series.map((d) => (
+                <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${dayFmt.format(new Date(d.day))} : ${d.value}`}>
+                  <div className="bg-foreground/80 group-hover:bg-foreground w-full rounded-t-[4px]" style={{ height: d.value ? `${(d.value / peak) * 100}%` : '1px', opacity: d.value ? 1 : 0.25 }} />
+                  <span className="bg-popover text-popover-foreground pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm group-hover:block">
+                    {dayFmt.format(new Date(d.day))} · {d.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="text-muted-foreground mt-2 flex justify-between text-xs">
+              <span>{dayFmt.format(new Date(series[0]!.day))}</span><span>{dayFmt.format(new Date(series.at(-1)!.day))}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>État de la plateforme</CardTitle></CardHeader>
+          <CardContent className="px-0">
+            <ul className="divide-y">
+              <StatusRow ok={!agentsOff} label={agentsOff ? 'Agents arrêtés' : 'Agents en marche'} detail={agentsOff ? 'AGENTS_DISABLED=true : aucune IA ne s’exécute.' : 'Arrêt d’urgence : AGENTS_DISABLED=true.'} />
+              <StatusRow ok={Boolean(ai)} label={ai ? `IA : ${ai}` : 'IA non configurée'} detail={ai ? 'Chaque appel est tracé et plafonné.' : 'Réponses préparées sans IA (modèle de secours).'} />
+              <StatusRow ok={stripeConfigured()} label={stripeConfigured() ? 'Paiement actif' : 'Paiement désactivé'} detail={stripeConfigured() ? 'Webhook Stripe idempotent.' : 'À activer après les premiers clients (STRIPE_SECRET_KEY).'} />
+              <StatusRow ok={stats.openEscalations === 0} label={`${stats.openEscalations} escalade${stats.openEscalations > 1 ? 's' : ''} ouverte${stats.openEscalations > 1 ? 's' : ''}`} detail={`${stats.violationsWeek} règle${stats.violationsWeek > 1 ? 's' : ''} de la constitution déclenchée${stats.violationsWeek > 1 ? 's' : ''} en 7 jours.`} />
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="mt-6 min-w-0">
+        <CardHeader>
+          <CardTitle>Prestataires</CardTitle>
+          <CardDescription>Du plus récent au plus ancien.</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0">
+          {teamRows.length === 0 ? (
+            <p className="text-muted-foreground px-6 py-6 text-sm">Aucun prestataire inscrit pour l’instant.</p>
+          ) : (
+            <ul className="divide-y">
+              {teamRows.map((team) => (
+                <li key={team.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="truncate text-sm font-medium">{team.name}</p>
+                    <p className="text-muted-foreground truncate text-xs">{team.ownerEmail ?? 'Sans propriétaire'} · inscrit le {dateFmt.format(team.createdAt)}</p>
+                  </div>
+                  <span className="text-muted-foreground text-xs tabular-nums">{team.leads} demande{team.leads > 1 ? 's' : ''}{team.lastLead ? ` · dernière le ${dateFmt.format(team.lastLead)}` : ''}</span>
+                  {isPaying(team.status)
+                    ? <Badge variant="success">{team.planName ?? 'Payant'}{team.status === 'trialing' ? ' · essai' : ''}</Badge>
+                    : <Badge variant="muted">Gratuit</Badge>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6 min-w-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Mail className="size-4" /> Messages du site</CardTitle>
+          <CardDescription>{stats.unread} non lu{stats.unread > 1 ? 's' : ''} · formulaire de contact de la page d’accueil.</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0">
+          {messages.length === 0 ? (
+            <p className="text-muted-foreground px-6 py-6 text-sm">Aucun message reçu.</p>
+          ) : (
+            <ul className="divide-y">
+              {messages.map((message) => (
+                <li key={message.id} className="px-6 py-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-sm font-medium">{message.name}</p>
+                    <a href={`mailto:${message.email}`} className="text-muted-foreground min-w-0 truncate text-xs hover:underline">{message.email}</a>
+                    <span className="text-muted-foreground text-xs">{dateTimeFmt.format(message.createdAt)}</span>
+                    {!message.readAt && <Badge variant="warning">Non lu</Badge>}
+                    {!message.readAt && (
+                      <form action={markMessageRead} className="ml-auto">
+                        <input type="hidden" name="id" value={message.id} />
+                        <Button type="submit" size="sm" variant="outline">Marquer comme lu</Button>
+                      </form>
+                    )}
+                  </div>
+                  <p className="text-muted-foreground mt-2 text-sm break-words whitespace-pre-line">{message.message}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <p className="text-muted-foreground mt-6 text-xs"><ShieldAlert className="mr-1.5 inline size-3.5 align-[-2px]" />Lecture seule : cet espace ne modifie jamais les données d’un prestataire. Le détail de chaque exécution d’agent est tracé dans agent_runs et agent_steps.</p>
+    </>
+  );
+}

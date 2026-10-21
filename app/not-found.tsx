@@ -1,26 +1,17 @@
 import Link from 'next/link';
-import { CircleIcon } from 'lucide-react';
+import { Brand } from '@/components/brand';
+import { Button } from '@/components/ui/button';
 
 export default function NotFound() {
   return (
-    <div className="flex items-center justify-center min-h-[100dvh]">
-      <div className="max-w-md space-y-8 p-4 text-center">
-        <div className="flex justify-center">
-          <CircleIcon className="size-12 text-orange-500" />
-        </div>
-        <h1 className="text-4xl font-bold text-gray-900 tracking-tight">
-          Page Not Found
-        </h1>
-        <p className="text-base text-gray-500">
-          The page you are looking for might have been removed, had its name
-          changed, or is temporarily unavailable.
-        </p>
-        <Link
-          href="/"
-          className="max-w-48 mx-auto flex justify-center py-2 px-4 border border-gray-300 rounded-full shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500"
-        >
-          Back to Home
-        </Link>
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
+      <Brand />
+      <p className="text-muted-foreground mt-10 text-sm font-medium">Erreur 404</p>
+      <h1 className="mt-2 text-3xl font-semibold">Cette page n’existe pas</h1>
+      <p className="text-muted-foreground mt-3 max-w-md">Le lien est peut-être ancien ou incomplet. Vos demandes et vos réglages, eux, sont toujours là.</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-2">
+        <Button asChild><Link href="/dashboard">Aller à mon espace</Link></Button>
+        <Button asChild variant="outline"><Link href="/">Page d’accueil</Link></Button>
       </div>
     </div>
   );

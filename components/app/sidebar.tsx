@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
-  Activity, ChartColumn, ChevronDown, CreditCard, FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Store, Users, X, Zap,
+  Activity, ChartColumn, Crown, ChevronDown, CreditCard, FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Store, Users, X, Zap,
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
@@ -28,8 +28,8 @@ const more = [
   { href: '/dashboard/activite', label: 'Journal', icon: Activity },
 ];
 
-export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false, supportEmail }: {
-  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean; supportEmail: string;
+export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false, supportEmail, isAdmin = false }: {
+  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean; supportEmail: string; isAdmin?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -79,6 +79,7 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
             </button>
             {showMore && <div className="mt-0.5 space-y-0.5">{more.map(link)}</div>}
           </div>
+          {isAdmin && <div className="space-y-0.5 border-t pt-4">{link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown })}</div>}
         </nav>
         <div className="space-y-3 border-t p-4">
           {localAi ? (

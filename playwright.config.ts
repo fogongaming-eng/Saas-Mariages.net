@@ -1,0 +1,28 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Parcours de bout en bout (repris d'Open SaaS) : l'application tourne pour de vrai, sur une base PGlite jetable.
+ * Lancer : npm run e2e   (la première fois : npx playwright install chromium)
+ */
+const PORT = Number(process.env.E2E_PORT || 3100);
+const DB = process.env.E2E_DB || './.data/e2e';
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 90_000,
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: { baseURL: `http://localhost:${PORT}`, locale: 'fr-FR', trace: 'retain-on-failure' },
+  projects: [
+    { name: 'ordinateur', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } } },
+    { name: 'telephone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
+  ],
+  webServer: {
+    command: `rm -rf ${DB} && npm run setup && npx next dev -p ${PORT}`,
+    url: `http://localhost:${PORT}`,
+    timeout: 240_000,
+    reuseExistingServer: !process.env.CI,
+    env: { PGLITE_DIR: DB, ADMIN_EMAILS: 'demo@aumatly.fr', AGENTS_DISABLED: 'true', POSTGRES_URL: '' },
+  },
+});

@@ -5,6 +5,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PricingTable } from '@/components/pricing-table';
+import { ContactForm } from '@/components/marketing/contact-form';
 import { paidPlansEnabled, siteConfig } from '@/lib/config';
 
 const features = [
@@ -24,7 +25,7 @@ const steps = [
 
 const faq = [
   { q: 'Aumatly se connecte-t-il à mon compte Mariages.net ?', a: 'Non. Aumatly reçoit une copie des e-mails de demande que Mariages.net vous envoie, grâce à l’adresse de réception que vous ajoutez dans vos réglages. Nous n’accédons jamais à votre compte ni au site.' },
-  { q: 'Les messages partent-ils sans mon accord ?', a: 'Les réponses sont toujours relues par vous avant envoi. Seules les relances peuvent partir automatiquement, et uniquement si vous activez cette option.' },
+  { q: 'Les messages partent-ils sans mon accord ?', a: 'Non, par défaut : vous relisez chaque réponse avant l’envoi. Si vous activez l’envoi automatique (première réponse ou relances), un message ne part que si tous les contrôles sont passés : aucun prix inventé, aucune date promise, aucun mécontentement détecté. Sinon, il vous attend.' },
   { q: 'L’IA peut-elle inventer un prix ?', a: 'Elle n’utilise que les offres et tarifs de votre profil. Si une information manque, elle pose la question ou vous signale le point à vérifier avant l’envoi.' },
   { q: 'Combien ça coûte ?', a: paidPlansEnabled ? 'Le forfait Découverte est gratuit sans limite de durée, et les forfaits payants commencent par 14 jours d’essai, résiliables en un clic.' : 'Rien pendant le lancement : toutes les fonctions sont offertes, sans carte bancaire. Des forfaits payants arriveront plus tard ; vous serez prévenu à l’avance et rien ne sera prélevé sans votre accord.' },
   { q: 'Mes données sont-elles protégées ?', a: 'Chaque espace est cloisonné, les mots de passe sont chiffrés et vous pouvez supprimer votre compte et vos données à tout moment.' },
@@ -61,9 +62,23 @@ function ProductPreview() {
   );
 }
 
+// Données structurées (repris d'Open SaaS) : aident les moteurs de recherche à comprendre l'offre et la FAQ.
+const structuredData = [
+  {
+    '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: siteConfig.name,
+    applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description: siteConfig.description,
+    inLanguage: 'fr', offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: faq.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })),
+  },
+];
+
 export default function HomePage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
       <section>
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24 [&>*]:min-w-0">
           <div>
@@ -175,7 +190,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="px-5 pb-24">
+      <section id="contact" className="bg-card scroll-mt-16 border-y">
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <p className="text-primary text-sm font-semibold tracking-wide uppercase">Contact</p>
+            <h2 className="mt-3 text-4xl font-semibold text-balance">Une question avant de commencer ?</h2>
+            <p className="text-muted-foreground mt-4">Écrivez-nous : une vraie personne vous répond, en général dans la journée.</p>
+          </div>
+          <ContactForm />
+        </div>
+      </section>
+
+      <section className="px-5 py-24">
         <div className="bg-primary text-primary-foreground relative mx-auto max-w-6xl overflow-hidden rounded-lg px-8 py-16 text-center sm:px-16">
           <h2 className="relative text-4xl font-semibold text-balance sm:text-5xl">La saison arrive. Vos réponses sont prêtes.</h2>
           <p className="relative mx-auto mt-4 max-w-xl opacity-85">Créez votre espace en deux minutes et recevez votre prochaine demande avec un brouillon déjà rédigé.</p>

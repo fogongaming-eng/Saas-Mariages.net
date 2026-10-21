@@ -6,10 +6,11 @@
  */
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { processedWebhookEvents, teams } from '@/lib/db/schema';
 
 // Fonctionne avec la base de l'application comme avec une base de test.
-type Db = { insert: any; update: any; select: any; delete: any };
+type Db = PgDatabase<any, any>;
 
 /** Statuts qui donnent accès au forfait payé. */
 export const PAID_STATUSES = ['active', 'trialing', 'past_due'] as const;

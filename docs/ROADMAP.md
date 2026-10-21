@@ -53,3 +53,10 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   lui-même le paiement à l'équipe (`checkout.session.completed`), même si le client ferme l'onglet avant le retour.
   Corrigé : la page de retour connectait l'utilisateur à partir d'un identifiant Stripe ; elle exige maintenant
   d'être déjà connecté à l'équipe payée.
+- 2026-10-21 — Espace fondateur (repris d'Open SaaS) : prestataires, abonnés, demandes, coût IA, inscriptions sur
+  14 jours, état de la plateforme (arrêt d'urgence, IA, paiement, escalades) et messages du site ; réservé à
+  `ADMIN_EMAILS`, 404 pour les autres. Formulaire de contact sur l'accueil (champ piège, 3 messages/heure).
+- 2026-10-21 — Finitions : page 404 et pages d'erreur en français dans le style, `robots.txt`, `sitemap.xml`,
+  données structurées ; test de bout en bout Playwright (`npm run e2e`, ordinateur et téléphone). Corrigé : erreur
+  d'hydratation intermittente du menu d'aide (trouvée par le test), FAQ qui promettait « toujours relu » alors que
+  l'envoi automatique existe, fichier `.bak` oublié.
