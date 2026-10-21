@@ -239,6 +239,39 @@ export const invitations = pgTable('invitations', {
   status: varchar('status', { length: 20 }).notNull().default('pending'),
 });
 
+// Liaison « en un clic » d'une messagerie (Telegram) : jeton à usage unique porté par le lien t.me/…?start=<jeton>.
+export const connectionLinks = pgTable(
+  'connection_links',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 20 }).notNull(),
+    // Seule l'empreinte du jeton est gardée : une fuite de la base ne permet pas de se lier à un espace.
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at').notNull(),
+    usedAt: timestamp('used_at'),
+    destinationId: integer('destination_id').references(() => destinations.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('connection_links_team_idx').on(t.teamId, t.createdAt)]
+);
+
+// Consignes permanentes données par le prestataire (depuis Telegram ou l'application) et appliquées par l'IA.
+export const aiInstructions = pgTable(
+  'ai_instructions',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    text: varchar('text', { length: 500 }).notNull(),
+    source: varchar('source', { length: 20 }).notNull().default('app'),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('ai_instructions_team_idx').on(t.teamId, t.active)]
+);
+
+export type AiInstruction = typeof aiInstructions.$inferSelect;
+
 // ---------------------------------------------------------------------------
 // Plan de contrôle des agents IA (CONSTITUTION.md, articles 2, 8, 9, 11, 12)
 // ---------------------------------------------------------------------------

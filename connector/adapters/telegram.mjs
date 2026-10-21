@@ -3,7 +3,7 @@ import { buildMessage } from '../format.mjs';
 export const kind = 'telegram';
 
 export async function send(event, config) {
-  const { botToken, chatId } = config || {};
+  const { botToken, chatId, threadId } = config || {};
   if (!/^(\d+):[\w-]+$/.test(String(botToken || '')) || !chatId) {
     return { ok: false, error: 'Configuration Telegram invalide' };
   }
@@ -20,7 +20,11 @@ export async function send(event, config) {
     const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: String(chatId), text: truncatedMessage, disable_web_page_preview: true }),
+      // threadId : sujet du groupe (salon « Demandes », « Relances »…) choisi par le SaaS selon le type d'événement.
+      body: JSON.stringify({
+        chat_id: String(chatId), text: truncatedMessage, disable_web_page_preview: true,
+        ...(threadId && /^\d+$/.test(String(threadId)) ? { message_thread_id: Number(threadId) } : {}),
+      }),
       signal,
     });
 

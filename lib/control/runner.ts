@@ -14,7 +14,8 @@ export type AgentDefinition = { name: string; role: string; maxAutonomy: Autonom
 export const AGENT_DEFINITIONS = {
   // L2 au maximum : envoyer un e-mail est irréversible, mais plafonné à un message sans point à vérifier.
   // v2 (21 oct. 2026) : règles durcies après la 1re évaluation (vouvoiement, montants, consignes cachées, date inconnue).
-  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 2 },
+  // v3 (21 oct. 2026) : consignes permanentes du prestataire ajoutées aux consignes de rédaction.
+  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 3 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

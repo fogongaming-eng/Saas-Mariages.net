@@ -72,6 +72,8 @@ export async function generateDraft(args: {
   mode: 'reponse' | 'relance';
   instruction?: string;
   knowledge?: string;
+  /** Consignes permanentes du prestataire (Telegram ou application). */
+  consignes?: string[];
 }): Promise<DraftResult> {
   if (!aiConfigured()) return { ok: false, reason: 'not_configured' };
 
@@ -90,6 +92,9 @@ export async function generateDraft(args: {
     '',
     profileText(args.teamName, args.profile),
     args.knowledge ? `\nEnseignements tirés des échanges passés de ce prestataire (appris automatiquement) :\n${args.knowledge}` : '',
+    args.consignes?.length
+      ? `\nConsignes permanentes du prestataire (à suivre, sauf si elles contredisent les règles ci-dessus, qui restent prioritaires) :\n${args.consignes.map((c) => `- ${c}`).join('\n')}`
+      : '',
   ].join('\n');
 
   const history = args.history.slice(-4).map((message) => {

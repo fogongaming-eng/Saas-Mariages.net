@@ -6,8 +6,9 @@ import { redirect } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
+import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
+import { saveInstruction } from '@/lib/messaging/telegram';
 import { aiConfigured } from '@/lib/ai/draft';
 import { emailConfigured } from '@/lib/email';
 import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
@@ -280,4 +281,21 @@ export async function saveAutomationsAction(_: FormState, formData: FormData): P
   }).where(eq(teams.id, team.id));
   revalidatePath('/dashboard/automatisations');
   return { success: 'Automatisations enregistrées.' };
+}
+
+/** Consignes permanentes pour l'IA, ajoutées depuis l'application (elles peuvent aussi venir de Telegram). */
+export async function addInstructionAction(formData: FormData) {
+  const { team, role } = await requireTeam();
+  const text = String(formData.get('text') ?? '').trim();
+  if (role === 'owner' && text) await saveInstruction(db, team.id, text, 'app');
+  revalidatePath('/dashboard/profil');
+}
+
+export async function removeInstructionAction(formData: FormData) {
+  const { team, role } = await requireTeam();
+  const id = Number(formData.get('id'));
+  if (role === 'owner' && Number.isInteger(id)) {
+    await db.update(aiInstructions).set({ active: false }).where(and(eq(aiInstructions.id, id), eq(aiInstructions.teamId, team.id)));
+  }
+  revalidatePath('/dashboard/profil');
 }

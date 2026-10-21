@@ -41,6 +41,8 @@ else opt('boîte Gmail du projet non configurée', 'réception par « Coller un 
 if (process.env.ANTHROPIC_API_KEY) ok('IA : Claude (ANTHROPIC_API_KEY)');
 else if (model) ok('IA : locale (Ollama)'); else opt('IA non configurée', 'les modèles de réponse restent disponibles');
 if (!process.env.CRON_SECRET) ko('CRON_SECRET absent de .env', 'relève et relances automatiques désactivées');
+if (process.env.TELEGRAM_BOT_TOKEN) ok('Telegram en un clic : robot configuré'); else opt('Telegram en un clic non configuré', 'voir DEVELOPPEMENT.md (5 minutes, une seule fois)');
+if (process.env.DISCORD_BOT_TOKEN && process.env.DISCORD_CLIENT_ID) ok('Discord en un clic : application configurée'); else opt('Discord en un clic non configuré', 'voir DEVELOPPEMENT.md (5 minutes, une seule fois)');
 
 console.log('\nMigrations…');
 const mig = spawnSync('npm', ['run', 'db:migrate'], { stdio: 'inherit' });
@@ -72,6 +74,11 @@ if (process.env.CRON_SECRET) {
   ready().then(() => {
     if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) { job('relève', '/api/cron/boite'); setInterval(() => job('relève', '/api/cron/boite'), 2 * 60_000); }
     job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
+    // Robot Telegram « Aumatly » en local : lit les messages reçus (liaison en un clic, consignes).
+    if (process.env.TELEGRAM_BOT_TOKEN && !(process.env.BASE_URL || '').startsWith('https://')) {
+      let busy = false;
+      setInterval(async () => { if (busy) return; busy = true; await job('telegram', '/api/cron/telegram'); busy = false; }, 3000);
+    }
   });
 }
 process.on('SIGINT', () => { kids.forEach((k) => k.kill()); process.exit(0); });

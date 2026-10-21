@@ -6,6 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
 import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
+import { routeBotDestination } from '@/lib/messaging/routing';
 
 export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
 export type ReportEventType = 'report.ready';
@@ -43,13 +44,17 @@ type EventDestination = { id: number; kind: string; config: Record<string, strin
 
 /** Les destinations Google « en un clic » sont déchiffrées ici, au dernier moment, et jamais ailleurs. */
 function withConnectorConfigs(event: unknown): { event: unknown; broken: number[] } {
-  const record = event as { destinations?: EventDestination[] };
+  const record = event as { type?: string; destinations?: EventDestination[] };
   if (!Array.isArray(record?.destinations)) return { event, broken: [] };
   const broken: number[] = [];
-  const mapped = record.destinations.map((destination) => {
+  const mapped = record.destinations.flatMap((destination) => {
+    // Robots Aumatly : bon salon, types coupés sautés, jeton du robot ajouté ici seulement.
+    const bot = routeBotDestination(destination.kind, destination.config, record.type ?? '');
+    if (bot === null) return [];
+    if (bot) return [{ ...destination, config: bot.config }];
     const resolved = connectorConfig(destination.kind, destination.config);
     if (resolved.broken) broken.push(destination.id);
-    return { ...destination, config: resolved.config };
+    return [{ ...destination, config: resolved.config }];
   });
   return { event: { ...record, destinations: mapped }, broken };
 }

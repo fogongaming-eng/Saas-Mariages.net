@@ -6,6 +6,8 @@ import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
+import { telegramConfigured } from '@/lib/messaging/telegram';
+import { discordConfigured } from '@/lib/messaging/discord';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
@@ -33,10 +35,20 @@ const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
 };
 
-export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+// Messages de retour après la liaison Discord (paramètre « discord »).
+const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
+  ok: { tone: 'ok', text: 'Discord est connecté : Aumatly a créé sa catégorie et ses salons sur votre serveur. Cliquez sur « Tester » pour voir arriver une demande d’exemple dans #demandes.' },
+  annule: { tone: 'warn', text: 'Connexion annulée : Aumatly n’a pas été ajouté à votre serveur.' },
+  erreur: { tone: 'warn', text: 'La connexion à Discord n’a pas abouti. Vérifiez que vous êtes administrateur du serveur, puis réessayez.' },
+  non_configure: { tone: 'warn', text: 'La liaison Discord n’est pas encore activée sur ce serveur.' },
+  refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier Discord.' },
+  limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
+};
+
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string }> }) {
   const { team, role, plan } = await requireTeam();
-  const { google } = await searchParams;
-  const notice = google ? GOOGLE_NOTICES[google] : undefined;
+  const { google, discord } = await searchParams;
+  const notice = google ? GOOGLE_NOTICES[google] : discord ? DISCORD_NOTICES[discord] : undefined;
   const token = await ensureInboundToken(team);
   const address = inboundAddress(token);
   const rows = await db.select().from(destinations).where(eq(destinations.teamId, team.id)).orderBy(asc(destinations.createdAt));
@@ -91,7 +103,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <CardDescription>À chaque nouvelle demande, réponse prête ou relance, un récapitulatif part automatiquement vers ces destinations. Depuis la notification, vous générez une réponse IA, vous répondez, ou vous fermez pour plus tard.</CardDescription>
           </CardHeader>
           <CardContent>
-            <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} />
+            <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
           </CardContent>
         </Card>
         <Card>

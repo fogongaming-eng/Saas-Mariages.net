@@ -104,6 +104,37 @@ Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, S
 
 **Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
 
+## Telegram et Discord en un clic
+
+Le prestataire appuie sur **Connecter Telegram** (ou **Connecter Discord**) et n'a rien à copier : le robot
+officiel « Aumatly » prend la main. Il se présente, propose les messages à recevoir, crée un salon par type
+(Demandes, Réponses prêtes, Relances, Rapports) et, sur Telegram, enregistre les **consignes** qu'on lui écrit
+(« Toujours proposer un appel visio ») : l'IA les applique aux réponses suivantes. Les consignes sont aussi
+visibles et modifiables dans **Mon activité**.
+
+**Telegram — à faire une seule fois par le fondateur (gratuit, 5 minutes)** :
+
+1. Dans Telegram, écrire à **@BotFather** → `/newbot` → nom « Aumatly » → identifiant, par exemple `AumatlyBot`.
+2. Copier le jeton dans `.env` : `TELEGRAM_BOT_TOKEN=…` et `TELEGRAM_BOT_USERNAME=AumatlyBot`.
+3. Toujours avec @BotFather : `/setjoingroups` → Enable (pour la version « groupe rangé par salons »).
+4. `npm run telegram` : nom, description et commandes du robot sont réglés automatiquement.
+5. `npm run demarrer` : en local, les messages du robot sont lus toutes les 3 secondes.
+   En production (`BASE_URL` en https), ajouter `TELEGRAM_WEBHOOK_SECRET` (chaîne longue au hasard) puis relancer
+   `npm run telegram` : Telegram enverra les messages à `/api/telegram/webhook`.
+
+**Discord — à faire une seule fois par le fondateur (gratuit, 5 minutes)** :
+
+1. discord.com/developers/applications → **New Application** → nom « Aumatly », avec le logo.
+2. **OAuth2** : copier *Client ID* et *Client Secret* dans `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`.
+   Ajouter la redirection `http://localhost:3000/api/discord/callback` (et plus tard `<adresse publique>/api/discord/callback`).
+3. **Bot** : *Reset Token*, copier dans `DISCORD_BOT_TOKEN`. Laisser « Public Bot » activé, aucune *intent* privilégiée n'est nécessaire.
+4. Relancer `npm run demarrer`.
+
+**Ce que le robot ne fait pas (encore)** : sur Discord, écrire au robot dans un salon demande une connexion
+permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou dans **Mon activité**.
+Le salon « Devis » sera ajouté quand la fonction devis existera (`lib/messaging/channels.ts`, une ligne).
+L'ancienne méthode manuelle (webhook Discord, jeton de robot personnel) reste accessible via « Utiliser la méthode manuelle ».
+
 ## Le jour de la publication
 
 1. **Hébergement** : Netlify gratuit (usage commercial accepté) ou Vercel (offre gratuite non commerciale). Renseigner les variables de `.env.example`, avec `BASE_URL` = adresse publique.

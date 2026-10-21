@@ -10,6 +10,8 @@ import { decryptSecret } from '@/lib/google/crypto';
 import { isOAuthGoogle } from '@/lib/google/destination';
 import { revokeToken } from '@/lib/google/oauth';
 import { requireTeam } from '@/lib/team';
+import { discordApi, isDiscordBot, leaveGuild } from '@/lib/messaging/discord';
+import { createTelegramLink, isTelegramBot, linkStatus, telegramApi, telegramConfigured } from '@/lib/messaging/telegram';
 
 export type DestinationState = { error?: string; success?: string };
 
@@ -46,6 +48,17 @@ export async function removeDestinationAction(formData: FormData) {
       const token = decryptSecret(own.row.config.refreshTokenEnc);
       if (token) await revokeToken(token);
     }
+    // Robots Aumatly : ils disent au revoir et quittent le serveur ou le groupe.
+    if (isDiscordBot(own.row.kind, own.row.config) && process.env.DISCORD_BOT_TOKEN && own.row.config.guildId) {
+      const others = (await db.select().from(destinations).where(eq(destinations.kind, 'discord')))
+        .filter((row) => row.id !== own.row.id && isDiscordBot(row.kind, row.config) && row.config.guildId === own.row.config.guildId);
+      if (others.length === 0) await leaveGuild(discordApi(process.env.DISCORD_BOT_TOKEN), own.row.config.guildId);
+    }
+    if (isTelegramBot(own.row.kind, own.row.config) && telegramConfigured()) {
+      const api = telegramApi(process.env.TELEGRAM_BOT_TOKEN!);
+      await api('sendMessage', { chat_id: own.row.config.chatId, text: 'Aumatly n’est plus relié à cette discussion. À bientôt.' }).catch(() => undefined);
+      if (own.row.config.chatType !== 'private') await api('leaveChat', { chat_id: own.row.config.chatId }).catch(() => undefined);
+    }
     await db.delete(destinations).where(eq(destinations.id, own.row.id));
   }
   revalidatePath('/dashboard/automatisations');
@@ -64,4 +77,25 @@ export async function testDestinationAction(_: DestinationState, formData: FormD
   if (!test.ok) return { error: test.error };
   const result = test.results.find((item) => item.id === own.row.id);
   return result?.ok ? { success: 'Message de test envoyé.' } : { error: result?.error ?? 'Échec de l’envoi.' };
+}
+
+// ── Telegram en un clic ─────────────────────────────────────────────────────────────
+
+export type TelegramLinkState = { error?: string; linkId?: number; privateUrl?: string; groupUrl?: string };
+
+export async function createTelegramLinkAction(): Promise<TelegramLinkState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut ajouter une connexion.' };
+  if (!telegramConfigured()) return { error: 'not_configured' };
+  const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, team.id));
+  if (value >= 8) return { error: 'Huit connexions au maximum.' };
+  return createTelegramLink(db, team.id);
+}
+
+export async function telegramLinkStatusAction(linkId: number) {
+  const { team } = await requireTeam();
+  if (!Number.isInteger(linkId)) return { status: 'unknown' as const };
+  const status = await linkStatus(db, team.id, linkId);
+  if (status.status === 'linked') revalidatePath('/dashboard/automatisations');
+  return status;
 }

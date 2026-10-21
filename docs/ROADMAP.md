@@ -35,3 +35,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Après la 1re évaluation sur Qwen (87 %, 3 golden en échec) : consignes v2 (vouvoiement, montants,
   consignes cachées, date inconnue), garde-fou de vouvoiement, et seconde chance tracée (le code détecte, l'IA
   corrige une fois, la meilleure version est gardée).
+- 2026-10-21 — Telegram et Discord en un clic : robot officiel « Aumatly » (aucun code à copier), accueil guidé,
+  choix des messages, un salon par type (sujets Telegram, salons Discord), consignes écrites au robot Telegram et
+  appliquées par l'IA (consignes v3), visibles dans Mon activité ; le robot quitte le serveur ou le groupe à la
+  suppression. Corrigé : faux positifs de l'évaluation (remise refusée, budget du couple), date inconnue à demander.

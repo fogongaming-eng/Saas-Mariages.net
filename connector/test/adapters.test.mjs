@@ -75,3 +75,35 @@ test('rapport : titre au nom de l’entreprise, récapitulatif tel quel, lien ve
   assert.match(text, /Voir le rapport : https:\/\/x\/dashboard\/rapports/);
   assert.doesNotMatch(text, /Ouvrir la demande|nope/);
 });
+
+test('discord (robot Aumatly) : poste dans le salon choisi, sans mention, sans fuite du jeton', async () => {
+  calls.length = 0;
+  globalThis.fetch = fakeFetch(200);
+  try {
+    assert.deepEqual(await discord.send(event, { botToken: 'secret-bot', channelId: '123456789' }), { ok: true });
+    assert.equal(calls[0].url, 'https://discord.com/api/v10/channels/123456789/messages');
+    assert.equal(calls[0].options.headers.Authorization, 'Bot secret-bot');
+    assert.deepEqual(JSON.parse(calls[0].options.body).allowed_mentions, { parse: [] });
+    globalThis.fetch = fakeFetch(403);
+    const failed = await discord.send(event, { botToken: 'secret-bot', channelId: '123456789' });
+    assert.equal(failed.ok, false);
+    assert.doesNotMatch(failed.error, /secret-bot/);
+    assert.deepEqual(await discord.send(event, { botToken: 'x', channelId: '../evil' }), { ok: false, error: 'Salon Discord invalide' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('telegram (robot Aumatly) : message rangé dans le sujet du groupe', async () => {
+  const telegram = await import('../adapters/telegram.mjs');
+  calls.length = 0;
+  globalThis.fetch = fakeFetch(200);
+  try {
+    assert.deepEqual(await telegram.send(event, { botToken: '123:abc', chatId: '-1001', threadId: '42' }), { ok: true });
+    assert.equal(JSON.parse(calls[0].options.body).message_thread_id, 42);
+    await telegram.send(event, { botToken: '123:abc', chatId: '555' });
+    assert.equal(JSON.parse(calls[1].options.body).message_thread_id, undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

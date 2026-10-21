@@ -9,8 +9,8 @@ export type Connection = {
   cost: 'Gratuit' | 'Gratuit (quota)' | 'Payant à l’usage';
   steps: string[];
   fields: Field[];
-  /** Liaison par bouton (OAuth) : aucun champ à remplir à la main. */
-  oneClick?: boolean;
+  /** Liaison par bouton : aucun champ à remplir à la main (les champs restent pour la méthode manuelle). */
+  oneClick?: 'google' | 'telegram' | 'discord';
   hint: (config: Record<string, string>) => string;
 };
 
@@ -23,15 +23,15 @@ export const CATALOG: Connection[] = [
     hint: (c) => `Canal ${c.topic}`,
   },
   {
-    kind: 'discord', label: 'Discord', group: 'messagerie', cost: 'Gratuit',
-    tagline: 'Un récapitulatif dans votre salon Discord.',
+    kind: 'discord', label: 'Discord', group: 'messagerie', cost: 'Gratuit', oneClick: 'discord',
+    tagline: 'Aumatly crée ses salons sur votre serveur : demandes, réponses, relances, rapports.',
     steps: ['Dans Discord : salon → Modifier le salon → Intégrations → Webhooks → Nouveau webhook.', 'Copiez l’URL du webhook et collez-la ci-dessous.'],
     fields: [{ name: 'webhookUrl', label: 'Adresse du webhook', placeholder: 'https://discord.com/api/webhooks/…', pattern: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/, error: 'Adresse de webhook Discord invalide (https://discord.com/api/webhooks/…).' }],
     hint: () => 'Salon Discord',
   },
   {
-    kind: 'telegram', label: 'Telegram', group: 'messagerie', cost: 'Gratuit',
-    tagline: 'Un message Telegram à chaque demande.',
+    kind: 'telegram', label: 'Telegram', group: 'messagerie', cost: 'Gratuit', oneClick: 'telegram',
+    tagline: 'Un message à chaque demande, et vos consignes pour l’IA en une phrase.',
     steps: ['Dans Telegram, écrivez à @BotFather : /newbot, puis copiez le jeton.', 'Envoyez un message à votre bot, puis relevez votre identifiant via @userinfobot.'],
     fields: [
       { name: 'botToken', label: 'Jeton du bot', secret: true, placeholder: '123456:ABC…', pattern: /^\d+:[\w-]+$/, error: 'Jeton de bot Telegram invalide (format 123456:ABC…).' },
@@ -90,7 +90,7 @@ export const CATALOG: Connection[] = [
   {
     kind: 'google', label: 'Google (Agenda, Sheets, Docs)', group: 'google', cost: 'Gratuit',
     tagline: 'Date bloquée dans l’agenda, ligne dans un tableur, compte rendu dans un document.',
-    oneClick: true,
+    oneClick: 'google',
     steps: ['Cochez les services que vous voulez relier, puis cliquez sur « Connecter mon compte Google ».', 'Choisissez votre compte sur la page de Google et acceptez : rien à copier.'],
     fields: [
       { name: 'clientId', label: 'clientId', pattern: /\S/, error: 'clientId manquant.' },

@@ -11,6 +11,7 @@ import { aiConfigured, generateDraft } from '@/lib/ai/draft';
 import { draftWithControl } from '@/lib/control/draft-agent';
 import { drizzleControlStore } from '@/lib/control/store';
 import { currentPolicy } from '@/lib/control/runner';
+import { activeInstructions } from '@/lib/messaging/telegram';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
@@ -159,10 +160,11 @@ export async function createAiDraft(
   if (metered && !(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
     return { ok: false, quota: true, error: `Vous avez utilisé vos ${plan.aiDraftsPerMonth} réponses IA du mois (forfait ${plan.name}).` };
   }
-  const [profileRows, history, knowledge] = await Promise.all([
+  const [profileRows, history, knowledge, instructions] = await Promise.all([
     db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
     getLeadMessages(team.id, lead.id),
     buildKnowledgeText(team.id),
+    activeInstructions(db, team.id).catch(() => []),
   ]);
   const profile = profileRows[0] ?? null;
   const conversation = history.filter((message) => message.kind !== 'draft');
@@ -178,6 +180,7 @@ export async function createAiDraft(
     idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
   }, (correction) => generateDraft({
     teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge,
+    consignes: instructions.map((row) => row.text),
     instruction: [instruction, correction].filter(Boolean).join('\n') || undefined,
   }));
   if (!result.ok) {
