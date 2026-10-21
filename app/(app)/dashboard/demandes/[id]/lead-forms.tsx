@@ -26,7 +26,7 @@ function Feedback({ state }: { state: FormState }) {
   return null;
 }
 
-export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: number; templates: Template[]; aiReady: boolean; followUpDue: boolean }) {
+export function AiPanel({ leadId, templates, aiReady, mode, hasDraft }: { leadId: number; templates: Template[]; aiReady: boolean; mode: 'reponse' | 'relance'; hasDraft: boolean }) {
   const [state, action] = useActionState(generateDraftAction, {});
   const [templateState, templateAction] = useActionState(applyTemplateAction, {});
   return (
@@ -34,9 +34,14 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
       <form action={action} className="space-y-3">
         <input type="hidden" name="leadId" value={leadId} />
         <Input name="instruction" maxLength={500} placeholder="Consigne facultative : « propose un appel jeudi », « mentionne la formule Signature »…" disabled={!aiReady} />
-        <div className="flex flex-wrap gap-2">
-          <SubmitButton name="mode" value="reponse" disabled={!aiReady} pendingLabel="Rédaction…"><Sparkles /> Rédiger une réponse</SubmitButton>
-          <SubmitButton name="mode" value="relance" variant={followUpDue ? 'default' : 'outline'} disabled={!aiReady} pendingLabel="Rédaction…"><Repeat /> Rédiger une relance</SubmitButton>
+        <div className="flex flex-wrap items-center gap-3">
+          <SubmitButton disabled={!aiReady} pendingLabel="Rédaction…">
+            {mode === 'relance' ? <Repeat /> : <Sparkles />}
+            {hasDraft ? 'Réécrire avec l’IA' : mode === 'relance' ? 'Rédiger la relance' : 'Rédiger la réponse'}
+          </SubmitButton>
+          <p className="text-muted-foreground text-xs">
+            {mode === 'relance' ? 'Le couple n’a pas répondu à votre dernier message : l’IA prépare une relance.' : 'L’IA prépare une réponse à leur dernier message.'}
+          </p>
         </div>
         {!aiReady && <p className="text-muted-foreground text-xs">L’IA sera disponible une fois la clé ANTHROPIC_API_KEY configurée sur le serveur.</p>}
         <Feedback state={state} />

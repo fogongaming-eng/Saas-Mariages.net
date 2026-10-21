@@ -30,3 +30,12 @@ export function renderTemplate(
   };
   return text.replace(/\{\{\s*[a-z]+\s*\}\}/gi, (token) => values[token.replace(/\s/g, '').toLowerCase()] ?? token);
 }
+
+/**
+ * Réponse ou relance ? Décidé par le code, pas par un bouton : si le dernier message de la conversation vient du
+ * prestataire (le couple n'a pas répondu), c'est une relance ; sinon (message du couple, ou rien encore), une réponse.
+ */
+export function nextDraftMode(conversation: { kind: string; createdAt: Date }[]): 'reponse' | 'relance' {
+  const last = conversation.filter((m) => m.kind !== 'draft').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).at(-1);
+  return last?.kind === 'sent' ? 'relance' : 'reponse';
+}

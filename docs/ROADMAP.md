@@ -60,3 +60,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   données structurées ; test de bout en bout Playwright (`npm run e2e`, ordinateur et téléphone). Corrigé : erreur
   d'hydratation intermittente du menu d'aide (trouvée par le test), FAQ qui promettait « toujours relu » alors que
   l'envoi automatique existe, fichier `.bak` oublié.
+- 2026-10-21 — Corrigé : « Rédiger une réponse » et « Rédiger une relance » semblaient faire la même chose. Un seul
+  bouton ; le code décide d'après la conversation (dernier message du prestataire sans réponse = relance, sinon
+  réponse), le titre et le message de confirmation le disent.

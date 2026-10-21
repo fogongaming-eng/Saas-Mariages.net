@@ -9,6 +9,7 @@ import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
 import { templates } from '@/lib/db/schema';
 import { aiConfigured } from '@/lib/ai/draft';
+import { nextDraftMode } from '@/lib/leads/render';
 import { emailConfigured } from '@/lib/email';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
@@ -61,13 +62,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-6">
           <Card className={cn(draft && 'ring-ring/40 ring-2')}>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="flex items-center gap-2">{draft ? <><Sparkles className="text-muted-foreground size-4" /> Brouillon {draft.isFollowUp ? 'de relance' : 'de réponse'}</> : 'Préparer une réponse'}</CardTitle>
+              <CardTitle className="flex items-center gap-2">{draft ? <><Sparkles className="text-muted-foreground size-4" /> Brouillon {draft.isFollowUp ? 'de relance' : 'de réponse'}</> : (nextDraftMode(conversation) === 'relance' ? 'Préparer une relance' : 'Préparer une réponse')}</CardTitle>
               {draft?.aiGenerated && <Badge variant="secondary">Rédigé par l’IA</Badge>}
             </CardHeader>
             <CardContent className="space-y-5">
               {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} />}
               <div className={cn(draft && 'border-t pt-5')}>
-                <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} followUpDue={followUpDue} />
+                <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} mode={nextDraftMode(conversation)} hasDraft={Boolean(draft)} />
               </div>
             </CardContent>
           </Card>

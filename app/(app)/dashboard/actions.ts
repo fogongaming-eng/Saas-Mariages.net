@@ -1,5 +1,7 @@
 'use server';
 
+import { nextDraftMode } from '@/lib/leads/render';
+
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -107,11 +109,15 @@ async function leadFromForm(formData: FormData) {
 export async function generateDraftAction(_: FormState, formData: FormData): Promise<FormState> {
   const { team, lead } = await leadFromForm(formData);
   if (!lead) return { error: 'Demande introuvable.' };
-  const mode = formData.get('mode') === 'relance' ? 'relance' : 'reponse';
+  // Le code décide (réponse ou relance) d'après la conversation : plus deux boutons qui semblaient faire la même chose.
+  const history = await db.select({ kind: leadMessages.kind, createdAt: leadMessages.createdAt }).from(leadMessages)
+    .where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.teamId, team.id)));
+  const mode = nextDraftMode(history);
   const instruction = String(formData.get('instruction') ?? '').trim().slice(0, 500) || undefined;
   const result = await createAiDraft(team, lead, mode, instruction);
   revalidatePath(`/dashboard/demandes/${lead.id}`);
-  return result.ok ? { success: 'Brouillon prêt.', checks: result.checks } : { error: result.error, quota: result.quota };
+  const label = mode === 'relance' ? 'Relance prête : relisez-la ci-dessus.' : 'Réponse prête : relisez-la ci-dessus.';
+  return result.ok ? { success: label, checks: result.checks } : { error: result.error, quota: result.quota };
 }
 
 export async function applyTemplateAction(_: FormState, formData: FormData): Promise<FormState> {
