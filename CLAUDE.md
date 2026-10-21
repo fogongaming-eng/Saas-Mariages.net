@@ -36,10 +36,11 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 4. Le déterministe avant l'IA : une règle qu'on peut coder ne se demande pas au modèle.
 5. Pas d'abstraction avant la 3e répétition.
 6. Interface : simple, rassurante, jamais surchargée ; vrais logos des services ; états vides explicites.
-7. Style de référence des blocs de réglages (choisi par le fondateur) : `components/ui/integrations.tsx` —
-   cadre gris clair `bg-muted p-1` autour d'une carte, titre `text-2xl font-medium`, une phrase, puis une ligne
-   par élément (logo, nom, action à droite : « Connecté » en vert ou bouton « Connecter ↗ »). Le réutiliser
-   pour tout nouveau bloc du même genre plutôt que d'inventer une autre présentation.
+7. Style graphique (choisi par le fondateur le 21 oct. 2026) : le style neutre de shadcn/ui — fonds blancs,
+   gris neutres, une seule police sans empattement, vert émeraude pour « Connecté ». Références à reproduire
+   à l'identique : `components/ui/integrations.tsx` (cadre `bg-muted p-1` autour d'une carte, une ligne par
+   élément avec logo, nom, action à droite) et `components/app/help-menu.tsx` (menu déroulant sobre).
+   Ne pas réintroduire l'ancienne identité (prune, champagne, police à empattement).
 
 ## Protocole
 - Avant de coder : plan en 5 lignes maximum.

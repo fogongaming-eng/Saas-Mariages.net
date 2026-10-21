@@ -10,6 +10,7 @@ import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
+import { HelpMenu } from '@/components/app/help-menu';
 
 // Menu volontairement court : quatre entrées visibles, le reste derrière « Plus ».
 const main = [
@@ -27,8 +28,8 @@ const more = [
   { href: '/dashboard/activite', label: 'Journal', icon: Activity },
 ];
 
-export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false }: {
-  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean;
+export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false, supportEmail }: {
+  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean; supportEmail: string;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -57,7 +58,10 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
     <>
       <div className="bg-background/90 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur lg:hidden">
         <Brand href="/dashboard" />
-        <Button variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Menu">{open ? <X /> : <Menu />}</Button>
+        <div className="flex items-center gap-1">
+          <HelpMenu supportEmail={supportEmail} />
+          <Button variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Menu">{open ? <X /> : <Menu />}</Button>
+        </div>
       </div>
       <aside className={cn('bg-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r transition-transform lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="flex h-16 items-center px-5"><Brand href="/dashboard" /></div>
@@ -88,6 +92,7 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
           <div className="flex items-center gap-2">
             <span className="bg-secondary text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{userLabel.charAt(0).toUpperCase()}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
+            <HelpMenu supportEmail={supportEmail} align="start" />
             <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
           </div>
         </div>

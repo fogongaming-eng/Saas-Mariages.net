@@ -1,10 +1,10 @@
 /**
- * Présentation des intégrations (style de référence d'Aumatly pour les blocs de réglages) :
- * un cadre gris clair qui entoure une carte, un titre, une phrase, puis une ligne par service
- * avec son logo et, à droite, « Connecté » ou « Connecter ».
+ * Intégrations — style de référence d'Aumatly (composant fourni par le fondateur, traduit et branché) :
+ * cadre gris clair autour d'une carte, titre, phrase, une ligne par service avec son logo et,
+ * à droite, « Connecté » en vert ou « Connecter ↗ ».
  */
 import * as React from 'react';
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -15,46 +15,47 @@ export function Integrations({ title, description, children, className, ...props
   children: React.ReactNode;
 } & Omit<React.ComponentProps<'section'>, 'title'>) {
   return (
-    <section className={cn('bg-muted flex w-full flex-col rounded-lg border p-1 shadow-lg/2', className)} {...props}>
-      <div className="bg-card rounded-md border p-5 sm:p-6">
-        <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
-        {description && <p className="text-muted-foreground mt-1.5 text-pretty">{description}</p>}
-        <div className="mt-6 flex w-full flex-col gap-3 sm:mt-8">{children}</div>
+    <section className={cn('mx-auto flex w-full max-w-md flex-col rounded-lg border bg-muted p-1 shadow-lg/2', className)} {...props}>
+      <div className="rounded-md border bg-card p-6">
+        <h2 className="font-medium text-2xl tracking-tight">{title}</h2>
+        {description && <p className="mt-1.5 text-pretty text-muted-foreground">{description}</p>}
+        <div className="mx-auto mt-8 flex w-full flex-col gap-3">{children}</div>
       </div>
     </section>
   );
 }
 
-export function IntegrationRow({ icon, title, description, connected, connectedLabel = 'Connecté', connectLabel = 'Connecter', onConnect, href, disabled, className }: {
+export function IntegrationRow({ icon, title, connected, connectedLabel = 'Connecté', connectLabel = 'Connecter', onConnect, href, disabled, action, className }: {
   icon: React.ReactNode;
   title: React.ReactNode;
-  description?: React.ReactNode;
   connected?: boolean;
   connectedLabel?: string;
   connectLabel?: string;
   onConnect?: () => void;
   href?: string;
   disabled?: boolean;
+  /** Élément ajouté à droite (ex. menu « ⋯ » d'une connexion active). */
+  action?: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn('bg-card flex min-w-0 items-center gap-3 rounded-lg border px-3 py-3', className)}>
-      <span className="shrink-0">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <h3 className="font-medium">{title}</h3>
-        {description && <p className="text-muted-foreground truncate text-xs">{description}</p>}
-      </div>
+    <div className={cn('flex min-w-0 items-center gap-3 rounded-lg border bg-card px-3 py-3', className)}>
+      {icon}
+      <h3 className="min-w-0 truncate font-medium">{title}</h3>
       {connected ? (
-        <Badge variant="success" className="ms-auto h-7 min-w-26 justify-center rounded-lg px-3 text-sm"><Check /> {connectedLabel}</Badge>
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-emerald-600/10 px-3 text-emerald-600 text-sm">
+          {connectedLabel}
+        </Badge>
       ) : href ? (
-        <Button asChild className="ms-auto h-7 min-w-26" size="sm" variant="outline" disabled={disabled}>
-          <a href={href}>{connectLabel} <ArrowUpRight /></a>
+        <Button asChild className="ms-auto h-7 min-w-20 sm:min-w-26" size="sm" variant="outline">
+          <a href={href} aria-disabled={disabled}>{connectLabel} <ArrowUpRight /></a>
         </Button>
       ) : (
-        <Button className="ms-auto h-7 min-w-26" size="sm" variant="outline" onClick={onConnect} disabled={disabled} type="button">
+        <Button className="ms-auto h-7 min-w-20 sm:min-w-26" size="sm" variant="outline" onClick={onConnect} disabled={disabled} type="button">
           {connectLabel} <ArrowUpRight />
         </Button>
       )}
+      {action}
     </div>
   );
 }

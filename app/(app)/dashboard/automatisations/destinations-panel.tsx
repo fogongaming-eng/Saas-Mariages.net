@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronLeft, ExternalLink, Hash, Loader2, Plus, Search, Send, Trash2, Users, X } from 'lucide-react';
+import { Check, ChevronLeft, ExternalLink, Hash, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, Send, Trash2, Users, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,19 +24,57 @@ type Item = { id: number; kind: string; label: string; enabled: boolean; google?
 
 // Les trois liaisons « en un clic » affichées d'emblée ; tout le reste est dans « Autres applications ».
 const FEATURED = ['google', 'telegram', 'discord'] as const;
-const FEATURED_TITLES: Record<string, string> = { google: 'Google Agenda, Sheets et Docs' };
+const FEATURED_TITLES: Record<string, string> = { google: 'Google' };
 
-function TestButton({ id }: { id: number }) {
-  const [state, action] = useActionState(testDestinationAction, {});
+/** Connexion active : logo, nom, « Connecté » (ou « En pause », « À reconnecter ») et un menu « ⋯ » pour la gérer. */
+function ConnectedRow({ item, canEdit, onAddAnother, onResult }: {
+  item: Item; canEdit: boolean; onAddAnother?: () => void; onResult: (feedback: { ok: boolean; text: string }) => void;
+}) {
+  const [pending, start] = useTransition();
+  const form = (id: number) => { const data = new FormData(); data.set('id', String(id)); return data; };
+  const test = () => start(async () => {
+    const result = await testDestinationAction({}, form(item.id));
+    onResult(result.success ? { ok: true, text: `${result.success} (${item.label})` } : { ok: false, text: result.error ?? 'Échec du test.' });
+  });
+  const reconnect = item.google?.reconnectHref;
   return (
-    <form action={action} className="flex items-center gap-2">
-      <input type="hidden" name="id" value={id} />
-      <SubmitButton variant="outline" size="sm" pendingLabel="Envoi…"><Send /> Tester</SubmitButton>
-      {state.success && <span className="text-success text-xs">{state.success}</span>}
-      {state.error && <span className="text-destructive text-xs">{state.error}</span>}
-    </form>
+    <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-card px-3 py-3">
+      <BrandIcon kind={item.kind} plain />
+      <h3 className="min-w-0 truncate font-medium" title={item.label}>{item.label}</h3>
+      {reconnect ? (
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À reconnecter</Badge>
+      ) : item.enabled ? (
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-emerald-600/10 px-3 text-emerald-600 text-sm">{pending ? 'Envoi…' : 'Connecté'}</Badge>
+      ) : (
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-muted px-3 text-muted-foreground text-sm">En pause</Badge>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button aria-label={`Gérer ${item.label}`} className="size-7 rounded-full shadow-none" size="icon" variant="ghost"><MoreHorizontal aria-hidden="true" size={16} /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="pb-2">
+          <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
+          {reconnect && <DropdownMenuItem asChild className="cursor-pointer py-1 focus:bg-transparent focus:underline"><a href={reconnect}><RefreshCw aria-hidden="true" className="opacity-60" size={16} />Reconnecter</a></DropdownMenuItem>}
+          <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={test} disabled={pending}><Send aria-hidden="true" className="opacity-60" size={16} />Envoyer un test</DropdownMenuItem>
+          {canEdit && (
+            <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={() => start(() => toggleDestinationAction(form(item.id)))}>
+              {item.enabled ? <><Pause aria-hidden="true" className="opacity-60" size={16} />Mettre en pause</> : <><Play aria-hidden="true" className="opacity-60" size={16} />Réactiver</>}
+            </DropdownMenuItem>
+          )}
+          {canEdit && onAddAnother && (
+            <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={onAddAnother}><Plus aria-hidden="true" className="opacity-60" size={16} />Connecter un autre compte</DropdownMenuItem>
+          )}
+          {canEdit && (
+            <DropdownMenuItem className="cursor-pointer py-1 text-destructive focus:bg-transparent focus:text-destructive focus:underline" onSelect={() => start(() => removeDestinationAction(form(item.id)))}>
+              <Trash2 aria-hidden="true" className="opacity-60" size={16} />Supprimer
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
+
 
 const GOOGLE_HINTS: Record<GoogleService, string> = {
   calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
@@ -230,21 +270,23 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
 }) {
   const [selected, setSelected] = useState<Connection | null>(null);
   const [manual, setManual] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
-  const label = (kind: string) => CATALOG.find((entry) => entry.kind === kind)?.label ?? kind;
   const needle = query.trim().toLowerCase();
   const matches = (entry: Connection) => !needle || `${entry.label} ${entry.tagline}`.toLowerCase().includes(needle);
   const close = () => { setPicking(false); setQuery(''); };
   const featured = FEATURED.map((kind) => CATALOG.find((entry) => entry.kind === kind)!).filter(Boolean);
+  const flowOpen = canEdit && (selected !== null || picking);
   return (
     <Integrations
       title="Vos intégrations"
-      description="Reliez vos outils en un clic : à chaque demande, réponse prête ou relance, Aumatly vous prévient au bon endroit."
+      description="Reliez vos outils en un clic : Aumatly vous prévient au bon endroit à chaque demande, réponse prête ou relance."
+      className={flowOpen ? 'max-w-2xl' : undefined}
     >
       {!connectorReady && (
-        <p className="bg-warning/10 text-foreground rounded-lg px-4 py-3 text-sm">
-          <strong>Le connecteur est arrêté.</strong> Lancez <code className="bg-muted rounded px-1">npm run demarrer</code> (il démarre tout) — ou ajoutez <code className="bg-muted rounded px-1">CONNECTOR_SECRET</code> dans <code className="bg-muted rounded px-1">.env</code>.
+        <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-sm">
+          <strong className="font-medium">Le connecteur est arrêté.</strong> Lancez <code className="rounded bg-muted px-1">npm run demarrer</code> pour que les messages partent.
         </p>
       )}
       {canEdit && selected && (() => {
@@ -254,31 +296,35 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         if (!manual && selected.oneClick === 'discord') return <DiscordConnect key={selected.kind} entry={selected} ready={discordReady} onBack={back} onManual={() => setManual(true)} />;
         return <ConnectForm key={selected.kind} entry={selected} onBack={back} />;
       })()}
-      {!selected && !picking && (
+      {!flowOpen && (
         <>
-          {featured.map((entry) => (
-            <IntegrationRow
-              key={entry.kind}
-              icon={<BrandIcon kind={entry.kind === 'google' ? 'google' : entry.kind} className="size-8 rounded-md" />}
-              title={FEATURED_TITLES[entry.kind] ?? entry.label}
-              description={entry.tagline}
-              connected={items.some((item) => item.kind === entry.kind && item.enabled)}
-              onConnect={() => setSelected(entry)}
-              disabled={!canEdit}
-            />
+          {featured.map((entry) => {
+            const own = items.filter((item) => item.kind === entry.kind);
+            if (own.length === 0) {
+              return (
+                <IntegrationRow key={entry.kind} icon={<BrandIcon kind={entry.kind} plain />} title={FEATURED_TITLES[entry.kind] ?? entry.label}
+                  onConnect={() => setSelected(entry)} disabled={!canEdit} />
+              );
+            }
+            return own.map((item) => (
+              <ConnectedRow key={item.id} item={item} canEdit={canEdit} onAddAnother={() => setSelected(entry)} onResult={setFeedback} />
+            ));
+          })}
+          {items.filter((item) => !(FEATURED as readonly string[]).includes(item.kind)).map((item) => (
+            <ConnectedRow key={item.id} item={item} canEdit={canEdit} onResult={setFeedback} />
           ))}
           <IntegrationRow
             icon={(
-              <span className="flex -space-x-2">
-                {['whatsapp', 'slack', 'ntfy'].map((kind) => <BrandIcon key={kind} kind={kind} className="ring-card size-8 rounded-md ring-2" />)}
+              <span className="flex -space-x-1.5">
+                {['whatsapp', 'slack', 'ntfy'].map((kind) => <BrandIcon key={kind} kind={kind} plain className="size-6 rounded-full bg-card ring-2 ring-card [&_svg]:size-5" />)}
               </span>
             )}
             title="Autres applications"
-            description="WhatsApp, Slack, Teams, notification téléphone, SMS, webhook…"
             connectLabel="Parcourir"
             onConnect={() => setPicking(true)}
             disabled={!canEdit}
           />
+          {feedback && <p role="status" className={feedback.ok ? 'text-emerald-600 text-sm' : 'text-destructive text-sm'}>{feedback.text}</p>}
         </>
       )}
       {canEdit && !selected && picking && (
@@ -313,30 +359,6 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
             })}
             {!CATALOG.some(matches) && <p className="text-muted-foreground px-3 py-6 text-center text-sm">Aucun résultat pour « {query} ».</p>}
           </div>
-        </div>
-      )}
-      {items.length > 0 && !selected && !picking && (
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-medium">Vos connexions actives</p>
-        <ul className="divide-y rounded-xl border">
-          {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <BrandIcon kind={item.kind} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{item.label}</p>
-                  <p className="text-muted-foreground text-xs">{item.google ? (item.google.services.length ? item.google.services.join(' · ') : 'Google') : label(item.kind)}</p>
-                  {item.google?.reconnectHref && <p className="text-warning mt-0.5 text-xs font-medium">L’accès Google a été refusé : à reconnecter.</p>}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {item.google?.reconnectHref ? <Button asChild size="sm"><a href={item.google.reconnectHref}>Reconnecter</a></Button> : <TestButton id={item.id} />}
-                <form action={toggleDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant={item.enabled ? 'secondary' : 'outline'} size="sm" disabled={!canEdit}>{item.enabled ? <><Check /> Active</> : 'En pause'}</Button></form>
-                <form action={removeDestinationAction}><input type="hidden" name="id" value={item.id} /><Button type="submit" variant="ghost" size="icon" aria-label="Supprimer" disabled={!canEdit}><Trash2 /></Button></form>
-              </div>
-            </li>
-          ))}
-        </ul>
         </div>
       )}
     </Integrations>

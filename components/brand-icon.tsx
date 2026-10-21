@@ -22,11 +22,19 @@ const FALLBACKS: Record<string, { color: string; icon: LucideIcon }> = {
   webhook: { color: '#334155', icon: Webhook },
 };
 
-export function BrandIcon({ kind, className }: { kind: string; className?: string }) {
+/** `plain` : le logo seul, dans sa couleur, comme une icône de site (style des intégrations). */
+export function BrandIcon({ kind, className, plain = false }: { kind: string; className?: string; plain?: boolean }) {
   const glyph = GLYPHS[kind];
   const fallback = FALLBACKS[kind];
   const color = glyph?.color ?? fallback?.color ?? '#64748b';
   const Fallback = fallback?.icon;
+  if (plain) {
+    return (
+      <span aria-hidden='true' className={cn('inline-flex size-8 shrink-0 items-center justify-center rounded', className)}>
+        {glyph ? <svg viewBox='0 0 24 24' className='size-7' style={{ fill: color }}><path d={glyph.path} /></svg> : Fallback ? <Fallback className='size-7' style={{ color }} /> : null}
+      </span>
+    );
+  }
   return (
     <span aria-hidden='true' className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-xl', className)} style={{ backgroundColor: color }}>
       {glyph ? <svg viewBox='0 0 24 24' className='size-5 fill-white'><path d={glyph.path} /></svg> : Fallback ? <Fallback className='size-5 text-white' /> : null}

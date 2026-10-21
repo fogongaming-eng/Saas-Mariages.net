@@ -42,3 +42,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Intégrations présentées en tête de Connexions dans le style choisi par le fondateur
   (`components/ui/integrations.tsx`) : Google, Telegram, Discord, puis « Autres applications » ; style de référence
   pour les prochains blocs. Corrigé : débordement horizontal sur téléphone (Connexions et Accueil).
+- 2026-10-21 — Nouveau style graphique partout (neutre shadcn, police unique) à la demande du fondateur ;
+  intégrations à l'identique du composant fourni (logos, « Connecté » émeraude, menu ⋯ pour tester, mettre en
+  pause, supprimer) ; menu « Besoin d'aide ? » dans la barre latérale et sur téléphone ; page Guide d'utilisation.
