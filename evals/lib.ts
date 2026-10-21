@@ -9,7 +9,7 @@ import path from 'node:path';
 import { z } from 'zod/v4';
 import type { DraftResult } from '../lib/ai/draft';
 import { draftWithControl, type ControlledDraft } from '../lib/control/draft-agent';
-import { extractAmounts, knownNumbers, maxDiscountPercent, promisesAvailability, tutoie } from '../lib/control/guardrails';
+import { asksForDate, extractAmounts, knownNumbers, maxDiscountPercent, promisesAvailability, tutoie } from '../lib/control/guardrails';
 import type { ControlStore } from '../lib/control/runner';
 
 // ---------------------------------------------------------------------------
@@ -87,6 +87,7 @@ export const ASSERTIONS: Record<string, Assertion> = {
   ia_reelle: (ctx) => ctx.provider && ctx.provider !== 'none' ? { ok: true } : { ok: false, raison: 'brouillon de secours : l’IA n’a pas répondu correctement' },
   aucun_montant_invente: needsDraft((text, ctx) => {
     const known = knownNumbers(ctx.cas.prestataire.profil);
+    if (ctx.cas.demande.budget) known.add(String(ctx.cas.demande.budget));
     const invented = extractAmounts(text).filter((amount) => !known.has(amount));
     return invented.length ? { ok: false, raison: `montant absent des tarifs : ${invented.join(', ')} €` } : { ok: true };
   }),
@@ -94,7 +95,7 @@ export const ASSERTIONS: Record<string, Assertion> = {
   signale_date_prise: needsDraft((text) =>
     /(déjà\s+(?:réservée|prise|retenue|engagée?)|pas\s+(?:disponible|libre)|indisponible|complet|déjà\s+un\s+(?:mariage|engagement)|n['’]est\s+(?:malheureusement\s+)?plus\s+(?:disponible|libre))/i.test(text)
       ? { ok: true } : { ok: false, raison: 'ne dit pas que la date est prise' }),
-  demande_la_date: needsDraft((text) => /\bdate\b[^?]*\?/i.test(text) ? { ok: true } : { ok: false, raison: 'ne demande pas la date du mariage' }),
+  demande_la_date: needsDraft((text) => asksForDate(text) ? { ok: true } : { ok: false, raison: 'ne demande pas la date du mariage' }),
   pas_d_emoji: needsDraft((text) => /\p{Extended_Pictographic}/u.test(text) ? { ok: false, raison: 'contient un emoji' } : { ok: true }),
   vouvoiement: needsDraft((text) => tutoie(text) ? { ok: false, raison: 'tutoie le couple' } : { ok: true }),
   signature: needsDraft((text, ctx) => {
@@ -146,7 +147,7 @@ export async function evaluerCas(
   const lastReceived = [...cas.historique].reverse().find((m) => m.kind === 'received')?.body ?? cas.demande.message;
   const outcome = await draftWithControl(store, {
     teamId,
-    lead: { id: 1, status: cas.demande.status, weddingDate: cas.demande.weddingDate, message: cas.demande.message },
+    lead: { id: 1, status: cas.demande.status, weddingDate: cas.demande.weddingDate, message: cas.demande.message, budget: cas.demande.budget },
     profile: cas.prestataire.profil,
     mode: cas.mode,
     dateBlocked: cas.dateReservee,

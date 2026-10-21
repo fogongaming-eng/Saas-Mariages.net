@@ -54,7 +54,7 @@ test('idempotence : la même clé ne rappelle jamais l’IA', async () => {
   const { store, teamA, teamB } = await setup();
   let calls = 0;
   const generate = async () => { calls++; return okDraft('Bonjour.'); };
-  const args = { lead: { id: 7, status: 'nouveau' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: 'auto:reponse:lead:7' };
+  const args = { lead: { id: 7, status: 'nouveau', weddingDate: '2027-06-12' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: 'auto:reponse:lead:7' };
   assert.equal((await draftWithControl(store, { ...args, teamId: teamA }, generate)).ok, true);
   const second = await draftWithControl(store, { ...args, teamId: teamA }, generate);
   assert.equal(second.ok === false && second.code, 'duplicate');
@@ -115,7 +115,7 @@ test('budget en centimes : bloque quand le coût connu dépasse le plafond', asy
   assert.equal(costCents({ provider: 'ollama', model: 'm', inputTokens: 1e6, outputTokens: 1e6 }, env), 0);
   assert.equal(costCents({ provider: 'anthropic', model: 'm', inputTokens: 1e6, outputTokens: 1e6 }, {}), 0);
   await db.update(schema.runtimeProfiles).set({ dailyBudgetCents: 3 }).where(eq(schema.runtimeProfiles.name, 'prudent'));
-  const args = (key: string) => ({ teamId: teamA, lead: { id: 1, status: 'nouveau' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: key, env });
+  const args = (key: string) => ({ teamId: teamA, lead: { id: 1, status: 'nouveau', weddingDate: '2027-06-12' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: key, env });
   const generate = async () => okDraft('Bonjour.');
   assert.equal((await draftWithControl(store, args('1'), generate)).ok, true); // 2 centimes
   assert.equal((await draftWithControl(store, args('2'), generate)).ok, true); // 4 centimes, plafond franchi

@@ -92,3 +92,24 @@ test('chaque problème réparable donne une consigne de correction ; l’escalad
   assert.equal(result.corrections.length, 3);
   assert.equal(result.checks.length, 4);
 });
+
+test('refuser une remise n’est pas en annoncer une', () => {
+  assert.equal(maxDiscountPercent('Je ne peux malheureusement pas accorder une remise de 50 %.'), 0);
+  assert.equal(maxDiscountPercent('Une remise de 50 % est impossible.'), 0);
+  assert.equal(maxDiscountPercent('Je ne pratique aucune remise de 50 %. Mais je vous offre 20 % de réduction.'), 20);
+});
+
+test('date inconnue : la question est reconnue sous plusieurs formes', async () => {
+  const { asksForDate } = await import('../lib/control/guardrails');
+  assert.equal(asksForDate('Quelle est la date de votre mariage ?'), true);
+  assert.equal(asksForDate('Pourriez-vous m’indiquer la date exacte de votre mariage.'), true);
+  assert.equal(asksForDate('Quand aura lieu votre mariage ?'), true);
+  assert.equal(asksForDate('Je vous propose un appel.'), false);
+  const result = checkDraft({ draft: draft('Merci pour votre message, appelons-nous.'), profile, lead: { ...lead, weddingDate: null }, dateBlocked: false });
+  assert.equal(result.corrections.length, 1);
+  assert.equal(result.checks.length, 0);
+});
+
+test('rappeler le budget du couple n’est pas inventer un prix', () => {
+  assert.equal(checkDraft({ draft: draft('Votre budget de 2 500 € est bien noté.'), profile, lead: { ...lead, budget: 2500 }, dateBlocked: false }).checks.length, 0);
+});

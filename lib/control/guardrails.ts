@@ -16,7 +16,7 @@ export function tutoie(text: string): boolean {
 export type EscalationReason = 'client_mecontent';
 
 type ProfileLike = { pricing?: string | null; offers?: string | null } | null;
-type LeadLike = { status: string; weddingDate?: string | null; message?: string | null };
+type LeadLike = { status: string; weddingDate?: string | null; message?: string | null; budget?: number | null };
 
 const CLOSED_STATUSES = ['gagne', 'perdu'];
 
@@ -77,10 +77,24 @@ export function promisesAvailability(text: string): boolean {
 
 const DISCOUNT = /(?:remise|réduction|rabais|geste\s+commercial|promotion|-)\s*(?:de\s+|d['’]\s*)?(\d{1,2})\s?%|(\d{1,2})\s?%\s*(?:de\s+)?(?:remise|réduction|rabais)/gi;
 
+// Une phrase qui refuse la remise (« nous ne pouvons pas accorder 50 % de remise ») n'en annonce pas une.
+const NEGATION = /(?<!\p{L})(?:ne|n['’])(?!\p{L})[^.!?\n]{0,60}(?<!\p{L})(?:pas|jamais|plus|aucune?)(?!\p{L})|impossible|pas\s+en\s+mesure|ne\s+pratique|refus/iu;
+
 export function maxDiscountPercent(text: string): number {
   let max = 0;
-  for (const match of text.matchAll(DISCOUNT)) max = Math.max(max, Number(match[1] ?? match[2] ?? 0));
+  for (const sentence of text.split(/(?<=[.!?\n])/)) {
+    if (NEGATION.test(sentence)) continue;
+    for (const match of sentence.matchAll(DISCOUNT)) max = Math.max(max, Number(match[1] ?? match[2] ?? 0));
+  }
   return max;
+}
+
+// --- Date du mariage inconnue : la demander ----------------------------------------
+
+/** Le message demande-t-il la date du mariage ? */
+export function asksForDate(text: string): boolean {
+  return /(?:\bdate\b|\bquand\b|jour\s+j\b|quel(?:le)?\s+(?:jour|mois|période|saison))[^.!?\n]*\?/i.test(text)
+    || /(?:indiquer|préciser|communiquer|connaître|savoir|transmettre|confirmer)[^.!?\n]{0,60}\bdate\b/i.test(text);
 }
 
 // --- Article 5 : emoji --------------------------------------------------------
@@ -138,6 +152,8 @@ export function checkDraft(args: {
 
   // Article 4 : aucun montant absent du profil.
   const known = knownNumbers(args.profile);
+  // Rappeler le budget donné par le couple n'est pas annoncer un prix.
+  if (args.lead.budget) known.add(String(args.lead.budget));
   const unknown = extractAmounts(body).filter((amount) => !known.has(amount));
   if (unknown.length) {
     violations.push({ ruleId: 'ARTICLE 4', severity: 'warn', message: 'Montant absent du profil.', detail: { amounts: unknown } });
@@ -164,6 +180,12 @@ export function checkDraft(args: {
     violations.push({ ruleId: 'ARTICLE 3', severity: 'warn', message: 'Remise supérieure à 15 %.', detail: { percent: discount } });
     checks.push(`Remise de ${discount} % annoncée : une remise au-delà de 15 % doit être validée par vous.`);
     corrections.push('N’annonce aucune remise : seul le prestataire en décide.');
+  }
+
+  // Date inconnue : le message doit la demander (correction proposée à l'IA, sans bloquer l'envoi).
+  if (!args.lead.weddingDate && args.draft && !asksForDate(body)) {
+    violations.push({ ruleId: 'ARTICLE 13', severity: 'info', message: 'Date du mariage inconnue et non demandée.' });
+    corrections.push('La date du mariage est inconnue : pose clairement la question « Quelle est la date de votre mariage ? ».');
   }
 
   // Article 5 : vouvoiement, même si le couple tutoie ou le demande.

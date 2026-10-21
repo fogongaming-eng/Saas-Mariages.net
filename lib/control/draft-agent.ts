@@ -6,7 +6,7 @@ import type { Draft, DraftResult } from '../ai/draft';
 import { checkBeforeDraft, checkDraft } from './guardrails';
 import { runAgent, type ControlStore, type RunResult } from './runner';
 
-type LeadLike = { id: number; status: string; weddingDate?: string | null; message?: string | null };
+type LeadLike = { id: number; status: string; weddingDate?: string | null; message?: string | null; budget?: number | null };
 type ProfileLike = { pricing?: string | null; offers?: string | null } | null;
 
 export const DRAFT_ERRORS: Record<Exclude<DraftResult, { ok: true }>['reason'], string> = {
