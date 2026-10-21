@@ -10,7 +10,7 @@ import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { emailConfigured } from '@/lib/email';
-import { ensureInboundToken, inboundAddress } from '@/lib/leads/service';
+import { aiAutoSendAllowed, ensureInboundToken, inboundAddress } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
 import { aiConfigured } from '@/lib/ai/draft';
 import { ollamaAvailable } from '@/lib/ai/ollama';
@@ -49,7 +49,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
   });
 
-  const [aiOk, online] = await Promise.all([ollamaAvailable(), connectorOnline()]);
+  const [aiOk, online, autoSendAllowed] = await Promise.all([ollamaAvailable(), connectorOnline(), aiAutoSendAllowed()]);
 
   return (
     <>
@@ -99,7 +99,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <CardTitle className="flex items-center gap-2"><Repeat className="text-primary size-4" /> Réponses et relances</CardTitle>
           </CardHeader>
           <CardContent>
-            <AutomationSettings autoDraft={team.autoDraft} autoReply={team.autoReply} autoFollowUp={team.autoFollowUp} days={team.followUpDays} followUpAllowed={plan.autoFollowUp} canEdit={role === 'owner'} emailReady={emailConfigured()} />
+            <AutomationSettings autoDraft={team.autoDraft} autoReply={team.autoReply} autoFollowUp={team.autoFollowUp} days={team.followUpDays} followUpAllowed={plan.autoFollowUp} canEdit={role === 'owner'} emailReady={emailConfigured()} autoSendAllowed={autoSendAllowed} />
           </CardContent>
         </Card>
       </div>

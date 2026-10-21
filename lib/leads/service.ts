@@ -10,6 +10,7 @@ import {
 import { aiConfigured, generateDraft } from '@/lib/ai/draft';
 import { draftWithControl } from '@/lib/control/draft-agent';
 import { drizzleControlStore } from '@/lib/control/store';
+import { currentPolicy } from '@/lib/control/runner';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
@@ -112,7 +113,9 @@ export async function getLeadMessages(teamId: number, leadId: number) {
   return db.select().from(leadMessages).where(and(eq(leadMessages.teamId, teamId), eq(leadMessages.leadId, leadId))).orderBy(asc(leadMessages.createdAt), asc(leadMessages.id));
 }
 
-export type DraftOutcome = { ok: true; checks: string[]; subject: string; body: string; plan: string[] } | { ok: false; error: string; quota?: boolean };
+export type DraftOutcome =
+  | { ok: true; checks: string[]; subject: string; body: string; plan: string[]; autoSendAllowed: boolean }
+  | { ok: false; error: string; quota?: boolean };
 
 
 /**
@@ -186,7 +189,16 @@ export async function createAiDraft(
     teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
     aiGenerated: true, isFollowUp: mode === 'relance',
   });
-  return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan };
+  return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan, autoSendAllowed: result.autoSendAllowed };
+}
+
+/** L'agent de rédaction peut-il envoyer sans validation humaine ? (profil de fonctionnement, CONSTITUTION.md article 14) */
+export async function aiAutoSendAllowed(): Promise<boolean> {
+  try {
+    return (await currentPolicy(drizzleControlStore(db), 'redaction')).autoSendAllowed;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -203,7 +215,8 @@ export async function handleNewLead(team: Team, lead: Lead) {
   if (!draft.ok) return;
   await emitLeadEvent(team, lead, 'draft.ready', { draft: { subject: draft.subject, body: draft.body, plan: draft.plan } });
   // 3. Envoi automatique seulement si tout est sûr ; sinon le brouillon attend le professionnel.
-  if (!team.autoReply || !lead.email || lead.dateConflict || draft.checks.length > 0 || !emailConfigured()) return;
+  // Le profil de l'agent (prudent par défaut) doit aussi autoriser l'envoi sans validation.
+  if (!team.autoReply || !draft.autoSendAllowed || !lead.email || lead.dateConflict || draft.checks.length > 0 || !emailConfigured()) return;
   await sendLeadEmail(team, lead, { subject: draft.subject, body: draft.body, isFollowUp: false, aiGenerated: true }, null);
 }
 
@@ -300,7 +313,7 @@ export async function processDueFollowUps(now = new Date()) {
     } else {
       const draft = await createAiDraft(team, lead, 'relance', undefined, { idempotencyKey: `auto:relance:lead:${lead.id}:${lead.followUpCount}` });
       // Article 7 : un brouillon avec un point à vérifier attend le prestataire, il ne part jamais seul.
-      if (!draft.ok || draft.checks.length > 0) { skipped++; continue; }
+      if (!draft.ok || !draft.autoSendAllowed || draft.checks.length > 0) { skipped++; continue; }
       const saved = (await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1))[0];
       if (!saved) { skipped++; continue; }
       subject = saved.subject ?? `Suite à votre demande — ${team.name}`;

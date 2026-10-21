@@ -11,7 +11,7 @@ import { and, eq } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import { drizzleControlStore } from '../lib/control/store';
 import { draftWithControl } from '../lib/control/draft-agent';
-import { costCents, runAgent } from '../lib/control/runner';
+import { costCents, currentPolicy, policyFor, runAgent } from '../lib/control/runner';
 import type { DraftResult } from '../lib/ai/draft';
 
 async function setup() {
@@ -94,8 +94,7 @@ test('couple mécontent : escalade créée, envoi automatique impossible', async
 
 test('plafond d’appels : l’action est reportée, jamais forcée', async () => {
   const { db, store, teamA, teamB } = await setup();
-  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L0', promptVersion: 1 });
-  await db.update(schema.agents).set({ dailyCallCap: 2 }).where(eq(schema.agents.name, 'redaction'));
+  await db.update(schema.runtimeProfiles).set({ dailyCallCap: 2 }).where(eq(schema.runtimeProfiles.name, 'prudent'));
   const args = (key: string, teamId: number) => ({ teamId, lead: { id: 1, status: 'nouveau' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: key });
   const generate = async () => okDraft('Bonjour.');
   assert.equal((await draftWithControl(store, args('a', teamA), generate)).ok, true);
@@ -115,8 +114,7 @@ test('budget en centimes : bloque quand le coût connu dépasse le plafond', asy
   assert.equal(costCents({ provider: 'anthropic', model: 'm', inputTokens: 1000, outputTokens: 500 }, env), 2);
   assert.equal(costCents({ provider: 'ollama', model: 'm', inputTokens: 1e6, outputTokens: 1e6 }, env), 0);
   assert.equal(costCents({ provider: 'anthropic', model: 'm', inputTokens: 1e6, outputTokens: 1e6 }, {}), 0);
-  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L0', promptVersion: 1 });
-  await db.update(schema.agents).set({ dailyBudgetCents: 3 }).where(eq(schema.agents.name, 'redaction'));
+  await db.update(schema.runtimeProfiles).set({ dailyBudgetCents: 3 }).where(eq(schema.runtimeProfiles.name, 'prudent'));
   const args = (key: string) => ({ teamId: teamA, lead: { id: 1, status: 'nouveau' }, profile, mode: 'reponse' as const, dateBlocked: false, idempotencyKey: key, env });
   const generate = async () => okDraft('Bonjour.');
   assert.equal((await draftWithControl(store, args('1'), generate)).ok, true); // 2 centimes
@@ -147,4 +145,72 @@ test('une erreur pendant l’exécution est tracée en échec', async () => {
   const [run] = await db.select().from(schema.agentRuns);
   assert.equal(run!.status, 'failed');
   assert.equal(run!.error, 'réseau coupé');
+});
+
+// ---------------------------------------------------------------------------
+// Profils de fonctionnement : relâcher les garde-fous un par un, de façon réversible
+// ---------------------------------------------------------------------------
+
+const leadArgs = (teamId: number, key: string, extra: Record<string, unknown> = {}) => ({
+  teamId, lead: { id: 5, status: 'repondu', weddingDate: '2027-06-12' }, profile, mode: 'reponse' as const,
+  dateBlocked: false, idempotencyKey: key, env: {}, ...extra,
+});
+
+test('profil prudent (par défaut) : jamais d’envoi sans validation', async () => {
+  const { store, teamA } = await setup();
+  const result = await draftWithControl(store, leadArgs(teamA, 'p1'), async () => okDraft('Bonjour.'));
+  assert.equal(result.ok && result.draft.checks.length, 0);
+  assert.equal(result.ok && result.autoSendAllowed, false);
+  assert.equal((await currentPolicy(store, 'redaction')).profile, 'prudent');
+});
+
+test('profil standard : envoi possible si rien n’est à vérifier ; escalade qui prévient sans bloquer', async () => {
+  const { db, store, teamA } = await setup();
+  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L2', promptVersion: 1 });
+  assert.equal(await store.setProfile('redaction', 'standard'), true);
+  const clean = await draftWithControl(store, leadArgs(teamA, 's1'), async () => okDraft('Bonjour.'));
+  assert.equal(clean.ok && clean.autoSendAllowed, true);
+  // Un montant inventé reste un point à vérifier : pas d'envoi, quel que soit le profil.
+  const priced = await draftWithControl(store, leadArgs(teamA, 's2'), async () => okDraft('Comptez 9 999 €.'));
+  assert.equal(priced.ok && priced.autoSendAllowed, false);
+  // Mécontentement : l'escalade est enregistrée (jamais silencieuse) mais ne bloque plus.
+  const unhappy = await draftWithControl(store, leadArgs(teamA, 's3', { lastReceived: 'Nous sommes déçus.' }), async () => okDraft('Bonjour.'));
+  assert.equal(unhappy.ok && unhappy.escalated, true);
+  assert.equal(unhappy.ok && unhappy.autoSendAllowed, true);
+  const [escalation] = await db.select().from(schema.escalations);
+  assert.equal(escalation!.priority, 'warn');
+});
+
+test('retour en arrière en une ligne', async () => {
+  const { store, teamA } = await setup();
+  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L2', promptVersion: 1 });
+  await store.setProfile('redaction', 'libre');
+  assert.equal((await currentPolicy(store, 'redaction')).autoSendAllowed, true);
+  await store.setProfile('redaction', 'prudent');
+  const result = await draftWithControl(store, leadArgs(teamA, 'b1'), async () => okDraft('Bonjour.'));
+  assert.equal(result.ok && result.autoSendAllowed, false);
+});
+
+test('un profil ne dépasse jamais le plafond d’autonomie fixé dans le code', () => {
+  const libre = { name: 'libre', autoSendEnabled: true, escalationMode: 'log' as const, dailyCallCap: 1000, dailyBudgetCents: 300, globalDailyCapCents: 1500, maxAutonomy: 'L2' as const };
+  assert.deepEqual(policyFor({ name: 'x', role: 'x', maxAutonomy: 'L0', promptVersion: 1 }, libre).autoSendAllowed, false);
+  assert.equal(policyFor({ name: 'x', role: 'x', maxAutonomy: 'L0', promptVersion: 1 }, libre).autonomy, 'L0');
+  assert.equal(policyFor({ name: 'x', role: 'x', maxAutonomy: 'L4', promptVersion: 1 }, libre).autonomy, 'L2');
+});
+
+test('profil inconnu refusé par la base', async () => {
+  const { store } = await setup();
+  await store.ensureAgent({ name: 'redaction', role: 'x', maxAutonomy: 'L2', promptVersion: 1 });
+  await assert.rejects(store.setProfile('redaction', 'sans-limite'));
+});
+
+test('plafond global de la plateforme : s’applique à tous les prestataires', async () => {
+  const { db, store, teamA, teamB } = await setup();
+  const env = { ANTHROPIC_PRICE_INPUT_CENTS_PER_MTOK: '500', ANTHROPIC_PRICE_OUTPUT_CENTS_PER_MTOK: '2500' };
+  await db.update(schema.runtimeProfiles).set({ globalDailyCapCents: 3 }).where(eq(schema.runtimeProfiles.name, 'prudent'));
+  const generate = async () => okDraft('Bonjour.'); // 2 centimes par appel
+  assert.equal((await draftWithControl(store, leadArgs(teamA, 'g1', { env }), generate)).ok, true);
+  assert.equal((await draftWithControl(store, leadArgs(teamB, 'g2', { env }), generate)).ok, true);
+  const third = await draftWithControl(store, leadArgs(teamB, 'g3', { env }), generate);
+  assert.equal(third.ok === false && third.code, 'blocked');
 });

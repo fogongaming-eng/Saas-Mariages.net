@@ -11,14 +11,18 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 
 ## Ordre de livraison
 1. ✅ Plan de contrôle v1 : constitution, garde-fous déterministes, exécutions IA tracées et plafonnées
-2. Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
-3. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, arrivée guidée, pages vides utiles
-4. Écran « Ce que l'IA a fait » : exécutions, points bloqués, escalades à traiter
-5. Catalogue de prestations + devis à partir du modèle Word du prestataire (`docs/FONCTION-DEVIS.md`), prix calculés par le code
-6. Pilote avec 1 prestataire réel, puis seulement : envoi automatique élargi (niveau L1)
-7. Stripe et paiements, en dernier
+2. ✅ Profils de fonctionnement (`prudent`, `standard`, `libre`) : relâcher les garde-fous en une commande
+3. Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
+4. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, arrivée guidée, pages vides utiles
+5. Écran « Ce que l'IA a fait » : exécutions, points bloqués, escalades à traiter
+6. Catalogue de prestations + devis à partir du modèle Word du prestataire (`docs/FONCTION-DEVIS.md`), prix calculés par le code
+7. Pilote avec 1 prestataire réel en profil `prudent` ; passage à `standard` seulement après 2 semaines sans incident et suite d'évaluation au vert
+8. Stripe et paiements, en dernier
 
 ## Journal des tranches
 - 2026-10-21 — Plan de contrôle v1 : `CONSTITUTION.md`, tables `agents`, `agent_runs`, `agent_steps`,
   `agent_budget`, `escalations`, `constitution_violations` ; la rédaction IA passe par `runAgent`
   (plafond d'appels, arrêt d'urgence, idempotence) et par les garde-fous des articles 4, 5 et 8.
+- 2026-10-21 — Profils de fonctionnement : table `runtime_profiles`, `npm run profil`, plafond global de la
+  plateforme ; l'envoi automatique de l'IA n'est possible qu'en profil `standard` ou `libre`. Corrigé : les
+  migrations 0004 et 0005 étaient datées avant 0003 et auraient été sautées sur une base existante.

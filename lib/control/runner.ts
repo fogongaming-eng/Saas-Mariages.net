@@ -4,21 +4,39 @@
  * idempotence, et trace complète (`agent_runs` + `agent_steps`).
  * Le stockage est injecté (`ControlStore`) : la base en production, une base en mémoire en test.
  */
-import type { AutonomyLevel, RunStatus, Severity, StepType } from '../db/schema';
+import { AUTONOMY_LEVELS, type AutonomyLevel, type EscalationMode, type RunStatus, type Severity, type StepType } from '../db/schema';
 import type { Violation } from './guardrails';
 
+/** `maxAutonomy` : plafond fixé dans le code ; aucun profil ne peut le dépasser (article 11). */
 export type AgentDefinition = { name: string; role: string; maxAutonomy: AutonomyLevel; promptVersion: number };
 
 /** Agents connus du système. Changer `promptVersion` à chaque modification de leurs consignes. */
 export const AGENT_DEFINITIONS = {
-  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples ; le prestataire relit.', maxAutonomy: 'L0', promptVersion: 1 },
+  // L2 au maximum : envoyer un e-mail est irréversible, mais plafonné à un message sans point à vérifier.
+  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 
-export type AgentRecord = {
-  id: number; status: 'active' | 'paused'; killSwitch: boolean; maxAutonomy: AutonomyLevel;
-  promptVersion: number; dailyCallCap: number; dailyBudgetCents: number;
+export type ProfileSettings = {
+  name: string; autoSendEnabled: boolean; escalationMode: EscalationMode;
+  dailyCallCap: number; dailyBudgetCents: number; globalDailyCapCents: number; maxAutonomy: AutonomyLevel;
 };
+export type AgentRecord = { id: number; status: 'active' | 'paused'; killSwitch: boolean; promptVersion: number; profile: ProfileSettings };
+
+/** Ce que l'agent a le droit de faire pendant cette exécution, d'après son profil et son plafond dans le code. */
+export type Policy = { profile: string; autonomy: AutonomyLevel; autoSendAllowed: boolean; escalationMode: EscalationMode };
+
+export function policyFor(definition: AgentDefinition, profile: ProfileSettings): Policy {
+  const rank = (level: AutonomyLevel) => AUTONOMY_LEVELS.indexOf(level);
+  const autonomy = rank(profile.maxAutonomy) < rank(definition.maxAutonomy) ? profile.maxAutonomy : definition.maxAutonomy;
+  return {
+    profile: profile.name,
+    autonomy,
+    // Envoyer sans validation humaine suppose au moins L1 et un profil qui l'autorise.
+    autoSendAllowed: profile.autoSendEnabled && rank(autonomy) >= rank('L1'),
+    escalationMode: profile.escalationMode,
+  };
+}
 export type StepRecord = {
   seq: number; type: StepType; name: string; input?: unknown; output?: unknown;
   model?: string | null; tokens?: number; costCents?: number; latencyMs?: number;
@@ -26,9 +44,11 @@ export type StepRecord = {
 
 export interface ControlStore {
   ensureAgent(definition: AgentDefinition): Promise<AgentRecord>;
+  /** Bascule un agent sur un autre profil (`prudent`, `standard`, `libre`) ; réversible en une ligne. */
+  setProfile(agentName: string, profile: string): Promise<boolean>;
   findRun(teamId: number, idempotencyKey: string): Promise<{ id: number; status: RunStatus; outcome: Record<string, unknown> | null } | null>;
   /** Réserve un appel si les plafonds du jour le permettent (atomique). */
-  reserveCall(agent: AgentRecord, teamId: number, day: string): Promise<'ok' | 'call_cap' | 'budget'>;
+  reserveCall(agent: AgentRecord, teamId: number, day: string): Promise<'ok' | 'call_cap' | 'budget' | 'global_budget'>;
   addSpend(agentId: number, teamId: number, day: string, cents: number): Promise<void>;
   /** Crée l'exécution ; `null` si une autre exécution a pris la même clé entre-temps. */
   createRun(run: { agentId: number; teamId: number; promptVersion: number; trigger: string; idempotencyKey: string; entityType?: string; entityId?: number }): Promise<number | null>;
@@ -42,6 +62,7 @@ export type LlmUsage = { provider: 'ollama' | 'anthropic' | 'none'; model: strin
 
 export type RunContext = {
   runId: number;
+  policy: Policy;
   /** Appel au modèle, chronométré et compté. `usage` lit la consommation dans le résultat. */
   llm<T>(name: string, input: unknown, call: () => Promise<T>, usage: (result: T) => LlmUsage | null): Promise<T>;
   /** Contrôle déterministe : chaque violation est journalisée avec l'action prise. */
@@ -50,7 +71,13 @@ export type RunContext = {
   escalate(reasonCode: string, priority: Severity, context: Record<string, unknown>): Promise<void>;
 };
 
-export type BlockReason = 'disabled' | 'paused' | 'kill_switch' | 'call_cap' | 'budget';
+/** Politique en vigueur pour un agent (pour l'interface : afficher ce que le profil autorise). */
+export async function currentPolicy(store: ControlStore, agent: AgentName): Promise<Policy> {
+  const definition = AGENT_DEFINITIONS[agent];
+  return policyFor(definition, (await store.ensureAgent(definition)).profile);
+}
+
+export type BlockReason = 'disabled' | 'paused' | 'kill_switch' | 'call_cap' | 'budget' | 'global_budget';
 export type RunResult<T> =
   | { status: 'succeeded' | 'escalated'; runId: number; value: T }
   | { status: 'blocked'; reason: BlockReason }
@@ -94,7 +121,8 @@ export async function runAgent<T>(
   const env = args.env ?? process.env;
   if (env.AGENTS_DISABLED === 'true') return { status: 'blocked', reason: 'disabled' };
 
-  const agent = await store.ensureAgent(AGENT_DEFINITIONS[args.agent]);
+  const definition = AGENT_DEFINITIONS[args.agent];
+  const agent = await store.ensureAgent(definition);
   if (agent.killSwitch) return { status: 'blocked', reason: 'kill_switch' };
   if (agent.status !== 'active') return { status: 'blocked', reason: 'paused' };
 
@@ -121,6 +149,7 @@ export async function runAgent<T>(
 
   const ctx: RunContext = {
     runId,
+    policy: policyFor(definition, agent.profile),
     async llm(name, input, call, usageOf) {
       const started = Date.now();
       const result = await call();

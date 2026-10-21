@@ -250,16 +250,33 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 export type StepType = 'llm_call' | 'tool_call' | 'decision' | 'guardrail_check' | 'escalation';
 export type Severity = 'info' | 'warn' | 'block';
 
-// Un agent = un rôle (rédaction, rapport…) avec son niveau d'autonomie et ses plafonds. Agents plateforme : pas de team_id.
+export const ESCALATION_MODES = ['block', 'notify', 'log'] as const;
+export type EscalationMode = (typeof ESCALATION_MODES)[number];
+
+// Profils de fonctionnement : relâcher les garde-fous = changer le profil d'un agent (une ligne, réversible).
+// Ce qui ne dépend d'aucun profil : idempotence, isolation par team_id, trace complète, arrêt d'urgence.
+export const runtimeProfiles = pgTable('runtime_profiles', {
+  name: varchar('name', { length: 20 }).primaryKey(),
+  description: text('description').notNull(),
+  // Envoi au couple sans validation humaine (seulement si rien n'est à vérifier).
+  autoSendEnabled: boolean('auto_send_enabled').notNull().default(false),
+  // block = l'escalade empêche tout envoi automatique ; notify = elle prévient ; log = elle est seulement journalisée.
+  escalationMode: varchar('escalation_mode', { length: 6 }).$type<EscalationMode>().notNull().default('block'),
+  dailyCallCap: integer('daily_call_cap').notNull().default(200),
+  dailyBudgetCents: integer('daily_budget_cents').notNull().default(50),
+  // Plafond de toute la plateforme (tous agents, tous prestataires), en centimes par jour.
+  globalDailyCapCents: integer('global_daily_cap_cents').notNull().default(300),
+  maxAutonomy: varchar('max_autonomy', { length: 2 }).$type<AutonomyLevel>().notNull().default('L0'),
+});
+
+// Un agent = un rôle (rédaction, rapport…). Son profil fixe plafonds et autonomie ; son plafond d'autonomie est dans le code.
 export const agents = pgTable('agents', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 50 }).notNull().unique(),
   role: text('role').notNull(),
   status: varchar('status', { length: 10 }).$type<'active' | 'paused'>().notNull().default('active'),
-  maxAutonomy: varchar('max_autonomy', { length: 2 }).$type<AutonomyLevel>().notNull().default('L0'),
+  profile: varchar('profile', { length: 20 }).notNull().default('prudent').references(() => runtimeProfiles.name),
   promptVersion: integer('prompt_version').notNull().default(1),
-  dailyCallCap: integer('daily_call_cap').notNull().default(200),
-  dailyBudgetCents: integer('daily_budget_cents').notNull().default(50),
   killSwitch: boolean('kill_switch').notNull().default(false),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -361,6 +378,7 @@ export const constitutionViolations = pgTable(
 );
 
 export type Agent = typeof agents.$inferSelect;
+export type RuntimeProfile = typeof runtimeProfiles.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;
 export type Escalation = typeof escalations.$inferSelect;
 

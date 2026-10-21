@@ -22,13 +22,15 @@ const BLOCKED: Record<string, string> = {
   kill_switch: 'L’assistant IA est en pause. Vos modèles de réponse restent disponibles.',
   call_cap: 'Le plafond quotidien de l’assistant IA est atteint : la rédaction est reportée. Vos modèles restent disponibles.',
   budget: 'Le budget quotidien de l’assistant IA est atteint : la rédaction est reportée. Vos modèles restent disponibles.',
+  global_budget: 'L’assistant IA a atteint son plafond du jour : la rédaction est reportée. Vos modèles restent disponibles.',
 };
 
 export type ControlledDraft =
-  | { ok: true; draft: Draft; runId: number; escalated: boolean }
+  /** `autoSendAllowed` : le profil de l'agent autorise l'envoi sans validation (si rien n'est à vérifier). */
+  | { ok: true; draft: Draft; runId: number; escalated: boolean; autoSendAllowed: boolean }
   | { ok: false; error: string; code: 'blocked' | 'duplicate' | 'refused_by_rule' | 'ai_error' | 'failed' };
 
-type Inner = { ok: true; draft: Draft } | { ok: false; error: string; code: 'refused_by_rule' | 'ai_error' };
+type Inner = { ok: true; draft: Draft; autoSendAllowed: boolean } | { ok: false; error: string; code: 'refused_by_rule' | 'ai_error' };
 
 export async function draftWithControl(
   store: ControlStore,
@@ -69,15 +71,21 @@ export async function draftWithControl(
     const check = checkDraft({
       draft: result.draft, profile: args.profile, lead: args.lead, dateBlocked: args.dateBlocked, lastReceived: args.lastReceived,
     });
+    // Selon le profil, une escalade bloque l'envoi automatique (block) ou non (notify, log) ; elle est toujours enregistrée.
+    const blocksSend = ctx.policy.escalationMode === 'block';
+    const checks = check.checks.filter((c) => blocksSend || c !== check.escalationCheck);
     await ctx.guard('controle_brouillon', check.violations, 'flagged');
-    const draft: Draft = { ...result.draft, body: check.body, checks: [...result.draft.checks, ...check.checks] };
-    await ctx.decision('brouillon_pret', { checks: draft.checks, envoiAutomatiquePossible: draft.checks.length === 0 });
+    const draft: Draft = { ...result.draft, body: check.body, checks: [...result.draft.checks, ...checks] };
+    const autoSendAllowed = ctx.policy.autoSendAllowed && draft.checks.length === 0;
+    await ctx.decision('brouillon_pret', { profil: ctx.policy.profile, checks: draft.checks, envoiAutomatiqueAutorise: autoSendAllowed });
 
-    // 4. Escalade : jamais silencieuse, et elle empêche tout envoi automatique (un point à vérifier a été ajouté).
+    // 4. Escalade : jamais silencieuse, quel que soit le profil.
     if (check.escalation) {
-      await ctx.escalate(check.escalation, 'block', { leadId: args.lead.id, extrait: (args.lastReceived ?? '').slice(0, 500) });
+      await ctx.escalate(check.escalation, blocksSend ? 'block' : 'warn', {
+        leadId: args.lead.id, mode: ctx.policy.escalationMode, extrait: (args.lastReceived ?? '').slice(0, 500),
+      });
     }
-    return { ok: true, draft };
+    return { ok: true, draft, autoSendAllowed };
   });
 
   switch (run.status) {
@@ -87,7 +95,7 @@ export async function draftWithControl(
     default: {
       const value = run.value;
       if (!value.ok) return value;
-      return { ok: true, draft: value.draft, runId: run.runId, escalated: run.status === 'escalated' };
+      return { ok: true, draft: value.draft, runId: run.runId, escalated: run.status === 'escalated', autoSendAllowed: value.autoSendAllowed };
     }
   }
 }

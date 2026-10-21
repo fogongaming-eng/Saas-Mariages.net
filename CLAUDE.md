@@ -26,6 +26,8 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 - Un appel IA hors de `runAgent` (`lib/control/runner.ts`) : il doit être tracé et plafonné.
 - Une action automatique sans clé d'idempotence.
 - Un agent qui modifie ses propres consignes en production.
+- Retirer une fondation, quel que soit le profil : idempotence, filtre `team_id`, trace des exécutions,
+  arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par profil, jamais dans le code.
 
 ## Règles de construction
 1. Toute table d'un prestataire porte `team_id` et toutes ses requêtes filtrent dessus.

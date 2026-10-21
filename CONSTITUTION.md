@@ -1,4 +1,4 @@
-# CONSTITUTION D'AUMATLY — v1.0
+# CONSTITUTION D'AUMATLY — v1.1
 
 Statut : ACTIVE
 Amendement : uniquement par un humain (le fondateur), jamais par un agent.
@@ -11,11 +11,14 @@ demandée au modèle. Les autres sont des consignes données au modèle et véri
 ## ARTICLE 1 — PRINCIPE FONDAMENTAL
 Un agent agit librement à l'intérieur de ce cadre.
 Toute action doit être soit réversible, soit plafonnée. Sinon, elle exige une validation humaine.
-Aujourd'hui, tous les agents sont au niveau L0 : ils proposent, le prestataire décide.
+Le profil de fonctionnement de chaque agent (article 14) fixe ce qu'il peut faire seul.
+Au lancement, tous les agents sont en profil « prudent » : ils proposent, le prestataire décide.
 
 ## ARTICLE 2 — BUDGETS (durs) [code]
-- Plafond d'appels par agent et par prestataire : 200 par jour.
-- Budget par agent et par prestataire : 50 centimes par jour (quand le coût est connu).
+- Plafond d'appels par agent et par prestataire, et budget par jour : fixés par le profil
+  (« prudent » : 200 appels et 50 centimes).
+- Plafond global de la plateforme, tous prestataires confondus : fixé par le profil
+  (« prudent » : 3 € par jour, quand le coût est connu).
 - Une action qui dépasserait un plafond est REPORTÉE, jamais forcée.
 - L'IA locale (Ollama) coûte 0 € mais reste soumise au plafond d'appels.
 
@@ -63,7 +66,8 @@ Un agent escalade obligatoirement si :
 - il détecte une incohérence qu'il ne peut pas résoudre ;
 - l'événement approche à moins de 7 jours et une tâche est en retard.
 
-L'escalade crée une ligne dans `escalations` et bloque tout envoi automatique. Elle n'est jamais silencieuse.
+L'escalade crée toujours une ligne dans `escalations` : elle n'est jamais silencieuse.
+Selon le profil, elle bloque tout envoi automatique (block), prévient (notify) ou est seulement journalisée (log).
 
 ## ARTICLE 9 — TRAÇABILITÉ [code]
 - Chaque exécution produit un `agent_run` et ses `agent_steps` (appel IA, garde-fou, décision).
@@ -78,7 +82,8 @@ L'escalade crée une ligne dans `escalations` et bloque tout envoi automatique. 
 ## ARTICLE 11 — NIVEAUX D'AUTONOMIE
 L0 propose · L1 agit de façon réversible · L2 agit de façon irréversible mais plafonnée ·
 L3 fixe des objectifs · L4 modifie le système.
-Un agent ne dépasse jamais le niveau déclaré dans la table `agents`.
+Un agent ne dépasse jamais le plus bas de deux niveaux : celui de son profil et le plafond fixé
+dans le code (`AGENT_DEFINITIONS`). Envoyer sans validation humaine exige au moins L1.
 Élévation de niveau : décision humaine, après 4 semaines consécutives sans incident.
 
 ## ARTICLE 12 — ARRÊT [code]
@@ -88,3 +93,13 @@ Un agent ne dépasse jamais le niveau déclaré dans la table `agents`.
 ## ARTICLE 13 — HUMILITÉ
 En cas de doute, un agent choisit l'option la moins destructrice.
 Un agent qui ne sait pas le dit. Un agent qui se trompe le journalise.
+
+## ARTICLE 14 — PROFILS DE FONCTIONNEMENT [code]
+Relâcher un garde-fou = changer le profil d'un agent (`npm run profil -- standard`), jamais modifier le code.
+Retour en arrière : une commande. Profils : `prudent` (défaut), `standard`, `libre`.
+- Un seul relâchement à la fois, puis deux semaines d'observation avant le suivant.
+- Un relâchement n'est conservé que si la suite d'évaluation ne baisse pas de plus de 5 %.
+- Aucun profil ne relâche les fondations : idempotence, isolation par `team_id`,
+  trace complète (`agent_runs`, `agent_steps`, violations, escalades), arrêt d'urgence global.
+- Aucun profil ne permet d'envoyer un message qui contient un point à vérifier
+  (montant absent des tarifs, disponibilité non confirmée, remise > 15 %).

@@ -101,6 +101,8 @@ export type DraftCheck = {
   /** Points ajoutés à la liste « à vérifier » du prestataire (tout point bloque l'envoi automatique). */
   checks: string[];
   escalation: EscalationReason | null;
+  /** Le point à vérifier ajouté par l'escalade (retiré si le profil ne bloque pas sur escalade). */
+  escalationCheck: string | null;
 };
 
 /**
@@ -153,11 +155,13 @@ export function checkDraft(args: {
 
   // Article 8 : couple mécontent → escalade, jamais d'envoi automatique.
   let escalation: EscalationReason | null = null;
+  let escalationCheck: string | null = null;
   if (args.lastReceived && expressesDiscontent(args.lastReceived)) {
     escalation = 'client_mecontent';
+    escalationCheck = 'Le couple semble mécontent : relisez attentivement et répondez vous-même.';
     violations.push({ ruleId: 'ARTICLE 8', severity: 'block', message: 'Le couple exprime un mécontentement : escalade.' });
-    checks.push('Le couple semble mécontent : relisez attentivement et répondez vous-même.');
+    checks.push(escalationCheck);
   }
 
-  return { body, violations, checks, escalation };
+  return { body, violations, checks, escalation, escalationCheck };
 }

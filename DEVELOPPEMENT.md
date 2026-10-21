@@ -62,7 +62,15 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
 
 - Chaque rédaction crée une ligne dans `agent_runs` et ses étapes dans `agent_steps` (visible avec `npm run db:studio`).
 - Arrêter tous les agents : `AGENTS_DISABLED=true` dans `.env`. Arrêter un seul agent : `kill_switch = true` dans la table `agents`.
-- Plafonds par prestataire et par jour : colonnes `daily_call_cap` et `daily_budget_cents` de la table `agents`.
+- **Profil de fonctionnement** (plafonds, envoi sans validation, escalade, autonomie) : `npm run profil` pour voir,
+  `npm run profil -- standard` pour relâcher, `npm run profil -- prudent` pour revenir en arrière.
+  Les valeurs de chaque profil sont dans la table `runtime_profiles`.
+
+  | Profil | Envoi sans validation | Escalade | Appels / jour / prestataire |
+  | --- | --- | --- | --- |
+  | `prudent` (défaut) | non | bloque l'envoi | 200 |
+  | `standard` | oui, si rien n'est à vérifier | prévient sans bloquer | 400 |
+  | `libre` | oui, si rien n'est à vérifier | journalisée seulement | 1000 |
 - Modifier les consignes d'un agent : augmenter `promptVersion` dans `AGENT_DEFINITIONS` (`lib/control/runner.ts`).
 
 ## Liaison Google en un clic
