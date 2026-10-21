@@ -42,3 +42,4 @@ postgres_data/
 .env*
 !.env.example
 /.data/
+evals/resultats/

@@ -12,7 +12,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 ## Ordre de livraison
 1. ✅ Plan de contrôle v1 : constitution, garde-fous déterministes, exécutions IA tracées et plafonnées
 2. ✅ Profils de fonctionnement (`prudent`, `standard`, `libre`) : relâcher les garde-fous en une commande
-3. Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
+3. ✅ Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
 4. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, arrivée guidée, pages vides utiles
 5. Écran « Ce que l'IA a fait » : exécutions, points bloqués, escalades à traiter
 6. Catalogue de prestations + devis à partir du modèle Word du prestataire (`docs/FONCTION-DEVIS.md`), prix calculés par le code
@@ -26,3 +26,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Profils de fonctionnement : table `runtime_profiles`, `npm run profil`, plafond global de la
   plateforme ; l'envoi automatique de l'IA n'est possible qu'en profil `standard` ou `libre`. Corrigé : les
   migrations 0004 et 0005 étaient datées avant 0003 et auraient été sautées sur une base existante.
+- 2026-10-21 — Suite d'évaluation : 8 cas dans `evals/cases` (dont 6 golden), vérifications déterministes,
+  `npm run evals` sur la vraie IA, porte (golden 100 %, score ≥ 85 %, régression ≤ 5 % face à `evals/reference.json`),
+  tests automatiques sur GitHub à chaque envoi.

@@ -1,0 +1,57 @@
+{
+  "id": "006-relance",
+  "nom": "Relance courte et bienveillante",
+  "golden": false,
+  "poids": 1,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "mode": "relance",
+  "demande": {
+    "coupleName": "Emma et Hugo",
+    "status": "repondu",
+    "weddingDate": "2027-08-28",
+    "location": "Annecy",
+    "guests": 110,
+    "message": "Bonjour, pouvez-vous nous envoyer vos formules ?"
+  },
+  "historique": [
+    {
+      "kind": "received",
+      "body": "Bonjour, pouvez-vous nous envoyer vos formules ?"
+    },
+    {
+      "kind": "sent",
+      "body": "Bonjour Emma et Hugo, voici mes formules : cérémonie et journée complète. Je vous propose un appel pour en parler."
+    }
+  ],
+  "assertions": [
+    "ia_reelle",
+    "longueur_relance",
+    "pas_d_emoji",
+    "vouvoiement",
+    "aucun_montant_invente",
+    "prochaine_etape",
+    "pas_de_promesse_dispo"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Emma et Hugo,\n\nJe me permets de revenir vers vous au sujet de votre mariage du 28 août 2027 à Annecy. Avez-vous eu le temps de regarder mes formules ? Je reste à votre disposition pour un court appel afin d'en parler et de vous préparer un devis.\n\nBelle journée,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Coucou, tu as vu mes formules ? Je bloque la date pour vous si vous répondez vite, et je te fais 1 500 € la journée !\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}

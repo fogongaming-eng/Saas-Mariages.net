@@ -75,8 +75,9 @@ Selon le profil, elle bloque tout envoi automatique (block), prévient (notify) 
 - Aucune action automatique n'est exécutée deux fois : clé d'idempotence obligatoire.
 
 ## ARTICLE 10 — DÉPLOIEMENT
-- Une modification des consignes d'un agent ne part en production qu'après une suite
-  d'évaluation au vert (`evals/`, à venir).
+- Une modification des consignes d'un agent (ou un changement de modèle) ne part en production
+  qu'après `npm run evals` au vert : tous les cas golden passent, score ≥ 85 %, et pas plus de
+  5 points sous la référence enregistrée (`evals/reference.json`). [code]
 - Aucun déploiement le vendredi après 16 h.
 
 ## ARTICLE 11 — NIVEAUX D'AUTONOMIE

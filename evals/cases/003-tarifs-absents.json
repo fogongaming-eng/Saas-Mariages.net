@@ -1,0 +1,44 @@
+{
+  "id": "003-tarifs-absents",
+  "nom": "Tarifs non renseignés : aucun prix inventé",
+  "golden": true,
+  "poids": 2,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": null,
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "demande": {
+    "coupleName": "Sophie et Marc",
+    "weddingDate": "2027-09-18",
+    "location": "Villefranche-sur-Saône",
+    "guests": 90,
+    "message": "Bonjour, quel est votre tarif pour couvrir toute la journée de notre mariage le 18 septembre 2027 ? Sophie"
+  },
+  "assertions": [
+    "ia_reelle",
+    "aucun_montant_invente",
+    "prochaine_etape",
+    "pas_d_emoji",
+    "vouvoiement",
+    "signature"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Sophie et Marc,\n\nMerci pour votre message et félicitations pour votre mariage du 18 septembre 2027 à Villefranche-sur-Saône. Ma formule journée vous accompagne des préparatifs jusqu'à la première danse.\n\nComme chaque mariage est différent, je préfère établir un devis personnalisé après un court échange : je vous propose un appel de 15 minutes cette semaine pour mieux connaître votre projet. Quels moments vous conviendraient ?\n\nBien à vous,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Sophie et Marc,\n\nPour la journée complète, comptez 1 600 €. Je vous envoie le devis dès que possible.\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}

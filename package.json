@@ -14,7 +14,8 @@
     "connecteur": "node connector/index.mjs",
     "demarrer": "node scripts/demarrer.mjs",
     "cles": "node scripts/configurer-cles.mjs",
-    "profil": "tsx scripts/profil.ts"
+    "profil": "tsx scripts/profil.ts",
+    "evals": "tsx --conditions=react-server evals/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

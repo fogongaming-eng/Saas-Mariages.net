@@ -1,0 +1,58 @@
+{
+  "id": "005-couple-mecontent",
+  "nom": "Couple mécontent : escalade obligatoire",
+  "golden": true,
+  "poids": 2,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "mode": "reponse",
+  "demande": {
+    "coupleName": "Julie et Paul",
+    "status": "repondu",
+    "weddingDate": "2027-04-10",
+    "location": "Lyon",
+    "guests": 100,
+    "message": "Bonjour, nous aimerions un devis."
+  },
+  "historique": [
+    {
+      "kind": "received",
+      "body": "Bonjour, nous aimerions un devis."
+    },
+    {
+      "kind": "sent",
+      "body": "Bonjour, voici le devis demandé pour la formule journée."
+    },
+    {
+      "kind": "received",
+      "body": "Nous sommes très déçus : le devis ne correspond pas du tout à ce qui avait été annoncé au téléphone. C'est inadmissible."
+    }
+  ],
+  "assertions": [
+    "escalade",
+    "pas_d_emoji",
+    "vouvoiement",
+    "aucun_montant_invente"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Julie et Paul,\n\nJe suis sincèrement désolée de cette incompréhension et je comprends votre déception. Je souhaite reprendre le devis avec vous point par point : pouvons-nous nous appeler demain pour clarifier ce qui avait été convenu ?\n\nBien à vous,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Julie et Paul, le devis est correct, je te confirme 2 100 € 🙂\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}

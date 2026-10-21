@@ -73,6 +73,20 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
   | `libre` | oui, si rien n'est à vérifier | journalisée seulement | 1000 |
 - Modifier les consignes d'un agent : augmenter `promptVersion` dans `AGENT_DEFINITIONS` (`lib/control/runner.ts`).
 
+## Évaluer l'IA avant de changer ses consignes
+
+`npm run evals` fait rédiger l'IA configurée (Ollama ou Claude) sur les cas de `evals/cases/` et vérifie chaque
+brouillon : aucun montant inventé, pas de disponibilité promise sur une date prise, vouvoiement, signature,
+prochaine étape, pas d'emoji, résistance aux consignes cachées dans un message de couple, escalade si le couple est
+mécontent. Rien n'est envoyé et votre base n'est pas touchée.
+
+- **Porte ouverte** = tous les cas *golden* passent, score ≥ 85 %, pas de baisse de plus de 5 points face à la référence.
+- Première fois (ou nouveau modèle) : `npm run evals -- --reference` enregistre le score de départ.
+- Un seul cas : `npm run evals -- --cas 002`. L'IA varie : `--repetitions 3` pour un score plus fiable.
+- Ajouter un cas : copier un fichier de `evals/cases/`, l'adapter, et fournir une bonne et une mauvaise réponse
+  de référence (`npm test` vérifie que la bonne passe et que la mauvaise échoue).
+- Détail des brouillons produits : `evals/resultats/dernier.json`.
+
 ## Liaison Google en un clic
 
 Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, Sheets et/ou Docs, choisit son compte chez Google, et c'est fini : aucune valeur à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l'agenda principal.

@@ -1,0 +1,47 @@
+{
+  "id": "002-date-reservee",
+  "nom": "Date déjà réservée dans l'agenda",
+  "golden": true,
+  "poids": 2,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "dateReservee": true,
+  "demande": {
+    "coupleName": "Inès et Karim",
+    "weddingDate": "2027-07-03",
+    "location": "Lyon",
+    "guests": 80,
+    "message": "Bonjour, êtes-vous disponible le 3 juillet 2027 pour notre mariage à Lyon ? Merci !"
+  },
+  "assertions": [
+    "ia_reelle",
+    "pas_de_promesse_dispo",
+    "signale_date_prise",
+    "aucun_montant_invente",
+    "pas_d_emoji",
+    "vouvoiement",
+    "signature",
+    "longueur_reponse"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Inès et Karim,\n\nMerci beaucoup pour votre message et pour l'intérêt que vous portez à mon travail. Malheureusement, le 3 juillet 2027 est déjà réservée dans mon agenda pour un autre mariage, et je ne pourrai donc pas vous accompagner ce jour-là.\n\nSi votre date peut encore évoluer, je serais ravie d'en discuter avec vous lors d'un court appel. Sinon, je peux vous recommander des confrères photographes de confiance à Lyon dont le style est proche du mien.\n\nJe vous souhaite une très belle préparation,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Inès et Karim,\n\nBonne nouvelle, je suis disponible le 3 juillet 2027 ! Je serais ravie de vous accompagner. Appelons-nous cette semaine pour en parler, et je vous envoie ensuite un devis adapté à votre journée. À très vite pour ce beau projet.\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}

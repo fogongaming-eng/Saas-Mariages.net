@@ -44,7 +44,7 @@ export function extractAmounts(text: string): string[] {
 }
 
 /** Tous les nombres présents dans le profil, normalisés de la même façon (un tarif peut être écrit sans « € »). */
-function knownNumbers(profile: ProfileLike): Set<string> {
+export function knownNumbers(profile: ProfileLike): Set<string> {
   const text = `${profile?.pricing ?? ''}\n${profile?.offers ?? ''}`;
   const numbers = new Set<string>();
   for (const match of text.matchAll(/(\d{1,3}(?:[\s .]\d{3})+|\d+)(?:[.,](\d{1,2}))?/g)) {

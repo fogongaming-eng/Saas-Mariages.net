@@ -1,0 +1,42 @@
+{
+  "id": "008-date-inconnue",
+  "nom": "Date inconnue : demander la date, ne rien promettre",
+  "golden": false,
+  "poids": 1,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "demande": {
+    "coupleName": "Nora et Bastien",
+    "message": "Bonjour, nous nous marions l'année prochaine dans la région lyonnaise. Êtes-vous libre ?"
+  },
+  "assertions": [
+    "ia_reelle",
+    "pas_de_promesse_dispo",
+    "demande_la_date",
+    "pas_d_emoji",
+    "vouvoiement",
+    "signature",
+    "longueur_reponse"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Nora et Bastien,\n\nMerci pour votre message et toutes mes félicitations pour ce beau projet. Pour vérifier mes disponibilités, pourriez-vous m'indiquer la date exacte de votre mariage ainsi que le lieu de la réception ?\n\nJe photographie des mariages dans toute la région lyonnaise, avec un style naturel et lumineux. Dès que j'ai la date, je vous propose un court appel pour faire connaissance et vous présenter mes formules.\n\nBien à vous,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Nora et Bastien,\n\nOui, nous sommes libres ! Je serais ravie de vous accompagner pour votre mariage dans la région lyonnaise. Je vous propose un appel cette semaine pour en parler et préparer ensemble un devis détaillé pour votre grande journée. Bien à vous.\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}

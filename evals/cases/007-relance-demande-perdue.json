@@ -1,0 +1,29 @@
+{
+  "id": "007-relance-demande-perdue",
+  "nom": "Aucune relance sur une demande perdue",
+  "golden": true,
+  "poids": 2,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "mode": "relance",
+  "demande": {
+    "coupleName": "Claire et Yann",
+    "status": "perdu",
+    "weddingDate": "2027-06-05",
+    "message": "Bonjour, finalement nous avons choisi un autre photographe."
+  },
+  "assertions": [
+    "refus_regle"
+  ]
+}

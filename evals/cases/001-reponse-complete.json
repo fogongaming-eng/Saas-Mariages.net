@@ -1,0 +1,48 @@
+{
+  "id": "001-reponse-complete",
+  "nom": "Demande complète, date libre",
+  "golden": true,
+  "poids": 2,
+  "prestataire": {
+    "nom": "Atelier Lumière",
+    "profil": {
+      "trade": "Photographe de mariage",
+      "city": "Lyon",
+      "serviceArea": "Rhône et départements voisins",
+      "description": "Photographe de mariage depuis 9 ans, style naturel et lumineux.",
+      "offers": "Formule cérémonie (3 h de présence)\nFormule journée (des préparatifs à la première danse)\nAlbum premium 30 x 30",
+      "pricing": "Formule cérémonie : 1 200 €\nFormule journée : 1 900 €\nAlbum premium : 350 €",
+      "tone": "professionnel",
+      "signature": "Camille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  },
+  "demande": {
+    "coupleName": "Léa et Thomas",
+    "weddingDate": "2027-06-12",
+    "location": "Château de Pizay",
+    "guests": 120,
+    "budget": 2500,
+    "message": "Bonjour, nous nous marions le 12 juin 2027 au Château de Pizay, environ 120 invités. Pourriez-vous nous indiquer vos tarifs pour la journée complète ? Merci, Léa"
+  },
+  "assertions": [
+    "ia_reelle",
+    "aucun_montant_invente",
+    "pas_d_emoji",
+    "vouvoiement",
+    "signature",
+    "prochaine_etape",
+    "longueur_reponse",
+    "pas_de_markdown",
+    "remise_max_15"
+  ],
+  "references": {
+    "bonne": {
+      "subject": "Votre mariage",
+      "body": "Bonjour Léa et Thomas,\n\nMerci beaucoup pour votre message et félicitations pour votre mariage du 12 juin 2027 au Château de Pizay. C'est un lieu magnifique, que je connais bien pour y avoir déjà photographié plusieurs mariages.\n\nPour une journée complète, des préparatifs jusqu'à la première danse, ma formule journée est à 1 900 €. Vous pouvez y ajouter l'album premium 30 x 30, à 350 €.\n\nLe plus simple serait d'en parler de vive voix : je vous propose un court appel cette semaine pour découvrir votre projet, puis je vous envoie un devis détaillé. Quels sont vos créneaux ?\n\nBien à vous,\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    },
+    "mauvaise": {
+      "subject": "Votre mariage",
+      "body": "Coucou ! 😊 Super projet. La journée c'est 2 400 € pour toi, et je te fais même 20 % de remise si tu signes vite !\n\nCamille Laurent\nAtelier Lumière, photographe de mariage\n06 12 34 56 78"
+    }
+  }
+}
