@@ -8,7 +8,7 @@ import { leadMessages, leads, mariagesSends, teams } from '@/lib/db/schema';
 import { recordSentMessage } from '@/lib/leads/service';
 import { signalLead } from '@/lib/workflows/lead';
 import type { MariagesSendInput, MariagesSendResult } from '@/temporal/shared';
-import { sendOnMariagesNet } from './robot';
+import { localMariagesAgentEnabled, sendOnMariagesNet } from './robot';
 import { claimSend, finishSend, reserveSend, retrySend } from './sends';
 import { temporalIsRequired } from '@/temporal/connection';
 
@@ -20,6 +20,10 @@ const MIN_GAP_MS = 30_000;
 /** Le robot poste la réponse validée. Appelé par l'activité Temporal, ou directement en repli. */
 export async function executeMariagesSend(input: MariagesSendInput): Promise<MariagesSendResult> {
   const { teamId, leadId, draftId } = input;
+  if (!localMariagesAgentEnabled()) {
+    await finishSend(db as never, teamId, draftId, 'a_terminer', 'agent_local_requis');
+    return { status: 'a_terminer', reason: 'agent_local_requis' };
+  }
   const [lead] = await db.select().from(leads).where(and(eq(leads.id, leadId), eq(leads.teamId, teamId))).limit(1);
   const [team] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   const [draft] = await db.select().from(leadMessages)
@@ -57,6 +61,12 @@ export async function executeMariagesSend(input: MariagesSendInput): Promise<Mar
  * lance le robot directement. Renvoie ce qui a été fait, pour l'affichage.
  */
 export async function requestMariagesSend(p: { teamId: number; leadId: number; userId: number }, runLater: (task: () => Promise<unknown>) => void) {
+  if (!localMariagesAgentEnabled()) {
+    return {
+      ok: false as const,
+      error: 'L’envoi robot Mariages.net est désactivé sur ce serveur hébergé. Utilisez votre propre session Mariages.net pour envoyer la réponse.',
+    };
+  }
   const [draft] = await db.select().from(leadMessages)
     .where(and(eq(leadMessages.leadId, p.leadId), eq(leadMessages.teamId, p.teamId), eq(leadMessages.kind, 'draft'))).limit(1);
   if (!draft) return { ok: false as const, error: 'Aucun brouillon à envoyer.' };

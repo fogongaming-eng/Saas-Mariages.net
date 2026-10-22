@@ -27,6 +27,12 @@ export type RobotOptions = {
   launch?: (profileDir: string, headless: boolean) => Promise<BrowserContext>;
 };
 
+export function localMariagesAgentEnabled(
+  env: { NODE_ENV?: string; MARIAGES_LOCAL_AGENT_ENABLED?: string } = process.env,
+) {
+  return env.NODE_ENV !== 'production' || env.MARIAGES_LOCAL_AGENT_ENABLED === 'true';
+}
+
 const ANTI_BOT = /captcha|cf-challenge|challenge-platform|datadome|perimeterx|are you a robot|v[ée]rifi(?:ez|cation) que vous [êe]tes (?:un )?humain|access denied/i;
 const SEND_LABEL = /^\s*(envoyer|r[ée]pondre|send|enviar)\b/i;
 const FIELD_HINT = /message|r[ée]ponse|reply|respon|mensaje|texte|text/i;

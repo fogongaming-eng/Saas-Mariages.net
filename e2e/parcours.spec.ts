@@ -69,6 +69,29 @@ test('une adresse hors ADMIN_EMAILS ne voit pas l’espace fondateur', async ({ 
   await expect(page.getByRole('link', { name: 'Espace fondateur' })).toHaveCount(0);
 });
 
+test('nouvel arrivant : inscription, première demande et connexions', async ({ page }, info) => {
+  await page.goto('/inscription');
+  await page.getByLabel('Nom de votre entreprise').fill('Studio Nouveau');
+  await page.getByLabel('Adresse e-mail').fill(`arrivant+${info.project.name}-${Date.now()}@exemple.fr`);
+  await page.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
+  await page.getByRole('button', { name: /créer mon espace/i }).click();
+  await page.waitForURL(/\/dashboard/);
+
+  await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toBeVisible();
+  await expect(page.getByText('Décrire vos offres et vos tarifs')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Voir un exemple' }).click();
+  await page.waitForURL(/\/dashboard\/demandes\/\d+/);
+  await expect(page.getByRole('heading', { name: 'Camille et Julien (exemple)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rédiger la réponse' })).toBeVisible();
+
+  await checkPage(page, '/dashboard/automatisations');
+  await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
+  await expect(page.getByText('Réception automatique des demandes')).toBeVisible();
+  await expect(page.getByText(/l’envoi robot est désactivé sur un serveur SaaS hébergé/)).toBeVisible();
+});
+
 test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard/demandes');

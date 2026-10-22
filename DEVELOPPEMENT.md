@@ -216,6 +216,11 @@ sur l'ordinateur : il télécharge ce serveur la première fois).
 - Préparer la session sans mot de passe dans Aumatly : `npm run connexions`, puis répondre « o » à l’ouverture de la
   fenêtre Chromium Mariages.net. Le prestataire se connecte lui-même ; Aumatly conserve uniquement le profil de
   session local (`~/.aumatly/mariages-net` par défaut). Aucun envoi n’est déclenché par cette étape.
+- Cette automatisation n'est disponible que si l'application et son éventuel worker Temporal tournent sur
+  l'ordinateur du prestataire. En production, le robot est désactivé par défaut ; `MARIAGES_LOCAL_AGENT_ENABLED=true`
+  ne doit être défini que pour une installation autonome sur cet ordinateur, jamais sur un serveur SaaS partagé.
+  Un agent local par client, piloté à distance avec authentification et file de tâches, reste à construire avant
+  d'activer l'envoi robot dans le SaaS.
 - Sur la fiche d'une demande venue de Mariages.net (lien de conversation lu dans la notification) :
   « Valider et envoyer sur Mariages.net ». Ce clic est la validation.
 - Le robot ouvre une fenêtre Chromium visible avec le profil `~/.aumatly/mariages-net` (la session du prestataire),

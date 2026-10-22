@@ -108,7 +108,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <li>Ouvrez les réglages de votre compte, rubrique des <strong className="text-foreground">adresses e-mail de réception des demandes</strong>.</li>
               <li>Ajoutez l’adresse ci-dessus et enregistrez. Vos demandes suivantes arriveront dans Aumatly.</li>
             </ol>
-            <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net. Si vous l’utilisez, le robot d’envoi n’agit qu’après votre validation, dans votre propre session. Plus simple encore : connectez Gmail ci-dessus, les demandes sont lues directement.</p>
+            <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net. Le robot Chromium n’est utilisable que si Aumatly tourne sur votre ordinateur ; l’envoi robot est désactivé sur un serveur SaaS hébergé. Dans ce cas, envoyez depuis votre propre session Mariages.net. Connecter Gmail est une autre option, avec votre consentement.</p>
           </div>
         </Integrations>
         <Integrations className="max-w-none" title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">

@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
  * Parcours de bout en bout (repris d'Open SaaS) : l'application tourne pour de vrai, sur une base PGlite jetable.
  * Lancer : npm run e2e   (la première fois : npx playwright install chromium)
  */
-const PORT = Number(process.env.E2E_PORT || 3100);
+const PORT = Number(process.env.E2E_PORT || 3217);
 const DB = process.env.E2E_DB || './.data/e2e';
 
 export default defineConfig({
@@ -28,7 +28,7 @@ export default defineConfig({
     command: `rm -rf ${DB} && npm run setup && npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     timeout: 240_000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: {
       PGLITE_DIR: DB,
       ADMIN_EMAILS: 'demo@aumatly.fr',

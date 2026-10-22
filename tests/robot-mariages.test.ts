@@ -9,7 +9,7 @@ import { createServer, type Server } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sendOnMariagesNet } from '../lib/mariages/robot';
+import { localMariagesAgentEnabled, sendOnMariagesNet } from '../lib/mariages/robot';
 
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -42,6 +42,12 @@ const launch = async () => chromium.launchPersistentContext(mkdtempSync(join(tmp
   executablePath: chromium.executablePath(),
 });
 const body = 'Bonjour Léa et Tom, merci pour votre message : je suis disponible le 12 juin 2027.';
+
+test('agent navigateur : en production, exige une installation locale explicitement activée', () => {
+  assert.equal(localMariagesAgentEnabled({ NODE_ENV: 'production' }), false);
+  assert.equal(localMariagesAgentEnabled({ NODE_ENV: 'production', MARIAGES_LOCAL_AGENT_ENABLED: 'true' }), true);
+  assert.equal(localMariagesAgentEnabled({ NODE_ENV: 'development' }), true);
+});
 
 test('envoi : la réponse est postée et vérifiée sur la page', { skip: !available }, async () => {
   const { server, url } = await serve();

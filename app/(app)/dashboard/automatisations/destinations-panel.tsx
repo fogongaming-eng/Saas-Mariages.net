@@ -109,7 +109,14 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
       ) : (
-        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Cette liaison n’est pas encore activée sur ce serveur : l’administrateur doit lancer <code className="bg-muted rounded px-1">npm run connexions</code> une fois (5 minutes).</p>
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
+          Google n’est pas encore configuré sur ce serveur. L’administrateur doit créer le client OAuth Aumatly dans Google Cloud,
+          autoriser l’URL <code className="bg-muted rounded px-1">BASE_URL/api/google/callback</code>, puis renseigner
+          <code className="bg-muted mx-1 rounded px-1">GOOGLE_CLIENT_ID</code> et
+          <code className="bg-muted mx-1 rounded px-1">GOOGLE_CLIENT_SECRET</code> côté serveur.
+          <code className="bg-muted mx-1 rounded px-1">npm run connexions</code> guide cette configuration ; redémarrez ensuite le serveur.
+          Cela ne relie pas votre compte : vous pourrez le faire ici, avec votre consentement, une fois la configuration prête.
+        </p>
       )}
     </form>
   );

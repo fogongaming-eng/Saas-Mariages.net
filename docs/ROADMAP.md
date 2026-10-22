@@ -102,3 +102,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   pour que le prestataire crée lui-même sa session Mariages.net, sans transmettre d’identifiants et sans envoyer.
   Évaluation locale : 93 %, mais trois cas golden ont basculé sur le brouillon de secours (sortie Qwen absente ou
   invalide) ; porte de production fermée jusqu’à une évaluation Qwen entièrement verte.
+- 2026-10-22 — Parcours nouvel arrivant vérifié par E2E : inscription, session, guide, première demande d’exemple
+  et page Connexions. L’avertissement Google indique désormais les prérequis OAuth et l’URL de callback au lieu
+  de laisser croire que la liaison du compte client est comprise dans la configuration serveur. Estimations IA
+  étendues à 10/100/1 000/10 000 clients et trois niveaux d’usage ; Gmail et Mariages.net réels restent à tester
+  avec des comptes autorisés et leur consentement, non disponibles dans cette tranche.
+- 2026-10-22 — Envoi Playwright Mariages.net bloqué par défaut en production : le profil Chromium appartient au
+  processus serveur, pas à chaque prestataire. Seule une installation autonome peut l'activer explicitement ;
+  l'agent local multi-client avec file authentifiée reste un prérequis avant le SaaS hébergé.

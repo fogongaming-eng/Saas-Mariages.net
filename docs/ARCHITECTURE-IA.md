@@ -4,22 +4,31 @@
 
 - **Déterministe d'abord** : parsing, dédoublonnage, routage initial, validations, webhooks, planification et garde-fous sont déjà codés. Les connecteurs Gmail, Google, Telegram, Discord et Mariages.net ne dépendent pas du fournisseur IA.
 - **Traçabilité** : les appels d'agents passent par `runAgent` ; les exécutions conservent modèle, jetons, coût, latence et erreurs. L'adaptateur commun choisit Ollama si `OLLAMA_MODEL` est défini, sinon vLLM si `VLLM_MODEL` est défini ; Claude n'est utilisé que si aucun fournisseur local n'est configuré. Un modèle local indisponible entraîne un brouillon déterministe, jamais un basculement payant inattendu.
-- **Limites** : l'adaptateur vLLM/OpenAI-compatible est maintenant présent, mais aucun profil de modèle n'a encore passé la suite d'évaluations Aumatly. Les compteurs de ressources GPU/RAM, alertes de seuil et quotas d'usage inclus par abonnement ne sont pas implémentés. Claude externe exige maintenant une activation explicite et des tarifs non nuls pour empêcher tout appel non comptabilisé. Le plafond est évalué sur le coût mesuré après appel et n'est pas encore une réservation atomique du coût maximal : la concurrence peut donc momentanément le dépasser.
+- **Limites** : Qwen 3 14B obtient 93 % à l'évaluation locale, mais trois cas golden ont utilisé le brouillon de secours ; il n'est donc pas validé pour la production. Les outils, le diagnostic d'erreur et la classification n'ont pas encore leurs propres cas golden. Les compteurs GPU/RAM et alertes de seuil ne sont pas implémentés. Les quotas de forfait existent, mais les réponses Ollama ne sont pas plafonnées par ces quotas. Claude externe exige une activation explicite et des tarifs non nuls. Son budget est contrôlé après l'appel, sans réservation atomique du coût maximal : la concurrence peut le dépasser.
 - **Qualité** : les évaluations existantes portent principalement sur les brouillons. Les outils, le diagnostic d'erreur et la classification doivent avoir leurs propres cas golden avant de confier ces tâches à un nouveau modèle.
 
 ## Hypothèses et coûts variables
 
-Ces scénarios sont des ordres de grandeur, pas une promesse de prix ni de capacité. Hypothèses : 2 appels IA par demande (réponse et éventuelle relance), 2 000 jetons d'entrée et 500 de sortie par appel, sans cache, reprise, tâches longues, taxes ni conversion USD/EUR.
+Ces scénarios sont des ordres de grandeur, pas une promesse de prix ni de capacité. Faible = 5 demandes/prestataire/mois, modéré = 20, intensif = 100. Hypothèses : 2 appels IA par demande (réponse et éventuelle relance), 2 000 jetons d'entrée et 500 de sortie par appel, sans cache, reprise, tâches longues, taxes ni conversion USD/EUR. Cela surestime le volume si une demande ne nécessite pas de relance, mais n'inclut pas la classification IA éventuelle.
 
-Les tarifs API officiels publiés pour Claude Opus 5.5 sont de 4 $/million de jetons en entrée et 20 $/million en sortie ; pour Sonnet 5.5, 2 $ et 10 $. L'estimation ne vaut que pour ces tarifs et modèles au 22 octobre 2026.
+Les tarifs API publiés consultés le 22 octobre 2026 pour Claude Opus 5.5 sont de 4 $/million de jetons en entrée et 20 $/million en sortie ; pour Sonnet 5.5, 2 $ et 10 $. Les montants sont calculés avant remises de cache.
 
-| Scénario | Prestataires × demandes/mois | Appels IA/mois | Jetons entrée/sortie | Sonnet 5.5 API | Opus 5.5 API |
-|---|---:|---:|---:|---:|---:|
-| Pilote | 10 × 20 | 400 | 0,8 M / 0,2 M | 3,60 $ | 7,20 $ |
-| Croissance | 50 × 50 | 5 000 | 10 M / 2,5 M | 45 $ | 90 $ |
-| Échelle | 200 × 100 | 40 000 | 80 M / 20 M | 360 $ | 720 $ |
+| Clients | Demandes/client/mois | Demandes/mois | Appels IA/mois | Sonnet 5.5 API | Opus 5.5 API |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 5 (faible) | 50 | 100 | 0,90 $ | 1,80 $ |
+| 10 | 20 (modéré) | 200 | 400 | 3,60 $ | 7,20 $ |
+| 10 | 100 (intensif) | 1 000 | 2 000 | 18 $ | 36 $ |
+| 100 | 5 (faible) | 500 | 1 000 | 9 $ | 18 $ |
+| 100 | 20 (modéré) | 2 000 | 4 000 | 36 $ | 72 $ |
+| 100 | 100 (intensif) | 10 000 | 20 000 | 180 $ | 360 $ |
+| 1 000 | 5 (faible) | 5 000 | 10 000 | 90 $ | 180 $ |
+| 1 000 | 20 (modéré) | 20 000 | 40 000 | 360 $ | 720 $ |
+| 1 000 | 100 (intensif) | 100 000 | 200 000 | 1 800 $ | 3 600 $ |
+| 10 000 | 5 (faible) | 50 000 | 100 000 | 900 $ | 1 800 $ |
+| 10 000 | 20 (modéré) | 200 000 | 400 000 | 3 600 $ | 7 200 $ |
+| 10 000 | 100 (intensif) | 1 000 000 | 2 000 000 | 18 000 $ | 36 000 $ |
 
-Un GPU RunPod L4 est affiché à 0,59 $/heure. À titre de comparaison, un GPU dédié actif 730 heures/mois revient à environ **431 $/mois**, hors stockage, CPU, réseau, supervision et exploitation. Le coût GPU dépend du temps effectivement facturé, pas du nombre de jetons ; le débit réel doit être mesuré sur le modèle et les prompts retenus.
+Le total de jetons d'entrée/sortie se calcule en multipliant les appels par 2 000/500 (par exemple, 10 clients en usage modéré = 0,8 M/0,2 M). Un GPU RunPod L4 est affiché à 0,59 $/heure ; un GPU dédié actif 730 heures/mois revient à environ **431 $/mois**, hors stockage, CPU, réseau, supervision et exploitation. Cette comparaison ne prouve pas qu'un seul L4 peut servir la charge : le débit, la concurrence, la VRAM réellement disponible pour Qwen 14B et le nombre de réplicas requis doivent être mesurés.
 
 | Temps GPU facturé | Coût indicatif |
 |---:|---:|
@@ -27,18 +36,18 @@ Un GPU RunPod L4 est affiché à 0,59 $/heure. À titre de comparaison, un GPU d
 | 219 h/mois | 129 $ |
 | 730 h/mois | 431 $ |
 
-Ollama sur l'ordinateur de développement évite une facture d'inférence, mais pas le coût matériel/électricité et ne garantit aucune capacité de production. Un GPU vLLM réservé en permanence est disproportionné au pilote ; un service à la demande réduit l'inactivité, au prix d'une disponibilité/capacité à valider. Aux hypothèses ci-dessus, le point d'équilibre API contre un L4 24/7 est d'environ 23 900 demandes/mois avec Sonnet ou 12 000 avec Opus. Il ne tient pas compte du coût d'exploitation ni des différences de qualité.
+Ollama sur l'ordinateur de développement évite une facture d'inférence, mais pas le coût matériel/électricité et ne garantit aucune capacité de production. Un GPU vLLM réservé en permanence est disproportionné au pilote ; un service serverless ou une API d'inférence gérée évite de payer le GPU à vide, mais son prix dépend du fournisseur et doit être obtenu à partir de son tarif réel. Au tarif indicatif d'un L4 24/7, le seuil arithmétique d'équilibre face à l'API est d'environ 23 900 demandes/mois avec Sonnet ou 12 000 avec Opus (deux appels IA par demande). Ce seuil ignore la capacité, l'exploitation, la disponibilité et les différences de qualité ; il ne constitue donc pas un seuil de migration à lui seul. Les API des connecteurs (Google, messagerie, etc.) et leur infrastructure sont des coûts distincts de l'inférence IA.
 
 Sources consultées le 22 octobre 2026 : [tarifs API Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) et [tarifs GPU RunPod](https://www.runpod.io/pricing). Les prix, modèles, disponibilité et performances changent : revérifier avant achat.
 
 ## Solution recommandée
 
 1. Garder les règles et déclencheurs déterministes sans appel de modèle.
-2. Développement et installation locale : Ollama, avec évaluation du modèle exact. En production à faible volume, utiliser un modèle économique uniquement pour les tâches non critiques et seulement si les évaluations démontrent une qualité suffisante.
+2. Développement : Ollama + Qwen 3 14B. Avant production, corriger les trois cas d'évaluation en échec et mesurer classification, JSON, outils et diagnostic. En attendant, les tâches critiques restent déterministes ou exigent une validation humaine ; ne pas présenter Qwen comme production-validé.
 3. L'adaptateur fournisseur commun compatible Ollama et API OpenAI (vLLM auto-hébergé) est implémenté ; l'activer seulement après les évaluations du modèle et du prompt. Garder Claude comme option ciblée pour les tâches où les évaluations justifient le surcoût.
 4. Avant toute mise en service payante : tarifs inconnus = refus d'appel externe ; réserver atomiquement le coût maximal estimé dans les plafonds individuels et globaux ; afficher volume externe, coûts, latence, erreurs et alertes.
 5. Déployer vLLM seulement après un benchmark représentatif de qualité, jetons/s, concurrence, RAM/VRAM et coût par demande. Comparer GPU réservé et inférence à la demande avant tout engagement fixe.
-6. Définir l'usage inclus, les limites de débit et la capacité par abonnement avant de le commercialiser. Pas d'« illimité » : appliquer une politique d'usage équitable et des plafonds techniques visibles.
+6. Préférer les règles déterministes pour les déclencheurs, validations et actions répétitives. Définir les réponses incluses, limites de débit et capacité par abonnement avant commercialisation. Le forfait Lancement annonce 300 réponses/mois ; le quota local Ollama n'étant pas appliqué, cette promesse n'est pas encore un plafond technique effectif. Ne pas annoncer « illimité ».
 
 ## Sécurité et limites honnêtes
 

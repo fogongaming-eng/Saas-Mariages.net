@@ -44,6 +44,7 @@ export async function latestSend(db: Db, teamId: number, leadId: number) {
 }
 
 export const SEND_REASON_LABEL: Record<string, string> = {
+  agent_local_requis: 'Le robot doit tourner sur l’ordinateur du prestataire. Envoyez cette réponse depuis votre propre session Mariages.net.',
   connexion_requise: 'Connectez-vous à Mariages.net dans la fenêtre ouverte, puis relancez.',
   controle_anti_robot: 'Mariages.net a demandé une vérification : envoyez cette réponse vous-même.',
   champ_introuvable: 'La page Mariages.net a changé : collez la réponse vous-même.',
