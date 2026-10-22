@@ -9,6 +9,7 @@ export type Connection = {
   cost: 'Gratuit' | 'Gratuit (quota)' | 'Payant à l’usage';
   steps: string[];
   fields: Field[];
+  setupUrl?: string;
   /** Liaison par bouton : aucun champ à remplir à la main (les champs restent pour la méthode manuelle). */
   oneClick?: 'google' | 'telegram' | 'discord';
   hint: (config: Record<string, string>) => string;
@@ -24,9 +25,9 @@ export const CATALOG: Connection[] = [
   },
   {
     kind: 'discord', label: 'Discord', group: 'messagerie', cost: 'Gratuit', oneClick: 'discord',
-    tagline: 'Aumatly crée ses salons sur votre serveur : demandes, réponses, relances, rapports.',
-    steps: ['Dans Discord : salon → Modifier le salon → Intégrations → Webhooks → Nouveau webhook.', 'Copiez l’URL du webhook et collez-la ci-dessous.'],
-    fields: [{ name: 'webhookUrl', label: 'Adresse du webhook', placeholder: 'https://discord.com/api/webhooks/…', pattern: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/, error: 'Adresse de webhook Discord invalide (https://discord.com/api/webhooks/…).' }],
+    tagline: 'Aumatly crée les salons et leurs webhooks sur votre serveur après votre autorisation Discord.',
+    steps: ['Cliquez sur « Connecter Discord » et choisissez votre serveur.', 'Aumatly crée ses salons et récupère lui-même les URL de webhook pour les notifications.'],
+    fields: [{ name: 'webhookUrl', label: 'Adresse du webhook (méthode manuelle)', secret: true, placeholder: 'https://discord.com/api/webhooks/…', pattern: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/, error: 'Adresse de webhook Discord invalide (https://discord.com/api/webhooks/…).' }],
     hint: () => 'Salon Discord',
   },
   {
@@ -48,9 +49,10 @@ export const CATALOG: Connection[] = [
   },
   {
     kind: 'teams', label: 'Microsoft Teams', group: 'messagerie', cost: 'Gratuit',
-    tagline: 'Un message dans un canal Teams.',
-    steps: ['Dans Teams : canal → ⋯ → Workflows → « Publier dans un canal à la réception d’une requête webhook ».', 'Copiez l’URL générée.'],
-    fields: [{ name: 'webhookUrl', label: 'Adresse du webhook', placeholder: 'https://….webhook.office.com/…', pattern: /^https:\/\/[\w.-]+\.(webhook\.office\.com|logic\.azure\.com|powerplatform\.com|office\.com)\//i, error: 'Adresse de webhook Teams invalide.' }],
+    tagline: 'Un message dans un canal Teams via un workflow créé dans votre espace Microsoft.',
+    steps: ['Ouvrez Teams Workflows et créez « When a Teams webhook request is received ».', 'Microsoft génère une URL secrète liée à votre compte ; saisissez-la dans le champ masqué ci-dessous.'],
+    setupUrl: 'https://teams.microsoft.com/v2/',
+    fields: [{ name: 'webhookUrl', label: 'Adresse secrète du workflow Teams', secret: true, placeholder: 'https://….webhook.office.com/…', pattern: /^https:\/\/[\w.-]+\.(webhook\.office\.com|logic\.azure\.com|powerplatform\.com|office\.com)\//i, error: 'Adresse de webhook Teams invalide.' }],
     hint: () => 'Canal Teams',
   },
   {

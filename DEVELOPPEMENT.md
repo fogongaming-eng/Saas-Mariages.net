@@ -146,6 +146,10 @@ permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou da
 Le salon « Devis » sera ajouté quand la fonction devis existera (`lib/messaging/channels.ts`, une ligne).
 L'ancienne méthode manuelle (webhook Discord, jeton de robot personnel) reste accessible via « Utiliser la méthode manuelle ».
 
+**Microsoft Teams** : Aumatly ouvre Teams Workflows, mais le titulaire du compte doit créer le workflow et copier son URL. Microsoft ne fournit pas ici d'API publique prise en charge permettant à Aumatly de créer ce workflow dans l'espace du client ; l'agent ne peut donc ni obtenir seul le webhook ni consentir à la place du titulaire.
+
+**Secrets des destinations** : les champs marqués sensibles dans le catalogue (`lib/connector/catalog.ts`) sont chiffrés avec AES-256-GCM avant leur enregistrement, puis déchiffrés uniquement lors de l'envoi au connecteur. L'interface ne reçoit pas la configuration, même chiffrée. Les anciennes destinations saisies avant cette protection restent compatibles ; pour les chiffrer au repos, supprimez-les puis recréez-les.
+
 ## Agent de connexion (« npm run connexions »)
 
 Vérifie chaque connexion avec un vrai appel au service, répare seul ce qui peut l'être, et guide pour le reste.

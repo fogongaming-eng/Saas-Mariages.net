@@ -6,6 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
 import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
+import { isDiscordBot, webhooksOf } from '@/lib/messaging/discord';
 import { routeBotDestination } from '@/lib/messaging/routing';
 
 export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
@@ -42,39 +43,46 @@ export type ConnectorResult = { id: number; kind: string; ok: boolean; error?: s
 
 type EventDestination = { id: number; kind: string; config: Record<string, string> };
 
-/** Les destinations Google « en un clic » sont déchiffrées ici, au dernier moment, et jamais ailleurs. */
-function withConnectorConfigs(event: unknown): { event: unknown; broken: number[] } {
+/** Les secrets des destinations sont déchiffrés au dernier moment ; une configuration illisible est refusée. */
+function withConnectorConfigs(event: unknown): { event: unknown; broken: { id: number; kind: string }[] } {
   const record = event as { type?: string; destinations?: EventDestination[] };
   if (!Array.isArray(record?.destinations)) return { event, broken: [] };
-  const broken: number[] = [];
+  const broken: { id: number; kind: string }[] = [];
   const mapped = record.destinations.flatMap((destination) => {
+    if (isDiscordBot(destination.kind, destination.config) && destination.config.webhooksEnc && !webhooksOf(destination.config)) {
+      broken.push({ id: destination.id, kind: destination.kind });
+      return [];
+    }
     // Robots Aumatly : bon salon, types coupés sautés, jeton du robot ajouté ici seulement.
     const bot = routeBotDestination(destination.kind, destination.config, record.type ?? '');
     if (bot === null) return [];
     if (bot) return [{ ...destination, config: bot.config }];
     const resolved = connectorConfig(destination.kind, destination.config);
-    if (resolved.broken) broken.push(destination.id);
+    if (resolved.broken) {
+      broken.push({ id: destination.id, kind: destination.kind });
+      return [];
+    }
     return [{ ...destination, config: resolved.config }];
   });
   return { event: { ...record, destinations: mapped }, broken };
 }
 
 /** Google a refusé le jeton (révoqué, expiré) ou il est illisible : la ligne passe en « À reconnecter ». */
-async function flagGoogleReconnect(results: ConnectorResult[], broken: number[]) {
+async function flagGoogleReconnect(results: ConnectorResult[], broken: number[], teamId: number) {
   const ids = new Set(broken);
   for (const result of results) {
     if (result.kind === 'google' && !result.ok && /Autorisation Google refusée|Configuration Google incomplète/.test(result.error ?? '')) ids.add(result.id);
   }
   for (const id of ids) {
-    const [row] = await db.select().from(destinations).where(eq(destinations.id, id)).limit(1);
+    const [row] = await db.select().from(destinations).where(and(eq(destinations.id, id), eq(destinations.teamId, teamId))).limit(1);
     if (row && isOAuthGoogle(row.kind, row.config) && row.config.reconnect !== 'true') {
-      await db.update(destinations).set({ config: { ...row.config, reconnect: 'true' } }).where(eq(destinations.id, id));
+      await db.update(destinations).set({ config: { ...row.config, reconnect: 'true' } }).where(and(eq(destinations.id, id), eq(destinations.teamId, teamId)));
     }
   }
 }
 
 /** Envoie un événement au connecteur local et renvoie le résultat par destination. */
-export async function postToConnector(event: unknown): Promise<{ ok: true; results: ConnectorResult[] } | { ok: false; error: string }> {
+export async function postToConnector(event: unknown, teamId: number): Promise<{ ok: true; results: ConnectorResult[] } | { ok: false; error: string }> {
   if (!connectorConfigured()) return { ok: false, error: 'Connecteur non configuré (CONNECTOR_SECRET manquant).' };
   const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
   try {
@@ -87,8 +95,11 @@ export async function postToConnector(event: unknown): Promise<{ ok: true; resul
     });
     if (!response.ok) return { ok: false, error: `Le connecteur a répondu ${response.status}.` };
     const data = (await response.json()) as { results?: ConnectorResult[] };
-    const results = data.results ?? [];
-    await flagGoogleReconnect(results, prepared.broken).catch(() => undefined);
+    const results = [
+      ...(data.results ?? []),
+      ...prepared.broken.map(({ id, kind }) => ({ id, kind, ok: false, error: 'Configuration secrète illisible : reconnectez cette destination.' })),
+    ];
+    await flagGoogleReconnect(results, prepared.broken.filter((item) => item.kind === 'google').map((item) => item.id), teamId).catch(() => undefined);
     return { ok: true, results };
   } catch {
     return { ok: false, error: 'Connecteur injoignable : lancez « npm run demarrer » (ou « npm run connecteur ») sur cet ordinateur.' };
@@ -103,7 +114,7 @@ export async function sendTestEvent(team: Team, destination: { id: number; kind:
     id: `evt_test_${randomUUID()}`, type: 'lead.created', occurredAt: new Date().toISOString(), teamName: team.name, lead,
     recap: buildRecap(lead), links: { lead: `${base}/dashboard/demandes`, generateReply: `${base}/dashboard/notifications`, notifications: `${base}/dashboard/notifications` },
     draft: null, destinations: [{ id: destination.id, kind: destination.kind, config: destination.config }],
-  });
+  }, team.id);
 }
 
 /** Crée (ou met à jour) la notification « À traiter » d'une demande. */
@@ -163,7 +174,7 @@ export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEvent
       draft: extra?.draft ?? null,
       destinations: targets.map((target) => ({ id: target.id, kind: target.kind, config: target.config })),
     };
-    const result = await postToConnector(event);
+    const result = await postToConnector(event, team.id);
     return result.ok ? { sent: true as const } : { sent: false as const, reason: 'error' as const };
   } catch (error) {
     console.error('Connecteur', error instanceof Error ? error.message : error);
@@ -182,7 +193,7 @@ export async function emitReportEvent(team: Team, text: string) {
       lead: { id: 0, coupleName: 'Rapport', email: null, phone: null, weddingDate: null, location: null, guests: null, budget: null, message: null, source: 'rapport', dateConflict: false },
       recap: text, links: { notifications: `${baseUrl()}/dashboard/rapports` }, draft: null,
       destinations: targets.map((target) => ({ id: target.id, kind: target.kind, config: target.config })),
-    });
+    }, team.id);
   } catch (error) {
     console.error('Rapport (connecteur)', error instanceof Error ? error.message : error);
   }

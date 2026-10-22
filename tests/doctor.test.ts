@@ -120,10 +120,12 @@ test('Google non configuré : « connexion requise » avec l’adresse de retour
   assert.match(check.todo!, /http:\/\/localhost:3000\/api\/google\/callback/);
 });
 
-test('Google : identifiant reconnu (invalid_grant) = opérationnel ; invalid_client = erreur ; mauvaise adresse = action', async () => {
+test('Google : identifiant reconnu ne prétend pas qu’un compte est connecté ; invalid_client = erreur ; mauvaise adresse = action', async () => {
   const env = { GOOGLE_CLIENT_ID: 'id.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 's' };
   const answer = (error: string) => fakeFetch((url) => url.includes('oauth2.googleapis.com/token') ? { status: 400, body: { error } } : undefined);
-  assert.equal((await checkGoogle({ env, fetch: answer('invalid_grant') })).state, 'operationnelle');
+  const recognized = await checkGoogle({ env, fetch: answer('invalid_grant') });
+  assert.equal(recognized.state, 'action_manuelle');
+  assert.match(recognized.todo!, /titulaire du compte/);
   assert.equal((await checkGoogle({ env, fetch: answer('invalid_client') })).state, 'erreur');
   assert.equal((await checkGoogle({ env, fetch: answer('redirect_uri_mismatch') })).state, 'action_manuelle');
 });

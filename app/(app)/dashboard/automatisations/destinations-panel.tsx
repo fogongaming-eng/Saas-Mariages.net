@@ -219,7 +219,7 @@ function TelegramConnect({ entry, ready, onBack, onManual }: { entry: Connection
   );
 }
 
-/** Discord : choisir son serveur, accepter, et le robot Aumatly crée lui-même ses salons. */
+/** Discord : choisir son serveur, accepter, et le robot crée ses salons et leurs webhooks. */
 function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection; ready: boolean; onBack: () => void; onManual: () => void }) {
   return (
     <div className="space-y-5 rounded-lg border p-5">
@@ -228,14 +228,14 @@ function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection;
         <>
           <div className="bg-muted/50 rounded-lg p-4">
             <p className="text-sm font-medium">Ce qu’Aumatly va créer sur votre serveur</p>
-            <p className="text-muted-foreground mt-1 text-xs">Une catégorie « Aumatly » et un salon par type de message, chacun avec une explication épinglée.</p>
+            <p className="text-muted-foreground mt-1 text-xs">Une catégorie « Aumatly », un salon par type de message et un webhook privé par salon, chacun avec une explication épinglée.</p>
             <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
               {OUTBOUND.map((channel) => (
                 <li key={channel.key} className="bg-background flex items-center gap-2 rounded-lg px-3 py-2 text-sm"><Hash className="text-muted-foreground size-3.5" />{channel.discordName}</li>
               ))}
             </ul>
           </div>
-          <p className="text-muted-foreground text-xs">Discord vous demandera de choisir le serveur et d’accepter. Aumatly ne demande que les droits utiles (voir et créer ses salons, écrire, épingler) : jamais d’administration ni de modération. « Supprimer » le fait quitter votre serveur.</p>
+          <p className="text-muted-foreground text-xs">Discord vous demandera de choisir le serveur et d’accepter la création des salons et webhooks Aumatly. Le droit « Gérer les webhooks » sert uniquement à créer puis supprimer ces webhooks : jamais d’administration ni de modération. « Supprimer » retire les webhooks Aumatly et déconnecte le serveur.</p>
           <Button asChild><a href="/api/discord/start">Connecter Discord</a></Button>
         </>
       )}
@@ -257,6 +257,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
         </div>
       </div>
       <ol className="bg-muted/50 list-decimal space-y-1.5 rounded-lg py-3 pr-4 pl-8 text-sm">{entry.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+      {entry.setupUrl && <a href={entry.setupUrl} target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4">Ouvrir Microsoft Teams Workflows <ExternalLink aria-hidden="true" size={14} /></a>}
       <input type="hidden" name="kind" value={entry.kind} />
       <div className="grid gap-4 sm:grid-cols-2">
         {entry.fields.map((field) => (

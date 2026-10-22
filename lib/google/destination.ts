@@ -1,6 +1,7 @@
 // Destination Google « en un clic » : ce qui est stocké en base, ce que voit l'interface, ce que reçoit le connecteur.
 import { decryptSecret, encryptSecret } from './crypto';
 import { GOOGLE_SERVICES, googleCredentials, parseServices, type GoogleService } from './oauth';
+import { resolveDestinationConfig } from '@/lib/connector/secret-config';
 
 type Config = Record<string, string>;
 
@@ -36,7 +37,7 @@ export function googleServicesOf(config: Config): GoogleService[] {
  * `broken` : jeton illisible (clé AUTH_SECRET changée, donnée altérée) ou identifiants Google du serveur absents.
  */
 export function connectorConfig(kind: string, config: Config, env: Record<string, string | undefined> = process.env, secret?: string): { config: Config; broken: boolean } {
-  if (!isOAuthGoogle(kind, config)) return { config, broken: false };
+  if (!isOAuthGoogle(kind, config)) return resolveDestinationConfig(kind, config, secret);
   const credentials = googleCredentials(env);
   const refreshToken = config.refreshTokenEnc ? decryptSecret(config.refreshTokenEnc, secret) : null;
   if (!credentials || !refreshToken) return { config: {}, broken: true };

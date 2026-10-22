@@ -5,12 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { checkDestination, KIND_LABELS, type DestinationKind } from '@/lib/connector/destinations';
+import { protectDestinationConfig } from '@/lib/connector/secret-config';
 import { sendTestEvent } from '@/lib/connector/notify';
 import { decryptSecret } from '@/lib/google/crypto';
-import { isOAuthGoogle } from '@/lib/google/destination';
+import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { revokeToken } from '@/lib/google/oauth';
 import { requireTeam } from '@/lib/team';
-import { discordApi, isDiscordBot, leaveGuild } from '@/lib/messaging/discord';
+import { deleteGuildWebhooks, discordApi, isDiscordBot, leaveGuild, webhooksOf } from '@/lib/messaging/discord';
 import { createTelegramLink, isTelegramBot, linkStatus, telegramApi, telegramConfigured } from '@/lib/messaging/telegram';
 
 export type DestinationState = { error?: string; success?: string };
@@ -24,9 +25,12 @@ export async function addDestinationAction(_: DestinationState, formData: FormDa
   const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, team.id));
   if (value >= 8) return { error: 'Huit destinations au maximum.' };
   const label = String(formData.get('label') ?? '').trim().slice(0, 100) || `${KIND_LABELS[kind as DestinationKind]} — ${checked.hint}`;
-  const [created] = await db.insert(destinations).values({ teamId: team.id, kind, label, config: checked.config }).returning();
+  const safeConfig = protectDestinationConfig(kind, checked.config);
+  const [created] = await db.insert(destinations).values({ teamId: team.id, kind, label, config: safeConfig }).returning();
   revalidatePath('/dashboard/automatisations');
-  const test = await sendTestEvent(team, { id: created.id, kind, config: checked.config });
+  const resolved = connectorConfig(kind, safeConfig);
+  if (resolved.broken) return { success: 'Destination ajoutée.', error: 'Impossible de déchiffrer la configuration secrète.' };
+  const test = await sendTestEvent(team, { id: created.id, kind, config: resolved.config });
   if (!test.ok) return { success: 'Destination ajoutée.', error: `Connexion enregistrée, mais le test a échoué : ${test.error}` };
   const result = test.results.find((item) => item.id === created.id);
   return result?.ok ? { success: 'Destination ajoutée — un message de test vient d’être envoyé.' } : { success: 'Destination ajoutée.', error: `Connexion enregistrée, mais le test a échoué : ${result?.error ?? 'erreur inconnue'}` };
@@ -49,8 +53,14 @@ export async function removeDestinationAction(formData: FormData) {
       if (token) await revokeToken(token);
     }
     // Robots Aumatly : ils disent au revoir et quittent le serveur ou le groupe.
+    if (isDiscordBot(own.row.kind, own.row.config) && own.row.config.webhooksEnc && !process.env.DISCORD_BOT_TOKEN) {
+      throw new Error('Le robot Discord est indisponible ; la connexion est conservée pour éviter des webhooks orphelins.');
+    }
     if (isDiscordBot(own.row.kind, own.row.config) && process.env.DISCORD_BOT_TOKEN && own.row.config.guildId) {
-      const others = (await db.select().from(destinations).where(eq(destinations.kind, 'discord')))
+      const webhooks = webhooksOf(own.row.config);
+      if (!webhooks) throw new Error('Les webhooks Discord ne peuvent pas être déchiffrés ; la connexion est conservée pour éviter des webhooks orphelins.');
+      await deleteGuildWebhooks(discordApi(process.env.DISCORD_BOT_TOKEN), webhooks);
+      const others = (await db.select().from(destinations).where(and(eq(destinations.teamId, own.team.id), eq(destinations.kind, 'discord'))))
         .filter((row) => row.id !== own.row.id && isDiscordBot(row.kind, row.config) && row.config.guildId === own.row.config.guildId);
       if (others.length === 0) await leaveGuild(discordApi(process.env.DISCORD_BOT_TOKEN), own.row.config.guildId);
     }
@@ -59,14 +69,14 @@ export async function removeDestinationAction(formData: FormData) {
       await api('sendMessage', { chat_id: own.row.config.chatId, text: 'Aumatly n’est plus relié à cette discussion. À bientôt.' }).catch(() => undefined);
       if (own.row.config.chatType !== 'private') await api('leaveChat', { chat_id: own.row.config.chatId }).catch(() => undefined);
     }
-    await db.delete(destinations).where(eq(destinations.id, own.row.id));
+    await db.delete(destinations).where(and(eq(destinations.id, own.row.id), eq(destinations.teamId, own.team.id)));
   }
   revalidatePath('/dashboard/automatisations');
 }
 
 export async function toggleDestinationAction(formData: FormData) {
   const own = await ownDestination(formData);
-  if (own) await db.update(destinations).set({ enabled: !own.row.enabled }).where(eq(destinations.id, own.row.id));
+  if (own) await db.update(destinations).set({ enabled: !own.row.enabled }).where(and(eq(destinations.id, own.row.id), eq(destinations.teamId, own.team.id)));
   revalidatePath('/dashboard/automatisations');
 }
 

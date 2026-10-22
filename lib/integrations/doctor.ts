@@ -162,8 +162,8 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
 export const googleRedirect = (env: Env) => `${base(env)}/api/google/callback`;
 
 /**
- * Vérifie l'identifiant OAuth sans compte utilisateur : on échange un faux code. Google répond « invalid_grant »
- * si l'identifiant est bon (seul le code est faux) et « invalid_client » s'il est mauvais.
+ * Vérifie les identifiants OAuth sans compte utilisateur : Google répond « invalid_grant » pour le faux code
+ * quand le client est reconnu. Cela ne prouve ni le consentement ni la connexion d'une boîte.
  */
 export async function checkGoogle(ctx: DoctorContext): Promise<Check> {
   const fetchFn = ctx.fetch ?? fetch;
@@ -191,8 +191,10 @@ export async function checkGoogle(ctx: DoctorContext): Promise<Check> {
       return { id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'action_manuelle', detail: `Adresse de retour non déclarée chez Google.`, todo: `Dans la console Google, identifiant OAuth → « URI de redirection autorisés » → ajoutez exactement : ${redirect}`, url: setup };
     }
     return {
-      id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'operationnelle',
-      detail: `Identifiant reconnu par Google. Vérifiez une fois que ${redirect} figure dans les « URI de redirection autorisés ».`,
+      id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'action_manuelle',
+      detail: `Identifiants OAuth reconnus ; aucune boîte Google n’est réputée connectée sans consentement réel. L’URL de retour doit également correspondre à ${redirect}.`,
+      todo: 'Dans Connexions, cliquez sur Google, cochez les services voulus et terminez le consentement sur accounts.google.com avec le titulaire du compte.',
+      url: `${base(ctx.env)}/dashboard/automatisations`,
     };
   } catch {
     return { id: 'google', label: 'Google (Gmail, Agenda, Docs)', state: 'erreur', detail: 'Google injoignable (connexion internet ?).' };

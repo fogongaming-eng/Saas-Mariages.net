@@ -119,3 +119,10 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   workflows ouverts ont été repris dans la base configurée avec l'accord du fondateur. Ce serveur de développement
   SQLite n'est pas une infrastructure Temporal de production. Les tests réels Google/Gmail et Mariages.net restent
   à faire avec les comptes de test et le consentement de leurs titulaires.
+- 2026-10-22 — Webhooks Discord créés via le droit minimal « Gérer les webhooks », chiffrés en base et réutilisés
+  à la reconnexion, y compris après une interruption avant sauvegarde ; les secrets des destinations manuelles
+  sont chiffrés avant stockage et refusés explicitement si leur déchiffrement échoue. Le diagnostic Google distingue
+  maintenant client OAuth configuré et compte réellement autorisé. Teams reste assisté : le titulaire crée son
+  workflow Microsoft et fournit l'URL, car aucune API publique prise en charge ne permet à Aumatly de le faire à
+  sa place. Tests automatisés et typecheck vérifiés ; aucune connexion réelle n'a été créée sans identifiants et
+  consentement du titulaire.

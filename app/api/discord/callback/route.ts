@@ -4,9 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
+import { encryptSecret } from '@/lib/google/crypto';
 import { appUrl, currentOwner, RETURN_PATH } from '@/lib/google/session';
 import {
-  DISCORD_STATE_COOKIE, channelsOf, discordApi, discordConfigured, discordRedirectUri, exchangeDiscordCode, isDiscordBot, setupGuild, verifyDiscordState,
+  DISCORD_STATE_COOKIE, channelsOf, discordApi, discordConfigured, discordRedirectUri, exchangeDiscordCode, isDiscordBot, setupGuild, verifyDiscordState, webhooksOf,
 } from '@/lib/messaging/discord';
 
 export const dynamic = 'force-dynamic';
@@ -41,8 +42,22 @@ export async function GET(request: NextRequest) {
       const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, owner.team.id));
       if (value >= 8) return back('limite');
     }
-    const channels = await setupGuild(discordApi(process.env.DISCORD_BOT_TOKEN!), guildId, owner.team.name, existing ? channelsOf(existing.config) : {});
-    const config = { mode: 'bot', guildId, guildName, channels: JSON.stringify(channels) };
+    const previous = existing ? webhooksOf(existing.config) : {};
+    if (!previous) throw new Error('Webhooks Discord illisibles ; reconnectez le serveur après vérification de la clé du serveur.');
+    const setup = await setupGuild(
+      discordApi(process.env.DISCORD_BOT_TOKEN!),
+      guildId,
+      owner.team.name,
+      existing ? channelsOf(existing.config) : {},
+      previous,
+    );
+    const config = {
+      mode: 'bot',
+      guildId,
+      guildName,
+      channels: JSON.stringify(setup.channels),
+      webhooksEnc: encryptSecret(JSON.stringify(setup.webhooks)),
+    };
     if (existing) await db.update(destinations).set({ config, enabled: true }).where(eq(destinations.id, existing.id));
     else await db.insert(destinations).values({ teamId: owner.team.id, kind: 'discord', label: `Discord — ${guildName}`.slice(0, 100), config });
     revalidatePath(RETURN_PATH);

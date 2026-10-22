@@ -12,9 +12,10 @@ import * as schema from '../lib/db/schema';
 import {
   activeInstructions, createTelegramLink, handleTelegramUpdate, linkStatus, MAX_INSTRUCTIONS, saveInstruction, type TelegramApi,
 } from '../lib/messaging/telegram';
-import { authorizeUrl, setupGuild, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
+import { authorizeUrl, deleteGuildWebhooks, setupGuild, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
 import { routeBotDestination } from '../lib/messaging/routing';
 import { CHANNELS, channelForEvent } from '../lib/messaging/channels';
+import { encryptSecret } from '../lib/google/crypto';
 
 const env = { TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_BOT_USERNAME: 'AumatlyBot' };
 
@@ -142,32 +143,62 @@ test('groupe sans sujets : le robot explique comment les activer, puis crée les
   assert.equal(Object.keys(JSON.parse(destination!.config.topics!)).length, CHANNELS.length);
 });
 
-test('Discord : le robot crée la catégorie Aumatly et ses salons, sans doublon à la reconnexion', async () => {
+test('Discord : crée les salons et récupère ses webhooks sans doublon à la reconnexion', async () => {
   const calls: { method: string; path: string; body: any }[] = [];
   const channels: { id: string; type: number; name: string; parent_id?: string | null }[] = [];
-  let next = 1000;
+  const hooks = new Map<string, { id: string; name: string; token: string }[]>();
+  let next = 10000;
   const api: DiscordApi = async (method, path, body: any) => {
     calls.push({ method, path, body });
-    if (method === 'GET') return channels;
+    if (method === 'GET' && path === '/guilds/42/channels') return channels;
+    if (method === 'GET' && path.endsWith('/webhooks')) return hooks.get(path.split('/')[2]!) ?? [];
     if (method === 'POST' && path.endsWith('/channels')) { const c = { id: String(++next), type: body.type, name: body.name, parent_id: body.parent_id ?? null }; channels.push(c); return c; }
-    return { id: String(++next) };
+    if (method === 'POST' && path.endsWith('/webhooks')) {
+      const id = String(++next);
+      const hook = { id, name: body.name, token: `token-${id}` };
+      const channelId = path.split('/')[2]!;
+      hooks.set(channelId, [...(hooks.get(channelId) ?? []), hook]);
+      return hook;
+    }
+    if (method === 'POST' && path.endsWith('/messages')) return { id: String(++next) };
+    if (method === 'PUT') return null;
+    if (method === 'DELETE' && path.startsWith('/webhooks/')) {
+      const id = path.split('/')[2]!;
+      for (const [channelId, values] of hooks) hooks.set(channelId, values.filter((hook) => hook.id !== id));
+      return null;
+    }
+    throw new Error(`${method} ${path}`);
   };
   const first = await setupGuild(api, '42', 'Atelier Lumière');
   assert.equal(channels.filter((c) => c.type === 4 && c.name === 'Aumatly').length, 1);
-  assert.deepEqual(Object.keys(first).sort(), ['demandes', 'rapports', 'relances', 'reponses']);
+  assert.deepEqual(Object.keys(first.channels).sort(), ['demandes', 'rapports', 'relances', 'reponses']);
+  assert.deepEqual(Object.keys(first.webhooks).sort(), ['demandes', 'rapports', 'relances', 'reponses']);
+  assert.ok(Object.values(first.webhooks).every((url) => /^https:\/\/discord\.com\/api\/webhooks\/\d+\/token-\d+$/.test(url!)));
   assert.ok(calls.some((c) => c.path.includes('/pins/')), 'mot d’accueil épinglé');
   const created = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/channels')).length;
-  const again = await setupGuild(api, '42', 'Atelier Lumière', first);
+  const createdHooks = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length;
+  const recovered = await setupGuild(api, '42', 'Atelier Lumière', first.channels);
+  assert.deepEqual(recovered, first, 'un webhook créé avant une interruption est réutilisé');
+  assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length, createdHooks);
+  const again = await setupGuild(api, '42', 'Atelier Lumière', first.channels, first.webhooks);
   assert.deepEqual(again, first);
   assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/channels')).length, created);
-  const routed = routeBotDestination('discord', { mode: 'bot', guildId: '42', channels: JSON.stringify(first) }, 'draft.ready', { DISCORD_BOT_TOKEN: 'tok' });
-  assert.deepEqual(routed, { config: { botToken: 'tok', channelId: first.reponses } });
+  assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length, createdHooks);
+  const secret = 'a'.repeat(32);
+  const config = { mode: 'bot', guildId: '42', channels: JSON.stringify(first.channels), webhooksEnc: encryptSecret(JSON.stringify(first.webhooks), secret) };
+  const routed = routeBotDestination('discord', config, 'draft.ready', { DISCORD_BOT_TOKEN: 'tok', AUTH_SECRET: secret });
+  assert.deepEqual(routed, { config: { webhookUrl: first.webhooks.reponses } });
+  assert.equal(routeBotDestination('discord', config, 'draft.ready', { DISCORD_BOT_TOKEN: 'tok', AUTH_SECRET: 'wrong' }), null);
+
+  await deleteGuildWebhooks(api, first.webhooks);
+  assert.equal([...hooks.values()].flat().length, 0);
 });
 
 test('Discord : droits minimaux et état signé', async () => {
   const url = new URL(authorizeUrl({ clientId: '1', redirectUri: 'http://localhost:3000/api/discord/callback', state: 'n' }));
   assert.equal(url.searchParams.get('scope'), 'bot');
   assert.equal(BigInt(url.searchParams.get('permissions')!) & 8n, 0n, 'jamais administrateur');
+  assert.notEqual(BigInt(url.searchParams.get('permissions')!) & 536870912n, 0n, 'Gérer les webhooks est demandé');
   const state = await signDiscordState({ uid: 1, tid: 2, nonce: 'abc' }, 'secret');
   assert.deepEqual(await verifyDiscordState(state, 'secret'), { uid: 1, tid: 2, nonce: 'abc' });
   assert.equal(await verifyDiscordState(state, 'autre'), null);
