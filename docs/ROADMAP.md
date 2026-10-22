@@ -114,6 +114,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   par équipe et libération en cas d'échec ; compteur visible et promesse « sans limite » retirée. Qwen 3 passe les
   8 évaluations réelles (100 %) avec réflexion étendue désactivée. Corrigée aussi une course de navigation après la
   connexion manuelle du robot. Vérifications locales : `npm test` (214), tests de workflow Temporal (4),
-  typecheck, build, 14 E2E (ordinateur/téléphone). Le serveur Temporal de développement n'est pas démarré dans
-  cette session ; Gmail et Mariages.net réels nécessitent encore le consentement et les comptes de test de leurs
-  titulaires.
+  typecheck, build, 14 E2E (ordinateur/téléphone). Le CLI Temporal est installé et le serveur local (port 7233,
+  namespace `default`) répond ; le worker n'est pas connecté, car son démarrage crée des workflows pour chaque
+  demande ouverte dans la base configurée. Gmail et Mariages.net réels nécessitent encore le consentement et les
+  comptes de test de leurs titulaires.
