@@ -92,6 +92,10 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   await expect(page.getByText('Réception automatique des demandes')).toBeVisible();
   await expect(page.getByText(/l’envoi robot est désactivé sur un serveur SaaS hébergé/)).toBeVisible();
+  await page.getByRole('heading', { name: 'Discord' }).locator('xpath=..').getByRole('button').click();
+  await expect(page.getByText(/La configuration Discord se fait une seule fois pour Aumatly/)).toBeVisible();
+  await expect(page.getByText('npm run connexions -- --discord')).toBeVisible();
+  await expect(page.getByText(/DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|DISCORD_BOT_TOKEN/)).toHaveCount(0);
 });
 
 test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', async ({ page }) => {

@@ -126,3 +126,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   workflow Microsoft et fournit l'URL, car aucune API publique prise en charge ne permet à Aumatly de le faire à
   sa place. Tests automatisés et typecheck vérifiés ; aucune connexion réelle n'a été créée sans identifiants et
   consentement du titulaire.
+- 2026-10-22 — Parcours Discord clarifié : l’écran Connexions n’expose plus les noms de variables serveur et
+  indique que l’intégration est configurée une seule fois par l’agent Aumatly ; `npm run connexions -- --discord`
+  lance directement son assistant, qui vérifie puis enregistre les identifiants localement. La connexion au portail
+  développeur et la création de l’application restent sous le contrôle de son propriétaire.

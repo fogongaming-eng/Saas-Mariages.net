@@ -272,8 +272,8 @@ export async function checkDiscord(ctx: DoctorContext): Promise<Check> {
   if (!id || !sec || !token) {
     return {
       id: 'discord', label: 'Discord en un clic', state: 'requise',
-      detail: `Application Discord d’Aumatly non configurée (manque : ${[!id && 'DISCORD_CLIENT_ID', !sec && 'DISCORD_CLIENT_SECRET', !token && 'DISCORD_BOT_TOKEN'].filter(Boolean).join(', ')}).`,
-      todo: 'Une seule fois : « npm run connexions » vous guide (3 minutes).', url: portal,
+      detail: 'La configuration de l’application Discord d’Aumatly doit être terminée une seule fois.',
+      todo: 'L’agent ouvre l’assistant ciblé avec « npm run connexions -- --discord », vérifie et enregistre les identifiants ; le propriétaire autorise l’application.', url: portal,
     };
   }
   const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' };

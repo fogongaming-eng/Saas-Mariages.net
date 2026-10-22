@@ -133,13 +133,14 @@ visibles et modifiables dans **Mon activité**.
    En production (`BASE_URL` en https), ajouter `TELEGRAM_WEBHOOK_SECRET` (chaîne longue au hasard) puis relancer
    `npm run telegram` : Telegram enverra les messages à `/api/telegram/webhook`.
 
-**Discord — à faire une seule fois par le fondateur (gratuit, 5 minutes)** :
+**Discord — configuration unique par l’agent Aumatly** :
 
-1. discord.com/developers/applications → **New Application** → nom « Aumatly », avec le logo.
-2. **OAuth2** : copier *Client ID* et *Client Secret* dans `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`.
-   Ajouter la redirection `http://localhost:3000/api/discord/callback` (et plus tard `<adresse publique>/api/discord/callback`).
-3. **Bot** : *Reset Token*, copier dans `DISCORD_BOT_TOKEN`. Laisser « Public Bot » activé, aucune *intent* privilégiée n'est nécessaire.
-4. Relancer `npm run demarrer`.
+Lancez `npm run connexions -- --discord` sur l’ordinateur qui héberge Aumatly. L’agent ouvre le portail,
+vous guide pour créer l’application « Aumatly » et saisir ses identifiants sans afficher les secrets, les
+vérifie, les écrit dans `.env` avec des droits privés et configure l’adresse de retour si Discord l’autorise.
+Le propriétaire du compte Discord doit se connecter au portail et créer l’application ; chaque prestataire
+autorisera ensuite l’installation du robot sur son propre serveur depuis Connexions. Aucune variable serveur
+n’est à demander au prestataire.
 
 **Ce que le robot ne fait pas (encore)** : sur Discord, écrire au robot dans un salon demande une connexion
 permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou dans **Mon activité**.

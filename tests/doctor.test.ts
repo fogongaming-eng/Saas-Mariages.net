@@ -164,6 +164,13 @@ test('Discord : adresse de retour absente et non modifiable = action manuelle, j
   assert.match(check.todo!, /api\/discord\/callback/);
 });
 
+test('Discord non configuré : le diagnostic oriente vers l’assistant sans exposer les variables serveur', async () => {
+  const check = await checkDiscord({ env: {} });
+  assert.equal(check.state, 'requise');
+  assert.match(check.todo!, /npm run connexions -- --discord/);
+  assert.doesNotMatch(`${check.detail} ${check.todo}`, /DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|DISCORD_BOT_TOKEN/);
+});
+
 test('Discord : jeton d’une autre application = erreur', async () => {
   const fetchFn = fakeFetch((url) => url.endsWith('/applications/@me') ? { body: { id: '99', redirect_uris: [] } } : undefined);
   const check = await checkDiscord({ env: { DISCORD_CLIENT_ID: '42', DISCORD_CLIENT_SECRET: 's', DISCORD_BOT_TOKEN: 't' }, fetch: fetchFn });

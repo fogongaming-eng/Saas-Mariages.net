@@ -138,6 +138,22 @@ function ConnectHeader({ entry, title, onBack }: { entry: Connection; title: str
 }
 
 function NotReady({ entry, variables, onManual }: { entry: Connection; variables: string[]; onManual: () => void }) {
+  if (entry.kind === 'discord') {
+    return (
+      <div className="space-y-3">
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
+          La configuration Discord se fait une seule fois pour Aumatly, pas pour chaque prestataire. Lancez l’agent de connexion sur l’ordinateur où Aumatly fonctionne : il ouvre le portail Discord, vérifie les identifiants, enregistre les secrets localement et prépare le retour OAuth. Discord exige toujours que le propriétaire du compte crée et autorise l’application.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <code className="bg-muted rounded px-2 py-1.5 text-sm">npm run connexions -- --discord</code>
+          <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4">
+            Ouvrir le portail Discord <ExternalLink aria-hidden="true" size={14} />
+          </a>
+        </div>
+        <button type="button" onClick={onManual} className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4">Utiliser un webhook Discord existant</button>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
       <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">

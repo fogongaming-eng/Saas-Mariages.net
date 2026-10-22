@@ -3,7 +3,8 @@
  * Agent de connexion — « npm run connexions »
  * Vérifie toutes les connexions avec de vrais appels, répare seul ce qui peut l'être, puis guide pas à pas
  * (page ouverte, saisie masquée, vérification immédiate, enregistrement dans .env) pour ce qui demande un humain.
- *   --auto   : vérifier et réparer sans poser de question (utilisé par « npm run demarrer »)
+ *   --auto     : vérifier et réparer sans poser de question (utilisé par « npm run demarrer »)
+ *   --discord  : lancer directement l'assistant de configuration Discord
  */
 import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -116,11 +117,11 @@ Telegram — créer le robot Aumatly (une seule fois, 2 minutes)
 
 async function setupDiscord(ctx: DoctorContext) {
   console.log(`
-Discord — créer l’application Aumatly (une seule fois, 3 minutes)
-  1. Sur la page qui s’ouvre : « New Application », nom Aumatly.
-  2. « General Information » : copiez l’APPLICATION ID.
-  3. « OAuth2 » : copiez le CLIENT SECRET (Reset Secret), et dans « Redirects » ajoutez : ${discordRedirect(ctx.env)}
-  4. « Bot » : « Reset Token » et copiez le jeton.`);
+Discord — configuration d’Aumatly (une seule fois)
+  1. Connectez-vous au portail qui s’ouvre et créez l’application « Aumatly » si nécessaire.
+  2. L’agent vous demande les valeurs affichées par Discord ; les secrets sont saisis sans être affichés.
+  3. L’agent les vérifie, les enregistre dans .env avec des droits privés et configure l’adresse de retour : ${discordRedirect(ctx.env)}
+  4. Vous devrez autoriser vous-même l’application sur le serveur Discord du prestataire.`);
   open('https://discord.com/developers/applications');
   const id = await ask('  APPLICATION ID : ');
   if (!id) return;
@@ -172,7 +173,9 @@ async function main() {
   if (!auto) {
     const todo = results.filter((r) => ['requise', 'erreur'].includes(r.state));
     const guided: Record<string, (ctx: DoctorContext) => Promise<void>> = { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
-    for (const item of todo.filter((r) => guided[r.id])) {
+    const discordOnly = process.argv.includes('--discord');
+    if (discordOnly) await guided.discord!(ctx);
+    for (const item of todo.filter((r) => guided[r.id] && !(discordOnly && r.id === 'discord'))) {
       const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
     }
