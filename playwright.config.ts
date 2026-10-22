@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { chromium } from 'playwright';
 
 /**
  * Parcours de bout en bout (repris d'Open SaaS) : l'application tourne pour de vrai, sur une base PGlite jetable.
@@ -13,7 +14,12 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: `http://localhost:${PORT}`, locale: 'fr-FR', trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    locale: 'fr-FR',
+    trace: 'retain-on-failure',
+    launchOptions: { executablePath: chromium.executablePath() },
+  },
   projects: [
     { name: 'ordinateur', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 900 } } },
     { name: 'telephone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
@@ -23,6 +29,14 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     timeout: 240_000,
     reuseExistingServer: !process.env.CI,
-    env: { PGLITE_DIR: DB, ADMIN_EMAILS: 'demo@aumatly.fr', AGENTS_DISABLED: 'true', POSTGRES_URL: '', BASE_URL: `http://localhost:${PORT}`, TEMPORAL_DISABLED: 'true' },
+    env: {
+      PGLITE_DIR: DB,
+      ADMIN_EMAILS: 'demo@aumatly.fr',
+      AGENTS_DISABLED: 'true',
+      POSTGRES_URL: '',
+      BASE_URL: `http://localhost:${PORT}`,
+      TEMPORAL_DISABLED: 'true',
+      NEXT_DIST_DIR: '.next-e2e',
+    },
   },
 });

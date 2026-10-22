@@ -57,6 +57,13 @@ test('IA Claude : diagnostique la désactivation sans appeler l’API', async ()
   assert.equal(fetchFn.calls.length, 0);
 });
 
+test('IA non configurée : recommande Qwen local sans activer Claude', async () => {
+  const check = await checkAi({ env: {} });
+  assert.equal(check.state, 'facultative');
+  assert.match(check.todo!, /qwen3:14b/);
+  assert.match(check.todo!, /activation explicite/);
+});
+
 test('adresse du site : http accepté en local, refusé en ligne', () => {
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://localhost:3000' } }).state, 'operationnelle');
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://app.aumatly.fr' } }).state, 'erreur');

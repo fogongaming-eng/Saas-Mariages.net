@@ -15,7 +15,7 @@ Une seule commande : elle vérifie la configuration, applique les migrations, cr
 
 Pour entrer sans créer de compte : bouton **Essayer sans compte** sur la page de connexion (compte `demo@aumatly.fr` / `demo-aumatly-2026`, en local uniquement).
 
-Les clés facultatives (boîte Gmail, IA Claude) s’ajoutent avec `npm run cles`. Pour une IA auto-hébergée en production, `VLLM_BASE_URL`, `VLLM_MODEL` et éventuellement `VLLM_API_KEY` sélectionnent un serveur vLLM compatible OpenAI. Sans IA, tout fonctionne : demandes par « Coller un e-mail » ou import CSV, réponses par modèles, envoi depuis la messagerie du prestataire.
+Le modèle local par défaut est Qwen 3 14B via Ollama (`OLLAMA_MODEL=qwen3:14b`) ; Claude reste un fournisseur externe désactivé, utilisé seulement après activation explicite. Sur un nouvel ordinateur : `ollama serve`, puis `ollama pull qwen3:14b`. Pour une IA auto-hébergée en production, `VLLM_BASE_URL`, `VLLM_MODEL` et éventuellement `VLLM_API_KEY` sélectionnent un serveur vLLM compatible OpenAI si `OLLAMA_MODEL` est vide. Sans fournisseur disponible, les brouillons déterministes et modèles restent utilisables.
 
 Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 
@@ -73,8 +73,8 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
   | `prudent` (défaut) | non | bloque l'envoi | 200 |
   | `standard` | oui, si rien n'est à vérifier | prévient sans bloquer | 400 |
   | `libre` | oui, si rien n'est à vérifier | journalisée seulement | 1000 |
-- **Fournisseur local** : Ollama est prioritaire si `OLLAMA_MODEL` est renseigné ; sinon vLLM est utilisé si
-  `VLLM_MODEL` est renseigné ; Claude est utilisé seulement si aucun fournisseur local n'est configuré. En cas
+- **Fournisseur local** : Qwen 3 14B via Ollama est le modèle par défaut (`OLLAMA_MODEL=qwen3:14b`) ; vLLM est utilisé si
+  `OLLAMA_MODEL` est vide et `VLLM_MODEL` renseigné ; Claude est utilisé seulement si aucun fournisseur local n'est configuré. En cas
   d'indisponibilité d'un fournisseur local, le brouillon déterministe est utilisé : aucun basculement payant
   inattendu vers Claude. Les fournisseurs locaux utilisent la même interface JSON.
 - **Claude payant** est désactivé par défaut. Pour l'autoriser explicitement, définir
@@ -213,6 +213,9 @@ sur l'ordinateur : il télécharge ce serveur la première fois).
 
 ## Robot Mariages.net
 
+- Préparer la session sans mot de passe dans Aumatly : `npm run connexions`, puis répondre « o » à l’ouverture de la
+  fenêtre Chromium Mariages.net. Le prestataire se connecte lui-même ; Aumatly conserve uniquement le profil de
+  session local (`~/.aumatly/mariages-net` par défaut). Aucun envoi n’est déclenché par cette étape.
 - Sur la fiche d'une demande venue de Mariages.net (lien de conversation lu dans la notification) :
   « Valider et envoyer sur Mariages.net ». Ce clic est la validation.
 - Le robot ouvre une fenêtre Chromium visible avec le profil `~/.aumatly/mariages-net` (la session du prestataire),

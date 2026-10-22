@@ -37,7 +37,10 @@ function serve(): Promise<{ server: Server; url: string }> {
   });
 }
 
-const launch = async () => chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'robot-')), { headless: true });
+const launch = async () => chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'robot-')), {
+  headless: true,
+  executablePath: chromium.executablePath(),
+});
 const body = 'Bonjour Léa et Tom, merci pour votre message : je suis disponible le 12 juin 2027.';
 
 test('envoi : la réponse est postée et vérifiée sur la page', { skip: !available }, async () => {

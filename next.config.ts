@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // PGlite (base locale) charge un module WebAssembly : il reste hors du bundle serveur.
   serverExternalPackages: ['@electric-sql/pglite', 'imapflow', 'mailparser', 'nodemailer'],
   poweredByHeader: false,

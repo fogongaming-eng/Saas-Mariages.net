@@ -17,6 +17,8 @@ import { aiAutoSendAllowed, ensureInboundToken, inboundAddress } from '@/lib/lea
 import { requireTeam } from '@/lib/team';
 import { aiConfigured } from '@/lib/ai/draft';
 import { ollamaAvailable } from '@/lib/ai/ollama';
+import { localAiProvider } from '@/lib/ai/provider';
+import { vllmAvailable } from '@/lib/ai/vllm';
 import { CopyField } from './copy-field';
 import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
@@ -62,9 +64,10 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     const query = googleServicesOf(row.config).map((service) => `services=${service}`).join('&');
     return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
   });
+  const aiProvider = localAiProvider();
 
   const [aiOk, online, autoSendAllowed, syncs, sorted] = await Promise.all([
-    ollamaAvailable(), connectorOnline(), aiAutoSendAllowed(),
+    aiProvider?.name === 'vllm' ? vllmAvailable() : ollamaAvailable(), connectorOnline(), aiAutoSendAllowed(),
     db.select().from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)),
     db.select({ category: mailItems.category, value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
   ]);
@@ -75,7 +78,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[
-          { ok: aiOk, label: 'IA de rédaction', on: 'Prête (Ollama)', off: aiConfigured() ? 'Ollama éteint — brouillons de secours' : 'Non configurée' },
+          { ok: aiOk, label: 'IA de rédaction', on: `Prête (${aiProvider?.name ?? 'locale'})`, off: aiConfigured() ? `${aiProvider?.name === 'vllm' ? 'vLLM' : 'Ollama'} éteint — brouillons de secours` : 'Non configurée' },
           { ok: online, label: 'Connecteur', on: 'Actif', off: connectorConfigured() ? 'Arrêté : lancez npm run demarrer' : 'CONNECTOR_SECRET manquant dans .env' },
           { ok: targets.some((t) => t.enabled), label: 'Destinations', on: `${targets.filter((t) => t.enabled).length} active(s)`, off: 'Aucune connexion' },
         ].map((item) => (

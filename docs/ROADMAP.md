@@ -97,3 +97,8 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   explicite requise. Sortie limitée à 1 200 jetons pour les brouillons et repli fournisseur supprimé. Le budget
   continue d'être vérifié sur le coût mesuré ; une réservation atomique du coût maximal par appel reste nécessaire
   avant d'activer Claude en production.
+- 2026-10-22 — Qwen 3 14B devient le modèle local par défaut (Ollama), diagnostic corrigé pour recommander le bon
+  modèle ; statut Connexions compatible Ollama/vLLM. L’agent `npm run connexions` ouvre une fenêtre Chromium locale
+  pour que le prestataire crée lui-même sa session Mariages.net, sans transmettre d’identifiants et sans envoyer.
+  Évaluation locale : 93 %, mais trois cas golden ont basculé sur le brouillon de secours (sortie Qwen absente ou
+  invalide) ; porte de production fermée jusqu’à une évaluation Qwen entièrement verte.

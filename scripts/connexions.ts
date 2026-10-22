@@ -6,8 +6,10 @@
  *   --auto   : vérifier et réparer sans poser de question (utilisé par « npm run demarrer »)
  */
 import { execFile } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import readline from 'node:readline';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import {
   STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
 } from '../lib/integrations/doctor';
@@ -133,6 +135,30 @@ Discord — créer l’application Aumatly (une seule fois, 3 minutes)
   } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
 }
 
+async function setupMariagesSession(env: Record<string, string | undefined>) {
+  const profileDir = env.MARIAGES_PROFILE_DIR || join(homedir(), '.aumatly', 'mariages-net');
+  mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') chmodSync(profileDir, 0o700);
+  const { chromium } = await import('playwright');
+  const context = await chromium.launchPersistentContext(profileDir, {
+    headless: false,
+    viewport: { width: 1280, height: 860 },
+    locale: 'fr-FR',
+    args: ['--disable-save-password-bubble'],
+  });
+  try {
+    const page = context.pages()[0] ?? await context.newPage();
+    await page.goto('https://www.mariages.net/', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    console.log('\nMariages.net est ouvert dans Chromium. Connectez-vous vous-même dans cette fenêtre.');
+    console.log('Aumatly ne lit ni ne saisit vos identifiants. Si une vérification humaine apparaît, terminez-la vous-même.');
+    console.log('Quand vous êtes prêt, revenez ici et appuyez sur Entrée pour fermer Chromium et conserver la session locale.');
+    await ask('Appuyez sur Entrée après votre connexion (ou Ctrl+C pour annuler) : ');
+  } finally {
+    await context.close();
+  }
+  console.log('Fenêtre fermée. Le robot réutilisera ce profil local lors d’un envoi validé ; aucun envoi n’a été effectué.');
+}
+
 // ── Programme ───────────────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -149,6 +175,11 @@ async function main() {
     for (const item of todo.filter((r) => guided[r.id])) {
       const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
+    }
+    const robot = results.find((result) => result.id === 'robot');
+    if (robot?.state !== 'erreur') {
+      const answer = (await ask('\nMariages.net : ouvrir Chromium pour préparer votre session locale ? (o/N) ')).toLowerCase();
+      if (answer.startsWith('o')) await setupMariagesSession(env);
     }
     if (!env.ADMIN_EMAILS) {
       const email = await ask('\nVotre adresse de connexion à Aumatly (pour l’Espace fondateur, Entrée pour passer) : ');

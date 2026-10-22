@@ -7,6 +7,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '@/temporal/connection';
+import { ollamaConfig } from '@/lib/ai/ollama';
 import { vllmConfig, vllmAvailable } from '@/lib/ai/vllm';
 import { anthropicPaidEnabled, anthropicPaidSetupIssue } from '@/lib/ai/anthropic-policy';
 
@@ -115,9 +116,9 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
       if (names.some((n) => n === model || n.startsWith(`${model}:`))) {
         return { id: 'ia', label: 'IA', state: 'operationnelle', detail: `Ollama, modèle « ${model} ».` };
       }
-      return { id: 'ia', label: 'IA', state: 'erreur', detail: `Modèle « ${model} » absent d’Ollama (présents : ${names.join(', ') || 'aucun'}).`, todo: `Dans le Terminal : ollama pull mistral, puis OLLAMA_MODEL=mistral dans .env.` };
+      return { id: 'ia', label: 'IA', state: 'erreur', detail: `Modèle « ${model} » absent d’Ollama (présents : ${names.join(', ') || 'aucun'}).`, todo: `Dans le Terminal : ollama pull ${model}.` };
     } catch {
-      return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: 'Ollama ne répond pas.', todo: 'Ouvrez l’application Ollama sur le Mac (ou « ollama serve » dans le Terminal).' };
+      return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: 'Ollama ne répond pas.', todo: `Lancez « ollama serve », puis « ollama pull ${model} ».` };
     }
   }
   const vllm = vllmConfig(ctx.env);
@@ -151,7 +152,7 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
   return {
     id: 'ia', label: 'IA', state: 'facultative',
     detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles.',
-    todo: 'Configurez Ollama (OLLAMA_MODEL), un serveur vLLM (VLLM_BASE_URL et VLLM_MODEL) ou une clé Claude.',
+    todo: `Configurez Ollama (OLLAMA_MODEL, recommandé : ${ollamaConfig()?.model ?? 'qwen3:14b'}), un serveur vLLM (VLLM_BASE_URL et VLLM_MODEL) ou Claude avec activation explicite.`,
     url: 'https://ollama.com/download',
   };
 }
@@ -349,7 +350,13 @@ export async function checkRobotBrowser(): Promise<Check> {
   try {
     const { chromium } = await import('playwright');
     const { existsSync } = await import('node:fs');
-    if (existsSync(chromium.executablePath())) return { id: 'robot', label: 'Robot Mariages.net', state: 'operationnelle', detail: 'Navigateur du robot installé.' };
+    if (existsSync(chromium.executablePath())) {
+      return {
+        id: 'robot', label: 'Robot Mariages.net', state: 'en_attente',
+        detail: 'Chromium est prêt ; la session Mariages.net doit être ouverte par le prestataire dans la fenêtre locale.',
+        todo: 'Lancez « npm run connexions » et choisissez d’ouvrir Mariages.net pour préparer la session.',
+      };
+    }
     return { id: 'robot', label: 'Robot Mariages.net', state: 'action_manuelle', detail: 'Navigateur du robot absent.', todo: '« npm run demarrer » l’installe (une fois, environ 150 Mo), ou « npx playwright install chromium ».' };
   } catch {
     return { id: 'robot', label: 'Robot Mariages.net', state: 'erreur', detail: 'Playwright introuvable.', todo: 'Lancez « npm install ».' };
