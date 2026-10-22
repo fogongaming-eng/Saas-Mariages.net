@@ -113,6 +113,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-22 — Quota mensuel de brouillons appliqué quel que soit le fournisseur, avec réservation atomique isolée
   par équipe et libération en cas d'échec ; compteur visible et promesse « sans limite » retirée. Qwen 3 passe les
   8 évaluations réelles (100 %) avec réflexion étendue désactivée. Corrigée aussi une course de navigation après la
-  connexion manuelle du robot. Vérifications locales : 214 tests, typecheck, build, 14 E2E (ordinateur/téléphone).
-  Temporal reste indisponible localement ; Gmail et Mariages.net réels nécessitent encore le consentement et les
-  comptes de test de leurs titulaires.
+  connexion manuelle du robot. Vérifications locales : `npm test` (214), tests de workflow Temporal (4),
+  typecheck, build, 14 E2E (ordinateur/téléphone). Le serveur Temporal de développement n'est pas démarré dans
+  cette session ; Gmail et Mariages.net réels nécessitent encore le consentement et les comptes de test de leurs
+  titulaires.
