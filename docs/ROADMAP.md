@@ -113,8 +113,9 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-22 — Quota mensuel de brouillons appliqué quel que soit le fournisseur, avec réservation atomique isolée
   par équipe et libération en cas d'échec ; compteur visible et promesse « sans limite » retirée. Qwen 3 passe les
   8 évaluations réelles (100 %) avec réflexion étendue désactivée. Corrigée aussi une course de navigation après la
-  connexion manuelle du robot. Vérifications locales : `npm test` (214), tests de workflow Temporal (4),
-  typecheck, build, 14 E2E (ordinateur/téléphone). Le CLI Temporal est installé et le serveur local (port 7233,
-  namespace `default`) répond ; le worker n'est pas connecté, car son démarrage crée des workflows pour chaque
-  demande ouverte dans la base configurée. Gmail et Mariages.net réels nécessitent encore le consentement et les
-  comptes de test de leurs titulaires.
+  connexion manuelle du robot. Vérifications locales : `npm test` (216), tests de workflow Temporal (4),
+  typecheck, build, 14 E2E (ordinateur/téléphone). Le CLI Temporal est installé ; le serveur local (port 7233,
+  namespace `default`) et le worker répondent. Son bootstrap filtre désormais chaque lecture par équipe ; quatre
+  workflows ouverts ont été repris dans la base configurée avec l'accord du fondateur. Ce serveur de développement
+  SQLite n'est pas une infrastructure Temporal de production. Les tests réels Google/Gmail et Mariages.net restent
+  à faire avec les comptes de test et le consentement de leurs titulaires.
