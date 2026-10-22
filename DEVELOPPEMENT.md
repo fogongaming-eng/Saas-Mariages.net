@@ -77,6 +77,11 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
   `VLLM_MODEL` est renseigné ; Claude est utilisé seulement si aucun fournisseur local n'est configuré. En cas
   d'indisponibilité d'un fournisseur local, le brouillon déterministe est utilisé : aucun basculement payant
   inattendu vers Claude. Les fournisseurs locaux utilisent la même interface JSON.
+- **Claude payant** est désactivé par défaut. Pour l'autoriser explicitement, définir
+  `ANTHROPIC_PAID_ENABLED=true`, une clé Anthropic et les deux tarifs courants (centimes USD par million de jetons).
+  L'absence des tarifs ferme l'accès au fournisseur. Les dépenses mesurées sont plafonnées après réservation d'appel
+  (compteur), mais leur montant n'est pas réservé avant l'appel : la concurrence peut dépasser le budget journalier.
+  Ne pas activer Claude en production avant l'ajout d'une réservation atomique du coût maximal.
 - Modifier les consignes d'un agent : augmenter `promptVersion` dans `AGENT_DEFINITIONS` (`lib/control/runner.ts`).
 
 ## Évaluer l'IA avant de changer ses consignes

@@ -47,6 +47,16 @@ test('IA vLLM : modèle servi par l’API compatible OpenAI reconnu', async () =
   assert.match(check.detail, /vLLM.*qwen-local/);
 });
 
+test('IA Claude : diagnostique la désactivation sans appeler l’API', async () => {
+  const fetchFn = fakeFetch();
+  const check = await checkAi({
+    env: { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_PRICE_INPUT_CENTS_PER_MTOK: '400', ANTHROPIC_PRICE_OUTPUT_CENTS_PER_MTOK: '2000' },
+    fetch: fetchFn,
+  });
+  assert.equal(check.state, 'action_manuelle');
+  assert.equal(fetchFn.calls.length, 0);
+});
+
 test('adresse du site : http accepté en local, refusé en ligne', () => {
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://localhost:3000' } }).state, 'operationnelle');
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://app.aumatly.fr' } }).state, 'erreur');

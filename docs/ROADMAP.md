@@ -93,3 +93,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   sélectionnent Ollama puis vLLM depuis `.env`, valident les sorties JSON et tracent modèle, jetons et latence dans
   le plan de contrôle. L'évaluation réelle du modèle et les plafonds budgétaires atomiques restent obligatoires
   avant la production.
+- 2026-10-22 — Claude API désactivé par défaut et fermé si les tarifs ne sont pas configurés ; activation payante
+  explicite requise. Sortie limitée à 1 200 jetons pour les brouillons et repli fournisseur supprimé. Le budget
+  continue d'être vérifié sur le coût mesuré ; une réservation atomique du coût maximal par appel reste nécessaire
+  avant d'activer Claude en production.

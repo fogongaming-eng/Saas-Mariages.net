@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '@/temporal/connection';
 import { vllmConfig, vllmAvailable } from '@/lib/ai/vllm';
+import { anthropicPaidEnabled, anthropicPaidSetupIssue } from '@/lib/ai/anthropic-policy';
 
 export type ConnectionState =
   | 'requise' // rien n'est configuré
@@ -130,9 +131,21 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
       todo: 'Vérifiez le serveur compatible OpenAI, VLLM_BASE_URL, VLLM_MODEL et, si nécessaire, VLLM_API_KEY.',
     };
   }
-  if (ctx.env.ANTHROPIC_API_KEY) {
-    const { ok } = await json(fetchFn, 'https://api.anthropic.com/v1/models', { headers: { 'x-api-key': ctx.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } }).catch(() => ({ ok: false }));
-    return ok ? { id: 'ia', label: 'IA', state: 'operationnelle', detail: 'Claude (clé Anthropic vérifiée).' }
+  if (ctx.env.ANTHROPIC_API_KEY || ctx.env.ANTHROPIC_AUTH_TOKEN) {
+    const setupIssue = anthropicPaidSetupIssue(ctx.env);
+    if (setupIssue) {
+      return {
+        id: 'ia', label: 'IA', state: 'action_manuelle',
+        detail: 'Claude externe est désactivé par défaut pour éviter toute facturation non prévue.',
+        todo: setupIssue,
+      };
+    }
+    const headers = {
+      ...(ctx.env.ANTHROPIC_API_KEY ? { 'x-api-key': ctx.env.ANTHROPIC_API_KEY } : { authorization: `Bearer ${ctx.env.ANTHROPIC_AUTH_TOKEN}` }),
+      'anthropic-version': '2023-06-01',
+    };
+    const { ok } = await json(fetchFn, 'https://api.anthropic.com/v1/models', { headers }).catch(() => ({ ok: false }));
+    return ok && anthropicPaidEnabled(ctx.env) ? { id: 'ia', label: 'IA', state: 'operationnelle', detail: 'Claude (facturation activée explicitement, clé et tarifs vérifiés).' }
       : { id: 'ia', label: 'IA', state: 'erreur', detail: 'Clé Anthropic refusée.', todo: 'Recréez une clé et lancez « npm run connexions ».', url: 'https://console.anthropic.com/settings/keys' };
   }
   return {

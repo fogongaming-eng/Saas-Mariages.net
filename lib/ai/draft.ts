@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 import type { BusinessProfile, Lead, LeadMessage } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { localAiProvider } from '@/lib/ai/provider';
+import { anthropicPaidEnabled } from '@/lib/ai/anthropic-policy';
 import { LocalDraftSchema, fallbackDraft, polishLocal } from '@/lib/ai/draft-local';
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
@@ -26,7 +27,7 @@ export type DraftResult =
 
 /** Fournisseur local (Ollama/vLLM) ou Claude quand aucun fournisseur local n'est configuré. */
 export function aiConfigured(): boolean {
-  return Boolean(localAiProvider() || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  return Boolean(localAiProvider() || anthropicPaidEnabled());
 }
 
 const TONES: Record<string, string> = {
@@ -127,12 +128,9 @@ export async function generateDraft(args: {
 
   const client = new Anthropic();
   try {
-    // Repli serveur : si le modèle décline, Anthropic relance la requête sur le modèle de secours recommandé.
     const response = await client.beta.messages.parse({
       model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      max_tokens: 1200,
       output_config: { effort: 'medium', format: betaZodOutputFormat(DraftSchema) },
       system,
       messages: [{

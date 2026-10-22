@@ -5,7 +5,7 @@
 SaaS qui automatise le suivi des demandes Mariages.net pour les prestataires de mariage :
 
 - **capture automatique** : chaque e-mail de demande reçu à l’adresse de l’espace devient une fiche (sans doublon), et la réponse d’un couple est rattachée à sa conversation ;
-- **réponses rédigées par l’IA** (Claude), à partir du profil du prestataire : offres, tarifs, ton, dates déjà réservées ;
+- **réponses rédigées par l’IA** (Ollama ou vLLM auto-hébergés, Claude externe en option explicite), à partir du profil du prestataire : offres, tarifs, ton, dates déjà réservées ;
 - **relances automatiques** aux délais choisis, arrêtées dès que le couple répond ;
 - suivi par statut (nouveau, répondu, rendez-vous, devis, signé, perdu), modèles de réponse, agenda des dates bloquées, statistiques (délai de réponse, taux de signature, chiffre signé) ;
 - comptes, équipes, invitations, mot de passe oublié, journal d’activité, abonnements Stripe (Découverte gratuit, Essentiel 29 €, Pro 59 €, essai de 14 jours).
@@ -38,13 +38,13 @@ Vérifications : `npm test` (lecture des e-mails, import CSV, modèles, forfaits
 | Fonction | Variables | Sans configuration |
 | --- | --- | --- |
 | Base de données | `POSTGRES_URL` | Base locale PGlite |
-| Brouillons IA | `ANTHROPIC_API_KEY` (`ANTHROPIC_MODEL` facultatif, `claude-opus-5-5` par défaut) | Boutons IA désactivés ; modèles utilisables |
+| Brouillons IA | Ollama (`OLLAMA_MODEL`) ou vLLM (`VLLM_MODEL`), prioritaires ; Claude payant requiert `ANTHROPIC_PAID_ENABLED=true`, une clé et les deux tarifs actuels | Brouillon déterministe et modèles utilisables |
 | Envoi d’e-mails | `RESEND_API_KEY`, `EMAIL_FROM` | Envoi depuis la messagerie du pro (lien `mailto:`) ; pas de relance automatique ni de mot de passe oublié |
 | Réception des demandes | `INBOUND_EMAIL_DOMAIN`, `INBOUND_WEBHOOK_SECRET` | « Coller un e-mail » et import CSV |
 | Relances automatiques | `CRON_SECRET` | Relances listées dans « À faire » |
 | Paiement | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Forfait Découverte seulement |
 
-L’appel à Claude active le repli serveur (`fallbacks: "default"`) : si le modèle décline une demande, Anthropic la relance sur son modèle de secours recommandé.
+Claude externe est désactivé par défaut. Aucun repli serveur vers un modèle différent n'est effectué : le modèle configuré est le seul facturé. Le budget enregistré est basé sur l'usage après réponse ; sa réservation atomique avant appel reste à implémenter avant l'activation en production.
 
 ## Connecteur (Qwen) : prévenir et relier vos outils
 
@@ -82,7 +82,7 @@ app/(auth)          connexion, inscription, mot de passe oublié, actions de com
 app/(app)/dashboard espace client : vue d'ensemble, demandes, modèles, automatisations, profil, équipe, abonnement
 app/api             inbound (e-mails entrants), cron/relances, stripe
 lib/leads           lecture des e-mails, import CSV, modèles, service métier (demandes, brouillons, relances)
-lib/ai/draft.ts     rédaction avec Claude (sortie structurée)
+lib/ai/draft.ts     rédaction avec fournisseur local ou Claude opt-in (sortie structurée)
 lib/db              schéma Drizzle, migrations, seed
 ```
 

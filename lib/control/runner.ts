@@ -88,7 +88,7 @@ export type RunResult<T> =
   | { status: 'duplicate'; runId: number; previousStatus: RunStatus }
   | { status: 'failed'; runId: number; error: string };
 
-/** Coût en centimes. Ollama est gratuit ; pour Claude, prix lus dans l'environnement (centimes par million de jetons), sinon 0 et seul le plafond d'appels s'applique. */
+/** Coût mesuré en centimes USD. Ollama et vLLM auto-hébergés n'ont pas de coût d'API. */
 export function costCents(usage: LlmUsage | null, env: Record<string, string | undefined> = process.env): number {
   if (!usage || usage.provider !== 'anthropic') return 0;
   const inPrice = Number(env.ANTHROPIC_PRICE_INPUT_CENTS_PER_MTOK);

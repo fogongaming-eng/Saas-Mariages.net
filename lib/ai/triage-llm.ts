@@ -6,6 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { drizzleControlStore } from '@/lib/control/store';
 import { runAgent } from '@/lib/control/runner';
 import { localAiProvider } from '@/lib/ai/provider';
+import { anthropicPaidEnabled } from '@/lib/ai/anthropic-policy';
 import { aiConfigured } from '@/lib/ai/draft';
 import { AiTriageSchema, TRIAGE_PROMPT, triagePromptInput, type AiClassifier } from '@/lib/mailbox/triage';
 import type { z } from 'zod';
@@ -35,6 +36,7 @@ export function triageClassifier(teamId: number): AiClassifier | null {
         await ctx.decision('validation', { valide: Boolean(parsed?.success) });
         return parsed?.success ? parsed.data : null;
       }
+      if (!anthropicPaidEnabled()) return null;
       const client = new Anthropic();
       const response = await ctx.llm('classer', { input }, () => client.messages.create({
         model: MODEL, max_tokens: 200, system: TRIAGE_PROMPT, messages: [{ role: 'user', content: input }],

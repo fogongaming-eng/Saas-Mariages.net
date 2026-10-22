@@ -27,7 +27,7 @@ Le prestataire importe UNE fois son propre document Word vide (devis, parfois co
 - Tableaux de prestations : boucle sur les lignes dans le modèle (ligne répétée).
 - Conversion PDF facultative et plus tard (LibreOffice absent par défaut : ne pas en dépendre).
 - Stockage des fichiers : Supabase Storage (offre gratuite) si `POSTGRES_URL` est défini, sinon dossier local `./.data/documents` en développement. Taille maximum 5 Mo par fichier, extension `.docx` uniquement, contrôle du type réel du fichier (zip + `word/document.xml`).
-- IA : sortie JSON stricte validée (schéma), une seule tentative de réparation, sinon message clair au prestataire. Ollama local par défaut ; l'appel Claude reste possible si `ANTHROPIC_API_KEY` existe, mais n'est pas requis.
+- IA : sortie JSON stricte validée (schéma), une seule tentative de réparation, sinon message clair au prestataire. Ollama puis vLLM auto-hébergé ; Claude reste fermé par défaut et requiert `ANTHROPIC_PAID_ENABLED=true`, une clé et les tarifs actuels.
 - Tables à ajouter (migration Drizzle) : `document_templates` (équipe, nom, type, fichier, champs repérés), `price_items` (équipe, nom, description, prix_ht, unité, tva), `quotes` (demande, modèle, lignes, totaux, fichier généré, statut, dates), avec `teamId` partout et contrôle d'accès comme les autres tables (aucune fuite entre équipes, déjà testé pour les demandes).
 - Respect du forfait : compter les devis générés dans `lib/plans.ts` (limite selon l'offre, comme les réponses IA).
 
