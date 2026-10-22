@@ -180,6 +180,23 @@ sécurité annuelle (CASA), payante. À prévoir avant le lancement commercial.
 - Workflows : `temporal/workflows.ts` (déterministes) ; effets dans `temporal/activities.ts`.
 - En ligne : Temporal Cloud est facturé à l'usage (pas d'abonnement fixe), ou un serveur auto-hébergé.
 
+### Cycle de vie d'une demande (`temporal/lead-workflow.ts`)
+
+Un workflow par demande (`demande-<id>`), démarré à la réception (ou au démarrage du worker pour les demandes
+déjà ouvertes) :
+
+1. brouillon IA (si l'option est activée) ; envoi seul uniquement par e-mail, option activée, profil d'agent
+   permissif et rien à vérifier — jamais pour Mariages.net ;
+2. sinon, notification et attente de la validation, avec 2 rappels à 24 h ;
+3. envoi (e-mail, ou robot Mariages.net) ; un échec laisse le brouillon et prévient le prestataire ;
+4. attente du couple jusqu'à la relance prévue (`followUpDays`), puis relance préparée ;
+5. le couple répond : nouvelle réponse ; « gagné » ou « perdu » : fin.
+
+Signaux envoyés par l'application (`lib/workflows/lead.ts`) : `valider`, `envoye`, `coupleARepondu`,
+`nouveauBrouillon`, `cloturer`. Requête `etape` pour lire l'étape en cours (tableau de bord Temporal).
+Tests : `npm test` (décisions) et `npm run test:temporal` (workflow complet sur un serveur Temporal de test, à lancer
+sur l'ordinateur : il télécharge ce serveur la première fois).
+
 ## Robot Mariages.net
 
 - Sur la fiche d'une demande venue de Mariages.net (lien de conversation lu dans la notification) :

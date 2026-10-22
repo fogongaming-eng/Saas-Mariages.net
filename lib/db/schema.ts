@@ -42,6 +42,8 @@ export const teams = pgTable('teams', {
   // Envoi automatique de la première réponse (e-mail) quand l’IA est sûre d’elle.
   autoReply: boolean('auto_reply').notNull().default(false),
   followUpDays: jsonb('follow_up_days').$type<number[]>().notNull().default([3, 7]),
+  /** Expéditeurs dont les e-mails sont des demandes (domaines ou adresses), en plus de Mariages.net. */
+  leadSenders: jsonb('lead_senders').$type<string[]>().notNull().default([]),
 });
 
 export const passwordResets = pgTable('password_resets', {

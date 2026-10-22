@@ -4,6 +4,7 @@ import { asc, count, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations, mailItems, mailboxSyncs } from '@/lib/db/schema';
 import { MailboxStatus } from './mailbox-status';
+import { LeadSendersForm } from './lead-senders-form';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
@@ -92,6 +93,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           <MailboxStatus syncs={syncs.map((s) => ({ email: s.email, status: s.status, lastSyncAt: s.lastSyncAt?.toISOString() ?? null, lastError: s.lastError }))}
             counts={Object.fromEntries(sorted.map((row) => [row.category, Number(row.value)]))} />
         )}
+        <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
         <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
           description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">

@@ -104,6 +104,6 @@ test('Discord : jeton d’une autre application = erreur', async () => {
 
 test('bilan complet sans réseau : chaque connexion a un état, aucune exception', async () => {
   const results = await runDoctor({ env: { AUTH_SECRET: 'a'.repeat(40), CRON_SECRET: 'b'.repeat(40), CONNECTOR_SECRET: 'c'.repeat(40) }, fetch: fakeFetch() });
-  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord']);
+  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord', 'temporal', 'robot']);
   assert.ok(results.every((r) => r.state && r.detail));
 });

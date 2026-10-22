@@ -5,7 +5,7 @@
  */
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
-import { destinations, leads, mailItems, mailboxSyncs, type MailCategory } from '@/lib/db/schema';
+import { destinations, leads, mailItems, mailboxSyncs, teams, type MailCategory } from '@/lib/db/schema';
 import { decryptSecret } from '@/lib/google/crypto';
 import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
 import { GmailAuthError, accessTokenFor, gmailClient, type GmailClient, type GmailMessage } from './gmail-api';
@@ -99,13 +99,15 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     const known = new Set<string>((await db.select({ email: leads.email }).from(leads).where(and(eq(leads.teamId, teamId), isNotNull(leads.email))))
       .map((r: { email: string | null }) => (r.email ?? '').toLowerCase()));
     const classify = deps.classify(teamId);
+    const [team] = await db.select({ leadSenders: teams.leadSenders }).from(teams).where(eq(teams.id, teamId)).limit(1);
+    const leadSenders: string[] = team?.leadSenders ?? [];
 
     // Du plus ancien au plus récent : une réponse arrive après la demande qu'elle suit.
     for (const id of [...ids].reverse()) {
       if (done.has(id)) { stats.skipped++; continue; }
       const message = await client.get(id);
       stats.read++;
-      const decision = await triageEmail(message, known, classify);
+      const decision = await triageEmail(message, known, classify, leadSenders);
       let leadId: number | null = null;
       if (decision.category === 'demande' || decision.category === 'couple') {
         leadId = (await deps.handlers.ingest(teamId, message, decision.category)).leadId;

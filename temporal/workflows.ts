@@ -4,16 +4,11 @@
  */
 import { condition, continueAsNew, defineQuery, defineSignal, proxyActivities, setHandler } from '@temporalio/workflow';
 import type * as activities from './activities';
-import type { MailboxSyncResult, MariagesSendInput, MariagesSendResult } from './shared';
+import type { MailboxSyncResult } from './shared';
 
 const { syncMailboxActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: '5 minutes',
   retry: { initialInterval: '30 seconds', backoffCoefficient: 2, maximumInterval: '10 minutes', maximumAttempts: 5 },
-});
-const { recordMariagesOutcome, sendViaMariagesNet } = proxyActivities<typeof activities>({
-  // Le robot attend que le pro se connecte s'il le faut : jusqu'à 15 minutes, une seule tentative (jamais deux envois).
-  startToCloseTimeout: '15 minutes',
-  retry: { maximumAttempts: 1 },
 });
 
 export const syncNowSignal = defineSignal('synchroniserMaintenant');
@@ -30,7 +25,12 @@ export async function mailboxWorkflow(teamId: number, destinationId: number, int
   setHandler(lastSyncQuery, () => last);
   for (let round = 0; round < 200; round++) {
     wake = false;
-    last = await syncMailboxActivity(teamId, destinationId);
+    try {
+      last = await syncMailboxActivity(teamId, destinationId);
+    } catch {
+      // Gmail ou la base indisponibles après plusieurs essais : on réessaie au tour suivant, sans arrêter le tri.
+      last = { status: 'erreur', read: 0, leads: 0 };
+    }
     if (last.status === 'a_reconnecter' || last.status === 'non_connecte') return last;
     await condition(() => wake, `${intervalMinutes} minutes`);
   }
@@ -38,23 +38,4 @@ export async function mailboxWorkflow(teamId: number, destinationId: number, int
   return continueAsNew<typeof mailboxWorkflow>(teamId, destinationId, intervalMinutes);
 }
 
-export const approveSignal = defineSignal('valider');
-export const rejectSignal = defineSignal('refuser');
-
-/**
- * Réponse à envoyer sur Mariages.net : rien ne part sans la validation explicite du prestataire dans Aumatly.
- * Ensuite seulement, le robot (Playwright) remplit et envoie, et le résultat est vérifié et enregistré.
- */
-export async function mariagesReplyWorkflow(input: MariagesSendInput): Promise<MariagesSendResult> {
-  let decision: 'valider' | 'refuser' | null = null;
-  setHandler(approveSignal, () => { decision ??= 'valider'; });
-  setHandler(rejectSignal, () => { decision ??= 'refuser'; });
-  const decided = await condition(() => decision !== null, '7 days');
-  let result: MariagesSendResult;
-  if (!decided) result = { status: 'expire' };
-  else if (decision === 'refuser') result = { status: 'refuse' };
-  else result = await sendViaMariagesNet(input);
-  await recordMariagesOutcome(input, result);
-  return result;
-}
-
+export { leadLifecycleWorkflow } from './lead-workflow';

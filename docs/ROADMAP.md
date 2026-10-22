@@ -77,3 +77,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-21 — Robot Mariages.net (Playwright, décision du fondateur) : poste la réponse validée dans la session du
   prestataire, vérifie l'envoi, s'arrête devant un contrôle anti-robot, aucun mot de passe stocké, un envoi par
   brouillon ; testé sur de fausses pages, à valider sur un vrai compte.
+- 2026-10-22 — Cycle de vie d'une demande dans Temporal (un workflow par demande) : brouillon IA, validation du
+  prestataire avec 2 rappels à 24 h, envoi (e-mail ou robot Mariages.net), attente du couple, relance au jour
+  prévu, nouvelle réponse si le couple écrit, clôture sur « gagné »/« perdu ». Signaux depuis l'application,
+  reprise des demandes existantes au démarrage du worker, relances du planificateur désactivées sous Temporal.
+  Tests : logique pure (`npm test`) et workflow sur serveur Temporal de test (`npm run test:temporal`).
+- 2026-10-22 — Expéditeurs de demandes déclarés (domaines ou adresses), en plus de Mariages.net ; agent de
+  connexion : vérification de Temporal et du navigateur du robot ; lanceur « Démarrer Aumatly.command ».
+  Google Cloud configuré pour le fondateur (projet, API Gmail, écran de consentement, testeur, identifiant Web).

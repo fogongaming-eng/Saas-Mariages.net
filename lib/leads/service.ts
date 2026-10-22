@@ -13,6 +13,7 @@ import { drizzleControlStore } from '@/lib/control/store';
 import { currentPolicy } from '@/lib/control/runner';
 import { activeInstructions } from '@/lib/messaging/telegram';
 import { emitLeadEvent } from '@/lib/connector/notify';
+import { signalLead, startLeadWorkflow } from '@/lib/workflows/lead';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
 import { emailConfigured, sendEmail } from '@/lib/email';
@@ -213,6 +214,8 @@ export async function aiAutoSendAllowed(): Promise<boolean> {
 export async function handleNewLead(team: Team, lead: Lead) {
   // 1. Notification « À traiter » + prévenir les destinations (Discord, Telegram…) via le connecteur.
   await emitLeadEvent(team, lead, 'lead.created');
+  // Avec Temporal, le cycle de vie complet (brouillon, validation, rappels, relances) est confié au workflow.
+  if (await startLeadWorkflow(team.id, lead.id)) return;
   if ((!team.autoDraft && !team.autoReply) || !aiConfigured() || !lead.message) return;
   // 2. L'IA prépare la réponse et son plan.
   const draft = await createAiDraft(team, lead, 'reponse', undefined, { idempotencyKey: `auto:reponse:lead:${lead.id}` });
@@ -246,6 +249,7 @@ export async function recordSentMessage(team: Team, lead: Lead, message: { subje
   }).where(eq(leads.id, lead.id));
   await logActivity(team.id, message.isFollowUp ? ActivityType.FOLLOW_UP_SENT : ActivityType.REPLY_SENT, userId);
   await emitLeadEvent(team, { ...lead, status }, 'reply.sent');
+  await signalLead(team.id, lead.id, 'envoye');
 }
 
 /** Envoie par e-mail via la plateforme si possible ; sinon l'appelant propose l'envoi depuis la messagerie du pro. */
@@ -264,6 +268,7 @@ export async function recordReceivedMessage(team: Team, lead: Lead, body: string
   const inserted = await db.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body, externalId }).onConflictDoNothing().returning({ id: leadMessages.id });
   if (inserted.length === 0) return false;
   await db.update(leads).set({ nextFollowUpAt: null, lastContactAt: new Date(), updatedAt: new Date() }).where(eq(leads.id, lead.id));
+  await signalLead(team.id, lead.id, 'coupleARepondu');
   return true;
 }
 
@@ -276,6 +281,7 @@ export async function updateLeadStatus(team: Team, lead: Lead, status: Lead['sta
     updatedAt: new Date(),
   }).where(eq(leads.id, lead.id));
   if (status === 'gagne') await logActivity(team.id, ActivityType.LEAD_WON, userId);
+  if (status === 'gagne' || status === 'perdu') await signalLead(team.id, lead.id, 'cloturer');
 }
 
 /**

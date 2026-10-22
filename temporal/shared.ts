@@ -1,7 +1,7 @@
 /** Noms partagés entre l'application, le worker et les workflows (aucune dépendance : importable partout). */
 export const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE || 'aumatly';
 export const mailboxWorkflowId = (destinationId: number) => `boite-gmail-${destinationId}`;
-export const mariagesReplyWorkflowId = (leadId: number, draftId: number) => `mariages-net-reponse-${leadId}-${draftId}`;
+export const leadWorkflowId = (leadId: number) => `demande-${leadId}`;
 
 export type MailboxSyncResult = { status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte'; read: number; leads: number };
 export type MariagesSendInput = { teamId: number; leadId: number; draftId: number };

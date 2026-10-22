@@ -32,11 +32,24 @@ const DATE_OR_GUESTS = /\b\d{1,2}(?:er)?\s+(?:janvier|f[ée]vrier|mars|avril|mai
 const emailOf = (value: string | null) => value?.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
 
 /** Règles du code, dans l'ordre. `null` = aucune règle ne tranche. */
-export function ruleDecision(email: TriageEmail, knownCouples: Set<string>): TriageDecision | null {
+/** L'expéditeur fait-il partie de ceux que le prestataire a déclarés (adresse exacte ou domaine) ? */
+export function matchesSender(sender: string | null, declared: string[]): boolean {
+  if (!sender) return false;
+  return declared.some((entry) => {
+    const value = entry.trim().toLowerCase().replace(/^@/, '');
+    if (!value) return false;
+    return value.includes('@') ? sender === value : sender.endsWith(`@${value}`) || sender.endsWith(`.${value}`);
+  });
+}
+
+export function ruleDecision(email: TriageEmail, knownCouples: Set<string>, leadSenders: string[] = []): TriageDecision | null {
   const head = `${email.from ?? ''} ${email.subject ?? ''}`;
   const body = (email.text ?? '').slice(0, 3000);
   if (PLATFORM.test(head) && PLATFORM_REQUEST.test(`${email.subject ?? ''} ${body.slice(0, 500)}`)) {
     return { category: 'demande', decidedBy: 'regle', reason: 'Notification d’une plateforme de mariage' };
+  }
+  if (matchesSender(emailOf(email.from), leadSenders)) {
+    return { category: 'demande', decidedBy: 'regle', reason: 'Expéditeur de demandes déclaré dans vos réglages' };
   }
   const sender = emailOf(email.replyTo) ?? emailOf(email.from);
   if (sender && knownCouples.has(sender)) return { category: 'couple', decidedBy: 'regle', reason: 'Expéditeur déjà suivi dans vos demandes' };
@@ -79,13 +92,14 @@ export function triagePromptInput(email: TriageEmail): string {
 const State = Annotation.Root({
   email: Annotation<TriageEmail>(),
   knownCouples: Annotation<Set<string>>(),
+  leadSenders: Annotation<string[]>({ reducer: (_old, value) => value, default: () => [] }),
   decision: Annotation<TriageDecision | null>({ reducer: (_old, value) => value, default: () => null }),
 });
 
 /** Construit le graphe : règles → (IA si besoin) → fin. `classify` est injecté : tracé par runAgent en production. */
 export function buildTriageGraph(classify: AiClassifier | null) {
   return new StateGraph(State)
-    .addNode('regles', (state) => ({ decision: ruleDecision(state.email, state.knownCouples) }))
+    .addNode('regles', (state) => ({ decision: ruleDecision(state.email, state.knownCouples, state.leadSenders) }))
     .addNode('ia', async (state) => {
       const answer = classify ? await classify(state.email).catch(() => null) : null;
       const parsed = answer ? AiTriageSchema.safeParse(answer) : null;
@@ -98,7 +112,7 @@ export function buildTriageGraph(classify: AiClassifier | null) {
     .compile();
 }
 
-export async function triageEmail(email: TriageEmail, knownCouples: Set<string>, classify: AiClassifier | null): Promise<TriageDecision> {
-  const result = await buildTriageGraph(classify).invoke({ email, knownCouples });
+export async function triageEmail(email: TriageEmail, knownCouples: Set<string>, classify: AiClassifier | null, leadSenders: string[] = []): Promise<TriageDecision> {
+  const result = await buildTriageGraph(classify).invoke({ email, knownCouples, leadSenders });
   return result.decision ?? { category: 'autre', decidedBy: 'defaut', reason: 'Aucune décision' };
 }

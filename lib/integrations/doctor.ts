@@ -266,10 +266,45 @@ export async function checkDiscord(ctx: DoctorContext): Promise<Check> {
   return { id: 'discord', label: 'Discord en un clic', state: 'operationnelle', detail: `Application « ${app.body.name} » vérifiée.`, repaired: repaired.length ? repaired : undefined };
 }
 
+// ── Temporal et robot Mariages.net ─────────────────────────────────────────────────────────
+
+/** Le serveur Temporal répond-il ? (connexion TCP, sans rien modifier) */
+export async function checkTemporal(ctx: DoctorContext): Promise<Check> {
+  if (ctx.env.TEMPORAL_DISABLED === 'true') return { id: 'temporal', label: 'Temporal (workflows)', state: 'facultative', detail: 'Désactivé (TEMPORAL_DISABLED=true) : mode direct.' };
+  if (!ctx.env.POSTGRES_URL) {
+    return { id: 'temporal', label: 'Temporal (workflows)', state: 'facultative', detail: 'En pause avec la base locale (un seul programme peut l’ouvrir). Mode direct : tout fonctionne, sans reprise durable.', todo: 'Avec Supabase (POSTGRES_URL), « npm run demarrer » lance Temporal tout seul.' };
+  }
+  const address = ctx.env.TEMPORAL_ADDRESS || 'localhost:7233';
+  const [host, port] = address.split(':');
+  const { createConnection } = await import('node:net');
+  const open = await new Promise<boolean>((resolve) => {
+    const socket = createConnection({ host: host === 'localhost' ? '127.0.0.1' : host, port: Number(port || 7233) });
+    const done = (value: boolean) => { socket.destroy(); resolve(value); };
+    socket.setTimeout(2000, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
+  return open
+    ? { id: 'temporal', label: 'Temporal (workflows)', state: 'operationnelle', detail: `Serveur joignable (${address}). Tableau de bord : http://localhost:8233` }
+    : { id: 'temporal', label: 'Temporal (workflows)', state: 'action_manuelle', detail: `Serveur injoignable (${address}).`, todo: '« npm run demarrer » l’installe et le lance automatiquement.' };
+}
+
+/** Le navigateur du robot Mariages.net est-il installé sur cet ordinateur ? */
+export async function checkRobotBrowser(): Promise<Check> {
+  try {
+    const { chromium } = await import('playwright');
+    const { existsSync } = await import('node:fs');
+    if (existsSync(chromium.executablePath())) return { id: 'robot', label: 'Robot Mariages.net', state: 'operationnelle', detail: 'Navigateur du robot installé.' };
+    return { id: 'robot', label: 'Robot Mariages.net', state: 'action_manuelle', detail: 'Navigateur du robot absent.', todo: '« npm run demarrer » l’installe (une fois, environ 150 Mo), ou « npx playwright install chromium ».' };
+  } catch {
+    return { id: 'robot', label: 'Robot Mariages.net', state: 'erreur', detail: 'Playwright introuvable.', todo: 'Lancez « npm install ».' };
+  }
+}
+
 // ── Bilan ───────────────────────────────────────────────────────────────────────────────────
 
 export async function runDoctor(ctx: DoctorContext, extra: ((ctx: DoctorContext) => Promise<Check> | Check)[] = []): Promise<Check[]> {
-  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, ...extra];
+  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, checkTemporal, checkRobotBrowser, ...extra];
   const results: Check[] = [];
   // L'un après l'autre : certaines réparations (secrets) servent aux vérifications suivantes.
   for (const check of ordered) {

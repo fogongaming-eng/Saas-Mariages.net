@@ -6,8 +6,8 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { leadMessages, leads, mariagesSends, teams } from '@/lib/db/schema';
 import { recordSentMessage } from '@/lib/leads/service';
-import { temporalClient } from '@/lib/workflows/client';
-import { TASK_QUEUE, mariagesReplyWorkflowId, type MariagesSendInput, type MariagesSendResult } from '@/temporal/shared';
+import { signalLead } from '@/lib/workflows/lead';
+import type { MariagesSendInput, MariagesSendResult } from '@/temporal/shared';
 import { sendOnMariagesNet } from './robot';
 import { claimSend, finishSend, reserveSend, retrySend } from './sends';
 
@@ -65,15 +65,8 @@ export async function requestMariagesSend(p: { teamId: number; leadId: number; u
     await retrySend(db as never, p.teamId, draft.id);
   }
   const input: MariagesSendInput = { teamId: p.teamId, leadId: p.leadId, draftId: draft.id };
-  const client = await temporalClient();
-  if (client) {
-    const { WorkflowIdReusePolicy } = await import('@temporalio/client');
-    await client.workflow.signalWithStart('mariagesReplyWorkflow', {
-      taskQueue: TASK_QUEUE, workflowId: `${mariagesReplyWorkflowId(p.leadId, draft.id)}-${Date.now()}`, args: [input],
-      signal: 'valider', signalArgs: [], workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
-    });
-    return { ok: true as const, engine: 'temporal' as const };
-  }
+  // Avec Temporal : la validation est un signal au cycle de vie de la demande, qui envoie puis attend le couple.
+  if (await signalLead(p.teamId, p.leadId, 'valider', ['mariages'])) return { ok: true as const, engine: 'temporal' as const };
   runLater(() => executeMariagesSend(input));
   return { ok: true as const, engine: 'direct' as const };
 }

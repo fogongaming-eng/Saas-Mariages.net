@@ -2,6 +2,7 @@
 
 import { nextDraftMode } from '@/lib/leads/render';
 import { requestMariagesSend } from '@/lib/mariages/run';
+import { signalLead } from '@/lib/workflows/lead';
 
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -116,6 +117,7 @@ export async function generateDraftAction(_: FormState, formData: FormData): Pro
   const mode = nextDraftMode(history);
   const instruction = String(formData.get('instruction') ?? '').trim().slice(0, 500) || undefined;
   const result = await createAiDraft(team, lead, mode, instruction);
+  if (result.ok) await signalLead(team.id, lead.id, 'nouveauBrouillon');
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   const label = mode === 'relance' ? 'Relance prête : relisez-la ci-dessus.' : 'Réponse prête : relisez-la ci-dessus.';
   return result.ok ? { success: label, checks: result.checks } : { error: result.error, quota: result.quota };
@@ -133,6 +135,7 @@ export async function applyTemplateAction(_: FormState, formData: FormData): Pro
     teamId: team.id, leadId: lead.id, kind: 'draft', isFollowUp: template.kind === 'relance',
     subject: renderTemplate(template.subject, lead, values), body: renderTemplate(template.body, lead, values),
   });
+  await signalLead(team.id, lead.id, 'nouveauBrouillon');
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   return { success: 'Modèle appliqué : relisez et complétez avant l’envoi.' };
 }
@@ -301,6 +304,21 @@ export async function saveAutomationsAction(_: FormState, formData: FormData): P
   }).where(eq(teams.id, team.id));
   revalidatePath('/dashboard/automatisations');
   return { success: 'Automatisations enregistrées.' };
+}
+
+/** Une ligne = un domaine (exemple.fr) ou une adresse (contact@exemple.fr). 20 au plus. */
+const leadSendersSchema = z.string().max(4000)
+  .transform((text) => text.split(/[\n,;]+/).map((line) => line.trim().toLowerCase().replace(/^@/, '')).filter(Boolean))
+  .pipe(z.array(z.string().regex(/^([a-z0-9._%+-]+@)?[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Une ligne n’est ni un domaine ni une adresse e-mail.')).max(20, '20 expéditeurs au plus.'));
+
+export async function saveLeadSendersAction(_: FormState, formData: FormData): Promise<FormState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier ce réglage.' };
+  const parsed = leadSendersSchema.safeParse(String(formData.get('senders') ?? ''));
+  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? 'Liste invalide.' };
+  await db.update(teams).set({ leadSenders: [...new Set(parsed.data)], updatedAt: new Date() }).where(eq(teams.id, team.id));
+  revalidatePath('/dashboard/automatisations');
+  return { success: parsed.data.length ? 'Enregistré : leurs e-mails seront classés en demandes au prochain tri.' : 'Liste vidée.' };
 }
 
 /** Consignes permanentes pour l'IA, ajoutées depuis l'application (elles peuvent aussi venir de Telegram). */
