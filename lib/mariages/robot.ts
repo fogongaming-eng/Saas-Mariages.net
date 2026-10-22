@@ -111,6 +111,7 @@ export async function sendOnMariagesNet(options: RobotOptions): Promise<RobotOut
       const deadline = Date.now() + (options.loginTimeoutMs ?? 10 * 60_000);
       while (Date.now() < deadline && (await loginVisible(page))) await page.waitForTimeout(1500);
       if (await loginVisible(page)) { keepOpen = true; return { status: 'a_terminer', reason: 'connexion_requise' }; }
+      await page.waitForLoadState('domcontentloaded', { timeout: 15_000 }).catch(() => undefined);
       if (!page.url().startsWith(options.url)) await page.goto(options.url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
       await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
       if (await antiBot(page)) { keepOpen = true; return { status: 'a_terminer', reason: 'controle_anti_robot' }; }

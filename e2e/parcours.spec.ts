@@ -80,6 +80,8 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toBeVisible();
   await expect(page.getByText('Décrire vos offres et vos tarifs')).toBeVisible();
+  await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
+  await expect(page.getByText('sans limite')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Voir un exemple' }).click();
   await page.waitForURL(/\/dashboard\/demandes\/\d+/);

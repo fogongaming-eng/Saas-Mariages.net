@@ -19,6 +19,20 @@ test('lit le JSON renvoyé par Ollama, même entouré de ```', async () => {
   globalThis.fetch = realFetch;
 });
 
+test('désactive la réflexion étendue pour Qwen 3 afin de réduire la latence', async () => {
+  process.env.OLLAMA_MODEL = 'qwen3:14b';
+  const { ollamaChatJson } = await import('../lib/ai/ollama');
+  let sent: { think?: boolean; messages: { role: string; content: string }[] } | undefined;
+  globalThis.fetch = (async (_input, init) => {
+    sent = JSON.parse(String(init?.body)) as typeof sent;
+    return { ok: true, json: async () => ({ message: { content: '{"body":"Réponse","checks":[],"plan":[]}' } }) } as Response;
+  }) as typeof fetch;
+  await ollamaChatJson({ system: 's', user: 'u' });
+  assert.equal(sent?.think, false);
+  assert.equal(sent?.messages[1]?.content, 'u\n/no_think');
+  globalThis.fetch = realFetch;
+});
+
 test('texte non JSON : invalide ; erreur HTTP ou réseau : indisponible', async () => {
   process.env.OLLAMA_MODEL = 'qwen';
   const { ollamaChatJson } = await import('../lib/ai/ollama');

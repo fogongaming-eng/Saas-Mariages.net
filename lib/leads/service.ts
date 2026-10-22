@@ -1,11 +1,11 @@
 import 'server-only';
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import {
-  activityLogs, ActivityType, blockedDates, businessProfiles, leadMessages, leads, teams, templates, usageCounters,
-  type Lead, type NewLead, type Team,
+  activityLogs, ActivityType, blockedDates, businessProfiles, leadMessages, leads, teams, templates,
+  usageCounters, type Lead, type NewLead, type Team,
 } from '@/lib/db/schema';
 import { aiConfigured, generateDraft } from '@/lib/ai/draft';
 import { draftWithControl } from '@/lib/control/draft-agent';
@@ -14,11 +14,13 @@ import { currentPolicy } from '@/lib/control/runner';
 import { activeInstructions } from '@/lib/messaging/telegram';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { signalLead, startLeadWorkflow } from '@/lib/workflows/lead';
-import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { currentMonth, planForTeam } from '@/lib/plans';
 import { renderTemplate } from '@/lib/leads/render';
+import { consumeUsage, releaseUsage } from '@/lib/leads/usage';
+
+export { consumeUsage, releaseUsage } from '@/lib/leads/usage';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const FOLLOW_UP_STATUSES = ['repondu', 'devis'] as const;
@@ -45,27 +47,6 @@ export function inboundAddress(token: string): string | null {
   }
   const domain = process.env.INBOUND_EMAIL_DOMAIN;
   return domain ? `demandes+${token}@${domain}` : null;
-}
-
-/** Incrémente un compteur mensuel si la limite le permet. Atomique : deux requêtes simultanées ne dépassent pas la limite. */
-export async function consumeUsage(teamId: number, metric: 'aiDrafts' | 'leads', limit: number | null): Promise<boolean> {
-  const month = currentMonth();
-  await db.insert(usageCounters).values({ teamId, month }).onConflictDoNothing();
-  const column = metric === 'aiDrafts' ? usageCounters.aiDrafts : usageCounters.leads;
-  const updated = await db
-    .update(usageCounters)
-    .set({ [metric]: sql`${column} + 1` })
-    .where(and(eq(usageCounters.teamId, teamId), eq(usageCounters.month, month), limit === null ? undefined : sql`${column} < ${limit}`))
-    .returning({ id: usageCounters.id });
-  return updated.length > 0;
-}
-
-export async function releaseUsage(teamId: number, metric: 'aiDrafts' | 'leads') {
-  const column = metric === 'aiDrafts' ? usageCounters.aiDrafts : usageCounters.leads;
-  await db
-    .update(usageCounters)
-    .set({ [metric]: sql`greatest(${column} - 1, 0)` })
-    .where(and(eq(usageCounters.teamId, teamId), eq(usageCounters.month, currentMonth())));
 }
 
 export async function getUsage(teamId: number) {
@@ -157,44 +138,46 @@ export async function createAiDraft(
   team: Team, lead: Lead, mode: 'reponse' | 'relance', instruction?: string, options: { idempotencyKey?: string } = {},
 ): Promise<DraftOutcome> {
   const plan = planForTeam(team);
-  const metered = !ollamaConfig(); // l'IA locale est gratuite : pas de quota
-  if (metered && !(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
+  if (!(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
     return { ok: false, quota: true, error: `Vous avez utilisé vos ${plan.aiDraftsPerMonth} réponses IA du mois (forfait ${plan.name}).` };
   }
-  const [profileRows, history, knowledge, instructions] = await Promise.all([
-    db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
-    getLeadMessages(team.id, lead.id),
-    buildKnowledgeText(team.id),
-    activeInstructions(db, team.id).catch(() => []),
-  ]);
-  const profile = profileRows[0] ?? null;
-  const conversation = history.filter((message) => message.kind !== 'draft');
-  const lastReceived = [...conversation].reverse().find((message) => message.kind === 'received')?.body ?? lead.message;
+  let usageRetained = false;
+  try {
+    const [profileRows, history, knowledge, instructions] = await Promise.all([
+      db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
+      getLeadMessages(team.id, lead.id),
+      buildKnowledgeText(team.id),
+      activeInstructions(db, team.id).catch(() => []),
+    ]);
+    const profile = profileRows[0] ?? null;
+    const conversation = history.filter((message) => message.kind !== 'draft');
+    const lastReceived = [...conversation].reverse().find((message) => message.kind === 'received')?.body ?? lead.message;
 
-  const result = await draftWithControl(drizzleControlStore(db), {
-    teamId: team.id,
-    lead,
-    profile,
-    mode,
-    dateBlocked: lead.dateConflict,
-    lastReceived,
-    idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
-  }, (correction) => generateDraft({
-    teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge,
-    consignes: instructions.map((row) => row.text),
-    instruction: [instruction, correction].filter(Boolean).join('\n') || undefined,
-  }));
-  if (!result.ok) {
-    if (metered) await releaseUsage(team.id, 'aiDrafts');
-    return { ok: false, error: result.error };
+    const result = await draftWithControl(drizzleControlStore(db), {
+      teamId: team.id,
+      lead,
+      profile,
+      mode,
+      dateBlocked: lead.dateConflict,
+      lastReceived,
+      idempotencyKey: options.idempotencyKey ?? `manuel:${mode}:lead:${lead.id}:${randomUUID()}`,
+    }, (correction) => generateDraft({
+      teamName: team.name, profile, lead, history: conversation, dateBlocked: lead.dateConflict, mode, knowledge,
+      consignes: instructions.map((row) => row.text),
+      instruction: [instruction, correction].filter(Boolean).join('\n') || undefined,
+    }));
+    if (!result.ok) return { ok: false, error: result.error };
+    const { draft } = result;
+    await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
+    await db.insert(leadMessages).values({
+      teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
+      aiGenerated: true, isFollowUp: mode === 'relance',
+    });
+    usageRetained = true;
+    return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan, autoSendAllowed: result.autoSendAllowed };
+  } finally {
+    if (!usageRetained) await releaseUsage(team.id, 'aiDrafts');
   }
-  const { draft } = result;
-  await db.delete(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft')));
-  await db.insert(leadMessages).values({
-    teamId: team.id, leadId: lead.id, kind: 'draft', subject: draft.subject, body: draft.body,
-    aiGenerated: true, isFollowUp: mode === 'relance',
-  });
-  return { ok: true, checks: draft.checks, subject: draft.subject, body: draft.body, plan: draft.plan, autoSendAllowed: result.autoSendAllowed };
 }
 
 /** L'agent de rédaction peut-il envoyer sans validation humaine ? (profil de fonctionnement, CONSTITUTION.md article 14) */

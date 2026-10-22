@@ -15,6 +15,7 @@ export async function ollamaChatJson(args: { system: string; user: string; timeo
 
   const { baseUrl, model } = config;
   const url = `${baseUrl}/api/chat`;
+  const user = model.toLowerCase().startsWith('qwen3') ? `${args.user}\n/no_think` : args.user;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), args.timeoutMs || 90000);
 
@@ -26,9 +27,10 @@ export async function ollamaChatJson(args: { system: string; user: string; timeo
         model,
         stream: false,
         format: 'json',
+        ...(model.toLowerCase().startsWith('qwen3') ? { think: false } : {}),
         keep_alive: '30m',
         options: { temperature: 0.4, num_predict: 700, num_ctx: 4096 },
-        messages: [{ role: 'system', content: args.system }, { role: 'user', content: args.user }]
+        messages: [{ role: 'system', content: args.system }, { role: 'user', content: user }]
       }),
       signal: controller.signal
     });

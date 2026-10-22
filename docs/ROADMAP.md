@@ -110,3 +110,9 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-22 — Envoi Playwright Mariages.net bloqué par défaut en production : le profil Chromium appartient au
   processus serveur, pas à chaque prestataire. Seule une installation autonome peut l'activer explicitement ;
   l'agent local multi-client avec file authentifiée reste un prérequis avant le SaaS hébergé.
+- 2026-10-22 — Quota mensuel de brouillons appliqué quel que soit le fournisseur, avec réservation atomique isolée
+  par équipe et libération en cas d'échec ; compteur visible et promesse « sans limite » retirée. Qwen 3 passe les
+  8 évaluations réelles (100 %) avec réflexion étendue désactivée. Corrigée aussi une course de navigation après la
+  connexion manuelle du robot. Vérifications locales : 214 tests, typecheck, build, 14 E2E (ordinateur/téléphone).
+  Temporal reste indisponible localement ; Gmail et Mariages.net réels nécessitent encore le consentement et les
+  comptes de test de leurs titulaires.

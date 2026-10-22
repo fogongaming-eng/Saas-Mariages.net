@@ -73,7 +73,8 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
   | `prudent` (défaut) | non | bloque l'envoi | 200 |
   | `standard` | oui, si rien n'est à vérifier | prévient sans bloquer | 400 |
   | `libre` | oui, si rien n'est à vérifier | journalisée seulement | 1000 |
-- **Fournisseur local** : Qwen 3 14B via Ollama est le modèle par défaut (`OLLAMA_MODEL=qwen3:14b`) ; vLLM est utilisé si
+- **Fournisseur local** : Qwen 3 14B via Ollama est le modèle par défaut (`OLLAMA_MODEL=qwen3:14b`) ; la réflexion est désactivée pour limiter la latence des sorties structurées. Les brouillons locaux consomment également le quota mensuel affiché ; les appels et budgets du plan de contrôle restent appliqués.
+  vLLM est utilisé si
   `OLLAMA_MODEL` est vide et `VLLM_MODEL` renseigné ; Claude est utilisé seulement si aucun fournisseur local n'est configuré. En cas
   d'indisponibilité d'un fournisseur local, le brouillon déterministe est utilisé : aucun basculement payant
   inattendu vers Claude. Les fournisseurs locaux utilisent la même interface JSON.

@@ -82,14 +82,11 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
           {isAdmin && <div className="space-y-0.5 border-t pt-4">{link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown })}</div>}
         </nav>
         <div className="space-y-3 border-t p-4">
-          {localAi ? (
-            <p className="text-muted-foreground flex items-center gap-2 text-xs"><span className="bg-success size-2 rounded-full" />IA locale gratuite · sans limite</p>
-          ) : (
-            <div>
-              <div className="text-muted-foreground mb-1.5 flex justify-between text-xs"><span>Réponses IA ce mois</span><span className="text-foreground font-medium">{usage.used} / {usage.limit}</span></div>
-              <div className="bg-border h-1.5 overflow-hidden rounded-full"><div className={cn('h-full rounded-full', ratio >= 1 ? 'bg-destructive' : ratio > 0.8 ? 'bg-warning' : 'bg-primary')} style={{ width: `${ratio * 100}%` }} /></div>
-            </div>
-          )}
+          {localAi && <p className="text-muted-foreground flex items-center gap-2 text-xs"><span className="bg-success size-2 rounded-full" />IA locale · incluse au forfait</p>}
+          <div>
+            <div className="text-muted-foreground mb-1.5 flex justify-between text-xs"><span>Réponses IA ce mois</span><span className="text-foreground font-medium">{usage.used} / {usage.limit}</span></div>
+            <div className="bg-border h-1.5 overflow-hidden rounded-full"><div className={cn('h-full rounded-full', ratio >= 1 ? 'bg-destructive' : ratio > 0.8 ? 'bg-warning' : 'bg-primary')} style={{ width: `${ratio * 100}%` }} /></div>
+          </div>
           <div className="flex items-center gap-2">
             <span className="bg-secondary text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{userLabel.charAt(0).toUpperCase()}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
