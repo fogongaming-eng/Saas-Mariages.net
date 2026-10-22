@@ -44,7 +44,7 @@ const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   analyser: { tone: 'ok', text: 'Le serveur Discord est autorisé. L’agent analyse maintenant ses catégories et salons avant de vous présenter la cartographie.' },
   annule: { tone: 'warn', text: 'Connexion annulée : Aumatly n’a pas été ajouté à votre serveur.' },
   erreur: { tone: 'warn', text: 'La connexion à Discord n’a pas abouti. Vérifiez que vous êtes administrateur du serveur, puis réessayez.' },
-  non_configure: { tone: 'warn', text: 'La liaison Discord n’est pas encore activée sur ce serveur.' },
+  non_configure: { tone: 'warn', text: 'Discord ne peut pas encore démarrer : l’application Aumatly doit d’abord être créée et configurée par son exploitant. Se connecter au Developer Portal ne connecte pas Discord à Aumatly.' },
   refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier Discord.' },
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
 };

@@ -168,6 +168,7 @@ test('Discord non configuré : le diagnostic oriente vers l’assistant sans exp
   const check = await checkDiscord({ env: {} });
   assert.equal(check.state, 'requise');
   assert.match(check.todo!, /npm run connexions -- --discord/);
+  assert.match(check.todo!, /ne redirige pas vers Aumatly/);
   assert.doesNotMatch(`${check.detail} ${check.todo}`, /DISCORD_CLIENT_ID|DISCORD_CLIENT_SECRET|DISCORD_BOT_TOKEN/);
 });
 

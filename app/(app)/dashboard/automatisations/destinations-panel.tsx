@@ -147,12 +147,12 @@ function NotReady({ entry, variables, onManual }: { entry: Connection; variables
     return (
       <div className="space-y-3">
         <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
-          La connexion ne peut pas encore démarrer : l’application Discord d’Aumatly n’a pas été configurée sur ce serveur. Son propriétaire doit la préparer une seule fois avec l’assistant ci-dessous. Ensuite, ce bouton ouvrira directement Discord pour autoriser votre serveur.
+          Cette étape concerne l’exploitant d’Aumatly, une seule fois. Se connecter au Developer Portal ne connecte pas Discord à Aumatly et ne renvoie pas sur ce site : il faut d’abord y créer l’application Aumatly, puis saisir ses identifiants dans l’assistant local. Après cette préparation et le redémarrage du serveur, « Connecter » ouvrira l’autorisation Discord ; vous choisirez ensuite les salons ici.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <code className="bg-muted rounded px-2 py-1.5 text-sm">npm run connexions -- --discord</code>
           <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4">
-            Ouvrir le portail Discord <ExternalLink aria-hidden="true" size={14} />
+            Créer l’application (exploitant) <ExternalLink aria-hidden="true" size={14} />
           </a>
         </div>
         <button type="button" onClick={onManual} className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4">Utiliser un webhook Discord existant</button>

@@ -141,3 +141,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-22 — Bouton Discord : lorsque l’application Aumatly est configurée, « Connecter » ouvre directement
   l’autorisation Discord au lieu d’afficher un écran intermédiaire. Si elle ne l’est pas, l’écran explique
   explicitement le prérequis plutôt que de laisser croire que l’autorisation a démarré.
+- 2026-10-22 — Blocage de première configuration Discord expliqué : le Developer Portal n’est pas un flux OAuth
+  et ne redirige pas vers Aumatly après connexion. Le parcours documente désormais la création unique de
+  l’application par l’exploitant, l’usage de l’assistant local et le redémarrage nécessaire après l’écriture de
+  `.env`. Les prestataires retrouvent ensuite le flux OAuth et la sélection des salons dans Aumatly.

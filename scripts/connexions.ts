@@ -118,10 +118,11 @@ Telegram — créer le robot Aumatly (une seule fois, 2 minutes)
 async function setupDiscord(ctx: DoctorContext) {
   console.log(`
 Discord — configuration d’Aumatly (une seule fois)
-  1. Connectez-vous au portail qui s’ouvre et créez l’application « Aumatly » si nécessaire.
+  1. Connectez-vous au Developer Portal qui s’ouvre et créez l’application « Aumatly » si nécessaire.
+     Cette connexion au portail ne revient pas automatiquement sur le site Aumatly.
   2. L’agent vous demande les valeurs affichées par Discord ; les secrets sont saisis sans être affichés.
   3. L’agent les vérifie, les enregistre dans .env avec des droits privés et configure l’adresse de retour : ${discordRedirect(ctx.env)}
-  4. Vous devrez autoriser vous-même l’application sur le serveur Discord du prestataire.`);
+  4. Après l’enregistrement, redémarrez Aumatly pour charger les identifiants, puis le bouton « Connecter » lancera l’autorisation utilisateur.`);
   open('https://discord.com/developers/applications');
   const id = await ask('  APPLICATION ID : ');
   if (!id) return;
@@ -133,6 +134,7 @@ Discord — configuration d’Aumatly (une seule fois)
     writeEnv(values);
     Object.assign(ctx.env, values);
     console.log(`  ✓ ${verdict.detail}${verdict.state === 'action_manuelle' ? `\n  ! ${verdict.todo}` : ''}`);
+    console.log('  ↻ Redémarrez le serveur Aumatly pour charger les identifiants enregistrés ; la connexion du prestataire se fera ensuite depuis Connexions.');
   } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
 }
 

@@ -273,7 +273,7 @@ export async function checkDiscord(ctx: DoctorContext): Promise<Check> {
     return {
       id: 'discord', label: 'Discord en un clic', state: 'requise',
       detail: 'La configuration de l’application Discord d’Aumatly doit être terminée une seule fois.',
-      todo: 'L’agent ouvre l’assistant ciblé avec « npm run connexions -- --discord », vérifie et enregistre les identifiants ; le propriétaire autorise l’application.', url: portal,
+      todo: 'Le propriétaire crée l’application dans le Developer Portal (cette connexion ne redirige pas vers Aumatly), puis lance « npm run connexions -- --discord » pour vérifier et enregistrer ses identifiants.', url: portal,
     };
   }
   const headers = { authorization: `Bot ${token}`, 'content-type': 'application/json' };

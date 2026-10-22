@@ -133,17 +133,18 @@ visibles et modifiables dans **Mon activité**.
    En production (`BASE_URL` en https), ajouter `TELEGRAM_WEBHOOK_SECRET` (chaîne longue au hasard) puis relancer
    `npm run telegram` : Telegram enverra les messages à `/api/telegram/webhook`.
 
-**Discord — configuration unique par l’agent Aumatly** :
+**Discord — création de l’application une fois, par l’exploitant** :
 
-Lancez `npm run connexions -- --discord` sur l’ordinateur qui héberge Aumatly. L’agent ouvre le portail,
-vous guide pour créer l’application « Aumatly » et saisir ses identifiants sans afficher les secrets, les
-vérifie, les écrit dans `.env` avec des droits privés et configure l’adresse de retour si Discord l’autorise.
-Le propriétaire du compte Discord doit se connecter au portail et créer l’application ; chaque prestataire
-autorisera ensuite l’installation du robot sur son propre serveur depuis Connexions. Aucune variable serveur
-n’est à demander au prestataire. Après l’autorisation, Aumatly recense les salons texte accessibles. Le propriétaire
-de l’espace choisit ensuite les salons pour les demandes, réponses prêtes, réponses envoyées, relances et rapports.
-Une fois l’application configurée, le bouton Discord de Connexions ouvre directement l’autorisation Discord ;
-si elle ne l’est pas, l’écran indique que l’assistant de configuration initiale doit d’abord être exécuté.
+Le Developer Portal est un espace d’administration : s’y connecter ne connecte pas l’application à Aumatly et ne
+redirige pas vers le site. L’exploitant doit créer l’application « Aumatly » une fois, puis lancer
+`npm run connexions -- --discord` dans le terminal de l’ordinateur qui héberge Aumatly. L’assistant demande
+l’Application ID, le Client Secret et le Bot Token, les vérifie, les enregistre dans `.env` avec des droits privés
+et prépare l’adresse de retour. Après cela, redémarrez le serveur Aumatly pour qu’il charge les identifiants.
+
+Ce préalable terminé, le prestataire n’a aucune clé à saisir : depuis **Connexions**, il clique sur **Connecter**,
+Discord lui demande d’autoriser Aumatly sur son serveur, puis le renvoie sur le site. Aumatly recense les salons
+texte accessibles ; le propriétaire de l’espace choisit ensuite les salons pour les demandes, réponses prêtes,
+réponses envoyées, relances et rapports. Aucune variable serveur n’est demandée au prestataire.
 Les webhooks sont créés ou réutilisés uniquement pour les salons sélectionnés ; leur URL est chiffrée en base et
 n’est jamais envoyée au navigateur. Le robot n’accède pas à l’historique des messages. Supprimer la connexion retire
 les webhooks qu’elle possède, sans supprimer les salons ni désinstaller le robot, afin de ne pas interrompre une
