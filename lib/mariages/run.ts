@@ -10,6 +10,7 @@ import { signalLead } from '@/lib/workflows/lead';
 import type { MariagesSendInput, MariagesSendResult } from '@/temporal/shared';
 import { sendOnMariagesNet } from './robot';
 import { claimSend, finishSend, reserveSend, retrySend } from './sends';
+import { temporalIsRequired } from '@/temporal/connection';
 
 /** Profil navigateur du robot : hors du projet, sur l'ordinateur du prestataire (sa session Mariages.net). */
 export const robotProfileDir = () => process.env.MARIAGES_PROFILE_DIR || join(homedir(), '.aumatly', 'mariages-net');
@@ -66,7 +67,16 @@ export async function requestMariagesSend(p: { teamId: number; leadId: number; u
   }
   const input: MariagesSendInput = { teamId: p.teamId, leadId: p.leadId, draftId: draft.id };
   // Avec Temporal : la validation est un signal au cycle de vie de la demande, qui envoie puis attend le couple.
-  if (await signalLead(p.teamId, p.leadId, 'valider', ['mariages'])) return { ok: true as const, engine: 'temporal' as const };
+  try {
+    if (await signalLead(p.teamId, p.leadId, 'valider', ['mariages'])) return { ok: true as const, engine: 'temporal' as const };
+  } catch (error) {
+    if (temporalIsRequired()) {
+      await finishSend(db as never, p.teamId, draft.id, 'erreur', 'temporal_indisponible');
+      console.error('Envoi Mariages.net non démarré : Temporal obligatoire indisponible', error instanceof Error ? error.message : error);
+      return { ok: false as const, error: 'Temporal est indisponible. Aucun envoi n’a été lancé ; relancez après avoir rétabli le service.' };
+    }
+    throw error;
+  }
   runLater(() => executeMariagesSend(input));
   return { ok: true as const, engine: 'direct' as const };
 }

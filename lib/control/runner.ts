@@ -62,7 +62,7 @@ export interface ControlStore {
   createEscalation(e: { teamId: number; agentId: number; runId: number; reasonCode: string; priority: Severity; entityType?: string; entityId?: number; context: Record<string, unknown> }): Promise<void>;
 }
 
-export type LlmUsage = { provider: 'ollama' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
+export type LlmUsage = { provider: 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
 
 export type RunContext = {
   runId: number;

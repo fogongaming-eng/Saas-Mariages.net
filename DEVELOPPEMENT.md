@@ -15,7 +15,7 @@ Une seule commande : elle vérifie la configuration, applique les migrations, cr
 
 Pour entrer sans créer de compte : bouton **Essayer sans compte** sur la page de connexion (compte `demo@aumatly.fr` / `demo-aumatly-2026`, en local uniquement).
 
-Les clés facultatives (boîte Gmail, IA Claude) s’ajoutent avec `npm run cles`. Sans elles, tout fonctionne : demandes par « Coller un e-mail » ou import CSV, réponses par modèles, envoi depuis la messagerie du prestataire.
+Les clés facultatives (boîte Gmail, IA Claude) s’ajoutent avec `npm run cles`. Pour une IA auto-hébergée en production, `VLLM_BASE_URL`, `VLLM_MODEL` et éventuellement `VLLM_API_KEY` sélectionnent un serveur vLLM compatible OpenAI. Sans IA, tout fonctionne : demandes par « Coller un e-mail » ou import CSV, réponses par modèles, envoi depuis la messagerie du prestataire.
 
 Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 
@@ -73,6 +73,10 @@ Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `li
   | `prudent` (défaut) | non | bloque l'envoi | 200 |
   | `standard` | oui, si rien n'est à vérifier | prévient sans bloquer | 400 |
   | `libre` | oui, si rien n'est à vérifier | journalisée seulement | 1000 |
+- **Fournisseur local** : Ollama est prioritaire si `OLLAMA_MODEL` est renseigné ; sinon vLLM est utilisé si
+  `VLLM_MODEL` est renseigné ; Claude est utilisé seulement si aucun fournisseur local n'est configuré. En cas
+  d'indisponibilité d'un fournisseur local, le brouillon déterministe est utilisé : aucun basculement payant
+  inattendu vers Claude. Les fournisseurs locaux utilisent la même interface JSON.
 - Modifier les consignes d'un agent : augmenter `promptVersion` dans `AGENT_DEFINITIONS` (`lib/control/runner.ts`).
 
 ## Évaluer l'IA avant de changer ses consignes
@@ -177,6 +181,11 @@ sécurité annuelle (CASA), payante. À prévoir avant le lancement commercial.
   worker (`npm run worker`).
 - Il faut Supabase (POSTGRES_URL) : la base locale PGlite ne s'ouvre que dans un seul programme. Sans Temporal,
   tout marche en mode direct (même code, sans reprise durable).
+- `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE` et, pour Temporal Cloud, `TEMPORAL_API_KEY`
+  configurent le client et le worker. Une clé API active TLS. Le diagnostic exécute maintenant un vrai appel Temporal
+  sur le namespace, pas un simple test de port. `TEMPORAL_REQUIRED=true` interdit le repli direct : l'agent de
+  connexion et le lanceur arrêtent le démarrage si Temporal ou sa configuration ne répond pas. Par défaut, le mode
+  direct historique est conservé.
 - Workflows : `temporal/workflows.ts` (déterministes) ; effets dans `temporal/activities.ts`.
 - En ligne : Temporal Cloud est facturé à l'usage (pas d'abonnement fixe), ou un serveur auto-hébergé.
 

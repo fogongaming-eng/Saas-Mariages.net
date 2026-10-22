@@ -2,6 +2,7 @@ import 'server-only';
 
 import { temporalClient } from '@/lib/workflows/client';
 import { TASK_QUEUE, mailboxWorkflowId } from '@/temporal/shared';
+import { temporalIsRequired } from '@/temporal/connection';
 import { syncAllMailboxes } from './run';
 
 /**
@@ -20,6 +21,7 @@ export async function startMailboxSorting(teamId: number, destinationId: number,
       return 'temporal' as const;
     } catch (error) {
       console.error('Temporal : démarrage du tri impossible, repli direct', error instanceof Error ? error.message : error);
+      if (temporalIsRequired()) throw error;
     }
   }
   runLater(() => syncAllMailboxes(teamId));

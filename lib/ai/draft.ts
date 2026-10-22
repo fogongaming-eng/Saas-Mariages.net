@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import type { BusinessProfile, Lead, LeadMessage } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
-import { ollamaChatJson, ollamaConfig } from '@/lib/ai/ollama';
+import { localAiProvider } from '@/lib/ai/provider';
 import { LocalDraftSchema, fallbackDraft, polishLocal } from '@/lib/ai/draft-local';
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
@@ -19,14 +19,14 @@ const DraftSchema = z.object({
 export type Draft = z.infer<typeof DraftSchema>;
 
 /** Fournisseur et consommation de l'appel, pour la trace du plan de contrôle. */
-export type DraftUsage = { provider: 'ollama' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
+export type DraftUsage = { provider: 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
 export type DraftResult =
   | { ok: true; draft: Draft; usage?: DraftUsage }
   | { ok: false; reason: 'not_configured' | 'refused' | 'unavailable' | 'invalid'; usage?: DraftUsage };
 
-/** IA locale gratuite (Ollama) ou, à défaut, Claude (clé API). */
+/** Fournisseur local (Ollama/vLLM) ou Claude quand aucun fournisseur local n'est configuré. */
 export function aiConfigured(): boolean {
-  return Boolean(ollamaConfig() || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  return Boolean(localAiProvider() || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
 const TONES: Record<string, string> = {
@@ -109,18 +109,18 @@ export async function generateDraft(args: {
   const userContent = `${task}\n${args.instruction ? `Consigne du prestataire : ${args.instruction}\n` : ''}\nDemande :\n${leadText(args.lead, args.dateBlocked)}\n\n<messages_du_couple>\n${history || args.lead.message || '(aucun message)'}\n</messages_du_couple>`;
 
   // IA locale gratuite : on demande un JSON, validé ensuite.
-  if (ollamaConfig()) {
-    const result = await ollamaChatJson({
+  const localProvider = localAiProvider();
+  if (localProvider) {
+    const result = await localProvider.chat({
       system: `${system}\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"subject": "...", "body": "...", "plan": ["..."], "checks": ["..."]}. "plan" = 2 à 4 étapes courtes de ta stratégie de réponse. "checks" est une liste vide [] si tout ce que tu annonces figure dans le profil ; sinon, liste ce que le professionnel doit vérifier.`,
       user: userContent,
     });
     const fallback = fallbackDraft(args);
-    const model = ollamaConfig()!.model;
     if (!result.ok) return { ok: true, draft: fallback, usage: { provider: 'none', model: 'brouillon-de-secours' } };
     const parsed = LocalDraftSchema.safeParse(result.data);
     const polished = parsed.success ? polishLocal(parsed.data, args) : null;
     const usage: DraftUsage = polished
-      ? { provider: 'ollama', model, ...result.usage }
+      ? { provider: localProvider.name, model: localProvider.model, ...result.usage }
       : { provider: 'none', model: 'brouillon-de-secours' };
     return { ok: true, draft: polished ?? fallback, usage };
   }

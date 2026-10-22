@@ -6,12 +6,13 @@ import { join } from 'node:path';
 import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from './activities';
 import { TASK_QUEUE } from './shared';
+import { temporalConnectionOptions, temporalNamespace } from './connection';
 
 async function main() {
-  const connection = await NativeConnection.connect({ address: process.env.TEMPORAL_ADDRESS || 'localhost:7233' });
+  const connection = await NativeConnection.connect(temporalConnectionOptions());
   const worker = await Worker.create({
     connection,
-    namespace: process.env.TEMPORAL_NAMESPACE || 'default',
+    namespace: temporalNamespace(),
     taskQueue: TASK_QUEUE,
     workflowsPath: join(__dirname, 'workflows.ts'),
     activities,

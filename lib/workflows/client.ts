@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { Client } from '@temporalio/client';
+import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '@/temporal/connection';
 
 /**
  * Client Temporal, si un serveur répond (local : `npm run demarrer` le lance). Sinon `null` : l'application
@@ -9,16 +10,29 @@ import type { Client } from '@temporalio/client';
 const g = globalThis as unknown as { __temporal?: Promise<Client | null>; __temporalAt?: number };
 
 export async function temporalClient(): Promise<Client | null> {
-  if (process.env.TEMPORAL_DISABLED === 'true') return null;
-  // Nouvel essai au plus toutes les 30 secondes si le serveur n'était pas là.
-  if (g.__temporal && (Date.now() - (g.__temporalAt ?? 0) < 30_000 || (await g.__temporal))) return g.__temporal;
+  const required = temporalIsRequired();
+  if (process.env.TEMPORAL_DISABLED === 'true') {
+    if (required) throw new Error('Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
+    return null;
+  }
+  if (required && !process.env.POSTGRES_URL) {
+    throw new Error('Temporal est obligatoire mais POSTGRES_URL est absent : PGlite ne peut pas être partagé avec le worker.');
+  }
+  if (g.__temporal && Date.now() - (g.__temporalAt ?? 0) < 30_000) return g.__temporal;
+
   g.__temporalAt = Date.now();
   g.__temporal = (async () => {
+    let connection: import('@temporalio/client').Connection | undefined;
     try {
       const { Client, Connection } = await import('@temporalio/client');
-      const connection = await Connection.connect({ address: process.env.TEMPORAL_ADDRESS || 'localhost:7233', connectTimeout: '2s' });
-      return new Client({ connection, namespace: process.env.TEMPORAL_NAMESPACE || 'default' });
-    } catch {
+      connection = await Connection.connect(temporalConnectionOptions());
+      const client = new Client({ connection, namespace: temporalNamespace() });
+      await client.workflow.count();
+      return client;
+    } catch (error) {
+      await connection?.close().catch(() => undefined);
+      const message = error instanceof Error ? error.message : String(error);
+      if (required) throw new Error(`Temporal est obligatoire mais indisponible : ${message}`);
       return null;
     }
   })();

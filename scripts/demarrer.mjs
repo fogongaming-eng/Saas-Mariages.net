@@ -23,6 +23,11 @@ function loadEnv() {
 // 1. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
 const doctor = spawnSync('npx', ['tsx', 'scripts/connexions.ts', '--auto'], { encoding: 'utf8' });
 log(doctor.stdout?.trimEnd() || doctor.stderr?.trimEnd());
+if (doctor.status !== 0) {
+  log('✗ L’agent de connexion a bloqué le démarrage. Corrigez le diagnostic avant de réessayer.');
+  journal.end();
+  process.exit(1);
+}
 loadEnv(); // relire .env : des secrets ont pu être créés
 
 // 2. Base de données
@@ -34,8 +39,15 @@ spawnSync('npm', ['run', 'db:seed'], { stdio: 'ignore' });
 
 // 3. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
 const outils = process.env.AUMATLY_OUTILS_DIR || (existsSync(join(homedir(), 'Claude')) ? join(homedir(), 'Claude', 'outils') : join(homedir(), '.aumatly', 'outils'));
-const portOpen = (port) => new Promise((resolve) => {
-  const socket = createConnection({ port, host: '127.0.0.1' });
+const temporalAddress = process.env.TEMPORAL_ADDRESS || 'localhost:7233';
+const temporalUrl = new URL(`tcp://${temporalAddress}`);
+const temporalHost = temporalUrl.hostname.replace(/^\[|\]$/g, '') === 'localhost'
+  ? '127.0.0.1'
+  : temporalUrl.hostname.replace(/^\[|\]$/g, '');
+const temporalPort = Number(temporalUrl.port || 7233);
+const localTemporal = ['127.0.0.1', '::1'].includes(temporalHost);
+const portOpen = (port, host = '127.0.0.1') => new Promise((resolve) => {
+  const socket = createConnection({ port, host });
   socket.once('connect', () => { socket.end(); resolve(true); });
   socket.once('error', () => resolve(false));
 });
@@ -66,34 +78,57 @@ async function temporalBinary() {
 }
 
 const kids = [];
+let failedStart = false;
+function failStart(message) {
+  if (failedStart) return;
+  failedStart = true;
+  log(message);
+  kids.forEach((child) => child.kill());
+  journal.end();
+  process.exit(1);
+}
+
 function run(name, command, args, env = {}) {
   const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   const out = (d) => String(d).split('\n').filter(Boolean).forEach((l) => log(`[${name}] ${l}`));
   child.stdout.on('data', out); child.stderr.on('data', out);
-  child.on('exit', (code) => { if (code && code !== 0) log(`[${name}] arrêté (code ${code})`); });
+  child.on('error', (error) => {
+    log(`[${name}] impossible à démarrer : ${error.message}`);
+    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker n’a pas démarré.');
+  });
+  child.on('exit', (code) => {
+    if (code && code !== 0) log(`[${name}] arrêté (code ${code})`);
+    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker s’est arrêté.');
+  });
   kids.push(child);
   return child;
 }
 
 log('\nPrérequis…');
 let temporalOn = false;
-if (!process.env.POSTGRES_URL) {
+if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED === 'true') {
+  failStart('✗ Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
+} else if (process.env.TEMPORAL_REQUIRED === 'true' && !process.env.POSTGRES_URL) {
+  failStart('✗ Temporal obligatoire : configurez POSTGRES_URL ; PGlite ne peut pas être partagé avec le worker.');
+} else if (!process.env.POSTGRES_URL) {
   // La base locale (PGlite) ne s'ouvre que dans un seul programme : pas de worker séparé.
   log('  ○ Temporal en pause : base locale. Avec Supabase (POSTGRES_URL), les workflows durables s’activent. Tout marche quand même en mode direct.');
 } else if (process.env.TEMPORAL_DISABLED === 'true') {
   log('  ○ Temporal désactivé (TEMPORAL_DISABLED=true).');
 } else {
-  if (!(await portOpen(7233))) {
+  if (!(await portOpen(temporalPort, temporalHost)) && localTemporal) {
     const bin = await temporalBinary();
     if (bin) {
       run('temporal', bin, ['server', 'start-dev', '--db-filename', '.data/temporal.db', '--ui-port', '8233', '--log-level', 'error']);
-      for (let i = 0; i < 30 && !(await portOpen(7233)); i++) await wait(1000);
+      for (let i = 0; i < 30 && !(await portOpen(temporalPort, temporalHost)); i++) await wait(1000);
     }
   }
-  temporalOn = await portOpen(7233);
+  temporalOn = await portOpen(temporalPort, temporalHost);
   if (temporalOn) {
-    log('  ✓ Temporal en marche (tableau de bord : http://localhost:8233)');
+    log(`  ✓ Port Temporal joignable (${temporalAddress})`);
     run('worker', 'npx', ['tsx', '--conditions=react-server', 'temporal/worker.ts']);
+  } else if (process.env.TEMPORAL_REQUIRED === 'true') {
+    failStart(`✗ Temporal obligatoire mais serveur injoignable (${temporalAddress}) ; vérifiez le CLI et TEMPORAL_ADDRESS.`);
   }
 }
 

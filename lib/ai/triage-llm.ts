@@ -5,7 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '@/lib/db/drizzle';
 import { drizzleControlStore } from '@/lib/control/store';
 import { runAgent } from '@/lib/control/runner';
-import { ollamaChatJson, ollamaConfig } from '@/lib/ai/ollama';
+import { localAiProvider } from '@/lib/ai/provider';
 import { aiConfigured } from '@/lib/ai/draft';
 import { AiTriageSchema, TRIAGE_PROMPT, triagePromptInput, type AiClassifier } from '@/lib/mailbox/triage';
 import type { z } from 'zod';
@@ -27,9 +27,10 @@ export function triageClassifier(teamId: number): AiClassifier | null {
       summarize: (value: Answer) => ({ categorie: value?.categorie ?? null }),
     }, async (ctx) => {
       const input = triagePromptInput(email);
-      if (ollamaConfig()) {
-        const answer = await ctx.llm('classer', { input }, () => ollamaChatJson({ system: TRIAGE_PROMPT, user: input, timeoutMs: 60_000 }),
-          (r) => ({ provider: 'ollama', model: ollamaConfig()!.model, ...(r.ok && r.usage ? r.usage : {}) }));
+      const localProvider = localAiProvider();
+      if (localProvider) {
+        const answer = await ctx.llm('classer', { input }, () => localProvider.chat({ system: TRIAGE_PROMPT, user: input, timeoutMs: 60_000 }),
+          (r) => ({ provider: localProvider.name, model: localProvider.model, ...(r.ok && r.usage ? r.usage : {}) }));
         const parsed = answer.ok ? AiTriageSchema.safeParse(answer.data) : null;
         await ctx.decision('validation', { valide: Boolean(parsed?.success) });
         return parsed?.success ? parsed.data : null;

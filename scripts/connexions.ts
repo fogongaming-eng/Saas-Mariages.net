@@ -11,6 +11,7 @@ import readline from 'node:readline';
 import {
   STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
 } from '../lib/integrations/doctor';
+import { temporalIsRequired } from '../temporal/connection';
 
 const ENV_FILE = '.env';
 const auto = process.argv.includes('--auto') || !process.stdin.isTTY;
@@ -164,6 +165,9 @@ async function main() {
   console.log(blocking.length ? `\n${blocking.length} point(s) à corriger ci-dessus.` : '\nTout ce qui est configuré fonctionne.');
   if (auto && results.some((r) => r.state === 'requise')) console.log('Pour configurer le reste en quelques minutes : npm run connexions');
   console.log('');
+  if (auto && temporalIsRequired(env) && results.some((r) => r.id === 'temporal' && r.state !== 'operationnelle')) {
+    process.exit(1);
+  }
   process.exit(0);
 }
 

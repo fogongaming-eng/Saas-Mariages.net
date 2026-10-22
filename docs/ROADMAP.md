@@ -85,3 +85,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 - 2026-10-22 — Expéditeurs de demandes déclarés (domaines ou adresses), en plus de Mariages.net ; agent de
   connexion : vérification de Temporal et du navigateur du robot ; lanceur « Démarrer Aumatly.command ».
   Google Cloud configuré pour le fondateur (projet, API Gmail, écran de consentement, testeur, identifiant Web).
+- 2026-10-22 — Fiabilité Temporal : le diagnostic vérifie maintenant le namespace par appel API (et non plus seulement
+  le port), client et worker partagent les paramètres TLS/API key ; `TEMPORAL_REQUIRED=true` bloque le repli direct
+  et laisse une erreur explicite. Audit IA/coûts ajouté dans `docs/ARCHITECTURE-IA.md` ; application des plafonds
+  de coût et quotas équitables restent des tranches suivantes.
+- 2026-10-22 — Premier adaptateur d'inférence auto-hébergée vLLM compatible OpenAI : rédaction et tri Gmail
+  sélectionnent Ollama puis vLLM depuis `.env`, valident les sorties JSON et tracent modèle, jetons et latence dans
+  le plan de contrôle. L'évaluation réelle du modèle et les plafonds budgétaires atomiques restent obligatoires
+  avant la production.

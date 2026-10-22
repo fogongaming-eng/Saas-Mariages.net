@@ -10,7 +10,7 @@ type LeadLike = { id: number; status: string; weddingDate?: string | null; messa
 type ProfileLike = { pricing?: string | null; offers?: string | null } | null;
 
 export const DRAFT_ERRORS: Record<Exclude<DraftResult, { ok: true }>['reason'], string> = {
-  not_configured: 'L’IA n’est pas encore configurée (OLLAMA_MODEL pour l’IA locale gratuite, ou ANTHROPIC_API_KEY).',
+  not_configured: 'L’IA n’est pas encore configurée (OLLAMA_MODEL, VLLM_MODEL pour un serveur auto-hébergé, ou ANTHROPIC_API_KEY).',
   refused: 'L’IA n’a pas pu rédiger cette réponse. Écrivez-la manuellement ou reformulez la consigne.',
   unavailable: 'Le service de rédaction est momentanément indisponible. Réessayez dans un instant.',
   invalid: 'Le brouillon reçu était incomplet. Réessayez.',

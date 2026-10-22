@@ -2,6 +2,7 @@ import 'server-only';
 
 import { temporalClient } from './client';
 import { TASK_QUEUE, leadWorkflowId } from '@/temporal/shared';
+import { temporalIsRequired } from '@/temporal/connection';
 
 /**
  * Pont entre l'application et le cycle de vie Temporal d'une demande. Toujours « au mieux » : si Temporal ne tourne
@@ -18,6 +19,7 @@ export async function startLeadWorkflow(teamId: number, leadId: number): Promise
     return true;
   } catch (error) {
     console.error('Temporal : cycle de la demande non démarré', error instanceof Error ? error.message : error);
+    if (temporalIsRequired()) throw error;
     return false;
   }
 }
@@ -36,6 +38,7 @@ export async function signalLead(teamId: number, leadId: number, signal: LeadSig
     return true;
   } catch (error) {
     console.error(`Temporal : signal « ${signal} » non transmis`, error instanceof Error ? error.message : error);
+    if (temporalIsRequired()) throw error;
     return false;
   }
 }

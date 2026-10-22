@@ -4,7 +4,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkSecrets, checkTelegram, runDoctor } from '../lib/integrations/doctor';
+import { checkAi, checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkSecrets, checkTelegram, checkTemporal, runDoctor } from '../lib/integrations/doctor';
+import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '../temporal/connection';
 
 type Route = (url: string, init?: RequestInit) => { status?: number; body: unknown } | undefined;
 function fakeFetch(...routes: Route[]) {
@@ -37,6 +38,15 @@ test('secrets manquants en lecture seule : erreur expliquée, rien écrit', asyn
   assert.match(check.detail, /AUTH_SECRET/);
 });
 
+test('IA vLLM : modèle servi par l’API compatible OpenAI reconnu', async () => {
+  const fetchFn = fakeFetch((url) => url.endsWith('/v1/models')
+    ? { body: { data: [{ id: 'qwen-local' }] } }
+    : undefined);
+  const check = await checkAi({ env: { VLLM_MODEL: 'qwen-local', VLLM_BASE_URL: 'http://inference.local:8000' }, fetch: fetchFn });
+  assert.equal(check.state, 'operationnelle');
+  assert.match(check.detail, /vLLM.*qwen-local/);
+});
+
 test('adresse du site : http accepté en local, refusé en ligne', () => {
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://localhost:3000' } }).state, 'operationnelle');
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://app.aumatly.fr' } }).state, 'erreur');
@@ -46,6 +56,45 @@ test('base Supabase en pause : diagnostic compréhensible', async () => {
   const check = await checkDatabase({ env: { POSTGRES_URL: 'postgres://x' }, pingDatabase: async () => { throw new Error('getaddrinfo ENOTFOUND db.supabase.co'); } });
   assert.equal(check.state, 'erreur');
   assert.match(check.detail, /pause/);
+});
+
+test('Temporal : configuration TLS/API key partagée par client et worker', () => {
+  const options = temporalConnectionOptions({
+    TEMPORAL_ADDRESS: 'temporal.example:7233',
+    TEMPORAL_API_KEY: 'test-key',
+  });
+  assert.equal(options.address, 'temporal.example:7233');
+  assert.equal(options.tls, true);
+  assert.equal(options.apiKey, 'test-key');
+  assert.equal(temporalNamespace({ TEMPORAL_NAMESPACE: 'aumatly-prod' }), 'aumatly-prod');
+  assert.equal(temporalIsRequired({ TEMPORAL_REQUIRED: 'true' }), true);
+});
+
+test('Temporal requis : PGlite ou API indisponible bloquent le mode direct', async () => {
+  const missingDatabase = await checkTemporal({ env: { TEMPORAL_REQUIRED: 'true' } });
+  assert.equal(missingDatabase.state, 'erreur');
+  assert.match(missingDatabase.detail, /POSTGRES_URL/);
+
+  const unavailable = await checkTemporal({
+    env: { POSTGRES_URL: 'postgres://db', TEMPORAL_REQUIRED: 'true', TEMPORAL_NAMESPACE: 'prod' },
+    pingTemporal: async () => { throw new Error('service unavailable'); },
+  });
+  assert.equal(unavailable.state, 'erreur');
+  assert.match(unavailable.detail, /espace « prod »/);
+});
+
+test('Temporal facultatif : API vérifiée, repli manuel explicite si inaccessible', async () => {
+  const operational = await checkTemporal({
+    env: { POSTGRES_URL: 'postgres://db' },
+    pingTemporal: async () => undefined,
+  });
+  assert.equal(operational.state, 'operationnelle');
+
+  const unavailable = await checkTemporal({
+    env: { POSTGRES_URL: 'postgres://db' },
+    pingTemporal: async () => { throw new Error('service unavailable'); },
+  });
+  assert.equal(unavailable.state, 'action_manuelle');
 });
 
 test('Google non configuré : « connexion requise » avec l’adresse de retour exacte', async () => {

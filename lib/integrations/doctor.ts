@@ -6,6 +6,8 @@
  * Déterministe (règle 4) : aucune IA ici. Les états suivent ceux demandés par le fondateur.
  */
 import { randomBytes } from 'node:crypto';
+import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '@/temporal/connection';
+import { vllmConfig, vllmAvailable } from '@/lib/ai/vllm';
 
 export type ConnectionState =
   | 'requise' // rien n'est configuré
@@ -38,6 +40,8 @@ export type DoctorContext = {
   writeEnv?: (values: Record<string, string>) => void;
   /** Vérifie la base de données ; absent = non vérifiée. */
   pingDatabase?: () => Promise<void>;
+  /** Vérifie Temporal par un appel API ; injectable pour les tests. */
+  pingTemporal?: () => Promise<void>;
   /** Réparer automatiquement ce qui peut l'être (par défaut : oui si writeEnv est fourni). */
   repair?: boolean;
 };
@@ -115,12 +119,28 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
       return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: 'Ollama ne répond pas.', todo: 'Ouvrez l’application Ollama sur le Mac (ou « ollama serve » dans le Terminal).' };
     }
   }
+  const vllm = vllmConfig(ctx.env);
+  if (vllm) {
+    if (await vllmAvailable(fetchFn, ctx.env)) {
+      return { id: 'ia', label: 'IA', state: 'operationnelle', detail: `vLLM, modèle « ${vllm.model} » (${vllm.baseUrl}).` };
+    }
+    return {
+      id: 'ia', label: 'IA', state: 'action_manuelle',
+      detail: `vLLM ne répond pas ou le modèle « ${vllm.model} » n’est pas servi (${vllm.baseUrl}).`,
+      todo: 'Vérifiez le serveur compatible OpenAI, VLLM_BASE_URL, VLLM_MODEL et, si nécessaire, VLLM_API_KEY.',
+    };
+  }
   if (ctx.env.ANTHROPIC_API_KEY) {
     const { ok } = await json(fetchFn, 'https://api.anthropic.com/v1/models', { headers: { 'x-api-key': ctx.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } }).catch(() => ({ ok: false }));
     return ok ? { id: 'ia', label: 'IA', state: 'operationnelle', detail: 'Claude (clé Anthropic vérifiée).' }
       : { id: 'ia', label: 'IA', state: 'erreur', detail: 'Clé Anthropic refusée.', todo: 'Recréez une clé et lancez « npm run connexions ».', url: 'https://console.anthropic.com/settings/keys' };
   }
-  return { id: 'ia', label: 'IA', state: 'facultative', detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles.', todo: 'Installez Ollama puis « ollama pull mistral » (gratuit).', url: 'https://ollama.com/download' };
+  return {
+    id: 'ia', label: 'IA', state: 'facultative',
+    detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles.',
+    todo: 'Configurez Ollama (OLLAMA_MODEL), un serveur vLLM (VLLM_BASE_URL et VLLM_MODEL) ou une clé Claude.',
+    url: 'https://ollama.com/download',
+  };
 }
 
 // ── Google ──────────────────────────────────────────────────────────────────────────────────
@@ -270,23 +290,45 @@ export async function checkDiscord(ctx: DoctorContext): Promise<Check> {
 
 /** Le serveur Temporal répond-il ? (connexion TCP, sans rien modifier) */
 export async function checkTemporal(ctx: DoctorContext): Promise<Check> {
-  if (ctx.env.TEMPORAL_DISABLED === 'true') return { id: 'temporal', label: 'Temporal (workflows)', state: 'facultative', detail: 'Désactivé (TEMPORAL_DISABLED=true) : mode direct.' };
+  const required = temporalIsRequired(ctx.env);
+  if (ctx.env.TEMPORAL_DISABLED === 'true') {
+    return {
+      id: 'temporal', label: 'Temporal (workflows)', state: required ? 'erreur' : 'facultative',
+      detail: required ? 'Temporal est obligatoire mais désactivé.' : 'Désactivé (TEMPORAL_DISABLED=true) : mode direct.',
+      todo: required ? 'Retirez TEMPORAL_DISABLED ou remettez TEMPORAL_REQUIRED à false.' : undefined,
+    };
+  }
   if (!ctx.env.POSTGRES_URL) {
-    return { id: 'temporal', label: 'Temporal (workflows)', state: 'facultative', detail: 'En pause avec la base locale (un seul programme peut l’ouvrir). Mode direct : tout fonctionne, sans reprise durable.', todo: 'Avec Supabase (POSTGRES_URL), « npm run demarrer » lance Temporal tout seul.' };
+    return {
+      id: 'temporal', label: 'Temporal (workflows)', state: required ? 'erreur' : 'facultative',
+      detail: required
+        ? 'Temporal est obligatoire mais POSTGRES_URL est absent : PGlite ne peut pas être partagé avec le worker.'
+        : 'En pause avec la base locale (un seul programme peut l’ouvrir). Mode direct : tout fonctionne, sans reprise durable.',
+      todo: required ? 'Configurez POSTGRES_URL puis relancez « npm run demarrer ».' : 'Avec Supabase (POSTGRES_URL), « npm run demarrer » lance Temporal tout seul.',
+    };
   }
   const address = ctx.env.TEMPORAL_ADDRESS || 'localhost:7233';
-  const [host, port] = address.split(':');
-  const { createConnection } = await import('node:net');
-  const open = await new Promise<boolean>((resolve) => {
-    const socket = createConnection({ host: host === 'localhost' ? '127.0.0.1' : host, port: Number(port || 7233) });
-    const done = (value: boolean) => { socket.destroy(); resolve(value); };
-    socket.setTimeout(2000, () => done(false));
-    socket.once('connect', () => done(true));
-    socket.once('error', () => done(false));
-  });
-  return open
-    ? { id: 'temporal', label: 'Temporal (workflows)', state: 'operationnelle', detail: `Serveur joignable (${address}). Tableau de bord : http://localhost:8233` }
-    : { id: 'temporal', label: 'Temporal (workflows)', state: 'action_manuelle', detail: `Serveur injoignable (${address}).`, todo: '« npm run demarrer » l’installe et le lance automatiquement.' };
+  try {
+    if (ctx.pingTemporal) {
+      await ctx.pingTemporal();
+    } else {
+      const { Client, Connection } = await import('@temporalio/client');
+      const connection = await Connection.connect(temporalConnectionOptions(ctx.env));
+      try {
+        const client = new Client({ connection, namespace: temporalNamespace(ctx.env) });
+        await client.workflow.count();
+      } finally {
+        await connection.close();
+      }
+    }
+    return { id: 'temporal', label: 'Temporal (workflows)', state: 'operationnelle', detail: `API Temporal et espace « ${temporalNamespace(ctx.env)} » vérifiés (${address}).` };
+  } catch {
+    return {
+      id: 'temporal', label: 'Temporal (workflows)', state: required ? 'erreur' : 'action_manuelle',
+      detail: `L’API Temporal ne répond pas correctement (${address}, espace « ${temporalNamespace(ctx.env)} »).`,
+      todo: 'Vérifiez TEMPORAL_ADDRESS, TLS/clé API et le namespace, puis relancez le diagnostic.',
+    };
+  }
 }
 
 /** Le navigateur du robot Mariages.net est-il installé sur cet ordinateur ? */
