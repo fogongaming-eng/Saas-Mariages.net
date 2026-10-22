@@ -1,13 +1,9 @@
-/**
- * Salons d'Aumatly dans une messagerie (sujets Telegram, salons Discord) : un salon par type de message,
- * pour que le prestataire retrouve tout de suite ses demandes, ses réponses prêtes, ses relances, ses rapports.
- * Une seule liste pour Telegram et Discord : ajouter un type (les devis, bientôt) = une ligne ici.
- */
+/** Types d’information envoyés dans les messageries, associés aux sujets Telegram et événements Discord. */
 export type ChannelKey = 'demandes' | 'reponses' | 'relances' | 'rapports' | 'consignes';
 
 export type Channel = {
   key: ChannelKey;
-  /** Nom affiché (sujet Telegram). Discord : nom en minuscules sans accents, voir `discordName`. */
+  /** Nom affiché (sujet Telegram). */
   label: string;
   discordName: string;
   /** Événements envoyés dans ce salon. Vide = salon où le prestataire écrit à Aumatly. */

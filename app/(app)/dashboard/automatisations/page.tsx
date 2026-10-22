@@ -8,7 +8,7 @@ import { LeadSendersForm } from './lead-senders-form';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
-import { discordConfigured } from '@/lib/messaging/discord';
+import { discordConfigured, discordInventoryOf, discordRoutesOf, isDiscordBot } from '@/lib/messaging/discord';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
 import { PageHeader } from '@/components/app/page-header';
 import { Integrations } from '@/components/ui/integrations';
@@ -41,7 +41,7 @@ const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
 
 // Messages de retour après la liaison Discord (paramètre « discord »).
 const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
-  ok: { tone: 'ok', text: 'Discord est connecté : Aumatly a créé sa catégorie et ses salons sur votre serveur. Cliquez sur « Tester » pour voir arriver une demande d’exemple dans #demandes.' },
+  analyser: { tone: 'ok', text: 'Le serveur Discord est autorisé. L’agent analyse maintenant ses catégories et salons avant de vous présenter la cartographie.' },
   annule: { tone: 'warn', text: 'Connexion annulée : Aumatly n’a pas été ajouté à votre serveur.' },
   erreur: { tone: 'warn', text: 'La connexion à Discord n’a pas abouti. Vérifiez que vous êtes administrateur du serveur, puis réessayez.' },
   non_configure: { tone: 'warn', text: 'La liaison Discord n’est pas encore activée sur ce serveur.' },
@@ -49,9 +49,9 @@ const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
 };
 
-export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string }> }) {
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string; destination?: string }> }) {
   const { team, role, plan } = await requireTeam();
-  const { google, discord } = await searchParams;
+  const { google, discord, destination } = await searchParams;
   const notice = google ? GOOGLE_NOTICES[google] : discord ? DISCORD_NOTICES[discord] : undefined;
   const token = await ensureInboundToken(team);
   const address = inboundAddress(token);
@@ -59,6 +59,17 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   // Seule une vue sans secret part vers l'interface : jamais le jeton, même chiffré.
   const targets = rows.map((row) => {
     const base = { id: row.id, kind: row.kind, label: row.label, enabled: row.enabled };
+    if (isDiscordBot(row.kind, row.config)) {
+      return {
+        ...base,
+        discord: {
+          guildName: row.config.guildName ?? 'Serveur Discord',
+          channels: discordInventoryOf(row.config),
+          routes: discordRoutesOf(row.config),
+          configured: row.config.setupStatus === 'ready',
+        },
+      };
+    }
     if (!isOAuthGoogle(row.kind, row.config)) return base;
     const view = googleView(row.config);
     const query = googleServicesOf(row.config).map((service) => `services=${service}`).join('&');
@@ -90,7 +101,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div id="connexions" className="min-w-0 scroll-mt-6">
-          <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()} />
+          <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()}
+            initialDiscordDestinationId={discord === 'analyser' && /^\d+$/.test(destination ?? '') ? Number(destination) : undefined} />
         </div>
         {syncs.length > 0 && (
           <MailboxStatus syncs={syncs.map((s) => ({ email: s.email, status: s.status, lastSyncAt: s.lastSyncAt?.toISOString() ?? null, lastError: s.lastError }))}

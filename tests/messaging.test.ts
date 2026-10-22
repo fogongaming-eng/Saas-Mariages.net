@@ -1,6 +1,6 @@
 /**
  * Liaisons en un clic : le robot Telegram relie l'espace, guide, range en sujets, enregistre les consignes ;
- * le robot Discord crée ses salons ; chaque événement part dans le bon salon.
+ * Discord cartographie les salons autorisés et route chaque événement vers le choix du prestataire.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,10 +12,9 @@ import * as schema from '../lib/db/schema';
 import {
   activeInstructions, createTelegramLink, handleTelegramUpdate, linkStatus, MAX_INSTRUCTIONS, saveInstruction, type TelegramApi,
 } from '../lib/messaging/telegram';
-import { authorizeUrl, deleteGuildWebhooks, setupGuild, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
+import { authorizeUrl, configureGuildRoutes, deleteChannelWebhooks, inspectGuild, protectDiscordChannelWebhooks, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
 import { routeBotDestination } from '../lib/messaging/routing';
 import { CHANNELS, channelForEvent } from '../lib/messaging/channels';
-import { encryptSecret } from '../lib/google/crypto';
 
 const env = { TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_BOT_USERNAME: 'AumatlyBot' };
 
@@ -143,65 +142,126 @@ test('groupe sans sujets : le robot explique comment les activer, puis crée les
   assert.equal(Object.keys(JSON.parse(destination!.config.topics!)).length, CHANNELS.length);
 });
 
-test('Discord : crée les salons et récupère ses webhooks sans doublon à la reconnexion', async () => {
-  const calls: { method: string; path: string; body: any }[] = [];
-  const channels: { id: string; type: number; name: string; parent_id?: string | null }[] = [];
+test('Discord : droits minimaux et état signé', async () => {
+  const url = new URL(authorizeUrl({ clientId: '1', redirectUri: 'http://localhost:3000/api/discord/callback', state: 'n' }));
+  assert.equal(url.searchParams.get('scope'), 'bot');
+  assert.equal(BigInt(url.searchParams.get('permissions')!) & 8n, 0n, 'jamais administrateur');
+  assert.notEqual(BigInt(url.searchParams.get('permissions')!) & 536870912n, 0n, 'Gérer les webhooks est demandé');
+  assert.equal(BigInt(url.searchParams.get('permissions')!) & 16n, 0n, 'ne crée pas et ne modifie pas les salons');
+  assert.equal(BigInt(url.searchParams.get('permissions')!) & 2048n, 0n, 'ne peut pas envoyer comme le bot');
+  const state = await signDiscordState({ uid: 1, tid: 2, nonce: 'abc' }, 'secret');
+  assert.deepEqual(await verifyDiscordState(state, 'secret'), { uid: 1, tid: 2, nonce: 'abc' });
+  assert.equal(await verifyDiscordState(state, 'autre'), null);
+});
+
+test('Discord : l’agent cartographie les catégories et les salons texte seulement', async () => {
+  const inventory = await inspectGuild(async (_method, path) => {
+    assert.equal(path, '/guilds/42/channels');
+    return [
+      { id: '11111', type: 4, name: 'Demandes' },
+      { id: '22222', type: 0, name: 'clients', parent_id: '11111' },
+      { id: '33333', type: 5, name: 'annonces', parent_id: '11111' },
+      { id: '44444', type: 2, name: 'vocal', parent_id: '11111' },
+    ];
+  }, '42');
+  assert.deepEqual(inventory, [
+    { id: '33333', name: 'annonces', parentId: '11111', parentName: 'Demandes' },
+    { id: '22222', name: 'clients', parentId: '11111', parentName: 'Demandes' },
+  ]);
+});
+
+test('Discord : crée un webhook par salon choisi et valide l’appartenance au serveur', async () => {
+  const calls: { method: string; path: string; body?: any }[] = [];
   const hooks = new Map<string, { id: string; name: string; token: string }[]>();
-  let next = 10000;
+  const inventory = [
+    { id: '11111', type: 4, name: 'Demandes' },
+    { id: '22222', type: 0, name: 'clients', parent_id: '11111' },
+    { id: '33333', type: 4, name: 'Suivi' },
+    { id: '44444', type: 0, name: 'equipe', parent_id: '33333' },
+  ];
+  let next = 100000;
   const api: DiscordApi = async (method, path, body: any) => {
-    calls.push({ method, path, body });
-    if (method === 'GET' && path === '/guilds/42/channels') return channels;
+    calls.push({ method, path });
+    if (method === 'GET' && path === '/guilds/42/channels') return inventory;
     if (method === 'GET' && path.endsWith('/webhooks')) return hooks.get(path.split('/')[2]!) ?? [];
-    if (method === 'POST' && path.endsWith('/channels')) { const c = { id: String(++next), type: body.type, name: body.name, parent_id: body.parent_id ?? null }; channels.push(c); return c; }
     if (method === 'POST' && path.endsWith('/webhooks')) {
-      const id = String(++next);
-      const hook = { id, name: body.name, token: `token-${id}` };
+      const hook = { id: String(++next), token: `token-long-${next}`, name: body.name };
       const channelId = path.split('/')[2]!;
       hooks.set(channelId, [...(hooks.get(channelId) ?? []), hook]);
       return hook;
     }
-    if (method === 'POST' && path.endsWith('/messages')) return { id: String(++next) };
-    if (method === 'PUT') return null;
-    if (method === 'DELETE' && path.startsWith('/webhooks/')) {
+    if (method === 'DELETE') {
       const id = path.split('/')[2]!;
       for (const [channelId, values] of hooks) hooks.set(channelId, values.filter((hook) => hook.id !== id));
       return null;
     }
     throw new Error(`${method} ${path}`);
   };
-  const first = await setupGuild(api, '42', 'Atelier Lumière');
-  assert.equal(channels.filter((c) => c.type === 4 && c.name === 'Aumatly').length, 1);
-  assert.deepEqual(Object.keys(first.channels).sort(), ['demandes', 'rapports', 'relances', 'reponses']);
-  assert.deepEqual(Object.keys(first.webhooks).sort(), ['demandes', 'rapports', 'relances', 'reponses']);
-  assert.ok(Object.values(first.webhooks).every((url) => /^https:\/\/discord\.com\/api\/webhooks\/\d+\/token-\d+$/.test(url!)));
-  assert.ok(calls.some((c) => c.path.includes('/pins/')), 'mot d’accueil épinglé');
-  const created = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/channels')).length;
-  const createdHooks = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length;
-  const recovered = await setupGuild(api, '42', 'Atelier Lumière', first.channels);
-  assert.deepEqual(recovered, first, 'un webhook créé avant une interruption est réutilisé');
-  assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length, createdHooks);
-  const again = await setupGuild(api, '42', 'Atelier Lumière', first.channels, first.webhooks);
-  assert.deepEqual(again, first);
-  assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/channels')).length, created);
-  assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/webhooks')).length, createdHooks);
-  const secret = 'a'.repeat(32);
-  const config = { mode: 'bot', guildId: '42', channels: JSON.stringify(first.channels), webhooksEnc: encryptSecret(JSON.stringify(first.webhooks), secret) };
-  const routed = routeBotDestination('discord', config, 'draft.ready', { DISCORD_BOT_TOKEN: 'tok', AUTH_SECRET: secret });
-  assert.deepEqual(routed, { config: { webhookUrl: first.webhooks.reponses } });
-  assert.equal(routeBotDestination('discord', config, 'draft.ready', { DISCORD_BOT_TOKEN: 'tok', AUTH_SECRET: 'wrong' }), null);
-
-  await deleteGuildWebhooks(api, first.webhooks);
+  const configured = await configureGuildRoutes(api, '42', {
+    'lead.created': '22222',
+    'draft.ready': '22222',
+    'report.ready': '44444',
+  });
+  assert.equal(configured.inventory.length, 2);
+  assert.equal(Object.keys(configured.webhooks).length, 2);
+  assert.equal(calls.filter((call) => call.method === 'POST' && call.path.endsWith('/webhooks')).length, 2);
+  assert.notEqual(configured.webhooks['22222'], configured.webhooks['44444']);
+  const repeated = await configureGuildRoutes(api, '42', configured.routes, configured.webhooks);
+  assert.deepEqual(repeated.webhooks, configured.webhooks, 'réutilise les webhooks connus');
+  const recovered = await configureGuildRoutes(api, '42', configured.routes);
+  assert.deepEqual(recovered.webhooks, configured.webhooks, 'reprend un webhook après interruption avant sauvegarde');
+  assert.equal(calls.filter((call) => call.method === 'POST' && call.path.endsWith('/webhooks')).length, 2);
+  await assert.rejects(
+    configureGuildRoutes(api, '42', { 'lead.created': '99999' }),
+    /n’appartient plus à ce serveur/,
+  );
+  await deleteChannelWebhooks(api, configured.webhooks);
   assert.equal([...hooks.values()].flat().length, 0);
 });
 
-test('Discord : droits minimaux et état signé', async () => {
-  const url = new URL(authorizeUrl({ clientId: '1', redirectUri: 'http://localhost:3000/api/discord/callback', state: 'n' }));
-  assert.equal(url.searchParams.get('scope'), 'bot');
-  assert.equal(BigInt(url.searchParams.get('permissions')!) & 8n, 0n, 'jamais administrateur');
-  assert.notEqual(BigInt(url.searchParams.get('permissions')!) & 536870912n, 0n, 'Gérer les webhooks est demandé');
-  const state = await signDiscordState({ uid: 1, tid: 2, nonce: 'abc' }, 'secret');
-  assert.deepEqual(await verifyDiscordState(state, 'secret'), { uid: 1, tid: 2, nonce: 'abc' });
-  assert.equal(await verifyDiscordState(state, 'autre'), null);
+test('Discord : nettoie les webhooks créés si la configuration échoue en cours de route', async () => {
+  const deleted: string[] = [];
+  let next = 100000;
+  const api: DiscordApi = async (method, path) => {
+    if (method === 'GET' && path === '/guilds/42/channels') return [
+      { id: '22222', type: 0, name: 'clients' },
+      { id: '44444', type: 0, name: 'equipe' },
+    ];
+    if (method === 'GET' && path === '/channels/22222/webhooks') return [];
+    if (method === 'GET' && path === '/channels/44444/webhooks') throw new Error('Discord indisponible');
+    if (method === 'POST' && path === '/channels/22222/webhooks') {
+      next += 1;
+      return { id: String(next), token: `token-long-${next}`, name: 'Aumatly' };
+    }
+    if (method === 'DELETE') {
+      deleted.push(path.split('/')[2]!);
+      return null;
+    }
+    throw new Error(`${method} ${path}`);
+  };
+
+  await assert.rejects(
+    configureGuildRoutes(api, '42', { 'lead.created': '22222', 'report.ready': '44444' }),
+    /Discord indisponible/,
+  );
+  assert.deepEqual(deleted, ['100001']);
+});
+
+test('Discord : le routage par événement utilise le webhook du salon sélectionné', () => {
+  const secret = 'b'.repeat(64);
+  const configured = {
+    mode: 'bot',
+    eventRoutes: JSON.stringify({ 'lead.created': '22222', 'draft.ready': '22222', 'report.ready': '44444' }),
+    channelWebhooksEnc: protectDiscordChannelWebhooks({
+      '22222': 'https://discord.com/api/webhooks/12345/token-long-clients',
+      '44444': 'https://discord.com/api/webhooks/23456/token-long-team',
+    }, secret),
+  };
+  const env = { AUTH_SECRET: secret };
+  assert.deepEqual(routeBotDestination('discord', configured, 'lead.created', env), { config: { webhookUrl: 'https://discord.com/api/webhooks/12345/token-long-clients' } });
+  assert.deepEqual(routeBotDestination('discord', configured, 'draft.ready', env), { config: { webhookUrl: 'https://discord.com/api/webhooks/12345/token-long-clients' } });
+  assert.deepEqual(routeBotDestination('discord', configured, 'report.ready', env), { config: { webhookUrl: 'https://discord.com/api/webhooks/23456/token-long-team' } });
+  assert.equal(routeBotDestination('discord', configured, 'followup.due', { AUTH_SECRET: 'wrong' }), null);
 });
 
 test('routage : chaque événement a son salon ; les autres connexions ne changent pas', () => {

@@ -6,7 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
 import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
-import { isDiscordBot, webhooksOf } from '@/lib/messaging/discord';
+import { isDiscordBot, managedDiscordWebhooksOf } from '@/lib/messaging/discord';
 import { routeBotDestination } from '@/lib/messaging/routing';
 
 export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
@@ -49,7 +49,9 @@ function withConnectorConfigs(event: unknown): { event: unknown; broken: { id: n
   if (!Array.isArray(record?.destinations)) return { event, broken: [] };
   const broken: { id: number; kind: string }[] = [];
   const mapped = record.destinations.flatMap((destination) => {
-    if (isDiscordBot(destination.kind, destination.config) && destination.config.webhooksEnc && !webhooksOf(destination.config)) {
+    if (isDiscordBot(destination.kind, destination.config)
+      && (destination.config.webhooksEnc || destination.config.channelWebhooksEnc)
+      && !managedDiscordWebhooksOf(destination.config)) {
       broken.push({ id: destination.id, kind: destination.kind });
       return [];
     }

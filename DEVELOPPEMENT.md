@@ -140,7 +140,12 @@ vous guide pour créer l’application « Aumatly » et saisir ses identifiants 
 vérifie, les écrit dans `.env` avec des droits privés et configure l’adresse de retour si Discord l’autorise.
 Le propriétaire du compte Discord doit se connecter au portail et créer l’application ; chaque prestataire
 autorisera ensuite l’installation du robot sur son propre serveur depuis Connexions. Aucune variable serveur
-n’est à demander au prestataire.
+n’est à demander au prestataire. Après l’autorisation, Aumatly recense les salons texte accessibles. Le propriétaire
+de l’espace choisit ensuite les salons pour les demandes, réponses prêtes, réponses envoyées, relances et rapports.
+Les webhooks sont créés ou réutilisés uniquement pour les salons sélectionnés ; leur URL est chiffrée en base et
+n’est jamais envoyée au navigateur. Le robot n’accède pas à l’historique des messages. Supprimer la connexion retire
+les webhooks qu’elle possède, sans supprimer les salons ni désinstaller le robot, afin de ne pas interrompre une
+autre connexion pouvant utiliser le même serveur.
 
 **Ce que le robot ne fait pas (encore)** : sur Discord, écrire au robot dans un salon demande une connexion
 permanente au serveur Discord ; les consignes se donnent donc sur Telegram ou dans **Mon activité**.

@@ -3,7 +3,7 @@
  * saute les types que le prestataire a coupés, et ajoute le jeton du robot (lu dans l'environnement, jamais en base).
  */
 import { channelForEvent } from './channels';
-import { channelsOf, isDiscordBot, webhooksOf } from './discord';
+import { channelsOf, discordChannelWebhooksOf, discordRoutesOf, isDiscordBot, isDiscordEventType, webhooksOf } from './discord';
 import { enabledTypes, isTelegramBot, topicsOf } from './telegram';
 
 type Env = Record<string, string | undefined>;
@@ -23,6 +23,15 @@ export function routeBotDestination(kind: string, config: Config, eventType: str
     return { config: out };
   }
   if (isDiscordBot(kind, config)) {
+    if (config.eventRoutes !== undefined) {
+      if (!isDiscordEventType(eventType)) return null;
+      const selected = discordRoutesOf(config)[eventType];
+      if (!selected) return null;
+      const webhooksByChannel = discordChannelWebhooksOf(config, env.AUTH_SECRET);
+      if (!webhooksByChannel) return null;
+      const webhookUrl = webhooksByChannel[selected];
+      return webhookUrl ? { config: { webhookUrl } } : null;
+    }
     const channels = channelsOf(config);
     const channelId = (outboundKey && channels[outboundKey]) || channels.demandes;
     if (!channelId) return null;

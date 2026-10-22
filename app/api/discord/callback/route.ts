@@ -4,10 +4,9 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
-import { encryptSecret } from '@/lib/google/crypto';
 import { appUrl, currentOwner, RETURN_PATH } from '@/lib/google/session';
 import {
-  DISCORD_STATE_COOKIE, channelsOf, discordApi, discordConfigured, discordRedirectUri, exchangeDiscordCode, isDiscordBot, setupGuild, verifyDiscordState, webhooksOf,
+  DISCORD_STATE_COOKIE, discordConfigured, discordRedirectUri, exchangeDiscordCode, isDiscordBot, verifyDiscordState,
 } from '@/lib/messaging/discord';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +14,12 @@ export const maxDuration = 60;
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** Retour de Discord : vérifie l'état, confirme le serveur, puis le robot crée les salons et revient à Connexions. */
+/** Retour OAuth : recense les salons autorisés et ouvre l'écran de routage dans Aumatly. */
 export async function GET(request: NextRequest) {
-  const back = (code: string) => {
-    const response = NextResponse.redirect(appUrl(`${RETURN_PATH}?discord=${code}`));
+  const back = (code: string, destinationId?: number) => {
+    const query = new URLSearchParams({ discord: code });
+    if (destinationId) query.set('destination', String(destinationId));
+    const response = NextResponse.redirect(appUrl(`${RETURN_PATH}?${query.toString()}#connexions`));
     response.cookies.delete({ name: DISCORD_STATE_COOKIE, path: '/api/discord' });
     return response;
   };
@@ -42,26 +43,28 @@ export async function GET(request: NextRequest) {
       const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, owner.team.id));
       if (value >= 8) return back('limite');
     }
-    const previous = existing ? webhooksOf(existing.config) : {};
-    if (!previous) throw new Error('Webhooks Discord illisibles ; reconnectez le serveur après vérification de la clé du serveur.');
-    const setup = await setupGuild(
-      discordApi(process.env.DISCORD_BOT_TOKEN!),
-      guildId,
-      owner.team.name,
-      existing ? channelsOf(existing.config) : {},
-      previous,
-    );
     const config = {
+      ...(existing?.config ?? {}),
       mode: 'bot',
       guildId,
       guildName,
-      channels: JSON.stringify(setup.channels),
-      webhooksEnc: encryptSecret(JSON.stringify(setup.webhooks)),
+      guildInventory: existing?.config.guildInventory ?? '[]',
+      eventRoutes: existing?.config.eventRoutes ?? '{}',
+      setupStatus: 'analyzing',
     };
-    if (existing) await db.update(destinations).set({ config, enabled: true }).where(eq(destinations.id, existing.id));
-    else await db.insert(destinations).values({ teamId: owner.team.id, kind: 'discord', label: `Discord — ${guildName}`.slice(0, 100), config });
+    let destinationId: number;
+    if (existing) {
+      const [updated] = await db.update(destinations).set({ config, enabled: true })
+        .where(and(eq(destinations.id, existing.id), eq(destinations.teamId, owner.team.id))).returning({ id: destinations.id });
+      if (!updated) throw new Error('La connexion Discord n’existe plus dans cet espace.');
+      destinationId = updated.id;
+    } else {
+      const [created] = await db.insert(destinations).values({ teamId: owner.team.id, kind: 'discord', label: `Discord — ${guildName}`.slice(0, 100), config })
+        .returning({ id: destinations.id });
+      destinationId = created!.id;
+    }
     revalidatePath(RETURN_PATH);
-    return back('ok');
+    return back('analyser', destinationId);
   } catch (error) {
     console.error('Liaison Discord', error instanceof Error ? error.message : 'erreur');
     return back('erreur');

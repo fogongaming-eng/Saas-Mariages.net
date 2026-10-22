@@ -130,3 +130,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   indique que l’intégration est configurée une seule fois par l’agent Aumatly ; `npm run connexions -- --discord`
   lance directement son assistant, qui vérifie puis enregistre les identifiants localement. La connexion au portail
   développeur et la création de l’application restent sous le contrôle de son propriétaire.
+- 2026-10-22 — Cartographie Discord après autorisation : retour dans Connexions avec état d’analyse, recensement
+  des catégories et salons texte, choix du routage par type d’information, puis création ou réutilisation de
+  webhooks chiffrés par salon. Chaque destination a ses propres webhooks ; un échec d’enregistrement nettoie les
+  nouvelles créations et une nouvelle cartographie supprime les anciens webhooks devenus inutiles. La suppression
+  d’une connexion ne désinstalle pas le robot du serveur, pour ne pas interrompre une autre connexion partageant ce
+  serveur. Validé : `npm test` (224 tests), `npm run typecheck`, `npm run build` et `npm run e2e` (14 tests).
+  Aucun serveur Discord réel n’a été connecté pendant ces tests : l’échange OAuth nécessite l’application et le
+  consentement du propriétaire.

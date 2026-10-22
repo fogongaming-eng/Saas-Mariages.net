@@ -13,22 +13,24 @@ import { IntegrationRow, Integrations } from '@/components/ui/integrations';
 import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
-import { CHANNELS, OUTBOUND } from '@/lib/messaging/channels';
+import { CHANNELS } from '@/lib/messaging/channels';
+import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildChannel } from '@/lib/messaging/discord';
 import {
-  addDestinationAction, createTelegramLinkAction, removeDestinationAction, telegramLinkStatusAction, testDestinationAction, toggleDestinationAction,
+  addDestinationAction, configureDiscordRoutesAction, createTelegramLinkAction, inspectDiscordGuildAction, removeDestinationAction, telegramLinkStatusAction, testDestinationAction, toggleDestinationAction,
   type TelegramLinkState,
 } from './destination-actions';
 
 type GoogleInfo = { email: string; services: string[]; reconnectHref: string | null };
-type Item = { id: number; kind: string; label: string; enabled: boolean; google?: GoogleInfo };
+type DiscordInfo = { guildName: string; channels: DiscordGuildChannel[]; routes: DiscordEventRoutes; configured: boolean };
+type Item = { id: number; kind: string; label: string; enabled: boolean; google?: GoogleInfo; discord?: DiscordInfo };
 
 // Les trois liaisons « en un clic » affichées d'emblée ; tout le reste est dans « Autres applications ».
 const FEATURED = ['google', 'telegram', 'discord'] as const;
 const FEATURED_TITLES: Record<string, string> = { google: 'Google' };
 
 /** Connexion active : logo, nom, « Connecté » (ou « En pause », « À reconnecter ») et un menu « ⋯ » pour la gérer. */
-function ConnectedRow({ item, canEdit, onAddAnother, onResult }: {
-  item: Item; canEdit: boolean; onAddAnother?: () => void; onResult: (feedback: { ok: boolean; text: string }) => void;
+function ConnectedRow({ item, canEdit, onAddAnother, onConfigure, onResult }: {
+  item: Item; canEdit: boolean; onAddAnother?: () => void; onConfigure?: () => void; onResult: (feedback: { ok: boolean; text: string }) => void;
 }) {
   const [pending, start] = useTransition();
   const form = (id: number) => { const data = new FormData(); data.set('id', String(id)); return data; };
@@ -43,6 +45,8 @@ function ConnectedRow({ item, canEdit, onAddAnother, onResult }: {
       <h3 className="min-w-0 truncate font-medium" title={item.label}>{item.label}</h3>
       {reconnect ? (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À reconnecter</Badge>
+      ) : item.discord && !item.discord.configured ? (
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À configurer</Badge>
       ) : item.enabled ? (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-emerald-600/10 px-3 text-emerald-600 text-sm">{pending ? 'Envoi…' : 'Connecté'}</Badge>
       ) : (
@@ -55,6 +59,7 @@ function ConnectedRow({ item, canEdit, onAddAnother, onResult }: {
         <DropdownMenuContent align="end" className="pb-2">
           <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
           {reconnect && <DropdownMenuItem asChild className="cursor-pointer py-1 focus:bg-transparent focus:underline"><a href={reconnect}><RefreshCw aria-hidden="true" className="opacity-60" size={16} />Reconnecter</a></DropdownMenuItem>}
+          {canEdit && onConfigure && <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={onConfigure}><Hash aria-hidden="true" className="opacity-60" size={16} />Configurer les salons</DropdownMenuItem>}
           <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={test} disabled={pending}><Send aria-hidden="true" className="opacity-60" size={16} />Envoyer un test</DropdownMenuItem>
           {canEdit && (
             <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={() => start(() => toggleDestinationAction(form(item.id)))}>
@@ -235,7 +240,7 @@ function TelegramConnect({ entry, ready, onBack, onManual }: { entry: Connection
   );
 }
 
-/** Discord : choisir son serveur, accepter, et le robot crée ses salons et leurs webhooks. */
+/** Discord : autoriser le serveur, puis cartographier les salons existants. */
 function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection; ready: boolean; onBack: () => void; onManual: () => void }) {
   return (
     <div className="space-y-5 rounded-lg border p-5">
@@ -243,19 +248,126 @@ function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection;
       {!ready ? <NotReady entry={entry} variables={['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_BOT_TOKEN']} onManual={onManual} /> : (
         <>
           <div className="bg-muted/50 rounded-lg p-4">
-            <p className="text-sm font-medium">Ce qu’Aumatly va créer sur votre serveur</p>
-            <p className="text-muted-foreground mt-1 text-xs">Une catégorie « Aumatly », un salon par type de message et un webhook privé par salon, chacun avec une explication épinglée.</p>
+            <p className="text-sm font-medium">Comment fonctionne la connexion</p>
+            <p className="text-muted-foreground mt-1 text-xs">Après votre autorisation, Aumatly recense les salons existants. Vous choisissez où envoyer chaque information ; les webhooks sont créés uniquement dans les salons choisis.</p>
             <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
-              {OUTBOUND.map((channel) => (
-                <li key={channel.key} className="bg-background flex items-center gap-2 rounded-lg px-3 py-2 text-sm"><Hash className="text-muted-foreground size-3.5" />{channel.discordName}</li>
+              {DISCORD_EVENT_OPTIONS.map((event) => (
+                <li key={event.key} className="bg-background flex items-center gap-2 rounded-lg px-3 py-2 text-sm"><Hash className="text-muted-foreground size-3.5" />{event.label}</li>
               ))}
             </ul>
           </div>
-          <p className="text-muted-foreground text-xs">Discord vous demandera de choisir le serveur et d’accepter la création des salons et webhooks Aumatly. Le droit « Gérer les webhooks » sert uniquement à créer puis supprimer ces webhooks : jamais d’administration ni de modération. « Supprimer » retire les webhooks Aumatly et déconnecte le serveur.</p>
+          <p className="text-muted-foreground text-xs">Discord vous demandera de choisir le serveur et d’autoriser Aumatly à voir ses salons et gérer les webhooks. Aumatly n’accède pas aux messages. La suppression de la connexion retire ses webhooks, sans modifier ni supprimer vos salons.</p>
           <Button asChild><a href="/api/discord/start">Connecter Discord</a></Button>
         </>
       )}
     </div>
+  );
+}
+
+function DiscordSetup({ item, onBack }: { item: Item & { discord: DiscordInfo }; onBack: () => void }) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState(configureDiscordRoutesAction, {});
+  const [routes, setRoutes] = useState<DiscordEventRoutes>(item.discord.routes);
+  const [channels, setChannels] = useState(item.discord.channels);
+  const [scanning, setScanning] = useState(true);
+  const [scanError, setScanError] = useState('');
+  const [scanAttempt, setScanAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setScanning(true);
+    setScanError('');
+    inspectDiscordGuildAction(item.id).then((result) => {
+      if (!active) return;
+      if (result.error) setScanError(result.error);
+      else if (result.channels) {
+        setChannels(result.channels);
+        const available = new Set(result.channels.map((channel) => channel.id));
+        setRoutes((current) => Object.fromEntries(Object.entries(current).filter(([, channelId]) => available.has(channelId))));
+      }
+      setScanning(false);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setScanError(error instanceof Error ? error.message : 'Impossible de cartographier ce serveur Discord.');
+      setScanning(false);
+    });
+    return () => { active = false; };
+  }, [item.id, scanAttempt]);
+
+  useEffect(() => {
+    if (state.success) router.refresh();
+  }, [state, router]);
+
+  const groups = [...new Set(channels.map((channel) => channel.parentName ?? 'Sans catégorie'))];
+  const channelLabel = (channel: DiscordGuildChannel) => `${channel.parentName ? `${channel.parentName} / ` : ''}#${channel.name}`;
+
+  return (
+    <form action={action} className="space-y-5 rounded-lg border p-5">
+      <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour aux connexions</button>
+      <div>
+        <h3 className="text-lg font-semibold">Cartographie de {item.discord.guildName}</h3>
+        <p className="text-muted-foreground mt-1 text-sm">L’agent analyse le serveur autorisé, puis vous laisse choisir où envoyer chaque type d’information. Plusieurs types peuvent partager un salon.</p>
+      </div>
+      {scanning ? (
+        <p className="bg-muted/50 flex items-center gap-2 rounded-lg px-4 py-3 text-sm" role="status"><Loader2 aria-hidden="true" className="animate-spin" size={16} /> Connexion en cours : l’agent recense les catégories et salons accessibles…</p>
+      ) : scanError ? (
+        <div className="space-y-3">
+          <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm" role="alert">{scanError}</p>
+          <Button type="button" variant="outline" onClick={() => setScanAttempt((attempt) => attempt + 1)}>Relancer l’analyse</Button>
+        </div>
+      ) : channels.length === 0 ? (
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Aucun salon texte n’a été recensé. Vérifiez que le robot peut voir les salons de ce serveur.</p>
+      ) : (
+        <>
+          <div className="rounded-lg border p-3">
+            <h4 className="text-sm font-medium">Salons détectés ({channels.length})</h4>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {groups.map((group) => (
+                <div key={group} className="min-w-0">
+                  <p className="text-muted-foreground mb-1 text-xs font-medium">{group}</p>
+                  <ul className="space-y-1">
+                    {channels.filter((channel) => (channel.parentName ?? 'Sans catégorie') === group).map((channel) => (
+                      <li key={channel.id} className="truncate text-sm" title={channelLabel(channel)}># {channel.name}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+          <input type="hidden" name="id" value={item.id} />
+          <input type="hidden" name="routes" value={JSON.stringify(routes)} />
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium">Routage des informations</legend>
+            {DISCORD_EVENT_OPTIONS.map((event) => (
+              <label key={event.key} className="grid gap-2 rounded-lg border px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center">
+                <span className="text-sm font-medium">{event.label}</span>
+                <select
+                  aria-label={event.label}
+                  value={routes[event.key] ?? ''}
+                  onChange={(e) => setRoutes((current) => ({ ...current, [event.key]: e.target.value }))}
+                  className="bg-background h-10 min-w-0 rounded-md border px-3 text-sm"
+                >
+                  <option value="">Ne pas envoyer</option>
+                  {groups.map((group) => (
+                    <optgroup key={group} label={group}>
+                      {channels.filter((channel) => (channel.parentName ?? 'Sans catégorie') === group).map((channel) => (
+                        <option key={channel.id} value={channel.id}>{channelLabel(channel)}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-muted-foreground text-xs">À l’enregistrement, l’agent crée ou réutilise un webhook Aumatly dans chaque salon choisi. Il n’accède pas aux messages du serveur ; seuls les salons sélectionnés reçoivent des notifications.</p>
+          {state.error && <p className="text-destructive text-sm" role="alert">{state.error}</p>}
+          {state.success && <p className="text-success text-sm" role="status">{state.success}</p>}
+          <Button type="submit" disabled={pending || channels.length === 0}>
+            {pending ? <><Loader2 aria-hidden="true" className="animate-spin" size={16} /> Configuration en cours…</> : 'Enregistrer la cartographie'}
+          </Button>
+        </>
+      )}
+    </form>
   );
 }
 
@@ -290,10 +402,11 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
   );
 }
 
-export function DestinationsPanel({ items, canEdit, connectorReady, googleReady, telegramReady, discordReady }: {
-  items: Item[]; canEdit: boolean; connectorReady: boolean; googleReady: boolean; telegramReady: boolean; discordReady: boolean;
+export function DestinationsPanel({ items, canEdit, connectorReady, googleReady, telegramReady, discordReady, initialDiscordDestinationId }: {
+  items: Item[]; canEdit: boolean; connectorReady: boolean; googleReady: boolean; telegramReady: boolean; discordReady: boolean; initialDiscordDestinationId?: number;
 }) {
   const [selected, setSelected] = useState<Connection | null>(null);
+  const [discordEditingId, setDiscordEditingId] = useState<number | null>(initialDiscordDestinationId ?? null);
   const [manual, setManual] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [picking, setPicking] = useState(false);
@@ -302,7 +415,8 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
   const matches = (entry: Connection) => !needle || `${entry.label} ${entry.tagline}`.toLowerCase().includes(needle);
   const close = () => { setPicking(false); setQuery(''); };
   const featured = FEATURED.map((kind) => CATALOG.find((entry) => entry.kind === kind)!).filter(Boolean);
-  const flowOpen = canEdit && (selected !== null || picking);
+  const flowOpen = canEdit && (selected !== null || picking || discordEditingId !== null);
+  const discordEditing = items.find((item) => item.id === discordEditingId && item.kind === 'discord' && item.discord);
   return (
     <Integrations
       title="Vos intégrations"
@@ -321,6 +435,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         if (!manual && selected.oneClick === 'discord') return <DiscordConnect key={selected.kind} entry={selected} ready={discordReady} onBack={back} onManual={() => setManual(true)} />;
         return <ConnectForm key={selected.kind} entry={selected} onBack={back} />;
       })()}
+      {canEdit && discordEditing?.discord && <DiscordSetup key={discordEditing.id} item={{ ...discordEditing, discord: discordEditing.discord }} onBack={() => setDiscordEditingId(null)} />}
       {!flowOpen && (
         <>
           {featured.map((entry) => {
@@ -332,7 +447,8 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
               );
             }
             return own.map((item) => (
-              <ConnectedRow key={item.id} item={item} canEdit={canEdit} onAddAnother={() => setSelected(entry)} onResult={setFeedback} />
+              <ConnectedRow key={item.id} item={item} canEdit={canEdit} onAddAnother={() => setSelected(entry)}
+                onConfigure={item.discord ? () => setDiscordEditingId(item.id) : undefined} onResult={setFeedback} />
             ));
           })}
           {items.filter((item) => !(FEATURED as readonly string[]).includes(item.kind)).map((item) => (

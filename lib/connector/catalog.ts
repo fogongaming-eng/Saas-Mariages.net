@@ -25,8 +25,8 @@ export const CATALOG: Connection[] = [
   },
   {
     kind: 'discord', label: 'Discord', group: 'messagerie', cost: 'Gratuit', oneClick: 'discord',
-    tagline: 'Aumatly crée les salons et leurs webhooks sur votre serveur après votre autorisation Discord.',
-    steps: ['Cliquez sur « Connecter Discord » et choisissez votre serveur.', 'Aumatly crée ses salons et récupère lui-même les URL de webhook pour les notifications.'],
+    tagline: 'Choisissez les salons où recevoir vos notifications après avoir autorisé votre serveur Discord.',
+    steps: ['Cliquez sur « Connecter Discord » et choisissez votre serveur.', 'Aumatly recense vos salons ; choisissez ensuite où envoyer chaque type d’information.'],
     fields: [{ name: 'webhookUrl', label: 'Adresse du webhook (méthode manuelle)', secret: true, placeholder: 'https://discord.com/api/webhooks/…', pattern: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/, error: 'Adresse de webhook Discord invalide (https://discord.com/api/webhooks/…).' }],
     hint: () => 'Salon Discord',
   },

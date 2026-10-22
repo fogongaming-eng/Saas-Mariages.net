@@ -1,21 +1,15 @@
-/**
- * Discord en un clic. Une seule application « Aumatly » pour toute la plateforme (créée une fois par le fondateur) :
- * le prestataire appuie sur « Connecter Discord », choisit son serveur, accepte, et c'est fini. Le robot crée
- * lui-même une catégorie « Aumatly » avec un salon par type de message, et explique chaque salon.
- */
+/** Autorisation Discord, cartographie des salons et webhooks de notification. */
 import { SignJWT, jwtVerify } from 'jose';
 import { CHANNELS, type Channel, type ChannelKey } from './channels';
-import { decryptSecret } from '@/lib/google/crypto';
+import { decryptSecret, encryptSecret } from '@/lib/google/crypto';
 
 type Env = Record<string, string | undefined>;
 type Config = Record<string, string>;
 export type DiscordApi = (method: 'GET' | 'POST' | 'DELETE' | 'PUT', path: string, body?: unknown) => Promise<any>;
 
 const API = 'https://discord.com/api/v10';
-// Voir les salons (1024), écrire (2048), gérer les salons (16), épingler (8192),
-// liens intégrés (16384), lire l'historique (65536), gérer ses webhooks (536870912).
-// Aucun droit administrateur ni de modération.
-export const BOT_PERMISSIONS = String(16 + 1024 + 2048 + 8192 + 16384 + 65536 + 536870912);
+// Voir les salons (1024) et gérer les webhooks (536870912) ; aucun droit d'administration ou de modération.
+export const BOT_PERMISSIONS = String(1024 + 536870912);
 export const DISCORD_STATE_COOKIE = 'discord_oauth';
 
 export function discordConfigured(env: Env = process.env): boolean {
@@ -29,6 +23,24 @@ export type DiscordWebhooks = Partial<Record<DiscordWebhookKey, string>>;
 const DISCORD_CHANNELS = CHANNELS.filter((channel): channel is Channel & { key: DiscordWebhookKey } => channel.key !== 'consignes');
 
 const WEBHOOK_URL = /^https:\/\/discord\.com\/api\/webhooks\/(\d{5,25})\/([\w-]{8,})$/;
+export const DISCORD_WEBHOOK_PURPOSE = 'discord-webhooks-v1';
+
+export const DISCORD_EVENT_OPTIONS = [
+  { key: 'lead.created', label: 'Nouvelles demandes' },
+  { key: 'draft.ready', label: 'Réponses prêtes' },
+  { key: 'reply.sent', label: 'Réponses envoyées' },
+  { key: 'followup.due', label: 'Relances à effectuer' },
+  { key: 'report.ready', label: 'Rapports' },
+] as const;
+export type DiscordEventType = (typeof DISCORD_EVENT_OPTIONS)[number]['key'];
+
+export type DiscordGuildChannel = { id: string; name: string; parentId: string | null; parentName: string | null };
+export type DiscordEventRoutes = Partial<Record<DiscordEventType, string>>;
+export type DiscordChannelWebhooks = Record<string, string>;
+
+export function isDiscordEventType(value: string): value is DiscordEventType {
+  return DISCORD_EVENT_OPTIONS.some((item) => item.key === value);
+}
 
 export function discordRedirectUri(baseUrl: string) {
   return `${baseUrl.replace(/\/$/, '')}/api/discord/callback`;
@@ -94,66 +106,144 @@ export function discordApi(botToken: string, fetchFn: typeof fetch = fetch): Dis
   };
 }
 
-/** Le robot installe Aumatly sur le serveur : une catégorie, un salon par type de message, un mot d'accueil dans chacun. */
-export async function setupGuild(
+/** Cartographie uniquement les salons texte du serveur que le propriétaire vient d'autoriser. */
+export async function inspectGuild(api: DiscordApi, guildId: string): Promise<DiscordGuildChannel[]> {
+  const channels = (await api('GET', `/guilds/${guildId}/channels`)) as {
+    id: string; type: number; name: string; parent_id?: string | null;
+  }[];
+  const categories = new Map(channels.filter((channel) => channel.type === 4).map((channel) => [channel.id, channel.name]));
+  return channels
+    .filter((channel) => channel.type === 0 || channel.type === 5)
+    .map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      parentId: channel.parent_id ?? null,
+      parentName: channel.parent_id ? categories.get(channel.parent_id) ?? null : null,
+    }))
+    .sort((a, b) => (a.parentName ?? '').localeCompare(b.parentName ?? '') || a.name.localeCompare(b.name));
+}
+
+export function discordInventoryOf(config: Config): DiscordGuildChannel[] {
+  try {
+    const parsed = JSON.parse(config.guildInventory ?? '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is DiscordGuildChannel =>
+      item !== null && typeof item === 'object'
+      && typeof item.id === 'string' && /^\d{5,25}$/.test(item.id)
+      && typeof item.name === 'string'
+      && (item.parentId === null || typeof item.parentId === 'string')
+      && (item.parentName === null || typeof item.parentName === 'string'));
+  } catch {
+    return [];
+  }
+}
+
+export function discordRoutesOf(config: Config): DiscordEventRoutes {
+  try {
+    const parsed = JSON.parse(config.eventRoutes ?? '{}') as Record<string, unknown>;
+    const routes: DiscordEventRoutes = {};
+    for (const [event, channelId] of Object.entries(parsed)) {
+      if (isDiscordEventType(event) && typeof channelId === 'string' && /^\d{5,25}$/.test(channelId)) routes[event] = channelId;
+    }
+    return routes;
+  } catch {
+    return {};
+  }
+}
+
+export function discordChannelWebhooksOf(config: Config, secret = process.env.AUTH_SECRET): DiscordChannelWebhooks | null {
+  if (!config.channelWebhooksEnc) return {};
+  const decoded = decryptSecret(config.channelWebhooksEnc, secret, DISCORD_WEBHOOK_PURPOSE);
+  if (!decoded) return null;
+  try {
+    const parsed = JSON.parse(decoded) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const result: DiscordChannelWebhooks = {};
+    for (const [channelId, url] of Object.entries(parsed)) {
+      if (!/^\d{5,25}$/.test(channelId) || typeof url !== 'string' || !WEBHOOK_URL.test(url)) return null;
+      result[channelId] = url;
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+export function protectDiscordChannelWebhooks(webhooks: DiscordChannelWebhooks, secret = process.env.AUTH_SECRET): string {
+  return encryptSecret(JSON.stringify(webhooks), secret, DISCORD_WEBHOOK_PURPOSE);
+}
+
+export function managedDiscordWebhooksOf(config: Config, secret = process.env.AUTH_SECRET): DiscordChannelWebhooks | null {
+  const byChannel = discordChannelWebhooksOf(config, secret);
+  if (!byChannel) return null;
+  if (!config.webhooksEnc) return byChannel;
+  const legacy = webhooksOf(config, secret);
+  if (!legacy) return null;
+  const channelMap = channelsOf(config);
+  for (const [key, url] of Object.entries(legacy)) {
+    const channelId = channelMap[key as ChannelKey];
+    if (channelId && url) byChannel[channelId] = url;
+  }
+  return byChannel;
+}
+
+/** Crée un webhook Aumatly par salon choisi, après revérification de son appartenance au serveur. */
+export async function configureGuildRoutes(
   api: DiscordApi,
   guildId: string,
-  teamName: string,
-  previous: Partial<Record<ChannelKey, string>> = {},
-  previousWebhooks: DiscordWebhooks = {},
+  routes: DiscordEventRoutes,
+  previousWebhooks: DiscordChannelWebhooks = {},
+  webhookName = 'Aumatly',
 ) {
-  const existing = (await api('GET', `/guilds/${guildId}/channels`)) as { id: string; type: number; name: string; parent_id?: string | null }[];
-  const known = new Set(existing.map((channel) => channel.id));
-  let category = existing.find((channel) => channel.type === 4 && channel.name.toLowerCase() === 'aumatly');
-  category ??= await api('POST', `/guilds/${guildId}/channels`, { name: 'Aumatly', type: 4 });
-
-  const channels: Partial<Record<ChannelKey, string>> = {};
-  const webhooks: DiscordWebhooks = {};
-  // Discord ne permet pas d'écrire au robot sans connexion permanente : le salon « Consignes » n'est pas créé ici.
-  for (const channel of DISCORD_CHANNELS) {
-    const reuse = previous[channel.key] && known.has(previous[channel.key]!)
-      ? previous[channel.key]
-      : existing.find((c) => c.type === 0 && c.parent_id === category!.id && c.name === channel.discordName)?.id;
-    if (reuse) { channels[channel.key] = reuse; continue; }
-    const created = await api('POST', `/guilds/${guildId}/channels`, {
-      name: channel.discordName, type: 0, parent_id: category!.id, topic: channel.welcome.slice(0, 1000),
-    });
-    channels[channel.key] = created.id;
-    const welcome = await api('POST', `/channels/${created.id}/messages`, {
-      content: `**${channel.label}** — ${channel.welcome}\n_Aumatly, l’assistant de ${teamName}._`,
-    });
-    await api('PUT', `/channels/${created.id}/pins/${welcome.id}`).catch(() => undefined);
+  const inventory = await inspectGuild(api, guildId);
+  const available = new Set(inventory.map((channel) => channel.id));
+  const entries = Object.entries(routes);
+  if (entries.length === 0) throw new Error('Choisissez au moins un type d’information à envoyer.');
+  for (const [event, channelId] of entries) {
+    if (!isDiscordEventType(event) || !available.has(channelId)) throw new Error('Un salon choisi n’appartient plus à ce serveur.');
   }
-  const createdWebhooks: DiscordWebhooks = {};
+
+  const selectedChannelIds = [...new Set(entries.map(([, channelId]) => channelId))];
+  const webhooks: DiscordChannelWebhooks = {};
+  const created: DiscordChannelWebhooks = {};
   try {
-    for (const channel of DISCORD_CHANNELS) {
-      const channelId = channels[channel.key];
-      if (!channelId) throw new Error(`Discord : salon « ${channel.key} » manquant.`);
-      const previousUrl = previousWebhooks[channel.key];
+    for (const channelId of selectedChannelIds) {
+      const existing = (await api('GET', `/channels/${channelId}/webhooks`)) as { id?: string; name?: string; token?: string }[];
+      const previousUrl = previousWebhooks[channelId];
       const previousId = previousUrl?.match(WEBHOOK_URL)?.[1];
-      const existingHooks = (await api('GET', `/channels/${channelId}/webhooks`)) as { id: string; name?: string; token?: string }[];
-      if (previousId && existingHooks.some((hook) => hook.id === previousId)) {
-        webhooks[channel.key] = previousUrl;
+      if (previousId && existing.some((hook) => hook.id === previousId)) {
+        webhooks[channelId] = previousUrl;
         continue;
       }
-      const hookName = `Aumatly ${channel.label}`;
-      const orphan = existingHooks.find((hook) => hook.name === hookName && hook.id && hook.token);
-      const created = orphan ?? await api('POST', `/channels/${channelId}/webhooks`, { name: hookName }) as { id?: string; token?: string };
-      if (!created.id || !created.token) throw new Error(`Discord : impossible de récupérer le webhook du salon « ${channel.key} ».`);
-      const url = `https://discord.com/api/webhooks/${created.id}/${created.token}`;
-      if (!WEBHOOK_URL.test(url)) throw new Error(`Discord : réponse webhook invalide pour le salon « ${channel.key} ».`);
-      webhooks[channel.key] = url;
-      if (!orphan) createdWebhooks[channel.key] = url;
+      const existingAumatly = existing.find((hook) => hook.name === webhookName && hook.id && hook.token);
+      const webhook = existingAumatly ?? await api('POST', `/channels/${channelId}/webhooks`, { name: webhookName }) as { id?: string; token?: string };
+      if (!webhook.id || !webhook.token) throw new Error('Discord n’a pas retourné le jeton d’un webhook créé.');
+      const url = `https://discord.com/api/webhooks/${webhook.id}/${webhook.token}`;
+      if (!WEBHOOK_URL.test(url)) throw new Error('Discord a retourné une URL de webhook invalide.');
+      webhooks[channelId] = url;
+      if (!existingAumatly) created[channelId] = url;
     }
   } catch (error) {
     try {
-      await deleteGuildWebhooks(api, createdWebhooks);
+      await deleteChannelWebhooks(api, created);
     } catch {
-      throw new Error('Discord : configuration incomplète ; la création a échoué et le nettoyage des webhooks temporaires a aussi échoué.');
+      throw new Error('La configuration a échoué et le nettoyage des webhooks temporaires a également échoué.');
     }
     throw error;
   }
-  return { channels, webhooks };
+  return { inventory, routes, webhooks, createdWebhooks: created };
+}
+
+export async function deleteChannelWebhooks(api: DiscordApi, webhooks: DiscordChannelWebhooks): Promise<void> {
+  for (const url of Object.values(webhooks)) {
+    const match = url.match(WEBHOOK_URL);
+    if (!match) throw new Error('Discord : webhook enregistré invalide ; suppression annulée.');
+    try {
+      await api('DELETE', `/webhooks/${match[1]}`);
+    } catch (error) {
+      if (!(error instanceof Error) || !/: 404$/.test(error.message)) throw error;
+    }
+  }
 }
 
 export function channelsOf(config: Config): Partial<Record<ChannelKey, string>> {
@@ -181,23 +271,4 @@ export function webhooksOf(config: Config, secret = process.env.AUTH_SECRET): Di
   } catch {
     return null;
   }
-}
-
-/** Supprime uniquement les webhooks dont les identifiants étaient enregistrés pour cette connexion. */
-export async function deleteGuildWebhooks(api: DiscordApi, webhooks: DiscordWebhooks): Promise<void> {
-  for (const url of Object.values(webhooks)) {
-    if (!url) continue;
-    const match = url.match(WEBHOOK_URL);
-    if (!match) throw new Error('Discord : webhook enregistré invalide ; suppression annulée.');
-    try {
-      await api('DELETE', `/webhooks/${match[1]}`);
-    } catch (error) {
-      if (!(error instanceof Error) || !/: 404$/.test(error.message)) throw error;
-    }
-  }
-}
-
-/** Quand le prestataire supprime la connexion, le robot quitte son serveur. */
-export async function leaveGuild(api: DiscordApi, guildId: string) {
-  await api('DELETE', `/users/@me/guilds/${guildId}`).catch(() => undefined);
 }
