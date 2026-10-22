@@ -37,6 +37,9 @@ export default defineConfig({
       BASE_URL: `http://localhost:${PORT}`,
       TEMPORAL_DISABLED: 'true',
       NEXT_DIST_DIR: '.next-e2e',
+      DISCORD_CLIENT_ID: 'e2e-client-id',
+      DISCORD_CLIENT_SECRET: 'e2e-client-secret',
+      DISCORD_BOT_TOKEN: 'e2e-bot-token',
     },
   },
 });

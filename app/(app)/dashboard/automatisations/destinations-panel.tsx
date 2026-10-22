@@ -147,7 +147,7 @@ function NotReady({ entry, variables, onManual }: { entry: Connection; variables
     return (
       <div className="space-y-3">
         <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
-          La configuration Discord se fait une seule fois pour Aumatly, pas pour chaque prestataire. Lancez l’agent de connexion sur l’ordinateur où Aumatly fonctionne : il ouvre le portail Discord, vérifie les identifiants, enregistre les secrets localement et prépare le retour OAuth. Discord exige toujours que le propriétaire du compte crée et autorise l’application.
+          La connexion ne peut pas encore démarrer : l’application Discord d’Aumatly n’a pas été configurée sur ce serveur. Son propriétaire doit la préparer une seule fois avec l’assistant ci-dessous. Ensuite, ce bouton ouvrira directement Discord pour autoriser votre serveur.
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <code className="bg-muted rounded px-2 py-1.5 text-sm">npm run connexions -- --discord</code>
@@ -443,6 +443,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
             if (own.length === 0) {
               return (
                 <IntegrationRow key={entry.kind} icon={<BrandIcon kind={entry.kind} plain />} title={FEATURED_TITLES[entry.kind] ?? entry.label}
+                  href={canEdit && entry.kind === 'discord' && discordReady ? '/api/discord/start' : undefined}
                   onConnect={() => setSelected(entry)} disabled={!canEdit} />
               );
             }

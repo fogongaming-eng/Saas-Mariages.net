@@ -142,6 +142,8 @@ Le propriétaire du compte Discord doit se connecter au portail et créer l’ap
 autorisera ensuite l’installation du robot sur son propre serveur depuis Connexions. Aucune variable serveur
 n’est à demander au prestataire. Après l’autorisation, Aumatly recense les salons texte accessibles. Le propriétaire
 de l’espace choisit ensuite les salons pour les demandes, réponses prêtes, réponses envoyées, relances et rapports.
+Une fois l’application configurée, le bouton Discord de Connexions ouvre directement l’autorisation Discord ;
+si elle ne l’est pas, l’écran indique que l’assistant de configuration initiale doit d’abord être exécuté.
 Les webhooks sont créés ou réutilisés uniquement pour les salons sélectionnés ; leur URL est chiffrée en base et
 n’est jamais envoyée au navigateur. Le robot n’accède pas à l’historique des messages. Supprimer la connexion retire
 les webhooks qu’elle possède, sans supprimer les salons ni désinstaller le robot, afin de ne pas interrompre une

@@ -138,3 +138,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   serveur. Validé : `npm test` (224 tests), `npm run typecheck`, `npm run build` et `npm run e2e` (14 tests).
   Aucun serveur Discord réel n’a été connecté pendant ces tests : l’échange OAuth nécessite l’application et le
   consentement du propriétaire.
+- 2026-10-22 — Bouton Discord : lorsque l’application Aumatly est configurée, « Connecter » ouvre directement
+  l’autorisation Discord au lieu d’afficher un écran intermédiaire. Si elle ne l’est pas, l’écran explique
+  explicitement le prérequis plutôt que de laisser croire que l’autorisation a démarré.
