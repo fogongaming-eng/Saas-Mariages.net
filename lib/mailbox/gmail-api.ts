@@ -93,20 +93,29 @@ export function gmailClient(accessToken: string, fetchFn: Fetch = fetch) {
     if (!response.ok) throw new GmailApiError(response.status, what);
     return (await response.json()) as T;
   }
+  async function listPage(q: string, max = 100, pageToken?: string): Promise<{ ids: string[]; nextPageToken: string | null }> {
+    const params = new URLSearchParams({ q, maxResults: String(Math.max(1, Math.min(100, max))) });
+    if (pageToken) params.set('pageToken', pageToken);
+    const page = await call<{ messages?: { id: string }[]; nextPageToken?: string }>('liste', `/messages?${params}`);
+    return {
+      ids: (page.messages ?? []).map((message) => message.id),
+      nextPageToken: page.nextPageToken ?? null,
+    };
+  }
   return {
     async profile() {
       return call<{ emailAddress: string; historyId: string }>('profil', '/profile');
     },
-    /** Identifiants des messages correspondant à une recherche Gmail (ex. « newer_than:14d in:inbox »). */
+    /** Identifiants d'une page de résultats Gmail ; la pagination est reprise par le workflow. */
+    listPage,
+    /** Identifiants jusqu'à la limite demandée, en paginant les résultats. */
     async list(q: string, max = 100): Promise<string[]> {
       const ids: string[] = [];
       let pageToken: string | undefined;
       do {
-        const params = new URLSearchParams({ q, maxResults: String(Math.min(100, max - ids.length)) });
-        if (pageToken) params.set('pageToken', pageToken);
-        const page = await call<{ messages?: { id: string }[]; nextPageToken?: string }>('liste', `/messages?${params}`);
-        ids.push(...(page.messages ?? []).map((m) => m.id));
-        pageToken = page.nextPageToken;
+        const page = await listPage(q, max - ids.length, pageToken);
+        ids.push(...page.ids);
+        pageToken = page.nextPageToken ?? undefined;
       } while (pageToken && ids.length < max);
       return ids;
     },

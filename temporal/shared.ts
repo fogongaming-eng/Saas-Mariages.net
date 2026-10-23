@@ -3,7 +3,12 @@ export const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE || 'aumatly';
 export const mailboxWorkflowId = (destinationId: number) => `boite-gmail-${destinationId}`;
 export const leadWorkflowId = (leadId: number) => `demande-${leadId}`;
 
-export type MailboxSyncResult = { status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte'; read: number; leads: number };
+export type MailboxSyncResult = {
+  status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte';
+  read: number;
+  leads: number;
+  initialScanPending: boolean;
+};
 export type MariagesSendInput = { teamId: number; leadId: number; draftId: number };
 export type MariagesSendResult =
   | { status: 'envoye' }

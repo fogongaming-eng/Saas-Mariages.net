@@ -38,6 +38,10 @@ test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, 
   assert.deepEqual(scopes, ['openid', 'email', GOOGLE_SERVICES.calendar.scope, GOOGLE_SERVICES.sheets.scope]);
   assert.ok(!url.toString().includes('client_secret'));
   assert.ok(!scopes.some((scope) => /gmail|drive/.test(scope)), 'jamais de lecture de la boîte Gmail ni de tout Drive');
+  const gmailUrl = new URL(buildAuthUrl({
+    clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000'), services: ['gmail'], state: 'etat', challenge,
+  }));
+  assert.ok(gmailUrl.searchParams.get('scope')!.split(' ').includes(GOOGLE_SERVICES.gmail.scope));
 });
 
 test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
@@ -54,10 +58,11 @@ test('services : seuls les services connus sont gardés', () => {
   assert.deepEqual(parseServices(['calendar docs']), ['calendar', 'docs']);
   assert.deepEqual(parseServices([]), []);
   assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.docs.scope} https://www.googleapis.com/auth/gmail.readonly`), ['docs']);
+  assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.gmail.scope}`), ['gmail']);
 });
 
 test('cookie d’état : signé, expirant, lié à la clé du serveur', async () => {
-  const payload = { uid: 7, tid: 3, services: ['calendar' as const], nonce: 'n1', verifier: 'v1' };
+  const payload = { uid: 7, tid: 3, services: ['gmail' as const], nonce: 'n1', verifier: 'v1', gmailHistory: 'all' as const };
   const cookie = await signOAuthCookie(payload, SECRET);
   assert.deepEqual(await verifyOAuthCookie(cookie, SECRET), payload);
   assert.equal(await verifyOAuthCookie(cookie, 'b'.repeat(64)), null);
@@ -108,6 +113,10 @@ test('fichiers créés : agenda principal, tableur avec en-têtes, document ; r�
 
 test('destination : le jeton est chiffré en base, absent de la vue, restitué seulement au connecteur', () => {
   const config = buildGoogleConfig({ email: 'pro@exemple.fr', refreshToken: '1//SECRET-REFRESH', services: ['calendar', 'sheets'], calendarId: 'primary', spreadsheetId: 'S1' }, SECRET);
+  const fullHistory = buildGoogleConfig({
+    email: 'pro@exemple.fr', refreshToken: 'r', services: ['gmail'], gmailHistory: 'all',
+  }, SECRET);
+  assert.equal(fullHistory.gmailHistory, 'all');
   assert.ok(isOAuthGoogle('google', config));
   assert.ok(!JSON.stringify(config).includes('SECRET-REFRESH'), 'rien en clair en base');
   const view = googleView(config);

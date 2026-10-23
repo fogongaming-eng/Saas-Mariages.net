@@ -3,7 +3,14 @@ import { Integrations } from '@/components/ui/integrations';
 import { Badge } from '@/components/ui/badge';
 import { LABELS } from '@/lib/mailbox/triage-labels';
 
-type Sync = { email: string; status: 'en_cours' | 'operationnelle' | 'a_reconnecter' | 'erreur'; lastSyncAt: string | null; lastError: string | null };
+type Sync = {
+  email: string;
+  status: 'en_cours' | 'operationnelle' | 'a_reconnecter' | 'erreur';
+  lastSyncAt: string | null;
+  lastError: string | null;
+  initialScanMode: 'recent' | 'all';
+  initialScanPhase: 'listing' | 'processing' | 'complete';
+};
 
 const STATUS = {
   en_cours: { label: 'Premier tri en cours', variant: 'muted' as const, icon: Clock },
@@ -25,14 +32,17 @@ export function MailboxStatus({ syncs, counts }: { syncs: Sync[]; counts: Record
     <Integrations className="max-w-none" title="Tri de votre boîte Gmail" description="Aumatly lit vos nouveaux e-mails, pose un libellé « Aumatly/… » et crée les demandes. Rien n’est envoyé, archivé ni supprimé.">
       <div className="space-y-3">
         {syncs.map((sync) => {
-          const meta = STATUS[sync.status];
+          const fullScan = sync.status === 'operationnelle' && sync.initialScanMode === 'all' && sync.initialScanPhase !== 'complete';
+          const meta = fullScan
+            ? { label: 'Historique en cours', variant: 'muted' as const, icon: Clock }
+            : STATUS[sync.status];
           return (
             <div key={sync.email} className="flex min-w-0 items-center gap-3 rounded-lg border bg-card px-3 py-3">
               <Mail className="text-muted-foreground size-5 shrink-0" />
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{sync.email}</h3>
                 <p className="text-muted-foreground truncate text-xs">
-                  {sync.status === 'a_reconnecter' ? 'Google a retiré l’accès : reconnectez Google ci-dessus.' : sync.status === 'erreur' && sync.lastError ? sync.lastError : `Dernier passage ${since(sync.lastSyncAt)}`}
+                  {fullScan ? 'Aumatly analyse l’Inbox par lots reprenables.' : sync.status === 'a_reconnecter' ? 'Google a retiré l’accès : reconnectez Google ci-dessus.' : sync.status === 'erreur' && sync.lastError ? sync.lastError : `Dernier passage ${since(sync.lastSyncAt)}`}
                 </p>
               </div>
               <Badge variant={meta.variant} className="shrink-0"><meta.icon /> {meta.label}</Badge>

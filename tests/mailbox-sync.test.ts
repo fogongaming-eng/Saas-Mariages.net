@@ -17,10 +17,10 @@ const b64 = (text: string) => Buffer.from(text).toString('base64url');
 
 type FakeMessage = { id: string; from: string; subject: string; text: string; headers?: Record<string, string> };
 
-function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; historyGone?: boolean } = {}) {
+function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; historyGone?: boolean; failLabelOnce?: boolean } = {}) {
   const labels: { id: string; name: string }[] = [];
   const applied: Record<string, string[]> = {};
-  const counts = { get: 0, createLabel: 0 };
+  const counts = { get: 0, createLabel: 0, applyLabel: 0 };
   let added: string[] = [];
   const fn = (async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -28,7 +28,15 @@ function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; histor
     if (url.hostname === 'oauth2.googleapis.com') return options.revoked ? reply({ error: 'invalid_grant' }, 400) : reply({ access_token: 'acces' });
     const path = url.pathname.replace('/gmail/v1/users/me', '');
     if (path === '/profile') return reply({ emailAddress: 'pro@gmail.com', historyId: '100' });
-    if (path === '/messages' && (init?.method ?? 'GET') === 'GET') return reply({ messages: messages.map((m) => ({ id: m.id })) });
+    if (path === '/messages' && (init?.method ?? 'GET') === 'GET') {
+      const size = Number(url.searchParams.get('maxResults') ?? 100);
+      const start = Number(url.searchParams.get('pageToken') ?? 0);
+      const page = messages.slice(start, start + size);
+      return reply({
+        messages: page.map((m) => ({ id: m.id })),
+        ...(start + page.length < messages.length ? { nextPageToken: String(start + page.length) } : {}),
+      });
+    }
     if (path === '/history') return options.historyGone ? reply({}, 404) : reply({ history: added.map((id) => ({ messagesAdded: [{ message: { id } }] })), historyId: '200' });
     if (path === '/labels' && init?.method === 'POST') {
       counts.createLabel++;
@@ -38,7 +46,12 @@ function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; histor
     }
     if (path === '/labels') return reply({ labels });
     const modify = path.match(/^\/messages\/(.+)\/modify$/);
-    if (modify) { applied[modify[1]!] = JSON.parse(String(init!.body)).addLabelIds; return reply({}); }
+    if (modify) {
+      counts.applyLabel++;
+      if (options.failLabelOnce && counts.applyLabel === 1) throw new Error('échec temporaire du libellé');
+      applied[modify[1]!] = JSON.parse(String(init!.body)).addLabelIds;
+      return reply({});
+    }
     const get = path.match(/^\/messages\/(.+)$/);
     if (get) {
       counts.get++;
@@ -52,12 +65,12 @@ function fakeGmail(messages: FakeMessage[], options: { revoked?: boolean; histor
   return Object.assign(fn, { labels, applied, counts, addLater: (ids: string[]) => { added = ids; } });
 }
 
-async function setup() {
+async function setup(gmailHistory?: 'all') {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: './lib/db/migrations' });
   const [a] = await db.insert(schema.teams).values({ name: 'Studio A' }).returning();
   const [b] = await db.insert(schema.teams).values({ name: 'Studio B' }).returning();
-  const config = buildGoogleConfig({ email: 'pro@gmail.com', refreshToken: 'durable', services: ['gmail'] }, SECRET);
+  const config = buildGoogleConfig({ email: 'pro@gmail.com', refreshToken: 'durable', services: ['gmail'], gmailHistory }, SECRET);
   const [dest] = await db.insert(schema.destinations).values({ teamId: a!.id, kind: 'google', label: 'Google', config }).returning();
   return { db, teamA: a!.id, teamB: b!.id, destId: dest!.id };
 }
@@ -102,6 +115,66 @@ test('relancer la synchronisation ne retraite rien et ne recrée pas les libell�
   assert.equal(again.read, 0);
   assert.equal(gmail.counts.get, gets);
   assert.equal(gmail.counts.createLabel, 5);
+});
+
+test('reprise après échec de libellé : retente le libellé sans recréer la demande', async () => {
+  const { db, teamA, destId } = await setup();
+  const gmail = fakeGmail([MESSAGES[2]!], { failLabelOnce: true });
+  const created: { teamId: number; id: string }[] = [];
+  const first = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(first.status, 'erreur');
+  assert.deepEqual(created, [{ teamId: teamA, id: 'm1' }]);
+  const [unlabeled] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  assert.equal(unlabeled!.labeled, false);
+
+  const retried = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(retried.status, 'operationnelle');
+  assert.equal(retried.read, 0);
+  assert.equal(retried.skipped, 1);
+  assert.deepEqual(created, [{ teamId: teamA, id: 'm1' }]);
+  const [labeled] = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  assert.equal(labeled!.labeled, true);
+  assert.deepEqual(Object.keys(gmail.applied), ['m1']);
+});
+
+test('historique complet : parcourt toutes les pages, traite les plus anciens d’abord et reprend un lot échoué', async () => {
+  const { db, teamA, destId } = await setup('all');
+  const messages = Array.from({ length: 130 }, (_, index) => {
+    const id = `m${String(129 - index).padStart(3, '0')}`;
+    return {
+      id,
+      from: 'Mariages.net <notifications@mariages.net>',
+      subject: 'Nouvelle demande de mariage',
+      text: `Nom : Couple ${id}\nE-mail : ${id}@exemple.fr\nDate du mariage : 12 juin 2027`,
+    };
+  });
+  const gmail = fakeGmail(messages, { failLabelOnce: true });
+  const created: { teamId: number; id: string }[] = [];
+
+  let stats = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(stats.initialScanPending, true);
+  assert.equal(stats.read, 0, 'la première page est mise en file avant le traitement');
+  stats = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(stats.status, 'erreur', 'l’échec transitoire du premier lot est remonté');
+  assert.equal(stats.read, 1);
+
+  let batches = 0;
+  while (stats.initialScanPending || batches === 0) {
+    stats = await syncMailbox(db, teamA, destId, deps(gmail, created));
+    batches++;
+    assert.ok(batches < 20, 'la reprise du scan doit progresser');
+  }
+
+  const items = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  const [sync] = await db.select().from(schema.mailboxSyncs).where(eq(schema.mailboxSyncs.destinationId, destId));
+  const queued = await db.select().from(schema.mailboxScanItems).where(eq(schema.mailboxScanItems.teamId, teamA));
+  assert.equal(items.length, 130);
+  assert.ok(items.every((item) => item.labeled));
+  assert.equal(queued.length, 0);
+  assert.equal(sync!.initialScanPhase, 'complete');
+  assert.equal(sync!.historyId, '100', 'les nouveaux e-mails reçus pendant le scan seront repris par historyId');
+  assert.deepEqual(created.map((item) => item.id), messages.map((message) => message.id).reverse());
+  assert.equal(gmail.counts.get, 130, 'aucun message n’est relu après reprise du lot échoué');
 });
 
 test('reprise : seuls les nouveaux messages sont lus ; point de reprise oublié par Gmail = relecture sans doublon', async () => {

@@ -15,10 +15,11 @@ export async function GET(request: NextRequest) {
   if (!credentials) return back('non_configure');
   const services = parseServices(request.nextUrl.searchParams.getAll('services'));
   if (services.length === 0) return back('aucun_service');
+  const gmailHistory = services.includes('gmail') && request.nextUrl.searchParams.get('gmailHistory') === 'all' ? 'all' : 'recent';
 
   const { verifier, challenge } = createPkce();
   const nonce = newNonce();
-  const cookie = await signOAuthCookie({ uid: owner.user.id, tid: owner.team.id, services, nonce, verifier });
+  const cookie = await signOAuthCookie({ uid: owner.user.id, tid: owner.team.id, services, nonce, verifier, gmailHistory });
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),

@@ -145,3 +145,15 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   et ne redirige pas vers Aumatly après connexion. Le parcours documente désormais la création unique de
   l’application par l’exploitant, l’usage de l’assistant local et le redémarrage nécessaire après l’écriture de
   `.env`. Les prestataires retrouvent ensuite le flux OAuth et la sélection des salons dans Aumatly.
+- 2026-10-22 — Connexion Discord en deux étapes : l’utilisateur autorise d’abord la lecture de ses serveurs,
+  choisit un serveur dans Aumatly, puis confirme explicitement l’installation du robot dans Discord. La liste
+  ne contient que les serveurs possédés ou administrables ; le jeton utilisateur n’est pas conservé. Tests
+  ciblés ajoutés pour les URL OAuth, les permissions et le filtrage des serveurs.
+- 2026-10-23 — Fiabilisation du tri Gmail après erreur partielle : si un e-mail est déjà enregistré mais que
+  l’ajout de son libellé a échoué, le workflow retente le libellé sans recréer la demande. Le test Temporal
+  vérifie le premier tri, la resynchronisation par signal et l’arrêt quand Google retire l’accès. Au démarrage,
+  le worker reprend désormais les workflows Gmail des connexions déjà enregistrées, filtrés équipe par équipe.
+  Gmail est décoché par défaut. Le titulaire peut demander l’historique complet de l’Inbox : pages de 100,
+  file PostgreSQL idempotente et traitement chronologique par lots de 25, repris automatiquement par Temporal.
+  Les tests OAuth confirment que seule la sélection de Gmail demande `gmail.modify`. Aucun compte réel ni
+  message réel n’a été utilisé pour ces validations.

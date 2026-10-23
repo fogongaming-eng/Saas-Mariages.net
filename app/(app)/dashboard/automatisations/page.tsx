@@ -8,7 +8,7 @@ import { LeadSendersForm } from './lead-senders-form';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
-import { discordConfigured, discordInventoryOf, discordRoutesOf, isDiscordBot } from '@/lib/messaging/discord';
+import { discordConfigured, discordGuildCandidatesOf, discordInventoryOf, discordRoutesOf, isDiscordBot } from '@/lib/messaging/discord';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
 import { PageHeader } from '@/components/app/page-header';
 import { Integrations } from '@/components/ui/integrations';
@@ -41,12 +41,14 @@ const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
 
 // Messages de retour après la liaison Discord (paramètre « discord »).
 const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
+  serveurs: { tone: 'ok', text: 'Discord est lié à Aumatly. Choisissez sur cette page le serveur où installer l’application.' },
   analyser: { tone: 'ok', text: 'Le serveur Discord est autorisé. L’agent analyse maintenant ses catégories et salons avant de vous présenter la cartographie.' },
   annule: { tone: 'warn', text: 'Connexion annulée : Aumatly n’a pas été ajouté à votre serveur.' },
   erreur: { tone: 'warn', text: 'La connexion à Discord n’a pas abouti. Vérifiez que vous êtes administrateur du serveur, puis réessayez.' },
   non_configure: { tone: 'warn', text: 'Discord ne peut pas encore démarrer : l’application Aumatly doit d’abord être créée et configurée par son exploitant. Se connecter au Developer Portal ne connecte pas Discord à Aumatly.' },
   refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier Discord.' },
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
+  aucun_serveur: { tone: 'warn', text: 'Aucun serveur où vous pouvez gérer les intégrations n’a été trouvé sur ce compte Discord.' },
 };
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string; destination?: string }> }) {
@@ -64,8 +66,10 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         ...base,
         discord: {
           guildName: row.config.guildName ?? 'Serveur Discord',
+          guildCandidates: discordGuildCandidatesOf(row.config),
           channels: discordInventoryOf(row.config),
           routes: discordRoutesOf(row.config),
+          stage: row.config.setupStatus === 'choose_guild' ? 'choose_guild' as const : 'channels' as const,
           configured: row.config.setupStatus === 'ready',
         },
       };
@@ -102,10 +106,17 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div id="connexions" className="min-w-0 scroll-mt-6">
           <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()}
-            initialDiscordDestinationId={discord === 'analyser' && /^\d+$/.test(destination ?? '') ? Number(destination) : undefined} />
+            initialDiscordDestinationId={['serveurs', 'analyser'].includes(discord ?? '') && /^\d+$/.test(destination ?? '') ? Number(destination) : undefined} />
         </div>
         {syncs.length > 0 && (
-          <MailboxStatus syncs={syncs.map((s) => ({ email: s.email, status: s.status, lastSyncAt: s.lastSyncAt?.toISOString() ?? null, lastError: s.lastError }))}
+          <MailboxStatus syncs={syncs.map((s) => ({
+            email: s.email,
+            status: s.status,
+            lastSyncAt: s.lastSyncAt?.toISOString() ?? null,
+            lastError: s.lastError,
+            initialScanMode: s.initialScanMode,
+            initialScanPhase: s.initialScanPhase,
+          }))}
             counts={Object.fromEntries(sorted.map((row) => [row.category, Number(row.value)]))} />
         )}
         <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />

@@ -64,7 +64,14 @@ export function buildAuthUrl(p: { clientId: string; redirectUri: string; service
 
 // ── État de l'autorisation, gardé dans un cookie signé (10 min) ──────────────────────────────
 
-export type OAuthCookie = { uid: number; tid: number; services: GoogleService[]; nonce: string; verifier: string };
+export type OAuthCookie = {
+  uid: number;
+  tid: number;
+  services: GoogleService[];
+  nonce: string;
+  verifier: string;
+  gmailHistory?: 'recent' | 'all';
+};
 
 export async function signOAuthCookie(payload: OAuthCookie, secret?: string): Promise<string> {
   return new SignJWT({ ...payload })
@@ -77,9 +84,13 @@ export async function signOAuthCookie(payload: OAuthCookie, secret?: string): Pr
 export async function verifyOAuthCookie(token: string, secret?: string): Promise<OAuthCookie | null> {
   try {
     const { payload } = await jwtVerify(token, oauthSigningKey(secret ?? process.env.AUTH_SECRET), { algorithms: ['HS256'] });
-    const { uid, tid, services, nonce, verifier } = payload as Partial<OAuthCookie>;
+    const { uid, tid, services, nonce, verifier, gmailHistory } = payload as Partial<OAuthCookie>;
     if (typeof uid !== 'number' || typeof tid !== 'number' || typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
-    return { uid, tid, nonce, verifier, services: parseServices(services.map(String)) };
+    if (gmailHistory !== undefined && gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
+    return {
+      uid, tid, nonce, verifier, services: parseServices(services.map(String)),
+      ...(gmailHistory ? { gmailHistory } : {}),
+    };
   } catch {
     return null;
   }

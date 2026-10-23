@@ -29,9 +29,10 @@ export async function mailboxWorkflow(teamId: number, destinationId: number, int
       last = await syncMailboxActivity(teamId, destinationId);
     } catch {
       // Gmail ou la base indisponibles après plusieurs essais : on réessaie au tour suivant, sans arrêter le tri.
-      last = { status: 'erreur', read: 0, leads: 0 };
+      last = { status: 'erreur', read: 0, leads: 0, initialScanPending: false };
     }
     if (last.status === 'a_reconnecter' || last.status === 'non_connecte') return last;
+    if (last.initialScanPending) continue;
     await condition(() => wake, `${intervalMinutes} minutes`);
   }
   // Historique borné : on repart sur un workflow neuf, même identifiant.

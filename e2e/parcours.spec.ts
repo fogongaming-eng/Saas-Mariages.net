@@ -92,6 +92,18 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   await expect(page.getByText('Réception automatique des demandes')).toBeVisible();
   await expect(page.getByText(/l’envoi robot est désactivé sur un serveur SaaS hébergé/)).toBeVisible();
+  const googleRow = page.getByRole('heading', { name: 'Google' }).locator('xpath=..');
+  await googleRow.getByRole('button', { name: 'Connecter' }).click();
+  const gmail = page.getByRole('checkbox', { name: /Gmail \(tri des e-mails\)/ });
+  await expect(gmail).not.toBeChecked();
+  const googleSubmit = page.getByRole('button', { name: 'Connecter mon compte Google' });
+  await expect(googleSubmit).toBeDisabled();
+  await gmail.check();
+  const fullHistory = page.getByRole('checkbox', { name: /Analyser toute l’Inbox existante/ });
+  await expect(fullHistory).not.toBeChecked();
+  await fullHistory.check();
+  await expect(googleSubmit).toBeEnabled();
+  await page.getByRole('button', { name: 'Retour' }).click();
   const discordRow = page.getByRole('heading', { name: 'Discord' }).locator('xpath=..');
   await expect(discordRow.getByRole('link', { name: 'Connecter' })).toHaveAttribute('href', '/api/discord/start');
 });

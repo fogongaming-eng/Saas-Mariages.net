@@ -14,14 +14,21 @@ import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
 import { CHANNELS } from '@/lib/messaging/channels';
-import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildChannel } from '@/lib/messaging/discord';
+import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildCandidate, type DiscordGuildChannel } from '@/lib/messaging/discord';
 import {
   addDestinationAction, configureDiscordRoutesAction, createTelegramLinkAction, inspectDiscordGuildAction, removeDestinationAction, telegramLinkStatusAction, testDestinationAction, toggleDestinationAction,
   type TelegramLinkState,
 } from './destination-actions';
 
 type GoogleInfo = { email: string; services: string[]; reconnectHref: string | null };
-type DiscordInfo = { guildName: string; channels: DiscordGuildChannel[]; routes: DiscordEventRoutes; configured: boolean };
+type DiscordInfo = {
+  guildName: string;
+  guildCandidates: DiscordGuildCandidate[];
+  channels: DiscordGuildChannel[];
+  routes: DiscordEventRoutes;
+  stage: 'choose_guild' | 'channels';
+  configured: boolean;
+};
 type Item = { id: number; kind: string; label: string; enabled: boolean; google?: GoogleInfo; discord?: DiscordInfo };
 
 // Les trois liaisons « en un clic » affichées d'emblée ; tout le reste est dans « Autres applications ».
@@ -89,8 +96,13 @@ const GOOGLE_HINTS: Record<GoogleService, string> = {
 };
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
-  const [checked, setChecked] = useState<GoogleService[]>(['gmail', 'calendar']);
-  const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
+  const [checked, setChecked] = useState<GoogleService[]>([]);
+  const [fullGmailHistory, setFullGmailHistory] = useState(false);
+  const toggle = (service: GoogleService) => {
+    const wasChecked = checked.includes(service);
+    setChecked((current) => (wasChecked ? current.filter((item) => item !== service) : [...current, service]));
+    if (service === 'gmail' && wasChecked) setFullGmailHistory(false);
+  };
   return (
     <form action="/api/google/start" method="get" className="space-y-5 rounded-lg border p-5">
       <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour</button>
@@ -110,6 +122,22 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
           </label>
         ))}
       </fieldset>
+      {checked.includes('gmail') && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5">
+          <input
+            type="checkbox"
+            name="gmailHistory"
+            value="all"
+            checked={fullGmailHistory}
+            onChange={(event) => setFullGmailHistory(event.target.checked)}
+            className="accent-primary mt-1 size-4"
+          />
+          <span>
+            <span className="block text-sm font-medium">Analyser toute l’Inbox existante</span>
+            <span className="text-muted-foreground block text-xs">Optionnel : historique complet, traité par lots reprenables. Sinon, seuls les 100 messages les plus récents (14 jours) sont analysés.</span>
+          </span>
+        </label>
+      )}
       <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly ne lit votre boîte Gmail que si vous cochez Gmail : il pose des libellés, sans rien envoyer, supprimer ni archiver. Vous pouvez retirer l’accès à tout moment avec « Supprimer ».</p>
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
@@ -249,17 +277,44 @@ function DiscordConnect({ entry, ready, onBack, onManual }: { entry: Connection;
         <>
           <div className="bg-muted/50 rounded-lg p-4">
             <p className="text-sm font-medium">Comment fonctionne la connexion</p>
-            <p className="text-muted-foreground mt-1 text-xs">Après votre autorisation, Aumatly recense les salons existants. Vous choisissez où envoyer chaque information ; les webhooks sont créés uniquement dans les salons choisis.</p>
+            <p className="text-muted-foreground mt-1 text-xs">Après votre autorisation, choisissez votre serveur sur Aumatly. Aumatly recense ensuite ses salons ; vous choisissez où envoyer chaque information.</p>
             <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
               {DISCORD_EVENT_OPTIONS.map((event) => (
                 <li key={event.key} className="bg-background flex items-center gap-2 rounded-lg px-3 py-2 text-sm"><Hash className="text-muted-foreground size-3.5" />{event.label}</li>
               ))}
             </ul>
           </div>
-          <p className="text-muted-foreground text-xs">Discord vous demandera de choisir le serveur et d’autoriser Aumatly à voir ses salons et gérer les webhooks. Aumatly n’accède pas aux messages. La suppression de la connexion retire ses webhooks, sans modifier ni supprimer vos salons.</p>
-          <Button asChild><a href="/api/discord/start">Connecter Discord</a></Button>
+          <p className="text-muted-foreground text-xs">Discord vous demandera d’autoriser Aumatly à voir les serveurs auxquels vous pouvez ajouter des applications. Vous choisirez le serveur ici, puis validerez l’installation du robot dans Discord. Aumatly n’accède pas à l’historique des messages.</p>
+          <Button asChild><a href="/api/discord/start">Continuer vers Discord</a></Button>
         </>
       )}
+    </div>
+  );
+}
+
+function DiscordServerPicker({ item, onBack }: { item: Item & { discord: DiscordInfo }; onBack: () => void }) {
+  return (
+    <div className="space-y-5 rounded-lg border p-5">
+      <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour aux connexions</button>
+      <div>
+        <h3 className="text-lg font-semibold">Choisir un serveur Discord</h3>
+        <p className="text-muted-foreground mt-1 text-sm">Sélectionnez le serveur où installer Aumatly. Vous confirmerez l’installation sur Discord, puis choisirez les salons ici.</p>
+      </div>
+      <div className="space-y-2">
+        {item.discord.guildCandidates.map((guild) => (
+          <div key={guild.id} className="flex min-w-0 items-center gap-3 rounded-lg border px-3 py-3">
+            <BrandIcon kind="discord" plain />
+            <p className="min-w-0 flex-1 truncate text-sm font-medium">{guild.name}</p>
+            <Button asChild size="sm">
+              <a href={`/api/discord/install?destination=${item.id}&guild=${encodeURIComponent(guild.id)}`}>Choisir</a>
+            </Button>
+          </div>
+        ))}
+      </div>
+      {item.discord.guildCandidates.length === 0 && (
+        <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">Aucun serveur administrable n’a été trouvé sur ce compte Discord. Vérifiez que vous pouvez gérer les intégrations du serveur.</p>
+      )}
+      <p className="text-muted-foreground text-xs">Seuls les serveurs où votre compte peut installer une application sont affichés. Aumatly ne reçoit ni ne conserve votre mot de passe Discord.</p>
     </div>
   );
 }
@@ -435,7 +490,12 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         if (!manual && selected.oneClick === 'discord') return <DiscordConnect key={selected.kind} entry={selected} ready={discordReady} onBack={back} onManual={() => setManual(true)} />;
         return <ConnectForm key={selected.kind} entry={selected} onBack={back} />;
       })()}
-      {canEdit && discordEditing?.discord && <DiscordSetup key={discordEditing.id} item={{ ...discordEditing, discord: discordEditing.discord }} onBack={() => setDiscordEditingId(null)} />}
+      {canEdit && discordEditing?.discord?.stage === 'choose_guild' && (
+        <DiscordServerPicker key={discordEditing.id} item={{ ...discordEditing, discord: discordEditing.discord }} onBack={() => setDiscordEditingId(null)} />
+      )}
+      {canEdit && discordEditing?.discord && discordEditing.discord.stage !== 'choose_guild' && (
+        <DiscordSetup key={discordEditing.id} item={{ ...discordEditing, discord: discordEditing.discord }} onBack={() => setDiscordEditingId(null)} />
+      )}
       {!flowOpen && (
         <>
           {featured.map((entry) => {

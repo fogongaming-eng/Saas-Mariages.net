@@ -12,7 +12,7 @@ import * as schema from '../lib/db/schema';
 import {
   activeInstructions, createTelegramLink, handleTelegramUpdate, linkStatus, MAX_INSTRUCTIONS, saveInstruction, type TelegramApi,
 } from '../lib/messaging/telegram';
-import { authorizeUrl, configureGuildRoutes, deleteChannelWebhooks, inspectGuild, protectDiscordChannelWebhooks, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
+import { authorizeUrl, configureGuildRoutes, deleteChannelWebhooks, exchangeDiscordGuilds, inspectGuild, protectDiscordChannelWebhooks, signDiscordState, verifyDiscordState, type DiscordApi } from '../lib/messaging/discord';
 import { routeBotDestination } from '../lib/messaging/routing';
 import { CHANNELS, channelForEvent } from '../lib/messaging/channels';
 
@@ -152,6 +152,52 @@ test('Discord : droits minimaux et état signé', async () => {
   const state = await signDiscordState({ uid: 1, tid: 2, nonce: 'abc' }, 'secret');
   assert.deepEqual(await verifyDiscordState(state, 'secret'), { uid: 1, tid: 2, nonce: 'abc' });
   assert.equal(await verifyDiscordState(state, 'autre'), null);
+  const discover = new URL(authorizeUrl({
+    clientId: '1', redirectUri: 'http://localhost:3000/api/discord/callback', state: 'n', scope: 'guilds',
+  }));
+  assert.equal(discover.searchParams.get('scope'), 'guilds');
+  assert.equal(discover.searchParams.has('permissions'), false);
+  const install = new URL(authorizeUrl({
+    clientId: '1', redirectUri: 'http://localhost:3000/api/discord/callback', state: 'n',
+    scope: 'bot', guildId: '12345', disableGuildSelect: true,
+  }));
+  assert.equal(install.searchParams.get('guild_id'), '12345');
+  assert.equal(install.searchParams.get('disable_guild_select'), 'true');
+  const installState = await signDiscordState({
+    uid: 1, tid: 2, nonce: 'xyz', flow: 'install', destinationId: 3, guildId: '12345',
+  }, 'secret');
+  assert.deepEqual(await verifyDiscordState(installState, 'secret'), {
+    uid: 1, tid: 2, nonce: 'xyz', flow: 'install', destinationId: 3, guildId: '12345',
+  });
+});
+
+test('Discord : découvre seulement les serveurs administrables sans conserver le jeton utilisateur', async () => {
+  const requests: { url: string; authorization: string | undefined }[] = [];
+  const fetchMock: typeof fetch = async (input, init) => {
+    const url = String(input);
+    requests.push({ url, authorization: new Headers(init?.headers).get('authorization') ?? undefined });
+    if (url.endsWith('/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'temporary-user-token', token_type: 'Bearer' }), { status: 200 });
+    }
+    return new Response(JSON.stringify([
+      { id: '11111', name: 'Sans permission', owner: false, permissions: '0' },
+      { id: '22222', name: 'Gestionnaire', owner: false, permissions: '32' },
+      { id: '33333', name: 'Propriétaire', owner: true, permissions: '0', icon: 'abc' },
+      { id: '44444', name: 'Permission invalide', owner: false, permissions: 'invalide' },
+    ]), { status: 200 });
+  };
+  const candidates = await exchangeDiscordGuilds(
+    { code: 'oauth-code', redirectUri: 'http://localhost:3000/api/discord/callback' },
+    { DISCORD_CLIENT_ID: 'client', DISCORD_CLIENT_SECRET: 'secret' },
+    fetchMock,
+  );
+  assert.deepEqual(candidates, [
+    { id: '22222', name: 'Gestionnaire', icon: null },
+    { id: '33333', name: 'Propriétaire', icon: 'abc' },
+  ]);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1]?.authorization, 'Bearer temporary-user-token');
+  assert.equal(JSON.stringify(candidates).includes('temporary-user-token'), false);
 });
 
 test('Discord : l’agent cartographie les catégories et les salons texte seulement', async () => {

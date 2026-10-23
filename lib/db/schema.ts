@@ -453,11 +453,34 @@ export const mailboxSyncs = pgTable(
     status: varchar('status', { length: 20 }).$type<'en_cours' | 'operationnelle' | 'a_reconnecter' | 'erreur'>().notNull().default('en_cours'),
     lastSyncAt: timestamp('last_sync_at'),
     lastError: varchar('last_error', { length: 200 }),
+    initialScanMode: varchar('initial_scan_mode', { length: 10 }).$type<'recent' | 'all'>().notNull().default('recent'),
+    initialScanPhase: varchar('initial_scan_phase', { length: 12 }).$type<'listing' | 'processing' | 'complete'>().notNull().default('complete'),
+    initialPageToken: text('initial_page_token'),
+    initialPage: integer('initial_page').notNull().default(0),
     /** Libellés Gmail créés par Aumatly : catégorie → identifiant du libellé. */
     labels: jsonb('labels').$type<Partial<Record<MailCategory, string>>>().notNull().default({}),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('mailbox_syncs_destination_idx').on(t.destinationId), index('mailbox_syncs_team_idx').on(t.teamId)]
+);
+
+/** File durable du premier scan complet : les pages les plus anciennes sont traitées en premier. */
+export const mailboxScanItems = pgTable(
+  'mailbox_scan_items',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    destinationId: integer('destination_id').notNull().references(() => destinations.id, { onDelete: 'cascade' }),
+    gmailId: varchar('gmail_id', { length: 64 }).notNull(),
+    page: integer('page').notNull(),
+    position: integer('position').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('mailbox_scan_items_destination_gmail_idx').on(t.destinationId, t.gmailId),
+    uniqueIndex('mailbox_scan_items_destination_order_idx').on(t.destinationId, t.page, t.position),
+    index('mailbox_scan_items_team_destination_idx').on(t.teamId, t.destinationId),
+  ]
 );
 
 export type MailItem = typeof mailItems.$inferSelect;

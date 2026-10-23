@@ -111,7 +111,7 @@ Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, S
 4. Créer l'identifiant OAuth de type « Application Web ». Redirections autorisées : `http://localhost:3000/api/google/callback` et, plus tard, `<adresse publique>/api/google/callback`.
 5. Mettre `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, puis relancer `npm run demarrer`.
 
-**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'envoyer un événement au connecteur. L'interface ne reçoit jamais le jeton ni l'identifiant client. Aumatly ne demande pas la lecture de la boîte Gmail. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
+**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'utiliser le service accordé. L'interface ne reçoit jamais le jeton ni l'identifiant client. La boîte Gmail n'est lue que si le prestataire coche explicitement Gmail ; les autres services Google n'ouvrent aucun accès Gmail. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
 
 **Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
 
@@ -141,10 +141,11 @@ redirige pas vers le site. L’exploitant doit créer l’application « Aumatly
 l’Application ID, le Client Secret et le Bot Token, les vérifie, les enregistre dans `.env` avec des droits privés
 et prépare l’adresse de retour. Après cela, redémarrez le serveur Aumatly pour qu’il charge les identifiants.
 
-Ce préalable terminé, le prestataire n’a aucune clé à saisir : depuis **Connexions**, il clique sur **Connecter**,
-Discord lui demande d’autoriser Aumatly sur son serveur, puis le renvoie sur le site. Aumatly recense les salons
-texte accessibles ; le propriétaire de l’espace choisit ensuite les salons pour les demandes, réponses prêtes,
-réponses envoyées, relances et rapports. Aucune variable serveur n’est demandée au prestataire.
+Ce préalable terminé, le prestataire n’a aucune clé à saisir : depuis **Connexions**, il autorise d’abord Aumatly
+à lire la liste de ses serveurs Discord. De retour sur le site, il choisit le serveur voulu ; une seconde page
+Discord lui demande de confirmer l’installation du robot dans ce serveur précis. Aumatly revient alors sur le site,
+recense les salons texte accessibles et laisse choisir ceux des demandes, réponses prêtes, réponses envoyées,
+relances et rapports. Aucune variable serveur n’est demandée au prestataire.
 Les webhooks sont créés ou réutilisés uniquement pour les salons sélectionnés ; leur URL est chiffrée en base et
 n’est jamais envoyée au navigateur. Le robot n’accède pas à l’historique des messages. Supprimer la connexion retire
 les webhooks qu’elle possède, sans supprimer les salons ni désinstaller le robot, afin de ne pas interrompre une
@@ -182,12 +183,17 @@ Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
    des libellés ; jamais envoyer, archiver ni supprimer).
 2. Au retour de Google, le tri démarre aussitôt : workflow Temporal `mailboxWorkflow` (toutes les 2 minutes), ou,
    sans Temporal, tri direct puis `/api/cron/boite`.
+   Par défaut, le premier tri se limite aux 100 messages de l’Inbox des 14 derniers jours. Le prestataire peut
+   cocher « Analyser toute l’Inbox existante » : les pages de 100 identifiants sont mises en file durable, puis
+   les messages sont traités par lots de 25, des plus anciens aux plus récents ; Temporal enchaîne ces lots sans
+   attendre l’intervalle de 2 minutes. Spam et Corbeille ne sont pas inclus.
 3. Chaque e-mail passe dans le graphe LangGraph `lib/mailbox/triage.ts` : règles du code d'abord (Mariages.net,
    couple déjà suivi, facture, lettre d'information, demande directe), IA seulement si aucune règle ne tranche
    (agent « tri », tracé et plafonné par `runAgent`, réponse validée par zod).
 4. Demandes et réponses de couples entrent dans Aumatly (même chemin que les e-mails transférés) ; libellés
    `Aumatly/Demandes`, `Aumatly/Couples`, `Aumatly/Administratif`, `Aumatly/Publicités`, `Aumatly/Autres`.
-5. Idempotence : table `mail_items` (team_id + identifiant Gmail) ; reprise par `historyId`.
+5. Idempotence : table `mail_items` (team_id + identifiant Gmail) ; reprise par `historyId`. Si la lecture réussit
+   mais que l'ajout d'un libellé échoue, le prochain passage reprend ce libellé sans recréer la demande.
 
 Limite Google : `gmail.modify` est une autorisation « restreinte ». En mode Test, jusqu'à 100 testeurs ajoutés à la
 main et des jetons qui expirent au bout de 7 jours. Pour ouvrir au public : vérification Google et évaluation de
@@ -200,6 +206,13 @@ sécurité annuelle (CASA), payante. À prévoir avant le lancement commercial.
   worker (`npm run worker`).
 - Il faut Supabase (POSTGRES_URL) : la base locale PGlite ne s'ouvre que dans un seul programme. Sans Temporal,
   tout marche en mode direct (même code, sans reprise durable).
+- Au démarrage, le worker reprend les workflows des demandes ouvertes et de chaque boîte Gmail déjà autorisée.
+  L'identifiant stable évite de lancer deux workflows pour une même boîte.
+- Le scan complet choisi par le titulaire conserve son curseur et sa file dans PostgreSQL. Chaque lot est
+  idempotent ; après une panne, le worker reprend sans recréer les demandes ni perdre les libellés à poser.
+- `npm run test:temporal` vérifie aussi le tri Gmail durable : démarrage immédiat, signal de resynchronisation
+  et arrêt lorsque Google retire l'autorisation. `npm test` vérifie le tri sur une base PGlite isolée avec des
+  réponses Gmail contrôlées ; ce n'est pas un accès réel à une boîte.
 - `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE` et, pour Temporal Cloud, `TEMPORAL_API_KEY`
   configurent le client et le worker. Une clé API active TLS. Le diagnostic exécute maintenant un vrai appel Temporal
   sur le namespace, pas un simple test de port. `TEMPORAL_REQUIRED=true` interdit le repli direct : l'agent de

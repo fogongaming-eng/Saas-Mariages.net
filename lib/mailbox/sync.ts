@@ -3,11 +3,12 @@
  * Idempotent : chaque message est enregistré une seule fois (team_id + identifiant Gmail) ; rejouer une
  * synchronisation interrompue ne crée ni demande en double ni libellé en double.
  */
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
-import { destinations, leads, mailItems, mailboxSyncs, teams, type MailCategory } from '@/lib/db/schema';
+import { destinations, leads, mailItems, mailboxScanItems, mailboxSyncs, teams, type MailCategory } from '@/lib/db/schema';
 import { decryptSecret } from '@/lib/google/crypto';
 import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
+import { parseLeadEmail } from '@/lib/leads/parse-email';
 import { GmailAuthError, accessTokenFor, gmailClient, type GmailClient, type GmailMessage } from './gmail-api';
 import { LABELS, triageEmail, type AiClassifier } from './triage';
 
@@ -31,7 +32,14 @@ export type SyncDeps = {
   now?: () => Date;
 };
 
-export type SyncStats = { status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte'; read: number; sorted: Partial<Record<MailCategory, number>>; leads: number; skipped: number };
+export type SyncStats = {
+  status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte';
+  read: number;
+  sorted: Partial<Record<MailCategory, number>>;
+  leads: number;
+  skipped: number;
+  initialScanPending: boolean;
+};
 
 /** Destinations Google d'une équipe qui ont accordé Gmail. */
 export async function gmailDestinations(db: Db, teamId?: number) {
@@ -52,7 +60,7 @@ async function ensureLabels(client: GmailClient, known: Partial<Record<MailCateg
 }
 
 export async function syncMailbox(db: Db, teamId: number, destinationId: number, deps: SyncDeps): Promise<SyncStats> {
-  const stats: SyncStats = { status: 'operationnelle', read: 0, sorted: {}, leads: 0, skipped: 0 };
+  const stats: SyncStats = { status: 'operationnelle', read: 0, sorted: {}, leads: 0, skipped: 0, initialScanPending: false };
   const now = deps.now ?? (() => new Date());
   // Filtre team_id systématique : une équipe ne peut jamais lire la boîte d'une autre.
   const [destination] = await db.select().from(destinations).where(and(eq(destinations.id, destinationId), eq(destinations.teamId, teamId))).limit(1);
@@ -61,10 +69,35 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
   }
   const config = destination.config as Record<string, string>;
 
+  const initialScanMode = config.gmailHistory === 'all' ? 'all' : 'recent';
   let [sync] = await db.select().from(mailboxSyncs).where(and(eq(mailboxSyncs.destinationId, destinationId), eq(mailboxSyncs.teamId, teamId))).limit(1);
   if (!sync) {
-    [sync] = await db.insert(mailboxSyncs).values({ teamId, destinationId, email: config.email ?? '' }).onConflictDoNothing().returning();
-    [sync] = sync ? [sync] : await db.select().from(mailboxSyncs).where(eq(mailboxSyncs.destinationId, destinationId)).limit(1);
+    [sync] = await db.insert(mailboxSyncs).values({
+      teamId,
+      destinationId,
+      email: config.email ?? '',
+      initialScanMode,
+      initialScanPhase: initialScanMode === 'all' ? 'listing' : 'complete',
+    }).onConflictDoNothing().returning();
+    [sync] = sync ? [sync] : await db.select().from(mailboxSyncs)
+      .where(and(eq(mailboxSyncs.destinationId, destinationId), eq(mailboxSyncs.teamId, teamId))).limit(1);
+  }
+  if (!sync) throw new Error('Impossible de préparer le suivi Gmail de cette équipe.');
+
+  if (sync.initialScanMode !== initialScanMode) {
+    await db.delete(mailboxScanItems).where(and(
+      eq(mailboxScanItems.destinationId, destinationId),
+      eq(mailboxScanItems.teamId, teamId),
+    ));
+    const [updated] = await db.update(mailboxSyncs).set({
+      initialScanMode,
+      initialScanPhase: initialScanMode === 'all' ? 'listing' : 'complete',
+      initialPageToken: null,
+      initialPage: 0,
+      historyId: null,
+    }).where(and(eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.teamId, teamId))).returning();
+    if (!updated) throw new Error('Le suivi Gmail a changé pendant la préparation du scan.');
+    sync = updated;
   }
 
   const fail = async (status: 'a_reconnecter' | 'erreur', message: string) => {
@@ -78,24 +111,74 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
   const refreshToken = config.refreshTokenEnc ? decryptSecret(config.refreshTokenEnc, deps.secret) : null;
   if (!refreshToken || !deps.credentials) return fail('a_reconnecter', 'Autorisation Google illisible : reconnectez Google.');
 
+  let scanQueueRows: { id: number; gmailId: string }[] = [];
+  let historyId = sync.historyId;
   try {
     const client = gmailClient(await accessTokenFor({ refreshToken, ...deps.credentials }, deps.fetch), deps.fetch);
     const labels = await ensureLabels(client, sync.labels ?? {});
 
-    // Nouveaux messages : depuis le point de reprise, sinon (première fois, ou point oublié par Gmail) par recherche.
-    let ids: string[];
-    let historyId = sync.historyId;
-    const fromHistory = historyId ? await client.history(historyId) : null;
-    if (fromHistory) { ids = fromHistory.ids; historyId = fromHistory.historyId; }
-    else {
-      const profile = await client.profile();
-      ids = await client.list(deps.initialQuery ?? 'in:inbox newer_than:14d', deps.initialMax ?? 100);
-      historyId = profile.historyId;
+    if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'listing') {
+      historyId ??= (await client.profile()).historyId;
+      const page = await client.listPage('in:inbox', 100, sync.initialPageToken ?? undefined);
+      if (page.ids.length) {
+        await db.insert(mailboxScanItems).values(page.ids.map((gmailId, position) => ({
+          teamId, destinationId, gmailId, page: sync.initialPage, position,
+        }))).onConflictDoNothing();
+      }
+      const [updated] = await db.update(mailboxSyncs).set({
+        initialScanPhase: page.nextPageToken ? 'listing' : 'processing',
+        initialPageToken: page.nextPageToken,
+        initialPage: sync.initialPage + 1,
+        historyId,
+        labels,
+        status: 'operationnelle',
+        lastError: null,
+        lastSyncAt: now(),
+      }).where(and(eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.teamId, teamId))).returning();
+      if (!updated) throw new Error('Le point de reprise du scan Gmail n’a pas pu être enregistré.');
+      sync = updated;
+      if (sync.initialScanPhase === 'listing') {
+        return { ...stats, initialScanPending: true };
+      }
     }
 
-    const done = ids.length
-      ? new Set((await db.select({ id: mailItems.gmailId }).from(mailItems).where(and(eq(mailItems.teamId, teamId), inArray(mailItems.gmailId, ids)))).map((r: { id: string }) => r.id))
-      : new Set<string>();
+    if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'processing') {
+      scanQueueRows = await db.select({ id: mailboxScanItems.id, gmailId: mailboxScanItems.gmailId })
+        .from(mailboxScanItems)
+        .where(and(eq(mailboxScanItems.teamId, teamId), eq(mailboxScanItems.destinationId, destinationId)))
+        .orderBy(desc(mailboxScanItems.page), desc(mailboxScanItems.position))
+        .limit(25);
+    }
+
+    // Un scan complet passe par la file persistée ; sinon, on suit l'historique Gmail ou le premier lot récent.
+    let ids: string[];
+    if (scanQueueRows.length) {
+      ids = scanQueueRows.map((row) => row.gmailId);
+    } else if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'processing') {
+      const [updated] = await db.update(mailboxSyncs).set({ initialScanPhase: 'complete' })
+        .where(and(eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.teamId, teamId))).returning();
+      if (!updated) throw new Error('Le scan initial Gmail n’a pas pu être clôturé.');
+      sync = updated;
+      const fromHistory = historyId ? await client.history(historyId) : null;
+      if (fromHistory) { ids = fromHistory.ids; historyId = fromHistory.historyId; }
+      else ids = [];
+    } else {
+      const fromHistory = historyId ? await client.history(historyId) : null;
+      if (fromHistory) { ids = fromHistory.ids; historyId = fromHistory.historyId; }
+      else {
+        const profile = await client.profile();
+        ids = await client.list(deps.initialQuery ?? 'in:inbox newer_than:14d', deps.initialMax ?? 100);
+        historyId = profile.historyId;
+      }
+    }
+
+    const done = new Map<string, { itemId: number; category: MailCategory; labeled: boolean }>();
+    if (ids.length) {
+      const processed = await db.select({
+        id: mailItems.gmailId, itemId: mailItems.id, category: mailItems.category, labeled: mailItems.labeled,
+      }).from(mailItems).where(and(eq(mailItems.teamId, teamId), inArray(mailItems.gmailId, ids)));
+      for (const row of processed) done.set(row.id, { itemId: row.itemId, category: row.category, labeled: row.labeled });
+    }
     const known = new Set<string>((await db.select({ email: leads.email }).from(leads).where(and(eq(leads.teamId, teamId), isNotNull(leads.email))))
       .map((r: { email: string | null }) => (r.email ?? '').toLowerCase()));
     const classify = deps.classify(teamId);
@@ -103,15 +186,34 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     const leadSenders: string[] = team?.leadSenders ?? [];
 
     // Du plus ancien au plus récent : une réponse arrive après la demande qu'elle suit.
-    for (const id of [...ids].reverse()) {
-      if (done.has(id)) { stats.skipped++; continue; }
+    for (const id of (scanQueueRows.length ? ids : [...ids].reverse())) {
+      const processed = done.get(id);
+      if (processed) {
+        if (!processed.labeled) {
+          const labelId = labels[processed.category];
+          if (labelId) {
+            await client.addLabels(id, [labelId]);
+            await db.update(mailItems).set({ labeled: true }).where(and(
+              eq(mailItems.id, processed.itemId),
+              eq(mailItems.teamId, teamId),
+              eq(mailItems.gmailId, id),
+            ));
+          }
+        }
+        stats.skipped++;
+        continue;
+      }
       const message = await client.get(id);
       stats.read++;
       const decision = await triageEmail(message, known, classify, leadSenders);
       let leadId: number | null = null;
       if (decision.category === 'demande' || decision.category === 'couple') {
         leadId = (await deps.handlers.ingest(teamId, message, decision.category)).leadId;
-        if (leadId && decision.category === 'demande') stats.leads++;
+        if (leadId && decision.category === 'demande') {
+          const coupleEmail = parseLeadEmail(message).email?.toLowerCase();
+          if (coupleEmail) known.add(coupleEmail);
+          stats.leads++;
+        }
       }
       // Le message est d'abord enregistré (verrou d'idempotence), puis libellé dans Gmail.
       const inserted = await db.insert(mailItems).values({
@@ -122,13 +224,36 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
       const labelId = labels[decision.category];
       if (labelId) {
         await client.addLabels(id, [labelId]);
-        await db.update(mailItems).set({ labeled: true }).where(eq(mailItems.id, inserted[0]!.id));
+        await db.update(mailItems).set({ labeled: true }).where(and(
+          eq(mailItems.id, inserted[0]!.id),
+          eq(mailItems.teamId, teamId),
+        ));
       }
       stats.sorted[decision.category] = (stats.sorted[decision.category] ?? 0) + 1;
     }
 
+    if (scanQueueRows.length) {
+      await db.delete(mailboxScanItems).where(and(
+        eq(mailboxScanItems.teamId, teamId),
+        eq(mailboxScanItems.destinationId, destinationId),
+        inArray(mailboxScanItems.id, scanQueueRows.map((row) => row.id)),
+      ));
+      const [nextQueued] = await db.select({ id: mailboxScanItems.id }).from(mailboxScanItems)
+        .where(and(eq(mailboxScanItems.teamId, teamId), eq(mailboxScanItems.destinationId, destinationId)))
+        .limit(1);
+      if (!nextQueued) {
+        const [updated] = await db.update(mailboxSyncs).set({ initialScanPhase: 'complete' })
+          .where(and(eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.teamId, teamId))).returning();
+        if (!updated) throw new Error('Le scan initial Gmail n’a pas pu être clôturé.');
+        sync = updated;
+      }
+    }
+
     await db.update(mailboxSyncs).set({ historyId, labels, status: 'operationnelle', lastError: null, lastSyncAt: now() }).where(eq(mailboxSyncs.id, sync.id));
-    return stats;
+    return {
+      ...stats,
+      initialScanPending: sync.initialScanMode === 'all' && sync.initialScanPhase !== 'complete',
+    };
   } catch (error) {
     if (error instanceof GmailAuthError) return fail('a_reconnecter', error.message);
     return fail('erreur', error instanceof Error ? error.message : 'erreur inconnue');

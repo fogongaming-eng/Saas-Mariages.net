@@ -10,7 +10,7 @@ import type { MailboxSyncResult } from './shared';
 export async function syncMailboxActivity(teamId: number, destinationId: number): Promise<MailboxSyncResult> {
   const stats = await syncMailbox(db as never, teamId, destinationId, liveSyncDeps());
   if (stats.status === 'erreur') throw new Error('Synchronisation Gmail en échec : nouvel essai programmé.');
-  return { status: stats.status, read: stats.read, leads: stats.leads };
+  return { status: stats.status, read: stats.read, leads: stats.leads, initialScanPending: stats.initialScanPending };
 }
 
 // ── Cycle de vie d'une demande ──────────────────────────────────────────────────────────────

@@ -9,10 +9,19 @@ export const isOAuthGoogle = (kind: string, config: Config) => kind === 'google'
 
 /** Configuration enregistrée en base : le jeton n'y figure que chiffré. */
 export function buildGoogleConfig(
-  p: { email: string; refreshToken: string; services: GoogleService[]; calendarId?: string; spreadsheetId?: string; documentId?: string },
+  p: {
+    email: string;
+    refreshToken: string;
+    services: GoogleService[];
+    calendarId?: string;
+    spreadsheetId?: string;
+    documentId?: string;
+    gmailHistory?: 'recent' | 'all';
+  },
   secret?: string,
 ): Config {
   const config: Config = { mode: 'oauth', email: p.email, services: p.services.join(' '), refreshTokenEnc: encryptSecret(p.refreshToken, secret) };
+  if (p.services.includes('gmail')) config.gmailHistory = p.gmailHistory ?? 'recent';
   if (p.calendarId) config.calendarId = p.calendarId;
   if (p.spreadsheetId) config.spreadsheetId = p.spreadsheetId;
   if (p.documentId) config.documentId = p.documentId;

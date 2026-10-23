@@ -58,7 +58,53 @@ async function run(fake: ReturnType<typeof fakeLead>, body: (handle: import('@te
   });
 }
 
+type MailboxResult = {
+  status: 'operationnelle' | 'a_reconnecter' | 'erreur' | 'non_connecte';
+  read: number;
+  leads: number;
+  initialScanPending: boolean;
+};
+
+async function runMailbox(activity: (teamId: number, destinationId: number) => Promise<MailboxResult>, body: (handle: import('@temporalio/client').WorkflowHandle) => Promise<void>) {
+  const worker = await Worker.create({
+    connection: env!.nativeConnection, taskQueue: 'test', workflowsPath: join(__dirname, '../temporal/workflows.ts'),
+    activities: { syncMailboxActivity: activity },
+  });
+  await worker.runUntil(async () => {
+    const handle = await env!.client.workflow.start('mailboxWorkflow', {
+      taskQueue: 'test', workflowId: `boite-test-${Math.random()}`, args: [7, 11, 2],
+    });
+    await body(handle);
+  });
+}
+
 const until = async (check: () => boolean, ms = 10_000) => { const end = Date.now() + ms; while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 50)); };
+
+test('boîte Gmail : tri immédiat, signal de resynchronisation et arrêt après révocation', async (t) => {
+  if (unavailable) return t.skip(`serveur de test Temporal indisponible : ${unavailable}`);
+  const calls: [number, number][] = [];
+  const results: MailboxResult[] = [
+    { status: 'operationnelle', read: 3, leads: 1, initialScanPending: false },
+    { status: 'operationnelle', read: 0, leads: 0, initialScanPending: false },
+    { status: 'a_reconnecter', read: 0, leads: 0, initialScanPending: false },
+  ];
+  await runMailbox(async (teamId, destinationId) => {
+    calls.push([teamId, destinationId]);
+    return results.shift()!;
+  }, async (handle) => {
+    await until(() => calls.length === 1);
+    assert.deepEqual(await handle.query('derniereSynchro'), {
+      status: 'operationnelle', read: 3, leads: 1, initialScanPending: false,
+    });
+    await handle.signal('synchroniserMaintenant');
+    await until(() => calls.length === 2);
+    await handle.signal('synchroniserMaintenant');
+    assert.deepEqual(await handle.result(), {
+      status: 'a_reconnecter', read: 0, leads: 0, initialScanPending: false,
+    });
+  });
+  assert.deepEqual(calls, [[7, 11], [7, 11], [7, 11]]);
+});
 
 test('validation, envoi, relance au bon moment, clôture', async (t) => {
   if (unavailable) return t.skip(`serveur de test Temporal indisponible : ${unavailable}`);

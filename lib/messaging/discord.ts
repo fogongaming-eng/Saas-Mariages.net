@@ -37,6 +37,7 @@ export type DiscordEventType = (typeof DISCORD_EVENT_OPTIONS)[number]['key'];
 export type DiscordGuildChannel = { id: string; name: string; parentId: string | null; parentName: string | null };
 export type DiscordEventRoutes = Partial<Record<DiscordEventType, string>>;
 export type DiscordChannelWebhooks = Record<string, string>;
+export type DiscordGuildCandidate = { id: string; name: string; icon: string | null };
 
 export function isDiscordEventType(value: string): value is DiscordEventType {
   return DISCORD_EVENT_OPTIONS.some((item) => item.key === value);
@@ -46,12 +47,25 @@ export function discordRedirectUri(baseUrl: string) {
   return `${baseUrl.replace(/\/$/, '')}/api/discord/callback`;
 }
 
-export function authorizeUrl(p: { clientId: string; redirectUri: string; state: string }) {
+export function authorizeUrl(p: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  scope?: string;
+  guildId?: string;
+  disableGuildSelect?: boolean;
+}) {
   const url = new URL('https://discord.com/oauth2/authorize');
-  url.search = new URLSearchParams({
-    client_id: p.clientId, scope: 'bot', permissions: BOT_PERMISSIONS, response_type: 'code',
+  const params = new URLSearchParams({
+    client_id: p.clientId, scope: p.scope ?? 'bot', response_type: 'code',
     redirect_uri: p.redirectUri, state: p.state, integration_type: '0',
   }).toString();
+  url.search = params;
+  if ((p.scope ?? 'bot').split(' ').includes('bot')) {
+    url.searchParams.set('permissions', BOT_PERMISSIONS);
+    if (p.guildId) url.searchParams.set('guild_id', p.guildId);
+    if (p.disableGuildSelect) url.searchParams.set('disable_guild_select', 'true');
+  }
   return url.toString();
 }
 
@@ -59,15 +73,36 @@ export function authorizeUrl(p: { clientId: string; redirectUri: string; state: 
 
 const key = (secret?: string) => new TextEncoder().encode(`discord-oauth:${secret ?? ''}`);
 
-export async function signDiscordState(p: { uid: number; tid: number; nonce: string }, secret = process.env.AUTH_SECRET) {
+export type DiscordOAuthFlow = 'discover' | 'install';
+export type DiscordOAuthState = {
+  uid: number;
+  tid: number;
+  nonce: string;
+  flow?: DiscordOAuthFlow;
+  destinationId?: number;
+  guildId?: string;
+};
+
+export async function signDiscordState(p: DiscordOAuthState, secret = process.env.AUTH_SECRET) {
   return new SignJWT({ ...p }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('10 minutes').sign(key(secret));
 }
 
 export async function verifyDiscordState(token: string, secret = process.env.AUTH_SECRET) {
   try {
     const { payload } = await jwtVerify(token, key(secret), { algorithms: ['HS256'] });
-    const { uid, tid, nonce } = payload as { uid?: unknown; tid?: unknown; nonce?: unknown };
-    return typeof uid === 'number' && typeof tid === 'number' && typeof nonce === 'string' ? { uid, tid, nonce } : null;
+    const { uid, tid, nonce, flow, destinationId, guildId } = payload as {
+      uid?: unknown; tid?: unknown; nonce?: unknown; flow?: unknown; destinationId?: unknown; guildId?: unknown;
+    };
+    if (typeof uid !== 'number' || typeof tid !== 'number' || typeof nonce !== 'string') return null;
+    if (flow !== undefined && flow !== 'discover' && flow !== 'install') return null;
+    if (destinationId !== undefined && (typeof destinationId !== 'number' || !Number.isInteger(destinationId))) return null;
+    if (guildId !== undefined && (typeof guildId !== 'string' || !/^\d{5,25}$/.test(guildId))) return null;
+    return {
+      uid, tid, nonce,
+      ...(flow ? { flow } : {}),
+      ...(destinationId !== undefined ? { destinationId } : {}),
+      ...(guildId ? { guildId } : {}),
+    };
   } catch {
     return null;
   }
@@ -89,6 +124,50 @@ export async function exchangeDiscordCode(p: { code: string; redirectUri: string
   const data = (await response.json()) as { guild?: { id?: string; name?: string } };
   if (!data.guild?.id) throw new Error('aucun serveur dans la réponse');
   return { guildId: String(data.guild.id), guildName: String(data.guild.name ?? 'Discord').slice(0, 80) };
+}
+
+/** Retourne uniquement les serveurs où l'utilisateur peut installer le bot ; le jeton OAuth est jeté ensuite. */
+export async function exchangeDiscordGuilds(p: { code: string; redirectUri: string }, env: Env = process.env, fetchFn: typeof fetch = fetch): Promise<DiscordGuildCandidate[]> {
+  const response = await fetchFn(`${API}/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      authorization: `Basic ${Buffer.from(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`).toString('base64')}`,
+    },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: p.code, redirect_uri: p.redirectUri }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error(`échange refusé (${response.status})`);
+  const token = (await response.json()) as { access_token?: string; token_type?: string };
+  if (!token.access_token || !token.token_type) throw new Error('Discord n’a pas retourné de jeton utilisateur.');
+  const guildResponse = await fetchFn(`${API}/users/@me/guilds`, {
+    headers: { authorization: `${token.token_type} ${token.access_token}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!guildResponse.ok) throw new Error(`lecture des serveurs refusée (${guildResponse.status})`);
+  const guilds = (await guildResponse.json()) as {
+    id?: unknown; name?: unknown; icon?: unknown; owner?: unknown; permissions?: unknown;
+  }[];
+  return guilds.flatMap((guild) => {
+    if (typeof guild.id !== 'string' || !/^\d{5,25}$/.test(guild.id) || typeof guild.name !== 'string') return [];
+    const permissions = typeof guild.permissions === 'string' && /^\d+$/.test(guild.permissions) ? BigInt(guild.permissions) : 0n;
+    if (guild.owner !== true && (permissions & (8n | 32n)) === 0n) return [];
+    return [{ id: guild.id, name: guild.name.slice(0, 100), icon: typeof guild.icon === 'string' ? guild.icon : null }];
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function discordGuildCandidatesOf(config: Config): DiscordGuildCandidate[] {
+  try {
+    const parsed = JSON.parse(config.guildCandidates ?? '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is DiscordGuildCandidate =>
+      item !== null && typeof item === 'object'
+      && typeof item.id === 'string' && /^\d{5,25}$/.test(item.id)
+      && typeof item.name === 'string'
+      && (item.icon === null || typeof item.icon === 'string'));
+  } catch {
+    return [];
+  }
 }
 
 export function discordApi(botToken: string, fetchFn: typeof fetch = fetch): DiscordApi {

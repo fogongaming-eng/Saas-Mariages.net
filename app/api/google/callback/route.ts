@@ -47,7 +47,10 @@ export async function GET(request: NextRequest) {
       if (value >= 8) return back('limite');
     }
     const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
-    const config = buildGoogleConfig({ email: tokens.email, refreshToken: tokens.refreshToken, services, ...files });
+    const gmailHistory = saved.services.includes('gmail')
+      ? saved.gmailHistory ?? 'recent'
+      : existing?.config.gmailHistory === 'all' ? 'all' : 'recent';
+    const config = buildGoogleConfig({ email: tokens.email, refreshToken: tokens.refreshToken, services, gmailHistory, ...files });
     let destinationId = existing?.id;
     if (existing) await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, owner.team.id)));
     else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${tokens.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;

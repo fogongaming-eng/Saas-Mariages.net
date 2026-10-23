@@ -37,6 +37,8 @@ export default defineConfig({
       BASE_URL: `http://localhost:${PORT}`,
       TEMPORAL_DISABLED: 'true',
       NEXT_DIST_DIR: '.next-e2e',
+      GOOGLE_CLIENT_ID: 'e2e-google-client-id',
+      GOOGLE_CLIENT_SECRET: 'e2e-google-client-secret',
       DISCORD_CLIENT_ID: 'e2e-client-id',
       DISCORD_CLIENT_SECRET: 'e2e-client-secret',
       DISCORD_BOT_TOKEN: 'e2e-bot-token',
