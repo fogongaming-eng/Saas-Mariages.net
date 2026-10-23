@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { asc, eq } from 'drizzle-orm';
-import { AlertTriangle, ArrowLeft, CalendarClock, Sparkles, Trash2 } from 'lucide-react';
+import { and, asc, desc, eq } from 'drizzle-orm';
+import { AlertTriangle, ArrowLeft, CalendarClock, FileText, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { templates } from '@/lib/db/schema';
+import { priceItems, quotes, templates } from '@/lib/db/schema';
 import { aiConfigured } from '@/lib/ai/draft';
 import { nextDraftMode } from '@/lib/leads/render';
 import { SEND_REASON_LABEL, latestSend } from '@/lib/mariages/sends';
@@ -18,6 +18,8 @@ import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
 import { deleteLeadAction } from '../../actions';
 import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from './lead-forms';
+import { QuoteForm, QuoteHistory } from './quote-form';
+import { AddToCalendarForm } from '../../agenda/calendar-form';
 
 export const metadata: Metadata = { title: 'Demande' };
 export const dynamic = 'force-dynamic';
@@ -28,9 +30,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { team, plan } = await requireTeam();
   const lead = await getLeadForTeam(team.id, Number((await params).id));
   if (!lead) notFound();
-  const [messages, teamTemplates] = await Promise.all([
+  const [messages, teamTemplates, catalog, quoteHistory] = await Promise.all([
     getLeadMessages(team.id, lead.id),
     db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name)),
+    db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
+    db.select().from(quotes).where(and(eq(quotes.teamId, team.id), eq(quotes.leadId, lead.id))).orderBy(desc(quotes.createdAt)).limit(10),
   ]);
   const draft = messages.find((message) => message.kind === 'draft');
   const conversation = messages.filter((message) => message.kind !== 'draft');
@@ -100,6 +104,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <div className="space-y-6">
+          <Card id="devis">
+            <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="size-4" /> Devis Word</CardTitle><CardDescription>Les informations du couple sont reprises automatiquement. Les prix viennent uniquement de votre catalogue ; le document reste à relire avant envoi.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <QuoteForm leadId={lead.id} prices={catalog.filter((item) => item.active)} />
+              <QuoteHistory quotes={quoteHistory} teamId={team.id} />
+            </CardContent>
+          </Card>
           <Card className="gap-4">
             <CardHeader><CardTitle>Statut</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -110,6 +121,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   <span>Relance n°{lead.followUpCount + 1} {followUpDue ? 'à envoyer maintenant' : `prévue le ${dateTime(lead.nextFollowUpAt)}`}{team.autoFollowUp && plan.autoFollowUp ? ' (automatique)' : ''}.</span>
                 </p>
               )}
+            </CardContent>
+          </Card>
+          <Card className="gap-4">
+            <CardHeader><CardTitle>Agenda</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {lead.weddingDate ? (
+                <>
+                  <p className="text-muted-foreground text-sm">Ajouter cette date comme événement « Demande mariage » dans votre Google Agenda. Cette action n’envoie aucune invitation.</p>
+                  <AddToCalendarForm leadId={lead.id} linked={Boolean(lead.googleCalendarEventId)} />
+                </>
+              ) : <p className="text-muted-foreground text-sm">Ajoutez une date de mariage pour créer un événement dans Google Agenda.</p>}
             </CardContent>
           </Card>
           <Card className="gap-4">

@@ -15,9 +15,10 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
 3. ✅ Suite d'évaluation (cas « golden ») qui doit passer avant toute modification des consignes IA
 4. Expérience du prestataire refaite (`docs/EXPERIENCE-CLIENT.md`) : logos, pages vides utiles (arrivée guidée ✅)
 5. Écran « Ce que l'IA a fait » : exécutions, points bloqués, escalades à traiter
-6. Catalogue de prestations + devis à partir du modèle Word du prestataire (`docs/FONCTION-DEVIS.md`), prix calculés par le code
-7. Pilote avec 1 prestataire réel en profil `prudent` ; passage à `standard` seulement après 2 semaines sans incident et suite d'évaluation au vert
-8. Stripe et paiements, en dernier
+6. Catalogue de prestations + devis DOCX générés depuis le modèle Aumatly, prix calculés par le code ; import d’un modèle Word du prestataire restant à planifier
+7. Agenda mensuel Google/Aumatly, création d’événement explicite et export CSV des données de l’espace
+8. Pilote avec 1 prestataire réel en profil `prudent` ; passage à `standard` seulement après 2 semaines sans incident et suite d'évaluation au vert
+9. Stripe et paiements, en dernier
 
 ## Journal des tranches
 - 2026-10-21 — Plan de contrôle v1 : `CONSTITUTION.md`, tables `agents`, `agent_runs`, `agent_steps`,
@@ -157,3 +158,26 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   file PostgreSQL idempotente et traitement chronologique par lots de 25, repris automatiquement par Temporal.
   Les tests OAuth confirment que seule la sélection de Gmail demande `gmail.modify`. Aucun compte réel ni
   message réel n’a été utilisé pour ces validations.
+- 2026-10-23 — Authentification Google en premier sur Connexion/Inscription, en complément du mot de passe :
+  compte Aumatly créé ou retrouvé depuis l’e-mail Google vérifié, identifiant Google stable enregistré, espace
+  prestataire initialisé avec ses modèles. La première étape ne demande que `openid`/`email`; l’accès Gmail
+  restreint est ensuite demandé séparément, uniquement après consentement explicite. Le même identifiant Google
+  est contrôlé avant d’enregistrer le jeton et de démarrer le workflow Temporal. Google a refusé le test réel
+  avec `403 access_denied` avant toute lecture lors de la première tentative.
+- 2026-10-23 — Test réel Gmail du compte pilote après consentement explicite : connexion OAuth réussie, workflow
+  `mailboxWorkflow` visible `RUNNING` dans Temporal et scan de l’Inbox réel en cours, sans simulation. Au relevé,
+  à 12:08 UTC, 720 messages étaient traités et libellés, 2 249 restaient dans la file persistée après l’inventaire
+  de 30 pages.
+  Le tri n’a envoyé, archivé ni supprimé aucun message. Aucun message n’était classé comme demande ou couple :
+  aucun brouillon client réel n’a donc été créé. Au premier relevé, l’IA locale `ollama:qwen3:14b` avait effectué
+  122 appels tracés sans coût fournisseur. Les sorties non validées sont conservées comme décisions `defaut`
+  et classées dans « Autres ». La fin du scan historique complet reste à confirmer.
+- 2026-10-23 — Ajout de « E-mails triés » : compteurs et répartition par catégorie, activité de réception sur
+  14 jours, recherche par expéditeur/objet, filtres et pagination, résultat du tri et lien vers la demande
+  associée. Les données restent isolées par équipe et l’écran n’expose pas le corps des e-mails.
+- 2026-10-23 — Devis DOCX calculés uniquement depuis le catalogue tarifaire de l’équipe, synchronisation du
+  catalogue et du récapitulatif des devis via Google Sheets, contrôle explicite avant tout envoi ; agenda mensuel
+  avec événements Google/Aumatly et création idempotente sur validation du prestataire ; export CSV du profil,
+  des demandes, e-mails (métadonnées), tarifs, devis et dates bloquées avec neutralisation des formules tableur.
+  Les statistiques e-mail distinguent les règles, l’IA et les messages à vérifier. Tests de calcul, isolation
+  d’équipe, génération DOCX, calendrier idempotent et échappement CSV ajoutés.

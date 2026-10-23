@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
-  Activity, ChartColumn, Crown, ChevronDown, CreditCard, FileText, Inbox, LayoutDashboard, LogOut, Menu, Settings, Store, Users, X, Zap,
+  Activity, CalendarDays, ChartColumn, Crown, ChevronDown, CreditCard, Download, FileText, Inbox, LayoutDashboard, LogOut, Mail, Menu, Settings, Store, Tags, Users, X, Zap,
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
@@ -12,14 +12,18 @@ import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
 import { HelpMenu } from '@/components/app/help-menu';
 
-// Menu volontairement court : quatre entrées visibles, le reste derrière « Plus ».
+// Menu volontairement court : les entrées principales sont visibles, le reste derrière « Plus ».
 const main = [
   { href: '/dashboard', label: 'Accueil', icon: LayoutDashboard, exact: true, badge: 'todo' as const },
   { href: '/dashboard/demandes', label: 'Demandes', icon: Inbox, badge: 'new' as const },
+  { href: '/dashboard/emails', label: 'E-mails triés', icon: Mail },
   { href: '/dashboard/profil', label: 'Mon activité', icon: Store },
   { href: '/dashboard/automatisations', label: 'Connexions', icon: Zap },
 ];
 const more = [
+  { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
+  { href: '/dashboard/tarifs', label: 'Tarifs et devis', icon: Tags },
+  { href: '/dashboard/export', label: 'Exporter mes données', icon: Download },
   { href: '/dashboard/modeles', label: 'Modèles de réponse', icon: FileText },
   { href: '/dashboard/rapports', label: 'Rapports', icon: ChartColumn },
   { href: '/dashboard/equipe', label: 'Équipe', icon: Users },

@@ -11,14 +11,14 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
 import {
-  activityLogs, ActivityType, businessProfiles, invitations, passwordResets, teamMembers, teams, templates, users,
-  type NewTeam, type NewUser, type User,
+  activityLogs, ActivityType, invitations, passwordResets, teamMembers, teams, users,
+  type NewUser, type User,
 } from '@/lib/db/schema';
 import { comparePasswords, hashPassword, setSession } from '@/lib/auth/session';
 import { createCheckoutSession, getStripe, stripeConfigured } from '@/lib/payments/stripe';
 import { getUser, getUserWithTeam } from '@/lib/db/queries';
 import { validatedAction, validatedActionWithUser } from '@/lib/auth/middleware';
-import { ensureInboundToken } from '@/lib/leads/service';
+import { createOwnerWorkspace } from '@/lib/auth/workspace';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { siteConfig } from '@/lib/config';
 import { planForTeam } from '@/lib/plans';
@@ -28,21 +28,6 @@ async function logActivity(teamId: number | null | undefined, userId: number, ty
   const ipAddress = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || '';
   await db.insert(activityLogs).values({ teamId, userId, action: type, ipAddress: ipAddress.slice(0, 45) });
 }
-
-const DEFAULT_TEMPLATES = [
-  {
-    name: 'Première réponse',
-    kind: 'reponse' as const,
-    subject: 'Votre mariage du {{date}} — {{entreprise}}',
-    body: 'Bonjour {{prenoms}},\n\nMerci beaucoup pour votre message et félicitations pour votre mariage !\n\n[Présentez en deux phrases votre approche et ce qui vous rend unique.]\n\nPour vous proposer une offre adaptée, pourriez-vous me dire en quelques mots comment vous imaginez cette journée ? Je vous propose aussi un appel de 15 minutes cette semaine, au moment qui vous arrange.\n\nBelle journée,\n{{signature}}',
-  },
-  {
-    name: 'Relance douce',
-    kind: 'relance' as const,
-    subject: 'Suite à votre demande — {{entreprise}}',
-    body: 'Bonjour {{prenoms}},\n\nJe me permets de revenir vers vous au sujet de votre mariage du {{date}}. Avez-vous eu le temps de réfléchir à votre projet ?\n\nJe reste disponible pour un appel ou pour répondre à vos questions.\n\nBelle journée,\n{{signature}}',
-  },
-];
 
 const emailSchema = z.string().trim().toLowerCase().email('Adresse e-mail invalide.').max(255);
 const passwordSchema = z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères.').max(100);
@@ -103,21 +88,14 @@ export const signUp = validatedAction(signUpSchema, async (data, formData) => {
     await logActivity(teamId, createdUser.id, ActivityType.ACCEPT_INVITATION);
     [createdTeam] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   } else {
-    const newTeam: NewTeam = { name: company || email.split('@')[0] };
-    [createdTeam] = await db.insert(teams).values(newTeam).returning();
-    if (!createdTeam) return { error: 'Création de l’espace impossible. Réessayez.', email, company };
+    createdTeam = await createOwnerWorkspace(createdUser, company);
     teamId = createdTeam.id;
     userRole = 'owner';
-    await Promise.all([
-      ensureInboundToken(createdTeam),
-      db.insert(businessProfiles).values({ teamId, replyEmail: email, signature: company || null }),
-      db.insert(templates).values(DEFAULT_TEMPLATES.map((template) => ({ ...template, teamId }))),
-      logActivity(teamId, createdUser.id, ActivityType.CREATE_TEAM),
-    ]);
+    await logActivity(teamId, createdUser.id, ActivityType.CREATE_TEAM);
   }
 
   await Promise.all([
-    db.insert(teamMembers).values({ userId: createdUser.id, teamId, role: userRole }),
+    ...(inviteId ? [db.insert(teamMembers).values({ userId: createdUser.id, teamId, role: userRole })] : []),
     logActivity(teamId, createdUser.id, ActivityType.SIGN_UP),
     setSession(createdUser),
   ]);

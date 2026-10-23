@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { decryptSecret, encryptSecret } from '../lib/google/crypto';
 import {
   GOOGLE_SERVICES, GoogleOAuthError, buildAuthUrl, createPkce, exchangeCode, grantedServices, googleCredentials,
-  parseServices, provisionFiles, redirectUri, revokeToken, signOAuthCookie, verifyOAuthCookie,
+  fetchGoogleIdentity, parseServices, provisionFiles, redirectUri, revokeToken, signGoogleSignInCookie,
+  signOAuthCookie, verifyGoogleSignInCookie, verifyOAuthCookie,
 } from '../lib/google/oauth';
 import { buildGoogleConfig, connectorConfig, googleView, isOAuthGoogle } from '../lib/google/destination';
 
@@ -25,6 +26,8 @@ test('chiffrement : aller-retour, altération et mauvaise clé refusées', () =>
 
 test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, aucun secret', () => {
   const { challenge } = createPkce();
+  const identityUrl = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: [], state: 'etat', challenge }));
+  assert.deepEqual(identityUrl.searchParams.get('scope')!.split(' '), ['openid', 'email']);
   const url = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: ['calendar', 'sheets'], state: 'etat', challenge }));
   assert.equal(url.origin + url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
   assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:3000/api/google/callback');
@@ -62,12 +65,38 @@ test('services : seuls les services connus sont gardés', () => {
 });
 
 test('cookie d’état : signé, expirant, lié à la clé du serveur', async () => {
-  const payload = { uid: 7, tid: 3, services: ['gmail' as const], nonce: 'n1', verifier: 'v1', gmailHistory: 'all' as const };
+  const payload = { uid: 7, tid: 3, services: ['gmail' as const], nonce: 'n1', verifier: 'v1', gmailHistory: 'all' as const, expectedSub: 'google-user-1' };
   const cookie = await signOAuthCookie(payload, SECRET);
   assert.deepEqual(await verifyOAuthCookie(cookie, SECRET), payload);
   assert.equal(await verifyOAuthCookie(cookie, 'b'.repeat(64)), null);
   assert.equal(await verifyOAuthCookie(cookie.slice(0, -3) + 'abc', SECRET), null);
   assert.equal(await verifyOAuthCookie('pas-un-jeton', SECRET), null);
+});
+
+test('cookie de connexion Google : porte seulement le choix Gmail, l’état est signé et borné', async () => {
+  const payload = { nonce: 'nonce', verifier: 'verifier', services: ['gmail' as const], gmailHistory: 'all' as const };
+  const cookie = await signGoogleSignInCookie(payload, SECRET);
+  assert.deepEqual(await verifyGoogleSignInCookie(cookie, SECRET), payload);
+  assert.equal(await verifyGoogleSignInCookie(cookie, 'b'.repeat(64)), null);
+  assert.equal(await verifyGoogleSignInCookie(cookie.slice(0, -3) + 'abc', SECRET), null);
+  assert.equal(await verifyGoogleSignInCookie('pas-un-jeton', SECRET), null);
+});
+
+test('identité Google : exige une réponse userinfo authentifiée et une adresse vérifiée', async () => {
+  const identity = await fetchGoogleIdentity('access-token', async (url, init) => {
+    assert.equal(String(url), 'https://openidconnect.googleapis.com/v1/userinfo');
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer access-token');
+    return json({ sub: 'google-subject', email: 'PRO@EXEMPLE.FR', email_verified: true });
+  });
+  assert.deepEqual(identity, { subject: 'google-subject', email: 'pro@exemple.fr', emailVerified: true });
+  await assert.rejects(
+    fetchGoogleIdentity('access-token', async () => json({ sub: 'subject', email: 'pro@exemple.fr', email_verified: false })),
+    (error: unknown) => error instanceof GoogleOAuthError && error.code === 'bad_response',
+  );
+  await assert.rejects(
+    fetchGoogleIdentity('access-token', async () => json({}, 401)),
+    (error: unknown) => error instanceof GoogleOAuthError && error.code === 'identity_failed',
+  );
 });
 
 test('échange du code : renvoie jeton durable, services et compte ; les erreurs ne divulguent rien', async () => {

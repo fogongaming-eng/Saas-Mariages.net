@@ -19,7 +19,15 @@ export async function GET(request: NextRequest) {
 
   const { verifier, challenge } = createPkce();
   const nonce = newNonce();
-  const cookie = await signOAuthCookie({ uid: owner.user.id, tid: owner.team.id, services, nonce, verifier, gmailHistory });
+  const cookie = await signOAuthCookie({
+    uid: owner.user.id,
+    tid: owner.team.id,
+    services,
+    nonce,
+    verifier,
+    gmailHistory,
+    ...(owner.user.googleSubject ? { expectedSub: owner.user.googleSubject } : {}),
+  });
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),

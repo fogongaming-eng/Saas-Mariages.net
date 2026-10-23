@@ -30,6 +30,10 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Site public : accueil, tarifs, pages légales | `app/(marketing)/` |
 | Connexion, inscription, mot de passe | `app/(auth)/` |
 | Espace client (une page par dossier) | `app/(app)/dashboard/` |
+| Statistiques, filtres et liste des e-mails Gmail triés | `app/(app)/dashboard/emails/page.tsx` |
+| Agenda mensuel et événements Google | `app/(app)/dashboard/agenda/`, `lib/calendar/google.ts` |
+| Devis Word et tarifs Google Sheets | `lib/quotes/`, `app/(app)/dashboard/tarifs/` |
+| Export CSV de l’espace | `app/api/export/route.ts`, `lib/export/csv.ts` |
 | Menu latéral | `components/app/sidebar.tsx` |
 | Présentation des intégrations (style de référence des blocs de réglages) | `components/ui/integrations.tsx` ; liste et liaisons : `app/(app)/dashboard/automatisations/destinations-panel.tsx` |
 | Mise en place guidée (bulles) : textes et ordre des étapes | `lib/onboarding.ts` ; affichage : `components/app/setup-guide.tsx` |
@@ -49,6 +53,22 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Actions des formulaires de l’espace client | `app/(app)/dashboard/actions.ts` |
 | Comptes, équipe, invitations | `app/(auth)/actions.ts` |
 | Tables de la base | `lib/db/schema.ts`, puis `npm run db:generate` et `npm run db:migrate` |
+
+La page **E-mails triés** présente les volumes par catégorie, l’activité des 14 derniers jours, et la liste paginée
+des messages, l’origine du tri (règle ou IA), les éléments à vérifier et l’état du libellé Gmail. La recherche porte
+sur l’expéditeur et l’objet ; les demandes liées ouvrent leur fiche. Le corps des e-mails n’est pas affiché.
+
+Le catalogue **Tarifs et devis** permet de préparer un DOCX à partir des prix enregistrés dans l’espace, puis
+d’ajouter son récapitulatif dans l’onglet « Devis » de Google Sheets. Le document généré utilise le modèle Word
+Aumatly : l’import d’un modèle `.docx` propre au prestataire n’est pas encore pris en charge. Les prix ne viennent
+jamais de l’IA et chaque devis reste à relire ; aucun envoi n’est déclenché par sa création.
+
+La page **Agenda** réunit les dates des demandes, les dates bloquées et les événements du calendrier Google
+principal autorisé. Depuis une demande datée, le prestataire peut explicitement ajouter un événement « Demande
+mariage » ; cela n’envoie pas d’invitation et ne confirme pas la disponibilité. Les opérations Google sont répétables
+sans créer de doublon. **Exporter mes données** télécharge un CSV comprenant le profil, les demandes, les
+métadonnées des e-mails triés, les tarifs, les devis et les dates bloquées. Les cellules sont échappées contre les
+formules tableur ; les corps d’e-mails et secrets de connexion n’y figurent pas.
 
 Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
 
@@ -101,7 +121,9 @@ mécontent. Rien n'est envoyé et votre base n'est pas touchée.
 
 ## Liaison Google en un clic
 
-Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, Sheets et/ou Docs, choisit son compte chez Google, et c'est fini : aucune valeur à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l'agenda principal.
+Sur **Connexion** ou **Inscription**, le prestataire peut choisir **Continuer avec Google** ; une première autorisation `openid`/`email` vérifie l’identité et crée ou retrouve le compte Aumatly. Si **Analyser la boîte Gmail de ce compte** est coché, Aumatly demande ensuite l’autorisation Gmail séparément. L’historique complet est une seconde option, décochée par défaut. Sans ces choix, Aumatly ne lit aucune boîte. Lors de la seconde autorisation, Aumatly vérifie le même identifiant Google stable avant de stocker un jeton. L’e-mail/mot de passe reste disponible.
+
+Depuis **Connexions → Ajouter → Google**, le prestataire peut aussi choisir Agenda, Sheets et/ou Docs, puis autoriser les services chez Google ; aucune valeur n’est à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l’agenda principal.
 
 **À faire une seule fois par le fondateur (gratuit)** :
 
@@ -111,7 +133,7 @@ Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, S
 4. Créer l'identifiant OAuth de type « Application Web ». Redirections autorisées : `http://localhost:3000/api/google/callback` et, plus tard, `<adresse publique>/api/google/callback`.
 5. Mettre `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, puis relancer `npm run demarrer`.
 
-**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'utiliser le service accordé. L'interface ne reçoit jamais le jeton ni l'identifiant client. La boîte Gmail n'est lue que si le prestataire coche explicitement Gmail ; les autres services Google n'ouvrent aucun accès Gmail. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
+**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'utiliser le service accordé. L'interface ne reçoit jamais le jeton ni l'identifiant client. La boîte Gmail n'est lue que si le prestataire coche explicitement Gmail ; les autres services Google n'ouvrent aucun accès Gmail. Le scope `gmail.modify`, nécessaire pour apposer des libellés sur les messages, permet techniquement aussi de rédiger/envoyer et de modifier les libellés système (donc, entre autres, archiver ou déplacer un message vers la corbeille). Le code Aumatly actuel n'utilise que la lecture et l'ajout de libellés Aumatly ; il n'appelle pas les opérations d'envoi, d'archivage ou de suppression. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
 
 **Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
 
@@ -180,7 +202,8 @@ Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
 ## Tri Gmail (après connexion Google)
 
 1. Le prestataire coche « Gmail (tri des e-mails) » en connectant Google (portée `gmail.modify` : lire et poser
-   des libellés ; jamais envoyer, archiver ni supprimer).
+   des libellés ; elle permet aussi techniquement de rédiger/envoyer et modifier les libellés système, mais le
+   code Aumatly actuel n'appelle pas ces opérations).
 2. Au retour de Google, le tri démarre aussitôt : workflow Temporal `mailboxWorkflow` (toutes les 2 minutes), ou,
    sans Temporal, tri direct puis `/api/cron/boite`.
    Par défaut, le premier tri se limite aux 100 messages de l’Inbox des 14 derniers jours. Le prestataire peut

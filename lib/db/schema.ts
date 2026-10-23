@@ -17,6 +17,7 @@ export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  googleSubject: varchar('google_subject', { length: 255 }).unique(),
   passwordHash: text('password_hash').notNull(),
   role: varchar('role', { length: 20 }).notNull().default('member'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -82,6 +83,7 @@ export const leads = pgTable(
     notes: text('notes'),
     /** Lien vers la conversation sur la plateforme (Mariages.net), lu dans l'e-mail de notification. */
     sourceUrl: varchar('source_url', { length: 500 }),
+    googleCalendarEventId: varchar('google_calendar_event_id', { length: 255 }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -192,6 +194,49 @@ export const blockedDates = pgTable(
     note: varchar('note', { length: 120 }),
   },
   (t) => [uniqueIndex('blocked_dates_team_day_idx').on(t.teamId, t.day)]
+);
+
+export const priceItems = pgTable(
+  'price_items',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 160 }).notNull(),
+    description: varchar('description', { length: 500 }),
+    priceCents: integer('price_cents').notNull(),
+    unit: varchar('unit', { length: 40 }).notNull().default('forfait'),
+    vatRate: integer('vat_rate').notNull().default(20),
+    active: boolean('active').notNull().default(true),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('price_items_team_active_idx').on(t.teamId, t.active)]
+);
+
+export type QuoteLine = {
+  priceItemId: number;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitPriceCents: number;
+  vatRate: number;
+};
+
+export const quotes = pgTable(
+  'quotes',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+    lines: jsonb('lines').$type<QuoteLine[]>().notNull(),
+    subtotalCents: integer('subtotal_cents').notNull(),
+    discountPercent: integer('discount_percent').notNull().default(0),
+    discountCents: integer('discount_cents').notNull().default(0),
+    taxCents: integer('tax_cents').notNull(),
+    totalCents: integer('total_cents').notNull(),
+    validUntil: date('valid_until').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('quotes_team_lead_idx').on(t.teamId, t.leadId), index('quotes_team_created_idx').on(t.teamId, t.createdAt)]
 );
 
 export const usageCounters = pgTable(
@@ -601,6 +646,8 @@ export type BusinessProfile = typeof businessProfiles.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Report = typeof reports.$inferSelect;
+export type PriceItem = typeof priceItems.$inferSelect;
+export type Quote = typeof quotes.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Team = typeof teams.$inferSelect;

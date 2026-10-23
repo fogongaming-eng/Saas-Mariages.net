@@ -30,6 +30,12 @@ export const dynamic = 'force-dynamic';
 const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   ok: { tone: 'ok', text: 'Google est connecté. Cliquez sur « Tester » : une demande d’exemple arrive dans les services reliés.' },
   tri: { tone: 'ok', text: 'Google est connecté : Aumatly trie maintenant vos e-mails (libellés « Aumatly/… » dans Gmail). Les nouvelles demandes arrivent dans Demandes, avec une réponse préparée.' },
+  identite: { tone: 'ok', text: 'Votre compte Google est reconnu. Gmail n’a pas été autorisé : aucune boîte n’a été lue.' },
+  gmail_non_autorise: { tone: 'warn', text: 'Votre compte Aumatly est ouvert, mais Gmail n’a pas été autorisé. Aucune boîte n’a été lue ; vous pourrez autoriser Gmail plus tard.' },
+  gmail_reserve_proprietaire: { tone: 'warn', text: 'Votre compte est ouvert, mais seul le propriétaire de l’espace peut connecter Gmail.' },
+  gmail_jeton_manquant: { tone: 'warn', text: 'Votre compte est ouvert, mais Google n’a pas fourni l’autorisation durable pour Gmail. Relancez la connexion et acceptez les autorisations demandées.' },
+  email_conflict: { tone: 'warn', text: 'Cette adresse Google est déjà liée à un autre compte Aumatly. Utilisez ce compte ou contactez le support.' },
+  compte_different: { tone: 'warn', text: 'Le compte Google choisi pour Gmail ne correspond pas à celui utilisé pour ouvrir Aumatly. Aucun e-mail n’a été lu.' },
   partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document n’a pas pu être créé. Relancez la connexion Google pour réessayer.' },
   annule: { tone: 'warn', text: 'Connexion annulée : rien n’a été relié à votre compte Google.' },
   erreur: { tone: 'warn', text: 'La connexion à Google n’a pas abouti. Réessayez ; si cela continue, contactez le support.' },

@@ -6,6 +6,7 @@ import { getUser } from '@/lib/db/queries';
 import { teamMembers } from '@/lib/db/schema';
 
 export const OAUTH_COOKIE = 'google_oauth';
+export const GOOGLE_SIGN_IN_COOKIE = 'google_sign_in_oauth';
 export const RETURN_PATH = '/dashboard/automatisations';
 
 export function appUrl(path: string): URL {

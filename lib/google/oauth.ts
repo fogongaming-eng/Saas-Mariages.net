@@ -2,6 +2,7 @@
 // Aucun secret n'est écrit dans les messages d'erreur ni renvoyé au navigateur.
 import { createHash, randomBytes } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
+import { z } from 'zod';
 import { oauthSigningKey } from './crypto';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from './services';
 
@@ -13,7 +14,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
 export class GoogleOAuthError extends Error {
-  constructor(public code: 'exchange_failed' | 'no_refresh_token' | 'bad_response') {
+  constructor(public code: 'exchange_failed' | 'identity_failed' | 'no_refresh_token' | 'bad_response') {
     super(`Liaison Google : ${code}`);
   }
 }
@@ -71,6 +72,14 @@ export type OAuthCookie = {
   nonce: string;
   verifier: string;
   gmailHistory?: 'recent' | 'all';
+  expectedSub?: string;
+};
+
+export type GoogleSignInCookie = {
+  nonce: string;
+  verifier: string;
+  services: GoogleService[];
+  gmailHistory: 'recent' | 'all';
 };
 
 export async function signOAuthCookie(payload: OAuthCookie, secret?: string): Promise<string> {
@@ -81,15 +90,39 @@ export async function signOAuthCookie(payload: OAuthCookie, secret?: string): Pr
     .sign(oauthSigningKey(secret ?? process.env.AUTH_SECRET));
 }
 
+export async function signGoogleSignInCookie(payload: GoogleSignInCookie, secret?: string): Promise<string> {
+  return new SignJWT({ ...payload })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('10 minutes')
+    .sign(oauthSigningKey(secret ?? process.env.AUTH_SECRET));
+}
+
+export async function verifyGoogleSignInCookie(token: string, secret?: string): Promise<GoogleSignInCookie | null> {
+  try {
+    const { payload } = await jwtVerify(token, oauthSigningKey(secret ?? process.env.AUTH_SECRET), { algorithms: ['HS256'] });
+    const { nonce, verifier, services, gmailHistory } = payload as Partial<GoogleSignInCookie>;
+    if (typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
+    if (gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
+    const parsedServices = parseServices(services.map(String));
+    if (parsedServices.length !== services.length || parsedServices.some((service) => service !== 'gmail')) return null;
+    return { nonce, verifier, services: parsedServices, gmailHistory };
+  } catch {
+    return null;
+  }
+}
+
 export async function verifyOAuthCookie(token: string, secret?: string): Promise<OAuthCookie | null> {
   try {
     const { payload } = await jwtVerify(token, oauthSigningKey(secret ?? process.env.AUTH_SECRET), { algorithms: ['HS256'] });
-    const { uid, tid, services, nonce, verifier, gmailHistory } = payload as Partial<OAuthCookie>;
+    const { uid, tid, services, nonce, verifier, gmailHistory, expectedSub } = payload as Partial<OAuthCookie>;
     if (typeof uid !== 'number' || typeof tid !== 'number' || typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
     if (gmailHistory !== undefined && gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
+    if (expectedSub !== undefined && (typeof expectedSub !== 'string' || expectedSub.length === 0 || expectedSub.length > 255)) return null;
     return {
       uid, tid, nonce, verifier, services: parseServices(services.map(String)),
       ...(gmailHistory ? { gmailHistory } : {}),
+      ...(expectedSub ? { expectedSub } : {}),
     };
   } catch {
     return null;
@@ -99,6 +132,31 @@ export async function verifyOAuthCookie(token: string, secret?: string): Promise
 // ── Échange du code, services accordés, révocation ──────────────────────────────────────────
 
 export type TokenResult = { refreshToken: string | null; accessToken: string; scope: string; email: string | null };
+
+export type GoogleIdentity = { email: string; emailVerified: true; subject: string };
+
+/** Charge l'identité depuis l'API Google authentifiée, sans faire confiance aux claims non vérifiés d'un JWT. */
+export async function fetchGoogleIdentity(accessToken: string, fetchImpl: Fetch = fetch): Promise<GoogleIdentity> {
+  let response: Response;
+  try {
+    response = await fetchImpl('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new GoogleOAuthError('identity_failed');
+  }
+  if (!response.ok) throw new GoogleOAuthError('identity_failed');
+  let body: unknown;
+  try { body = await response.json(); } catch { throw new GoogleOAuthError('bad_response'); }
+  const data = z.object({
+    sub: z.string().min(1).max(255),
+    email: z.string().email().max(255),
+    email_verified: z.literal(true),
+  }).safeParse(body);
+  if (!data.success) throw new GoogleOAuthError('bad_response');
+  return { subject: data.data.sub, email: data.data.email.trim().toLowerCase(), emailVerified: true };
+}
 
 function emailFromIdToken(idToken: unknown): string | null {
   if (typeof idToken !== 'string') return null;
@@ -165,6 +223,10 @@ export async function revokeToken(token: string, fetchImpl: Fetch = fetch): Prom
 
 export const SHEET_TAB = 'Demandes';
 export const SHEET_HEADERS = ['Reçue le', 'Couple', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget', 'Source', 'Lien', 'Message'];
+export const QUOTE_SHEET_HEADERS = {
+  Tarifs: ['Prestation', 'Description', 'Prix HT (€)', 'Unité', 'TVA (%)'],
+  Devis: ['N° devis', 'Créé le', 'Couple', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'],
+} as const;
 
 export type Provisioned = { calendarId?: string; spreadsheetId?: string; documentId?: string; errors: string[] };
 
@@ -195,12 +257,21 @@ export async function provisionFiles(
     if (existing.spreadsheetId) out.spreadsheetId = existing.spreadsheetId;
     else {
       const response = await postJson('https://sheets.googleapis.com/v4/spreadsheets', accessToken, {
-        properties: { title: 'Aumatly — Demandes' }, sheets: [{ properties: { title: SHEET_TAB } }],
+        properties: { title: 'Aumatly — Entreprise' },
+        sheets: [SHEET_TAB, ...Object.keys(QUOTE_SHEET_HEADERS)].map((title) => ({ properties: { title } })),
       }, fetchImpl);
       const created = response?.ok ? ((await response.json().catch(() => null)) as { spreadsheetId?: unknown } | null) : null;
       if (typeof created?.spreadsheetId === 'string') {
-        out.spreadsheetId = created.spreadsheetId;
-        await postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(created.spreadsheetId)}/values/${encodeURIComponent(`${SHEET_TAB}!A1`)}?valueInputOption=RAW`, accessToken, { values: [SHEET_HEADERS] }, fetchImpl, 'PUT');
+        const spreadsheetId = created.spreadsheetId;
+        out.spreadsheetId = spreadsheetId;
+        const headerWrites = await Promise.all([
+          postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${SHEET_TAB}!A1`)}?valueInputOption=RAW`, accessToken, { values: [SHEET_HEADERS] }, fetchImpl, 'PUT'),
+          ...Object.entries(QUOTE_SHEET_HEADERS).map(([tab, headers]: [string, readonly string[]]) =>
+            postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A1`)}?valueInputOption=RAW`, accessToken, { values: [headers] }, fetchImpl, 'PUT')),
+        ]);
+        if (headerWrites.some((written) => !written?.ok)) {
+          out.errors.push('En-têtes Sheets (tarifs et devis)');
+        }
       } else out.errors.push('Sheets');
     }
   }

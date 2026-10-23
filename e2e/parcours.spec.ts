@@ -29,6 +29,28 @@ test('pages publiques : accueil, tarifs, légal, 404', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
 });
 
+test('connexion Google : Gmail est une autorisation distincte et l’historique complet reste opt-in', async ({ page }) => {
+  await page.goto('/connexion');
+  const gmail = page.getByRole('checkbox', { name: /Analyser la boîte Gmail de ce compte/ });
+  const fullHistory = page.getByRole('checkbox', { name: /Analyser toute l’Inbox existante/ });
+  await expect(page.getByText(/Google accorde une permission étendue/)).toBeVisible();
+  await expect(gmail).not.toBeChecked();
+  await expect(fullHistory).toBeDisabled();
+  await gmail.check();
+  await expect(fullHistory).toBeEnabled();
+  await fullHistory.check();
+
+  await page.route('**/api/google/sign-in*', (route) => route.fulfill({
+    status: 302,
+    headers: { location: 'https://accounts.google.com/' },
+  }));
+  const request = page.waitForRequest((candidate) => candidate.url().includes('/api/google/sign-in'));
+  await page.getByRole('button', { name: /Continuer avec Google/ }).click();
+  const authRequest = new URL((await request).url());
+  expect(authRequest.searchParams.getAll('services')).toEqual(['gmail']);
+  expect(authRequest.searchParams.get('gmailHistory')).toBe('all');
+});
+
 test('formulaire de contact : refuse un message vide, accepte un vrai message', async ({ page }, info) => {
   await page.goto('/#contact');
   await page.getByLabel('Votre nom').fill('Julie Martin');
@@ -41,12 +63,28 @@ test('formulaire de contact : refuse un message vide, accepte un vrai message', 
 test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ page }) => {
   await login(page);
   for (const path of [
-    '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/notifications', '/dashboard/profil',
-    '/dashboard/automatisations', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
+    '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
+    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur',
   ]) {
     await checkPage(page, path);
   }
+  await page.goto('/dashboard/emails');
+  await expect(page.getByRole('heading', { name: 'E-mails triés' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Filtrer les e-mails par catégorie' })).toBeVisible();
+});
+
+test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
+  await login(page);
+  await page.goto('/dashboard/export');
+  await expect(page.getByRole('heading', { name: 'Exporter mes données' })).toBeVisible();
+  const response = await page.request.get('/api/export');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/csv');
+  const csv = await response.text();
+  expect(csv.startsWith('\uFEFF')).toBe(true);
+  expect(csv).toContain('"Type";"Identifiant"');
+  expect(csv).toContain('"Demande"');
 });
 
 test('espace fondateur : chiffres et message reçu du site', async ({ page }) => {
@@ -115,4 +153,33 @@ test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', as
   await page.goto(hrefs.find((h) => /\/\d+$/.test(h))!);
   await expect(page.getByRole('button', { name: /Rédiger une réponse|Rédiger une relance/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Rédiger la (réponse|relance)|Réécrire avec l’IA/ })).toHaveCount(1);
+});
+
+test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi automatique', async ({ page }, info) => {
+  await login(page);
+  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
+  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
+  const priceName = `Prestation e2e ${info.project.name}`;
+  await page.goto('/dashboard/tarifs');
+  const addPriceForm = page.getByRole('button', { name: 'Ajouter au catalogue' }).locator('xpath=ancestor::form');
+  await addPriceForm.getByLabel('Prestation').fill(priceName);
+  await addPriceForm.getByLabel('Prix HT (€)').fill('1250');
+  await addPriceForm.getByLabel('Unité').fill('forfait');
+  await addPriceForm.getByLabel('TVA (%)').fill('20');
+  await addPriceForm.getByRole('button', { name: 'Ajouter au catalogue' }).click();
+  await expect(page.getByRole('status').getByText('Tarif enregistré.')).toBeVisible();
+
+  await page.goto('/dashboard/demandes');
+  const lead = page.getByRole('link', { name: /Léa & Thomas/ }).first();
+  const leadHref = await lead.getAttribute('href');
+  expect(leadHref).toMatch(/^\/dashboard\/demandes\/\d+$/);
+  await page.goto(leadHref!);
+  const priceRow = page.locator('label').filter({ hasText: priceName });
+  await priceRow.locator('input[name="itemId"]').check();
+  await page.getByRole('button', { name: 'Préparer le devis Word' }).click();
+  await expect(page.getByRole('status').getByText(/Devis prêt à relire/)).toBeVisible();
+  const downloadStarted = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Télécharger le devis' }).click();
+  const download = await downloadStarted;
+  expect(download.suggestedFilename()).toMatch(/^devis-\d+-\d+\.docx$/);
 });
