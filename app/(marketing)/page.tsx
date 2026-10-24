@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {
-  ArrowRight, BarChart3, CalendarCheck, Check, Clock, Inbox, Mail, MessageSquareText, Repeat, ShieldCheck, Sparkles, Users,
+  ArrowRight, CalendarCheck, Check, Clock, FileText, Inbox, Mail, PhoneIncoming, Repeat, ShieldCheck, Sparkles, Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,26 +8,27 @@ import { PricingTable } from '@/components/pricing-table';
 import { paidPlansEnabled, siteConfig } from '@/lib/config';
 
 const features = [
-  { icon: Inbox, title: 'Capture automatique', body: 'Ajoutez votre adresse Aumatly dans votre compte Mariages.net : chaque nouvelle demande devient une fiche, sans copier-coller ni doublon.' },
-  { icon: Sparkles, title: 'Réponses à votre image', body: 'L’IA rédige une réponse personnalisée à partir de vos offres, de vos tarifs et de votre ton. Vous relisez, ajustez, envoyez.' },
-  { icon: Repeat, title: 'Relances automatiques', body: 'Sans nouvelles du couple après 3 jours ? Aumatly relance pour vous, et s’arrête dès qu’il répond.' },
-  { icon: CalendarCheck, title: 'Dates déjà prises signalées', body: 'Bloquez vos dates réservées : une demande sur une date prise est signalée et la réponse le mentionne avec tact.' },
-  { icon: MessageSquareText, title: 'Toutes vos conversations', body: 'Demandes, réponses et relances réunies par couple, avec le statut : nouveau, rendez-vous, devis, signé.' },
-  { icon: BarChart3, title: 'Vos chiffres clés', body: 'Délai de réponse, taux de signature, chiffre d’affaires signé : vous savez ce qui marche, mois après mois.' },
+  { icon: Inbox, title: 'Demandes reçues toutes seules', body: 'Reliez votre compte Google en un clic : chaque demande Mariages.net arrivée dans votre Gmail devient une fiche, sans copier-coller ni doublon.' },
+  { icon: Sparkles, title: 'Réponses à votre image', body: 'L’IA prépare une réponse à partir de vos offres, de vos tarifs et de votre ton. Vous relisez, puis elle part de votre propre adresse Gmail.' },
+  { icon: CalendarCheck, title: 'Agenda et tableur à jour', body: 'Une option est posée sur la date du mariage dans Google Agenda, une ligne ajoutée à votre tableur. Une date déjà prise vous est signalée.' },
+  { icon: FileText, title: 'Devis en un clic', body: 'Votre modèle Word, rempli avec vos tarifs pour chaque couple. Les montants sont calculés au centime près, vous vérifiez avant l’envoi.' },
+  { icon: PhoneIncoming, title: 'Vous savez qui appelle', body: 'Sur Android, le prénom du couple s’affiche sous le numéro quand il appelle, avec toute la conversation en un geste, avant même de décrocher.' },
+  { icon: Repeat, title: 'Relances au bon moment', body: 'Sans nouvelles du couple après 3 jours ? Aumatly prépare la relance, ou l’envoie pour vous si vous le souhaitez, et s’arrête dès qu’il répond.' },
 ];
 
 const steps = [
-  { title: 'Reliez votre compte', body: 'Créez votre espace et ajoutez votre adresse de réception Aumatly dans les réglages de votre compte Mariages.net. Deux minutes.' },
-  { title: 'Décrivez votre activité', body: 'Vos prestations, tarifs, zone et dates déjà réservées. C’est la base de chaque réponse : rien n’est inventé.' },
-  { title: 'Validez et envoyez', body: 'Chaque demande arrive avec un brouillon prêt. Un clic pour l’envoyer, Aumatly s’occupe des relances.' },
+  { title: 'Reliez votre compte Google', body: 'Un bouton, vous choisissez votre compte, c’est tout : vos demandes Mariages.net arrivent dans Aumatly. Deux minutes.' },
+  { title: 'Décrivez votre activité', body: 'Vos prestations, tarifs, zone et dates déjà réservées. C’est la base de chaque réponse et de chaque devis : rien n’est inventé.' },
+  { title: 'Validez et envoyez', body: 'Chaque demande arrive avec un brouillon prêt. Un clic pour l’envoyer depuis votre adresse, Aumatly s’occupe de l’agenda et des relances.' },
 ];
 
 const faq = [
-  { q: 'Aumatly se connecte-t-il à mon compte Mariages.net ?', a: 'Non. Aumatly reçoit une copie des e-mails de demande que Mariages.net vous envoie, grâce à l’adresse de réception que vous ajoutez dans vos réglages. Nous n’accédons jamais à votre compte ni au site.' },
-  { q: 'Les messages partent-ils sans mon accord ?', a: 'Les réponses sont toujours relues par vous avant envoi. Seules les relances peuvent partir automatiquement, et uniquement si vous activez cette option.' },
-  { q: 'L’IA peut-elle inventer un prix ?', a: 'Elle n’utilise que les offres et tarifs de votre profil. Si une information manque, elle pose la question ou vous signale le point à vérifier avant l’envoi.' },
+  { q: 'Aumatly se connecte-t-il à mon compte Mariages.net ?', a: 'Non. Aumatly lit dans votre Gmail les e-mails de demande que Mariages.net vous envoie déjà, et seulement ceux-là (avec les réponses des couples que vous suivez). Nous n’accédons jamais à votre compte Mariages.net ni au site.' },
+  { q: 'Les messages partent-ils sans mon accord ?', a: 'Par défaut, rien ne part sans votre clic. Vous pouvez activer l’envoi automatique des relances, et celui de la première réponse quand l’IA est sûre d’elle (adresse connue, date libre, rien à vérifier).' },
+  { q: 'L’IA peut-elle inventer un prix ?', a: 'Non. Elle n’utilise que les offres et tarifs de votre profil, et les montants des devis sont calculés par le logiciel à partir de votre catalogue. Si une information manque, elle vous signale le point à vérifier.' },
+  { q: 'Ça marche sur iPhone ?', a: 'Aumatly fonctionne sur ordinateur, tablette et téléphone, iPhone compris. Seul l’affichage du nom du couple pendant un appel est réservé à Android : Apple ne le permet pas.' },
   { q: 'Combien ça coûte ?', a: paidPlansEnabled ? 'Le forfait Découverte est gratuit sans limite de durée, et les forfaits payants commencent par 14 jours d’essai, résiliables en un clic.' : 'Rien pendant le lancement : toutes les fonctions sont offertes, sans carte bancaire. Des forfaits payants arriveront plus tard ; vous serez prévenu à l’avance et rien ne sera prélevé sans votre accord.' },
-  { q: 'Mes données sont-elles protégées ?', a: 'Chaque espace est cloisonné, les mots de passe sont chiffrés et vous pouvez supprimer votre compte et vos données à tout moment.' },
+  { q: 'Mes données sont-elles protégées ?', a: 'Chaque espace est cloisonné, l’accès à Google est chiffré et révocable à tout moment, rien n’est revendu ni utilisé pour entraîner une IA, et vous pouvez supprimer votre compte et vos données en un clic.' },
 ];
 
 function ProductPreview() {
@@ -73,14 +74,14 @@ export default function HomePage() {
               Répondez à chaque demande de mariage <em className="text-primary font-medium">en deux minutes</em>.
             </h1>
             <p className="text-muted-foreground mt-6 max-w-xl text-lg leading-relaxed">
-              {siteConfig.name} reçoit vos demandes Mariages.net, prépare une réponse à votre image et relance les couples au bon moment. Vous signez plus de contrats, sans y passer vos soirées.
+              {siteConfig.name} récupère vos demandes Mariages.net dans votre Gmail, prépare une réponse et un devis à votre image, tient votre agenda à jour et relance les couples au bon moment. Vous signez plus de contrats, sans y passer vos soirées.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg"><Link href="/inscription">Essayer gratuitement <ArrowRight /></Link></Button>
               <Button asChild size="lg" variant="outline"><Link href="#fonctionnement">Voir comment ça marche</Link></Button>
             </div>
             <ul className="text-muted-foreground mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              {['Sans carte bancaire', 'Prêt en 5 minutes', 'Vous validez chaque réponse'].map((item) => <li key={item} className="flex items-center gap-1.5"><Check className="text-success size-4" />{item}</li>)}
+              {['Sans carte bancaire', 'Prêt en 5 minutes', 'Rien ne part sans votre accord'].map((item) => <li key={item} className="flex items-center gap-1.5"><Check className="text-success size-4" />{item}</li>)}
             </ul>
           </div>
           <ProductPreview />

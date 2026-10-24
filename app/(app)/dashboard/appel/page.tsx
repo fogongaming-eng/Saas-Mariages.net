@@ -89,7 +89,7 @@ export default async function CallPage({ searchParams }: { searchParams: Promise
       )}
 
       {!numero && (
-        <p className="text-muted-foreground text-center text-sm">Quand un couple appelle, son nom s’affiche sur votre téléphone si Google Contacts est relié (Connexions → Google). Ici, retrouvez sa demande à partir de n’importe quel numéro.</p>
+        <p className="text-muted-foreground text-center text-sm">Avec l’application Android reliée (Connexions → Appels entrants), le nom du couple s’affiche en gris sous le numéro dès qu’il appelle. Ici, retrouvez sa demande à partir de n’importe quel numéro.</p>
       )}
     </div>
   );
