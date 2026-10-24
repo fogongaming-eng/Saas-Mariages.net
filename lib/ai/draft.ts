@@ -5,7 +5,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import type { BusinessProfile, Lead, LeadMessage } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
-import { ollamaChatJson, ollamaConfig } from '@/lib/ai/ollama';
+import { aiJson, aiProvider } from '@/lib/ai/provider';
 import { LocalDraftSchema, fallbackDraft, polishLocal } from '@/lib/ai/draft-local';
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
@@ -20,9 +20,9 @@ export type Draft = z.infer<typeof DraftSchema>;
 
 export type DraftResult = { ok: true; draft: Draft } | { ok: false; reason: 'not_configured' | 'refused' | 'unavailable' | 'invalid' };
 
-/** IA locale gratuite (Ollama) ou, à défaut, Claude (clé API). */
+/** Une IA est configurée : Ollama (local), OpenRouter (hébergée, modèles gratuits) ou Claude. */
 export function aiConfigured(): boolean {
-  return Boolean(ollamaConfig() || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  return aiProvider() !== null;
 }
 
 const TONES: Record<string, string> = {
@@ -96,9 +96,9 @@ export async function generateDraft(args: {
 
   const userContent = `${task}\n${args.instruction ? `Consigne du prestataire : ${args.instruction}\n` : ''}\nDemande :\n${leadText(args.lead, args.dateBlocked)}\n\n<messages_du_couple>\n${history || args.lead.message || '(aucun message)'}\n</messages_du_couple>`;
 
-  // IA locale gratuite : on demande un JSON, validé ensuite.
-  if (ollamaConfig()) {
-    const result = await ollamaChatJson({
+  // Ollama (local) ou OpenRouter (hébergé) : on demande un JSON, validé et nettoyé ensuite.
+  if (aiProvider() === 'ollama' || aiProvider() === 'openrouter') {
+    const result = await aiJson({
       system: `${system}\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"subject": "...", "body": "...", "plan": ["..."], "checks": ["..."]}. "plan" = 2 à 4 étapes courtes de ta stratégie de réponse. "checks" est une liste vide [] si tout ce que tu annonces figure dans le profil ; sinon, liste ce que le professionnel doit vérifier.`,
       user: userContent,
     });

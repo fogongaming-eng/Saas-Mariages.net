@@ -9,25 +9,42 @@ import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { removeBlockedDateAction } from '../actions';
 import { BlockedDateForm, ProfileForm } from './forms';
+import { Catalog } from './catalog';
+import { QuoteTemplate } from './quote-template';
+import { currentTemplate, listPriceItems } from '@/lib/quotes/service';
+import { QUOTE_TAGS } from '@/lib/quotes/docx';
 
-export const metadata: Metadata = { title: 'Profil & agenda' };
+export const metadata: Metadata = { title: 'Mon activité' };
 export const dynamic = 'force-dynamic';
 
 export default async function ProfilePage() {
   const { team, role } = await requireTeam();
   const today = new Date().toISOString().slice(0, 10);
-  const [profile, dates] = await Promise.all([
+  const [profile, dates, items, template] = await Promise.all([
     db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
     db.select().from(blockedDates).where(and(eq(blockedDates.teamId, team.id), gte(blockedDates.day, today))).orderBy(asc(blockedDates.day)),
+    listPriceItems(team.id),
+    currentTemplate(team.id),
   ]);
+  const settings = { quoteValidityDays: profile[0]?.quoteValidityDays ?? 30, quoteDepositPercent: profile[0]?.quoteDepositPercent ?? 30, quotePrefix: profile[0]?.quotePrefix ?? 'D' };
   return (
     <>
-      <PageHeader title="Profil & agenda" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses." />
+      <PageHeader title="Mon activité" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses et les devis." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card>
-          <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>
-          <CardContent><ProfileForm teamName={team.name} profile={profile[0] ?? null} canEdit={role === 'owner'} /></CardContent>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>
+            <CardContent><ProfileForm teamName={team.name} profile={profile[0] ?? null} canEdit={role === 'owner'} /></CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Tarifs des devis</CardTitle><CardDescription>Vos prestations et leurs prix : la seule source des montants de vos devis.</CardDescription></CardHeader>
+            <CardContent><Catalog items={items} canEdit={role === 'owner'} /></CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Modèle de devis</CardTitle><CardDescription>Votre propre document Word, rempli automatiquement pour chaque couple.</CardDescription></CardHeader>
+            <CardContent><QuoteTemplate template={template ? { name: template.name, filename: template.filename, fields: template.fields, createdAt: template.createdAt.toISOString() } : null} settings={settings} tags={QUOTE_TAGS} canEdit={role === 'owner'} /></CardContent>
+          </Card>
+        </div>
         <Card className="h-fit">
           <CardHeader><CardTitle>Dates déjà réservées</CardTitle><CardDescription>Les demandes sur ces dates sont signalées.</CardDescription></CardHeader>
           <CardContent className="space-y-4">

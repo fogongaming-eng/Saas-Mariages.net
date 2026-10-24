@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { toE164 } from '@/lib/phone';
 import Stripe from 'stripe';
 import { getDb } from './drizzle';
-import { accounts, blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
+import { accounts, blockedDates, priceItems, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
 import { hash } from 'bcryptjs';
 
 // Compte de démonstration + produits Stripe (si STRIPE_SECRET_KEY est définie).
@@ -67,6 +67,12 @@ async function seed() {
       { teamId: team.id, name: 'Relance douce', kind: 'relance', subject: 'Suite à votre demande — {{entreprise}}', body: 'Bonjour {{prenoms}},\n\nJe reviens vers vous au sujet de votre mariage du {{date}}. Avez-vous pu avancer sur votre projet ?\n\nJe reste disponible pour en parler.\n\n{{signature}}' },
     ]);
     await db.insert(blockedDates).values({ teamId: team.id, day: '2027-06-19', note: 'Mariage Durand' });
+    await db.insert(priceItems).values([
+      { teamId: team.id, name: 'Formule Essentielle', description: 'Préparatifs, cérémonie et séance couple (6 h)', unit: 'forfait', priceCents: 160000, vatRate: 2000, position: 0 },
+      { teamId: team.id, name: 'Formule Signature', description: 'Journée complète jusqu’à la première danse, galerie en ligne', unit: 'forfait', priceCents: 240000, vatRate: 2000, position: 1 },
+      { teamId: team.id, name: 'Album 30×30', description: '40 pages, papier mat', unit: 'unité', priceCents: 45000, vatRate: 2000, position: 2 },
+      { teamId: team.id, name: 'Heure supplémentaire', unit: 'heure', priceCents: 15000, vatRate: 2000, position: 3 },
+    ]);
 
     const demo = [
       { coupleName: 'Léa & Thomas', email: 'lea.thomas@exemple.fr', phone: '06 12 34 56 78', phoneE164: '+33612345678', weddingDate: '2027-06-14', location: 'Domaine de Rochevieille', guests: 120, budget: 2500, source: 'mariages_net', status: 'nouveau' as const, message: 'Bonjour, nous nous marions le 14 juin 2027 au Domaine de Rochevieille, avec environ 120 invités. Nous adorons votre style naturel. Seriez-vous disponible et quels sont vos tarifs pour une journée complète ?', createdAt: days(-0.2) },

@@ -9,7 +9,8 @@ import { redirect } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
+import { blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, quotes, teams, templates } from '@/lib/db/schema';
+import { quoteFile } from '@/lib/quotes/service';
 import { requireTeam } from '@/lib/team';
 import { aiConfigured } from '@/lib/ai/draft';
 import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
@@ -148,7 +149,14 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
     const mailto = lead.email ? `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.body)}` : undefined;
     return { success: lead.email ? 'Message enregistré. Votre messagerie s’ouvre pour l’envoyer.' : 'Message enregistré comme envoyé.', mailto };
   }
-  const result = await sendLeadEmail(team, lead, message, user.id);
+  // Devis joint : le fichier Word généré part avec la réponse ; la demande passe en « Devis envoyé ».
+  const quote = formData.get('quoteId') ? await quoteFile(team.id, Number(formData.get('quoteId'))) : null;
+  const attachments = quote && quote.leadId === lead.id ? [{ filename: quote.filename, content: quote.file, contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }] : undefined;
+  const result = await sendLeadEmail(team, lead, { ...message, attachments }, user.id);
+  if (result.ok && quote && attachments) {
+    await db.update(quotes).set({ status: 'envoye', sentAt: new Date() }).where(eq(quotes.id, quote.id));
+    if (['nouveau', 'repondu', 'rdv'].includes(lead.status)) await updateLeadStatus(team, { ...lead, status: 'repondu' }, 'devis', null, user.id);
+  }
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   return result.ok ? { success: result.via === 'gmail' ? 'E-mail envoyé depuis votre Gmail. La relance est programmée.' : 'E-mail envoyé. La relance est programmée.' } : { error: result.error };
 }

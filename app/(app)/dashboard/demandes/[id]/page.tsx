@@ -18,6 +18,9 @@ import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
 import { deleteLeadAction } from '../../actions';
 import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from './lead-forms';
+import { QuoteComposer } from './quote-composer';
+import { listPriceItems, quotesForLead } from '@/lib/quotes/service';
+import { businessProfiles } from '@/lib/db/schema';
 
 export const metadata: Metadata = { title: 'Demande' };
 export const dynamic = 'force-dynamic';
@@ -34,6 +37,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     canSendEmail(team.id),
     gmailSendAvailable(team.id),
   ]);
+  const [items, leadQuotes, [profile]] = await Promise.all([
+    listPriceItems(team.id),
+    quotesForLead(team.id, lead.id),
+    db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
+  ]);
+  const readyQuote = leadQuotes.find((quote) => quote.status === 'pret');
   const calls = await db.select().from(callEvents).where(and(eq(callEvents.leadId, lead.id), eq(callEvents.teamId, team.id), eq(callEvents.state, 'sonne'))).orderBy(desc(callEvents.createdAt)).limit(5);
   const busy = lead.google?.busy?.filter(Boolean) ?? [];
   const draft = messages.find((message) => message.kind === 'draft');
@@ -78,10 +87,23 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               {draft?.aiGenerated && <Badge variant="gold">Rédigé par l’IA</Badge>}
             </CardHeader>
             <CardContent className="space-y-5">
-              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={canSend} hasEmail={Boolean(lead.email || lead.google?.replyTo)} viaGmail={viaGmail} />}
+              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={canSend} hasEmail={Boolean(lead.email || lead.google?.replyTo)} viaGmail={viaGmail} quote={readyQuote ? { id: readyQuote.id, number: readyQuote.number } : null} />}
               <div className={cn(draft && 'border-t pt-5')}>
                 <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} followUpDue={followUpDue} />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Devis</CardTitle></CardHeader>
+            <CardContent>
+              <QuoteComposer
+                leadId={lead.id}
+                items={items.map((item) => ({ id: item.id, name: item.name, description: item.description, unit: item.unit, priceCents: item.priceCents, vatRate: item.vatRate }))}
+                defaults={{ validityDays: profile?.quoteValidityDays ?? 30, depositPercent: profile?.quoteDepositPercent ?? 30 }}
+                quotes={leadQuotes.map((quote) => ({ id: quote.id, number: quote.number, ttcCents: quote.totals.ttcCents, status: quote.status, createdAt: quote.createdAt.toISOString() }))}
+                aiReady={aiConfigured()}
+              />
             </CardContent>
           </Card>
 

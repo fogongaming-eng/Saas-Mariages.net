@@ -43,6 +43,13 @@
       "when": 1792841835396,
       "tag": "0005_appels",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792843854057,
+      "tag": "0006_devis",
+      "breakpoints": true
     }
   ]
 }

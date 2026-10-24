@@ -11,8 +11,15 @@ import {
   uniqueIndex,
   index,
   bigint,
+  customType,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+
+// Fichiers (modèles Word, devis générés) : octets en base, 5 Mo maximum, jamais servis sans contrôle d'équipe.
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => (Buffer.isBuffer(value) ? value : Buffer.from(value)),
+});
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -264,6 +271,52 @@ export const callEvents = pgTable(
   (t) => [index('call_events_team_idx').on(t.teamId, t.createdAt), index('call_events_lead_idx').on(t.leadId)]
 );
 
+// ── Devis ───────────────────────────────────────────────────────────────────────────────────
+// Catalogue du prestataire : la SEULE source des prix d'un devis (jamais l'IA).
+export const priceItems = pgTable('price_items', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 160 }).notNull(),
+  description: text('description'),
+  unit: varchar('unit', { length: 20 }).$type<'forfait' | 'heure' | 'jour' | 'personne' | 'unité'>().notNull().default('forfait'),
+  priceCents: integer('price_cents').notNull(), // prix unitaire HT en centimes
+  vatRate: integer('vat_rate').notNull().default(2000), // TVA en centièmes de % (2000 = 20 %)
+  position: integer('position').notNull().default(0),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('price_items_team_idx').on(t.teamId)]);
+
+// Modèle Word du prestataire (sa mise en page), rempli pour chaque devis.
+export const documentTemplates = pgTable('document_templates', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 120 }).notNull(),
+  filename: varchar('filename', { length: 160 }).notNull(),
+  content: bytea('content').notNull(),
+  fields: jsonb('fields').$type<string[]>().notNull().default([]),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('document_templates_team_idx').on(t.teamId)]);
+
+export type QuoteLine = { itemId: number | null; name: string; description: string | null; unit: string; quantity: number; unitPriceCents: number; vatRate: number };
+export type QuoteTotals = { htCents: number; discountCents: number; netHtCents: number; vatCents: number; ttcCents: number; depositCents: number; byRate: { vatRate: number; baseCents: number; vatCents: number }[] };
+
+export const quotes = pgTable('quotes', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  leadId: integer('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+  templateId: integer('template_id').references(() => documentTemplates.id, { onDelete: 'set null' }),
+  number: varchar('number', { length: 32 }).notNull(),
+  lines: jsonb('lines').$type<QuoteLine[]>().notNull(),
+  discountCents: integer('discount_cents').notNull().default(0),
+  depositPercent: integer('deposit_percent').notNull().default(0),
+  validUntil: date('valid_until').notNull(),
+  totals: jsonb('totals').$type<QuoteTotals>().notNull(),
+  filename: varchar('filename', { length: 160 }).notNull(),
+  file: bytea('file').notNull(),
+  status: varchar('status', { length: 12 }).$type<'pret' | 'envoye'>().notNull().default('pret'),
+  sentAt: timestamp('sent_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('quotes_lead_idx').on(t.leadId), uniqueIndex('quotes_team_number_idx').on(t.teamId, t.number)]);
+
 export const templates = pgTable('templates', {
   id: serial('id').primaryKey(),
   teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
@@ -287,6 +340,10 @@ export const businessProfiles = pgTable('business_profiles', {
   replyEmail: varchar('reply_email', { length: 255 }),
   // Critères d'évaluation fixés par le pro : objectifs chiffrés + consignes libres pour l'IA.
   evaluation: jsonb('evaluation').$type<{ targets?: Record<string, number>; notes?: string }>().notNull().default({}),
+  // Devis : validité (jours), acompte demandé (%), préfixe de numérotation.
+  quoteValidityDays: integer('quote_validity_days').notNull().default(30),
+  quoteDepositPercent: integer('quote_deposit_percent').notNull().default(30),
+  quotePrefix: varchar('quote_prefix', { length: 12 }).notNull().default('D'),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
@@ -414,6 +471,9 @@ export type Report = typeof reports.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
 export type DeviceToken = typeof deviceTokens.$inferSelect;
 export type CallEvent = typeof callEvents.$inferSelect;
+export type PriceItem = typeof priceItems.$inferSelect;
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+export type Quote = typeof quotes.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Team = typeof teams.$inferSelect;

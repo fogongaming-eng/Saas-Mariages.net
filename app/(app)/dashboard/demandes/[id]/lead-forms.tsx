@@ -59,7 +59,7 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
   );
 }
 
-export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, viaGmail = false }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean; viaGmail?: boolean }) {
+export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, viaGmail = false, quote = null }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean; viaGmail?: boolean; quote?: { id: number; number: string } | null }) {
   const [state, action] = useActionState(sendDraftAction, {});
   useEffect(() => { if (state.mailto) window.location.href = state.mailto; }, [state.mailto]);
   return (
@@ -68,6 +68,13 @@ export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, viaGmail
         <input type="hidden" name="leadId" value={leadId} />
         <Input name="subject" defaultValue={draft.subject ?? ''} aria-label="Objet" className="font-medium" />
         <Textarea name="body" defaultValue={draft.body} rows={14} aria-label="Message" className="leading-relaxed" />
+        {quote && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="quoteId" value={quote.id} defaultChecked className="accent-primary size-4" />
+            Joindre le devis {quote.number} (Word)
+            {!canSendDirect && <span className="text-muted-foreground text-xs">— téléchargez-le et joignez-le dans votre messagerie</span>}
+          </label>
+        )}
         <Feedback state={state} />
         <div className="flex flex-wrap gap-2">
           {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> {viaGmail ? 'Envoyer depuis mon Gmail' : 'Envoyer'}</SubmitButton>}
