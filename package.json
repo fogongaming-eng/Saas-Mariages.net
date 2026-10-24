@@ -15,7 +15,8 @@
     "demarrer": "node scripts/demarrer.mjs",
     "cles": "node scripts/configurer-cles.mjs",
     "build:production": "npm run db:migrate && next build",
-    "vercel-build": "npm run build:production"
+    "vercel-build": "npm run build:production",
+    "android:apk": "node scripts/recuperer-apk.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",

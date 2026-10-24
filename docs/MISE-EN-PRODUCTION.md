@@ -44,7 +44,7 @@ Nom de domaine : facultatif pour un pilote, mais nécessaire pour la validation 
 
 ## 3. Tâches planifiées (gratuit, Supabase)
 
-Dans Supabase → **SQL Editor**, coller `scripts/planificateur-supabase.sql` après y avoir remplacé `https://VOTRE-ADRESSE` par `BASE_URL` et `VOTRE_CRON_SECRET` par `CRON_SECRET`, puis exécuter. Résultat : relève Gmail toutes les 3 minutes, relances, rapports et ménage toutes les heures. Vérification : `select * from cron.job_run_details order by start_time desc limit 10;` (statut 200 attendu).
+Dans Supabase → **SQL Editor**, coller `scripts/planificateur-supabase.sql` après y avoir remplacé `https://VOTRE-ADRESSE` par `BASE_URL` et `VOTRE_CRON_SECRET` par `CRON_SECRET`, puis exécuter. Résultat : relève Gmail toutes les 3 minutes, relances, rapports et ménage toutes les heures. Vérification : `select status_code, created from net._http_response order by created desc limit 10;` (code 200 attendu ; les exécutions elles-mêmes sont dans `cron.job_run_details`).
 
 ## 4. Google (gratuit, sauf l'audit Gmail plus tard)
 
@@ -94,8 +94,8 @@ Le prestataire choisit son serveur : le bot y crée la catégorie « Aumatly » 
 
 ## 9. Application Android
 
-- L'application téléchargée par les prestataires est `public/android/aumatly.apk`, construite et testée par GitHub (`Application Android`) puis publiée sur la branche `ci/android`.
-- **Clé de production** (avant une diffusion large) : GitHub → *Actions* → **Créer la clé Android** → *Run workflow*. Télécharger le fichier produit (disponible 24 heures), le garder précieusement, créer les trois secrets indiqués dans `LISEZ-MOI.txt`, relancer *Application Android*, puis remplacer `public/android/aumatly.apk` par la nouvelle version.
+- L'application téléchargée par les prestataires est `public/android/aumatly.apk`, construite et testée par GitHub (`Application Android`) puis publiée sur la branche `ci/android`. Pour la mettre à jour : `npm run android:apk` (refuse une version dont le scénario d'appel a échoué), puis commit.
+- **Clé de production** (avant une diffusion large) : GitHub → *Actions* → **Créer la clé Android** → *Run workflow*. Télécharger le fichier produit (disponible 24 heures), le garder précieusement, créer les trois secrets indiqués dans `LISEZ-MOI.txt`, relancer *Application Android*, puis `npm run android:apk`.
 - 2027 : enregistrer le paquet `fr.aumatly.app` et l'empreinte de la clé sur https://developer.android.com/developer-verification (obligatoire pour les applications installées hors Play Store).
 
 ## 10. Pages légales
@@ -112,5 +112,5 @@ Compléter les éléments entre crochets de `/mentions-legales`, `/cgv` et `/con
 - [ ] Devis généré, joint à la réponse, montants vérifiés.
 - [ ] Téléphone relié : appel depuis un autre téléphone → nom en gris, « Voir plus » ; alerte sur l'ordinateur.
 - [ ] Telegram et Discord : message de test reçu.
-- [ ] `cron.job_run_details` : relève et relances en 200.
+- [ ] `net._http_response` : appels de la relève et des relances en 200.
 - [ ] Suppression d'un compte de test : l'accès disparaît de https://myaccount.google.com/permissions.

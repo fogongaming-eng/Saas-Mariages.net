@@ -25,4 +25,5 @@ select cron.schedule('aumatly-relances', '7 * * * *', $$
   );
 $$);
 
--- Vérifier : select * from cron.job_run_details order by start_time desc limit 10;
+-- Vérifier : select status_code, created from net._http_response order by created desc limit 10;  (200 attendu)
+--           select * from cron.job_run_details order by start_time desc limit 10;   (exécutions)
