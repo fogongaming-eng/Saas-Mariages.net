@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -217,7 +216,7 @@ class MainActivity : AppCompatActivity() {
 
         val count = Directory.size(this)
         val last = prefs.lastSync
-        val since = if (last > 0) DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) else "jamais"
+        val since = if (last > 0) Ago.format(last) else "jamais"
         findViewById<TextView>(R.id.directory_status).text = "$count couple${if (count > 1) "s" else ""} reconnu${if (count > 1) "s" else ""} · mis à jour $since"
     }
 }

@@ -75,7 +75,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <form className="relative lg:w-72">
           {status && <input type="hidden" name="statut" value={status} />}
           <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-          <Input name="q" defaultValue={q} placeholder="Rechercher un couple, un lieu…" className="pl-9" />
+          <Input name="q" defaultValue={q} placeholder="Rechercher un couple, un lieu, un numéro…" className="pl-9" />
         </form>
       </div>
 

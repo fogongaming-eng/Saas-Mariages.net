@@ -1,99 +1,71 @@
 # Aumatly — le copilote des pros du mariage
 
-> Pour lancer l’application en local et savoir où modifier l’interface ou la logique : voir [DEVELOPPEMENT.md](DEVELOPPEMENT.md).
+Aumatly suit les demandes Mariages.net d'un prestataire de mariage, du premier e-mail à la signature :
 
-SaaS qui automatise le suivi des demandes Mariages.net pour les prestataires de mariage :
+- **réception automatique** : le prestataire relie son compte Google en un clic ; chaque demande Mariages.net arrivée dans Gmail devient une fiche (sans doublon), et les réponses du couple rejoignent sa conversation ;
+- **réponses préparées par l'IA** d'après le profil du prestataire (offres, tarifs, ton, dates déjà prises) ; il relit, puis envoie depuis **sa propre adresse Gmail**, dans le même fil ;
+- **agenda et tableur tenus à jour** : option posée sur la date du mariage dans Google Agenda (confirmée à la signature, retirée si la demande est perdue), conflit signalé si la date est déjà prise, une ligne par demande dans Google Sheets ;
+- **devis Word** remplis à partir du modèle du prestataire et de son catalogue de prix (montants calculés par le code, jamais par l'IA) ;
+- **relances** aux délais choisis, arrêtées dès que le couple répond ;
+- **identification des appels sur Android** : quand un couple appelle, son prénom s'affiche en gris sous le numéro avec « Voir plus » pour toute la conversation, avant même de décrocher ; l'appel s'affiche aussi sur l'ordinateur ;
+- **notifications** sur Telegram ou Discord en un clic (messages au nom d'Aumatly), webhooks pour le reste ;
+- rapports hebdomadaires, équipes, invitations, export CSV, comptes sécurisés (Better Auth).
 
-- **capture automatique** : chaque e-mail de demande reçu à l’adresse de l’espace devient une fiche (sans doublon), et la réponse d’un couple est rattachée à sa conversation ;
-- **réponses rédigées par l’IA** (Claude), à partir du profil du prestataire : offres, tarifs, ton, dates déjà réservées ;
-- **relances automatiques** aux délais choisis, arrêtées dès que le couple répond ;
-- suivi par statut (nouveau, répondu, rendez-vous, devis, signé, perdu), modèles de réponse, agenda des dates bloquées, statistiques (délai de réponse, taux de signature, chiffre signé) ;
-- comptes, équipes, invitations, mot de passe oublié, journal d’activité, abonnements Stripe (Découverte gratuit, Essentiel 29 €, Pro 59 €, essai de 14 jours).
+Aumatly ne se connecte jamais au compte Mariages.net et n'automatise pas le site : il travaille à partir des e-mails que le prestataire reçoit déjà.
 
-Aumatly ne se connecte jamais au compte Mariages.net et n’automatise pas le site : il travaille uniquement à partir des e-mails que le prestataire reçoit déjà, ce qui respecte les conditions d’utilisation de la plateforme.
+## Démarrer en local
 
-## Base et licence
-
-Construit sur [nextjs/saas-starter](https://github.com/nextjs/saas-starter) (licence MIT, Vercel) : Next.js, Postgres + Drizzle, Stripe, shadcn/ui. La licence MIT autorise la modification et la revente ; garder le fichier `LICENSE` (mention de copyright d’origine) dans le dépôt.
-
-Le nom et les textes de marque sont dans `lib/config.ts` ; les forfaits dans `lib/plans.ts`.
-
-## Démarrer en local (2 minutes)
-
-Node.js 20 ou plus récent. Aucune base à installer : sans `POSTGRES_URL`, une base PGlite est créée dans `./.data`.
+Node.js 20 ou plus récent. Rien d'autre à installer : sans `POSTGRES_URL`, une base PGlite est créée dans `./.data`.
 
 ```bash
 npm install
-cp .env.example .env        # puis renseigner AUTH_SECRET (openssl rand -hex 32)
-npm run setup               # migrations + compte de démonstration
-npm run dev
+npm run demarrer
 ```
 
-Compte de démonstration : `demo@aumatly.fr` / `demo-aumatly-2026` (non créé en production).
+`npm run demarrer` crée les secrets manquants dans `.env`, applique les migrations, crée le compte de démonstration, lance l'application sur http://localhost:3000 et exécute les tâches de fond (relève Gmail, relances). Bouton **Essayer sans compte** sur la page de connexion.
 
-Vérifications : `npm test` (lecture des e-mails, import CSV, modèles, forfaits), `npm run typecheck`, `npm run build`.
+Vérifications : `npm test`, `npm run typecheck`, `npm run build`.
 
-## Fonctions et variables à configurer
+## Configuration
+
+Tout est facultatif en local ; chaque fonction s'active dès que ses variables sont dans `.env` (modèle commenté : `.env.example`).
 
 | Fonction | Variables | Sans configuration |
 | --- | --- | --- |
 | Base de données | `POSTGRES_URL` | Base locale PGlite |
-| Brouillons IA | `ANTHROPIC_API_KEY` (`ANTHROPIC_MODEL` facultatif, `claude-opus-5-5` par défaut) | Boutons IA désactivés ; modèles utilisables |
-| Envoi d’e-mails | `RESEND_API_KEY`, `EMAIL_FROM` | Envoi depuis la messagerie du pro (lien `mailto:`) ; pas de relance automatique ni de mot de passe oublié |
-| Réception des demandes | `INBOUND_EMAIL_DOMAIN`, `INBOUND_WEBHOOK_SECRET` | « Coller un e-mail » et import CSV |
-| Relances automatiques | `CRON_SECRET` | Relances listées dans « À faire » |
-| Paiement | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Forfait Découverte seulement |
+| Google (connexion, Gmail, Agenda, Sheets, Docs) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Demandes par « Coller un e-mail » ou import CSV |
+| IA | `GROQ_API_KEY` (gratuit, recommandé), ou `OLLAMA_MODEL` (local), `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY` | Réponses par modèles |
+| E-mails du service (confirmation, mot de passe oublié) | `BREVO_API_KEY` + `EMAIL_FROM`, ou `GMAIL_USER` + `GMAIL_APP_PASSWORD`, ou `RESEND_API_KEY` | Liens affichés dans le terminal (local) |
+| Telegram / Discord en un clic | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` / `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` | Webhooks et ntfy restent disponibles |
+| Tâches planifiées | `CRON_SECRET` | Lancées par `npm run demarrer` en local |
+| Paiement (plus tard) | `PAID_PLANS_ENABLED`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Lancement gratuit |
 
-L’appel à Claude active le repli serveur (`fallbacks: "default"`) : si le modèle décline une demande, Anthropic la relance sur son modèle de secours recommandé.
+## Documentation
 
-## Connecteur (Qwen) : prévenir et relier vos outils
-
-Le connecteur (`connector/`) est un petit service local, gratuit et sans dépendance. Le SaaS lui envoie chaque événement (nouvelle demande, réponse prête, réponse envoyée, relance à faire, rapport) et il le distribue aux destinations du professionnel : **Discord**, **Telegram**, **webhook** (Make, Zapier, n8n : SMS, WhatsApp, tableurs…) et **Google** (Agenda, Sheets, Docs). Le contrat est dans `connector/CONTRAT.md`.
-
-1. Dans `.env` : `CONNECTOR_SECRET` (déjà généré en local) et, si besoin, `CONNECTOR_URL` (défaut `http://localhost:4710`).
-2. Dans un second Terminal : `npm run connecteur` (à laisser ouvert).
-3. Dans l'application : **Automatisations → Être prévenu et relier vos outils** → ajouter une destination (un message de test part immédiatement).
-4. Google : bouton « Connecter mon compte Google » dans **Connexions** (aucune valeur à copier). Le fondateur crée une seule fois l'identifiant OAuth : voir « Liaison Google en un clic » dans [DEVELOPPEMENT.md](DEVELOPPEMENT.md). L'ancien script `connector/google-auth.mjs` reste utilisable pour une connexion manuelle.
-
-**À traiter** (`/dashboard/notifications`) : chaque événement y crée une carte avec le récapitulatif ; le professionnel peut *générer une réponse IA*, *répondre*, ou fermer avec ✕ pour y revenir plus tard.
-**Rapports** (`/dashboard/rapports`) : chaque semaine, indicateurs, évaluation de vos critères, ce qui fonctionne / ne fonctionne pas, actions, objectifs proposés par l'IA. Même rapport partagé aux destinations.
-SMS et WhatsApp ne sont pas gratuits chez les opérateurs : passer par un webhook vers un service de son choix.
-
-## Mise en production (Vercel + Supabase)
-
-1. **Base** : créer un projet Supabase, copier la chaîne de connexion Postgres (mode « Transaction », port 6543) dans `POSTGRES_URL`, puis `npm run db:migrate` depuis votre poste avec cette variable.
-2. **Hébergement** : importer le dépôt dans Vercel, renseigner les variables de `.env.example` (`BASE_URL` = URL publique). Le fichier `vercel.json` planifie `/api/cron/relances` chaque jour à 8 h UTC ; Vercel envoie `CRON_SECRET` automatiquement.
-3. **E-mails sortants** : vérifier un domaine dans Resend, renseigner `RESEND_API_KEY` et `EMAIL_FROM`.
-4. **E-mails entrants** : par exemple avec Postmark (Inbound) : faire pointer le MX d’un sous-domaine (ex. `in.votre-domaine.fr`) vers Postmark, et régler l’URL du webhook sur `https://<app>/api/inbound` avec le secret en authentification basique (`https://x:<INBOUND_WEBHOOK_SECRET>@<app>/api/inbound`). Renseigner `INBOUND_EMAIL_DOMAIN=in.votre-domaine.fr`. Chaque espace reçoit l’adresse `demandes+<jeton>@in.votre-domaine.fr`, affichée dans **Automatisations**. Les formats Postmark, Mailgun/SendGrid et JSON générique (`from`, `to`, `subject`, `text`, `html`, `messageId`) sont acceptés.
-5. **Stripe** : lancer `npm run db:seed` avec `STRIPE_SECRET_KEY` pour créer les produits « Essentiel » et « Pro » (le nom du produit choisit le forfait). Créer un webhook vers `https://<app>/api/stripe/webhook` avec les événements `customer.subscription.created`, `customer.subscription.updated` et `customer.subscription.deleted`.
-6. **Légal** : compléter les éléments entre crochets des pages Mentions légales, CGV et Confidentialité.
-
-## Points à valider avant de vendre
-
-- Le format exact des e-mails de notification Mariages.net n’a pas encore été observé : la lecture accepte plusieurs libellés et garde toujours le texte complet, mais elle doit être testée sur 2 ou 3 vraies notifications (tests dans `tests/parse-email.test.ts`).
-- Vérifier, sur un vrai compte, qu’une réponse envoyée par e-mail au couple arrive bien dans sa conversation Mariages.net quand l’adresse fournie est un relais de la plateforme.
-- Les brouillons IA n’ont pas été testés avec une vraie clé API dans ce dépôt.
+- [DEVELOPPEMENT.md](DEVELOPPEMENT.md) : où modifier l'interface et le fonctionnement, sécurité, tests.
+- [docs/MISE-EN-PRODUCTION.md](docs/MISE-EN-PRODUCTION.md) : mise en ligne pas à pas (base, hébergement, Google, IA, Telegram, Discord, Android, pages légales).
+- [docs/LIAISON-GOOGLE.md](docs/LIAISON-GOOGLE.md) : liaison Google en un clic, autorisations et vérification Google.
+- [docs/IDENTIFICATION-APPELS.md](docs/IDENTIFICATION-APPELS.md) : application Android d'identification des appels.
+- [docs/FONCTION-DEVIS.md](docs/FONCTION-DEVIS.md) et [docs/EXPERIENCE-CLIENT.md](docs/EXPERIENCE-CLIENT.md) : cahiers des charges d'origine.
 
 ## Structure
 
 ```
-app/(marketing)     site public : accueil, tarifs, pages légales
-app/(auth)          connexion, inscription, mot de passe oublié, actions de compte et d'équipe
-app/(app)/dashboard espace client : vue d'ensemble, demandes, modèles, automatisations, profil, équipe, abonnement
-app/api             inbound (e-mails entrants), cron/relances, stripe
-lib/leads           lecture des e-mails, import CSV, modèles, service métier (demandes, brouillons, relances)
-lib/ai/draft.ts     rédaction avec Claude (sortie structurée)
-lib/db              schéma Drizzle, migrations, seed
+app/(marketing)       site public : accueil, tarifs, pages légales
+app/(auth)            connexion, inscription, mot de passe, actions de compte et d'équipe
+app/(app)/dashboard   espace du prestataire (accueil, demandes, activité, connexions…)
+app/api               auth (Better Auth), google, appels (téléphone), devis, cron, inbound, stripe
+lib/auth              Better Auth : fournisseurs, sessions, création de l'espace
+lib/google            OAuth, appels aux API Google, relève Gmail, synchronisation, révocation
+lib/leads             lecture des e-mails, import/export CSV, demandes, brouillons, relances
+lib/quotes            catalogue, modèle Word, calcul des montants, génération des devis
+lib/calls             appairage du téléphone, annuaire, fiche « Voir plus », appels en direct
+lib/ai                fournisseurs d'IA, rédaction, rapports
+lib/connector         notifications (Telegram, Discord, webhooks…)
+android/              application Android (Kotlin) et tests sur émulateur
+lib/db                schéma Drizzle, migrations (avec garde-fou), données de démonstration
 ```
 
+## Base et licence
 
-## Démarrage rapide
-
-```bash
-npm install
-npm run demarrer   # vérifie Ollama, migre, lance l'app (3000) et le connecteur (4710)
-```
-
-## Connexions disponibles
-
-ntfy (notification téléphone), Discord, Telegram, Slack, Microsoft Teams, WhatsApp (API Cloud Meta), SMS (Twilio), e-mail (Resend), Google (Agenda, Sheets, Docs), webhook (Make, Zapier, n8n). Tout se branche depuis la page **Connexions** ; le connecteur (`npm run demarrer`) doit tourner.
+Construit à partir de [nextjs/saas-starter](https://github.com/nextjs/saas-starter) (licence MIT) : Next.js, Postgres + Drizzle, shadcn/ui. Garder le fichier `LICENSE` dans le dépôt. Le nom et les textes de marque sont dans `lib/config.ts`, les forfaits dans `lib/plans.ts`.

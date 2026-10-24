@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bouton « Voir plus » du bandeau d'appel : couleurs de la marque, identiques sur tous les téléphones. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#335E2450">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/brand_soft" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</ripple>

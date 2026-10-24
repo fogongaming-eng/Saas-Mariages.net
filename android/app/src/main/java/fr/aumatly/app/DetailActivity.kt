@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -129,7 +133,13 @@ class DetailActivity : AppCompatActivity() {
         facts.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
 
         card.optStringOrNull("notes")?.let { notes ->
-            findViewById<TextView>(R.id.detail_notes).apply { text = "Vos notes\n$notes"; visibility = View.VISIBLE }
+            // Libellé discret au-dessus des notes, comme les autres informations de la fiche.
+            val label = "Vos notes"
+            val text = SpannableStringBuilder("$label\n$notes").apply {
+                setSpan(ForegroundColorSpan(getColor(R.color.muted)), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(RelativeSizeSpan(0.9f), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            findViewById<TextView>(R.id.detail_notes).apply { this.text = text; visibility = View.VISIBLE }
         }
 
         val list = findViewById<LinearLayout>(R.id.detail_messages)

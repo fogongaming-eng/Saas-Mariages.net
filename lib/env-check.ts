@@ -16,6 +16,7 @@ export function checkEnv(env: Record<string, string | undefined> = process.env):
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) problems.push({ level: 'alerte', message: 'Google non configuré : ni connexion Google ni liaison des services.' });
     if (!(env.GMAIL_USER && env.GMAIL_APP_PASSWORD) && !env.BREVO_API_KEY && !env.RESEND_API_KEY) problems.push({ level: 'alerte', message: 'Aucun service d’e-mail : les inscriptions ne peuvent pas être confirmées.' });
     if (!env.GROQ_API_KEY && !env.OPENROUTER_API_KEY && !env.ANTHROPIC_API_KEY) problems.push({ level: 'alerte', message: 'Aucune IA hébergée : les réponses ne sont pas rédigées automatiquement (GROQ_API_KEY, gratuit).' });
+    if (!env.SUPPORT_EMAIL) problems.push({ level: 'alerte', message: 'SUPPORT_EMAIL manquant : les pages légales affichent une adresse de contact d’exemple.' });
     if (env.SEED_DEMO === '1') problems.push({ level: 'alerte', message: 'SEED_DEMO=1 : le compte de démonstration (identifiants publics) est actif en production.' });
   }
   return problems;

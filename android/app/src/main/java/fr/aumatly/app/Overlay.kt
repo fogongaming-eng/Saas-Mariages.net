@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.ImageButton
 import android.widget.TextView
 
@@ -44,7 +43,7 @@ object Overlay {
             app.startActivity(DetailActivity.intent(app, number, caller).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             hide(app)
         }
-        card.findViewById<Button>(R.id.overlay_more).setOnClickListener(openDetail)
+        card.findViewById<View>(R.id.overlay_more).setOnClickListener(openDetail)
         card.setOnClickListener(openDetail)
         card.findViewById<ImageButton>(R.id.overlay_close).setOnClickListener { hide(app) }
 

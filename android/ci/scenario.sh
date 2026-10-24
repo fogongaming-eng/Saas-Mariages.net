@@ -28,7 +28,8 @@ adb shell pm grant $PKG android.permission.READ_PHONE_STATE
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG 0 || adb shell cmd role add-role-holder android.app.role.CALL_SCREENING $PKG
-adb shell cmd role get-role-holders android.app.role.CALL_SCREENING | tee "$OUT/role.txt"
+# « cmd role get-role-holders » n'existe qu'à partir d'Android 12 : on lit l'état des rôles.
+adb shell dumpsys role | tr -d '\r' > "$OUT/role.txt"
 
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity
@@ -72,7 +73,7 @@ adb logcat -d > "$OUT/logcat-complet.txt"
 grep -E "fr.aumatly|AndroidRuntime|FATAL" "$OUT/logcat-complet.txt" > "$OUT/logcat.txt" || true
 
 check "application installée" "grep -q Success '$OUT/installation.txt'"
-check "rôle d'identification d'appel attribué" "grep -q $PKG '$OUT/role.txt'"
+check "rôle d'identification d'appel attribué" "grep -A4 'android.app.role.CALL_SCREENING' '$OUT/role.txt' | grep -q $PKG"
 check "appairage par code à usage unique" "grep -q 'POST /api/appels/appairage/valider' out/requetes.log"
 check "annuaire téléchargé avec l'accès du téléphone" "grep -q 'GET /api/appels/annuaire auth=true' out/requetes.log"
 check "appel entrant signalé (sonne)" "grep -q 'evenement auth=true.*sonne' out/requetes.log"

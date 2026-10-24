@@ -1,48 +1,41 @@
-# Liaison Google en un clic (« Se connecter avec Google »)
+# Liaison Google en un clic
 
-## But
-Le prestataire clique sur **Connecter Google**, choisit son compte Google, coche les services voulus, et c'est fini : plus de clientId, clientSecret ni refreshToken à copier. Aujourd'hui (`lib/connector/catalog.ts`, entrée `google`) il doit créer ses propres identifiants dans Google Cloud et lancer `connector/google-auth.mjs` : c'est trop technique.
+## Pour le prestataire
 
-## Parcours
-1. Page Connexions > Ajouter > Google. Un seul bouton « Connecter mon compte Google ».
-2. Écran de choix (cases à cocher, tout décoché sauf ce qui sert tout de suite) : Agenda, Sheets, Docs, Drive (fichiers créés par Aumatly), Envoi d'e-mails par Gmail.
-3. Redirection vers Google, retour sur `/api/google/callback`, puis une ligne dans la liste : logo Google, adresse du compte connecté, services actifs, bouton « Déconnecter ».
-4. On peut ajouter un service plus tard sans tout refaire (autorisation incrémentale : `include_granted_scopes=true`).
+1. **Connexions → Lier mon compte Google** (ou dès l'accueil guidé).
+2. Il choisit son compte sur la page de Google et accepte. Rien à copier ni à régler.
+3. Aumatly relève aussitôt les 14 derniers jours de demandes Mariages.net, puis toutes les 2 à 5 minutes, sans rien laisser ouvert sur son ordinateur.
 
-## Principe technique (réutiliser l'existant)
-- Un seul client OAuth « application Web » appartient à Aumatly : variables `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`. Jamais affichées, jamais envoyées au navigateur.
-- Flux « code d'autorisation » avec PKCE et paramètre `state` signé et lié à la session (anti-falsification). `access_type=offline` et `prompt=consent` pour obtenir le refreshToken.
-- Au retour, créer une destination de type `google` pour l'équipe avec le refreshToken, **chiffré** (AES-256-GCM, clé dérivée de `AUTH_SECRET`). Le connecteur (`connector/adapters/google.mjs`) sait déjà s'en servir : adapter seulement la source de clientId/clientSecret (variables d'environnement au lieu des champs).
-- Liste des services = liste des scopes accordés, relue depuis Google, pas supposée.
-- « Déconnecter » : appel de révocation Google puis suppression du jeton.
-- Si le jeton est refusé (révoqué, expiré), la ligne passe en « À reconnecter » avec un bouton, sans casser le reste.
+« Personnaliser » permet de décocher un service avant de partir chez Google ; Google laisse aussi décocher chaque autorisation, et Aumatly relit ce qui a réellement été accordé (`grantedServices`). « Délier » retire d'abord l'accès chez Google (révocation), puis efface le jeton. La suppression du compte fait de même.
 
-## Autorisations (le strict minimum, jamais plus)
-| Service | Autorisation | Remarque |
-| --- | --- | --- |
-| Agenda | `calendar.events` | ajouter et lire les événements, pas tout le compte |
-| Sheets | `spreadsheets` | lignes de suivi |
-| Docs | `documents` | comptes rendus |
-| Drive | `drive.file` | seulement les fichiers créés par Aumatly ou choisis par le pro |
-| Gmail (envoi) | `gmail.send` | envoyer, jamais lire |
+## Ce que fait chaque service
 
-**Ne pas demander** la lecture de la boîte Gmail (`gmail.readonly`, `gmail.modify`) : ces autorisations « restreintes » imposent un audit de sécurité annuel payant. La réception des demandes reste par transfert d'e-mail, comme aujourd'hui.
+| Service | Autorisation Google | Classement Google | Usage |
+| --- | --- | --- | --- |
+| Réception des demandes | `gmail.readonly` | restreinte | Recherche des seuls e-mails de Mariages.net et des réponses des couples suivis (filtre appliqué chez Google) ; chaque demande devient une fiche |
+| Réponses depuis votre adresse | `gmail.send` | sensible | Envoi des réponses et relances validées depuis le Gmail du prestataire, dans le même fil (`In-Reply-To`, `References`, `threadId`) |
+| Agenda | `calendar.events` | sensible | Option « Option — Léa & Thomas » sur la date (transparente), confirmée à la signature, retirée si la demande est perdue ; lecture des événements du jour pour signaler un conflit |
+| Tableur de suivi | `drive.file` | non sensible | Tableur « Aumatly — Demandes » : une ligne par demande, statut tenu à jour |
+| Journal | `drive.file` | non sensible | Document « Aumatly — Comptes rendus » : demandes et rapports |
 
-## À faire par le fondateur (une seule fois, gratuit)
-1. Console Google Cloud : créer un projet « Aumatly ».
-2. Activer les API : Calendar, Sheets, Docs, Drive, Gmail.
-3. Écran de consentement OAuth : type « Externe », nom Aumatly, logo, lien vers la politique de confidentialité et les mentions légales du site.
-4. Créer l'identifiant OAuth de type « Application Web » ; redirections autorisées : `http://localhost:3000/api/google/callback` et l'adresse publique quand elle existera.
-5. Mettre `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`.
+`drive.file` ne donne accès qu'aux fichiers créés par Aumatly, jamais au reste du Drive. Les identifiants Google de chaque élément (événement, ligne, fil Gmail) sont gardés dans `leads.google` : rien n'est créé deux fois.
 
-## Limites de Google à connaître (à vérifier dans la documentation Google avant de promettre quoi que ce soit)
-- Application en mode « Test » : seulement des testeurs ajoutés à la main (jusqu'à 100), et les jetons expirent au bout de 7 jours. Utilisable pour le prestataire pilote, pas pour un lancement.
-- Application « En production » mais non vérifiée : message d'avertissement à l'écran de consentement et plafond d'environ 100 utilisateurs. La vérification Google des autorisations sensibles est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration.
-- Prévoir la vérification dès qu'on approche des premiers clients.
+## Principe technique
 
-## Critères de réussite
-1. Un prestataire connecte Google sans copier une seule valeur technique.
-2. Une date bloquée apparaît dans son Agenda, une ligne dans son Sheets, un compte rendu dans son Docs.
-3. Il peut déconnecter, et Google confirme que l'accès est retiré.
-4. Aucun secret ni jeton dans les journaux, les pages ou le dépôt GitHub ; test automatique qui le vérifie.
-5. `npm test`, `npm run typecheck`, `npm run build` passent.
+- Un seul client OAuth « Application Web » appartient à Aumatly (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), jamais envoyé au navigateur.
+- Flux « code d'autorisation » avec PKCE, `state` signé dans un cookie, `access_type=offline`, `include_granted_scopes=true`, `login_hint` avec l'adresse du compte Aumatly.
+- Jeton de renouvellement chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET`), déchiffré seulement sur le serveur au moment d'appeler Google ; jeton d'accès gardé en mémoire.
+- Jeton refusé (révoqué, expiré) : la liaison passe « À reconnecter » avec un bouton, sans casser le reste.
+- Code : `lib/google/` (oauth, api, sync, gmail-sync, gmail-send, backfill, revoke), routes `app/api/google/start` et `app/api/google/callback`. Tests avec Google simulé : `tests/google-*.test.ts`.
+
+## À faire une seule fois par le fondateur
+
+Voir [MISE-EN-PRODUCTION.md](MISE-EN-PRODUCTION.md), section « Google ». En résumé : projet Google Cloud, API Gmail, Calendar, Sheets et Docs activées, écran de consentement, identifiant « Application Web » avec **deux** redirections (`<adresse>/api/auth/callback/google` et `<adresse>/api/google/callback`).
+
+## Ce que Google impose (à jour en octobre 2026, à revérifier avant le lancement)
+
+- **Mode « Test »** : seuls les comptes ajoutés comme utilisateurs test (100 au maximum) peuvent se connecter, et l'accès expire au bout de 7 jours : le prestataire doit relier son compte chaque semaine. Suffisant pour essayer, pas pour un pilote durable.
+- **« En production » sans validation** : écran d'avertissement « application non validée » (Aumatly explique comment passer outre) et plafond de 100 utilisateurs. Les jetons n'expirent plus au bout de 7 jours.
+- **Validation** des autorisations sensibles (`gmail.send`, `calendar.events`) : gratuite ; demande un domaine vérifié, la politique de confidentialité en ligne et une vidéo de démonstration.
+- **`gmail.readonly` est restreinte** : en plus de la validation, évaluation de sécurité annuelle (CASA) par un laboratoire agréé, payante. Tant qu'elle n'est pas faite, rester sous 100 utilisateurs ; une alternative existe : faire transférer les e-mails Mariages.net vers l'adresse de réception d'Aumatly (`/api/inbound`), sans lecture de Gmail.
+- La politique de confidentialité d'Aumatly contient la déclaration « Limited Use » exigée et décrit chaque usage ci-dessus : toute nouvelle utilisation des données Google doit y être ajoutée avant sa mise en ligne.

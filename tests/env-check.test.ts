@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkEnv } from '../lib/env-check';
 
-const good = { NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(64), POSTGRES_URL: 'postgres://u:p@h/db', BASE_URL: 'https://app.aumatly.fr', CRON_SECRET: 'c', GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', BREVO_API_KEY: 'k', GROQ_API_KEY: 'g' };
+const good = { NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(64), POSTGRES_URL: 'postgres://u:p@h/db', BASE_URL: 'https://app.aumatly.fr', CRON_SECRET: 'c', GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', BREVO_API_KEY: 'k', GROQ_API_KEY: 'g', SUPPORT_EMAIL: 'contact@aumatly.fr' };
 
 test('production complète : aucun problème', () => assert.deepEqual(checkEnv(good), []));
 test('production sans base, sans https, secret faible : arrêt', () => {

@@ -14,7 +14,8 @@
     "connecteur": "node connector/index.mjs",
     "demarrer": "node scripts/demarrer.mjs",
     "cles": "node scripts/configurer-cles.mjs",
-    "vercel-build": "npm run db:migrate && next build"
+    "build:production": "npm run db:migrate && next build",
+    "vercel-build": "npm run build:production"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
