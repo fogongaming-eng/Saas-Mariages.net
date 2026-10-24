@@ -59,6 +59,7 @@ export async function uploadTemplateAction(_: DevisState, formData: FormData): P
   if (!context) return { error: 'Seul un propriétaire de l’espace peut changer le modèle.' };
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) return { error: 'Choisissez votre modèle Word (.docx).' };
+  if (file.size > 3_000_000) return { error: 'Modèle trop volumineux (3 Mo maximum) : dans Word, compressez les images (Fichier → Compresser les images), puis réessayez.' };
   try {
     const saved = await saveTemplate(context.team.id, file.name, Buffer.from(await file.arrayBuffer()));
     revalidatePath(PROFILE);

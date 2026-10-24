@@ -30,7 +30,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <CardTitle className="flex items-center gap-2"><CreditCard className="text-primary size-4" /> Forfait {plan.name}</CardTitle>
           {team.subscriptionStatus && <Badge variant={team.subscriptionStatus === 'past_due' ? 'warning' : 'success'}>{STATUS[team.subscriptionStatus] ?? team.subscriptionStatus}</Badge>}
         </CardHeader>
-        <CardContent className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
+        <CardContent className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div className="max-w-md">
             <div className="text-muted-foreground mb-1.5 flex justify-between text-sm"><span>Réponses IA ce mois-ci</span><span className="text-foreground font-medium">{usage.aiDrafts} / {plan.aiDraftsPerMonth}</span></div>
             <div className="bg-muted h-2 overflow-hidden rounded-full"><div className={ratio >= 1 ? 'bg-destructive h-full' : 'bg-primary h-full'} style={{ width: `${ratio * 100}%` }} /></div>

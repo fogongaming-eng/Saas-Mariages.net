@@ -137,7 +137,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <Kpi icon={Euro} label="Chiffre signé" value={`${stats.revenue.toLocaleString('fr-FR')} €`} hint="Depuis le 1er janvier" />
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>À faire maintenant</CardTitle>

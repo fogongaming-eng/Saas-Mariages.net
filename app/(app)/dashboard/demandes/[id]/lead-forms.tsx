@@ -38,7 +38,13 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
           <SubmitButton name="mode" value="reponse" disabled={!aiReady} pendingLabel="Rédaction…"><Sparkles /> Rédiger une réponse</SubmitButton>
           <SubmitButton name="mode" value="relance" variant={followUpDue ? 'gold' : 'outline'} disabled={!aiReady} pendingLabel="Rédaction…"><Repeat /> Rédiger une relance</SubmitButton>
         </div>
-        {!aiReady && <p className="text-muted-foreground text-xs">L’IA sera disponible une fois la clé ANTHROPIC_API_KEY configurée sur le serveur.</p>}
+        {!aiReady && (
+          <p className="text-muted-foreground text-xs">
+            {process.env.NODE_ENV === 'production'
+              ? 'La rédaction par l’IA n’est pas encore activée : partez de l’un de vos modèles ci-dessous.'
+              : 'IA non configurée : renseignez OLLAMA_MODEL, OPENROUTER_API_KEY ou ANTHROPIC_API_KEY dans .env, puis relancez.'}
+          </p>
+        )}
         <Feedback state={state} />
         {state.checks && state.checks.length > 0 && (
           <div className="bg-accent/60 rounded-lg p-3 text-sm">

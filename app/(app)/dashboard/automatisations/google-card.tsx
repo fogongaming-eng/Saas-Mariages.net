@@ -30,7 +30,13 @@ export function GoogleCard({ accounts, ready, canEdit }: { accounts: GoogleAccou
   const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
 
   if (!ready) {
-    return <p className="bg-warning/10 rounded-xl px-4 py-3 text-sm">La liaison Google n’est pas encore activée sur ce serveur : l’administrateur doit renseigner <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> (voir DEVELOPPEMENT.md).</p>;
+    return (
+      <p className="bg-warning/10 rounded-xl px-4 py-3 text-sm">
+        {process.env.NODE_ENV === 'production'
+          ? 'La liaison Google est momentanément indisponible. Réessayez un peu plus tard ou écrivez-nous.'
+          : <>Liaison Google non configurée : renseignez <code className="bg-muted rounded px-1">GOOGLE_CLIENT_ID</code> et <code className="bg-muted rounded px-1">GOOGLE_CLIENT_SECRET</code> dans .env (voir DEVELOPPEMENT.md).</>}
+      </p>
+    );
   }
 
   if (accounts.length > 0) {

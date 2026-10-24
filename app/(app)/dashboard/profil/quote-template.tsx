@@ -1,9 +1,10 @@
 'use client';
 
 import { useActionState } from 'react';
-import { Download, FileText, Upload } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FilePickerButton } from '@/components/file-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SubmitButton } from '@/components/submit-button';
@@ -15,7 +16,7 @@ type Settings = { quoteValidityDays: number; quoteDepositPercent: number; quoteP
 
 /** Modèle Word du prestataire (sa mise en page) et réglages des devis. */
 export function QuoteTemplate({ template, settings, tags, canEdit }: { template: Template; settings: Settings; tags: { tag: string; label: string }[]; canEdit: boolean }) {
-  const [state, action] = useActionState<DevisState, FormData>(uploadTemplateAction, {});
+  const [state, action, uploading] = useActionState<DevisState, FormData>(uploadTemplateAction, {});
   const [saved, save] = useActionState<DevisState, FormData>(saveQuoteSettingsAction, {});
   return (
     <div className="space-y-6">
@@ -38,14 +39,13 @@ export function QuoteTemplate({ template, settings, tags, canEdit }: { template:
           <p className="text-muted-foreground text-sm">Sans modèle, Aumatly utilise une mise en page sobre à vos couleurs. Pour garder la vôtre, déposez votre devis Word habituel avec des balises comme <code className="bg-muted rounded px-1">{'{{nom_couple}}'}</code> ou <code className="bg-muted rounded px-1">{'{{total_ttc}}'}</code>.</p>
         )}
         {canEdit && (
-          <form action={action} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Input type="file" name="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sm:max-w-xs" />
-            <SubmitButton variant="outline" size="sm" pendingLabel="Analyse…"><Upload /> {template ? 'Remplacer le modèle' : 'Déposer mon modèle'}</SubmitButton>
+          <form action={action} className="flex flex-wrap items-center gap-2">
+            <FilePickerButton name="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" label={template ? 'Remplacer le modèle' : 'Déposer mon modèle Word'} pending={uploading} pendingLabel="Analyse du modèle…" autoSubmit />
             <Button asChild variant="link" size="sm"><a href="/api/devis/modele-exemple"><Download /> Modèle d’exemple</a></Button>
           </form>
         )}
-        {state.error && <p className="text-destructive text-sm">{state.error}</p>}
-        {state.success && <p className="text-success text-sm">{state.success}</p>}
+        {state.error && <p className="text-destructive text-sm" role="alert">{state.error}</p>}
+        {state.success && <p className="text-success text-sm" role="status">{state.success}</p>}
         <details className="text-sm">
           <summary className="text-primary cursor-pointer">Voir toutes les balises disponibles</summary>
           <ul className="text-muted-foreground mt-2 grid gap-1 sm:grid-cols-2">

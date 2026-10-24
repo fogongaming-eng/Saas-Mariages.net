@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'imapflow', 'mailparser', 'nodemailer'],
   poweredByHeader: false,
   devIndicators: false,
+  // Envois de fichiers par formulaire (modèle Word, import CSV) : 1 Mo par défaut, trop juste pour
+  // un modèle avec logo. 4 Mo reste sous la limite des fonctions Vercel (4,5 Mo).
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
   outputFileTracingRoot: path.resolve(__dirname),
   async headers() {
     return [{

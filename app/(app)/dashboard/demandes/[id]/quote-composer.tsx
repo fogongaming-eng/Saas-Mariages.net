@@ -74,24 +74,24 @@ export function QuoteComposer({ leadId, items, defaults, quotes, aiReady }: {
           <input type="hidden" name="leadId" value={leadId} />
           <input type="hidden" name="payload" value={payload} />
           {aiReady && <p className="text-muted-foreground text-xs">Prestations proposées d’après la demande : vérifiez-les. Les prix viennent de votre catalogue.</p>}
-          <ul className="space-y-2">
+          <ul className="@container space-y-2">
             {lines.map((line, index) => (
-              <li key={index} className={`grid gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_90px_120px_auto] sm:items-end ${line.itemId === null ? 'border-warning/50 bg-warning/5' : ''}`}>
+              <li key={index} className={`grid gap-2 rounded-xl border p-3 @lg:grid-cols-[minmax(0,1fr)_90px_120px_auto] @lg:items-end ${line.itemId === null ? 'border-warning/50 bg-warning/5' : ''}`}>
                 <div className="space-y-1">
                   <Label className="text-xs">Prestation{line.itemId === null && <span className="text-warning"> · hors catalogue, prix à saisir</span>}</Label>
-                  <Input value={line.name} onChange={(event) => update(index, { name: event.target.value })} maxLength={160} required />
+                  <Input aria-label="Prestation" value={line.name} onChange={(event) => update(index, { name: event.target.value })} maxLength={160} required />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Quantité</Label>
-                  <Input type="number" min={0.01} step="any" value={line.quantity} onChange={(event) => update(index, { quantity: Number(event.target.value) })} />
+                  <Input aria-label="Quantité" type="number" min={0.01} step="any" value={line.quantity} onChange={(event) => update(index, { quantity: Number(event.target.value) })} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Prix unit. HT</Label>
                   {line.itemId === null
-                    ? <Input inputMode="decimal" defaultValue={line.unitPriceCents ? String(line.unitPriceCents / 100).replace('.', ',') : ''} onChange={(event) => update(index, { unitPriceCents: parseEuros(event.target.value) ?? 0 })} placeholder="0,00" />
+                    ? <Input aria-label="Prix unitaire HT" inputMode="decimal" defaultValue={line.unitPriceCents ? String(line.unitPriceCents / 100).replace('.', ',') : ''} onChange={(event) => update(index, { unitPriceCents: parseEuros(event.target.value) ?? 0 })} placeholder="0,00" />
                     : <p className="flex h-9 items-center text-sm">{euros(line.unitPriceCents)} <span className="text-muted-foreground ml-1 text-xs">/ {line.unit}</span></p>}
                 </div>
-                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                <div className="flex items-center justify-between gap-2 @lg:justify-end">
                   <span className="text-sm font-medium tabular-nums">{euros(Math.round(line.quantity * line.unitPriceCents))}</span>
                   <Button type="button" variant="ghost" size="icon" aria-label="Retirer la ligne" onClick={() => remove(index)}><Trash2 /></Button>
                 </div>
@@ -106,7 +106,7 @@ export function QuoteComposer({ leadId, items, defaults, quotes, aiReady }: {
             <Button type="button" variant="ghost" size="sm" onClick={addFree}><Plus /> Ligne libre</Button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1"><Label htmlFor="q-discount" className="text-xs">Remise HT (€)</Label><Input id="q-discount" inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} placeholder="0" /></div>
             <div className="space-y-1"><Label htmlFor="q-deposit" className="text-xs">Acompte (%)</Label><Input id="q-deposit" type="number" min={0} max={100} value={deposit} onChange={(event) => setDeposit(event.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="q-validity" className="text-xs">Validité (jours)</Label><Input id="q-validity" type="number" min={1} max={365} value={validity} onChange={(event) => setValidity(event.target.value)} /></div>

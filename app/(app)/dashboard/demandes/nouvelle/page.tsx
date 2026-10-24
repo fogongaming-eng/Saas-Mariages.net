@@ -20,7 +20,7 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Ajouter une demande" description={<>Astuce : avec la <Link href="/dashboard/automatisations" className="text-primary underline">réception automatique</Link>, vos demandes Mariages.net arrivent seules.</>} />
-      <nav className="mb-5 flex gap-1" aria-label="Mode d’ajout">
+      <nav className="mb-5 flex flex-wrap gap-1" aria-label="Mode d’ajout">
         {(Object.keys(MODES) as (keyof typeof MODES)[]).map((key) => (
           <Link key={key} href={`?mode=${key}`} className={cn('rounded-full px-3 py-1.5 text-sm', key === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted')}>{MODES[key].label}</Link>
         ))}

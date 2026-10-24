@@ -21,7 +21,7 @@ function Editor({ template, onDone }: { template?: Template; onDone: () => void 
   return (
     <form action={action} className="space-y-3">
       {template && <input type="hidden" name="id" value={template.id} />}
-      <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
         <div className="space-y-1.5"><Label htmlFor="name">Nom</Label><Input id="name" name="name" defaultValue={template?.name} required maxLength={100} /></div>
         <div className="space-y-1.5"><Label htmlFor="kind">Type</Label><Select id="kind" name="kind" defaultValue={template?.kind ?? 'reponse'}><option value="reponse">Réponse</option><option value="relance">Relance</option></Select></div>
       </div>

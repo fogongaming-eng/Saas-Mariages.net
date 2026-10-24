@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { ClipboardPaste, FileUp, Sparkles } from 'lucide-react';
+import { ClipboardPaste, Sparkles } from 'lucide-react';
+import { FileDropzone } from '@/components/file-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,12 +47,7 @@ export function CsvImportForm() {
   const [state, action] = useActionState(importCsvAction, {});
   return (
     <form action={action} className="space-y-4">
-      <label className="hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm">
-        <FileUp className="text-primary size-6" />
-        <span className="font-medium">Choisir un fichier CSV</span>
-        <span className="text-muted-foreground text-xs">Export Excel de vos demandes Mariages.net, enregistré au format CSV.</span>
-        <input type="file" name="file" accept=".csv,text/csv" required className="text-xs" />
-      </label>
+      <FileDropzone name="file" accept=".csv,text/csv" required title="Choisir ou déposer un fichier CSV" hint="Export Excel de vos demandes Mariages.net, enregistré au format CSV." />
       <Feedback state={state} />
       <SubmitButton pendingLabel="Import…"><ClipboardPaste /> Importer</SubmitButton>
     </form>

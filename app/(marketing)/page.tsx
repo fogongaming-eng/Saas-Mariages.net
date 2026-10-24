@@ -66,7 +66,7 @@ export default function HomePage() {
   return (
     <>
       <section className="bg-grain overflow-x-clip">
-        <div className="mx-auto grid grid-cols-1 max-w-6xl items-center gap-14 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+        <div className="mx-auto grid grid-cols-1 max-w-6xl items-center gap-14 px-5 pb-20 pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:pt-24">
           <div>
             <Badge variant="outline" className="bg-card mb-6 py-1"><span className="bg-success size-1.5 rounded-full" /> Pour les prestataires présents sur Mariages.net</Badge>
             <h1 className="text-balance text-[2.6rem] leading-[1.05] font-semibold sm:text-6xl">
@@ -159,7 +159,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="faq" className="mx-auto grid grid-cols-1 max-w-6xl scroll-mt-16 gap-12 px-5 py-24 lg:grid-cols-[0.8fr_1.2fr]">
+      <section id="faq" className="mx-auto grid grid-cols-1 max-w-6xl scroll-mt-16 gap-12 px-5 py-24 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div>
           <p className="text-primary text-sm font-semibold tracking-wide uppercase">Questions fréquentes</p>
           <h2 className="mt-3 text-4xl font-semibold text-balance">Vous gardez la relation. Nous gardons le fil.</h2>

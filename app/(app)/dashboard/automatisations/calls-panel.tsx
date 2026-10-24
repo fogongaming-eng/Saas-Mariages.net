@@ -64,7 +64,7 @@ export function CallsPanel({ devices }: { devices: Device[] }) {
       )}
 
       {pairing && !expired ? (
-        <div className="grid gap-5 rounded-xl border p-4 sm:grid-cols-[180px_1fr] sm:items-center">
+        <div className="grid gap-5 rounded-xl border p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center">
           <div className="mx-auto size-44 rounded-lg bg-white p-2 [&_svg]:size-full" role="img" aria-label="QR code d’appairage" dangerouslySetInnerHTML={{ __html: pairing.qrSvg }} />
           <div className="space-y-3 text-sm">
             <p className="font-medium">Sur votre téléphone Android :</p>

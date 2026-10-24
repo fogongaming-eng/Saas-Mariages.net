@@ -17,9 +17,10 @@ function ItemForm({ item, onDone }: { item?: Item; onDone: () => void }) {
   const [state, action] = useActionState<DevisState, FormData>(savePriceItemAction, {});
   useEffect(() => { if (state.success) onDone(); }, [state, onDone]);
   return (
-    <form action={action} className="bg-muted/40 grid gap-3 rounded-xl border p-4 sm:grid-cols-6">
+    <div className="@container">
+    <form action={action} className="bg-muted/40 grid gap-3 rounded-xl border p-4 @sm:grid-cols-3 @xl:grid-cols-6">
       {item && <input type="hidden" name="id" value={item.id} />}
-      <div className="space-y-1.5 sm:col-span-3"><Label htmlFor={`n-${item?.id ?? 'new'}`}>Prestation</Label><Input id={`n-${item?.id ?? 'new'}`} name="name" defaultValue={item?.name} placeholder="Formule Signature" required maxLength={160} /></div>
+      <div className="space-y-1.5 @sm:col-span-3"><Label htmlFor={`n-${item?.id ?? 'new'}`}>Prestation</Label><Input id={`n-${item?.id ?? 'new'}`} name="name" defaultValue={item?.name} placeholder="Formule Signature" required maxLength={160} /></div>
       <div className="space-y-1.5"><Label htmlFor={`p-${item?.id ?? 'new'}`}>Prix HT (€)</Label><Input id={`p-${item?.id ?? 'new'}`} name="price" inputMode="decimal" defaultValue={item ? String(item.priceCents / 100).replace('.', ',') : ''} placeholder="1600" required /></div>
       <div className="space-y-1.5">
         <Label htmlFor={`u-${item?.id ?? 'new'}`}>Unité</Label>
@@ -29,13 +30,14 @@ function ItemForm({ item, onDone }: { item?: Item; onDone: () => void }) {
         <Label htmlFor={`v-${item?.id ?? 'new'}`}>TVA</Label>
         <select id={`v-${item?.id ?? 'new'}`} name="vat" defaultValue={String((item?.vatRate ?? 2000) / 100)} className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm">{['20', '10', '5.5', '0'].map((rate) => <option key={rate} value={rate}>{rate.replace('.', ',')} %</option>)}</select>
       </div>
-      <div className="space-y-1.5 sm:col-span-6"><Label htmlFor={`d-${item?.id ?? 'new'}`}>Description (facultatif)</Label><Input id={`d-${item?.id ?? 'new'}`} name="description" defaultValue={item?.description ?? ''} placeholder="Préparatifs, cérémonie, cocktail et soirée jusqu’à la première danse" maxLength={2000} /></div>
-      {state.error && <p className="text-destructive text-sm sm:col-span-6">{state.error}</p>}
-      <div className="flex gap-2 sm:col-span-6">
+      <div className="space-y-1.5 @sm:col-span-3 @xl:col-span-6"><Label htmlFor={`d-${item?.id ?? 'new'}`}>Description (facultatif)</Label><Input id={`d-${item?.id ?? 'new'}`} name="description" defaultValue={item?.description ?? ''} placeholder="Préparatifs, cérémonie, cocktail et soirée jusqu’à la première danse" maxLength={2000} /></div>
+      {state.error && <p className="text-destructive text-sm @sm:col-span-3 @xl:col-span-6" role="alert">{state.error}</p>}
+      <div className="flex gap-2 @sm:col-span-3 @xl:col-span-6">
         <SubmitButton size="sm">Enregistrer</SubmitButton>
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>Annuler</Button>
       </div>
     </form>
+    </div>
   );
 }
 
@@ -59,8 +61,8 @@ export function Catalog({ items, canEdit }: { items: Item[]; canEdit: boolean })
               </div>
               {canEdit && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" variant="ghost" size="icon" aria-label="Modifier" onClick={() => setEditing(item.id)}><Pencil /></Button>
-                  <form action={deletePriceItemAction}><input type="hidden" name="id" value={item.id} /><ConfirmButton label="" confirmLabel="Supprimer" icon={<Trash2 />} /></form>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Modifier ${item.name}`} onClick={() => setEditing(item.id)}><Pencil /></Button>
+                  <form action={deletePriceItemAction}><input type="hidden" name="id" value={item.id} /><ConfirmButton label="" ariaLabel={`Supprimer ${item.name}`} confirmLabel="Supprimer" icon={<Trash2 />} /></form>
                 </div>
               )}
             </li>

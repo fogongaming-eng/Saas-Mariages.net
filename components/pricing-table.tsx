@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 async function LaunchPricing() {
   const user = await getUser();
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="bg-card border-primary ring-primary relative flex flex-col rounded-2xl border p-8 shadow-[0_20px_50px_-20px] shadow-primary/30 ring-1">
         <Badge variant="gold" className="absolute -top-3 left-8">Offre de lancement</Badge>
         <h3 className="text-2xl font-semibold">Gratuit pendant le lancement</h3>

@@ -17,7 +17,7 @@ export default async function TemplatesPage() {
   return (
     <>
       <PageHeader title="Modèles" description="Vos réponses types, complétées automatiquement avec les informations du couple. Le dernier modèle de relance sert aux relances automatiques." />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
         <TemplateList templates={rows} />
         <Card className="h-fit gap-4">
           <CardHeader><CardTitle>Variables disponibles</CardTitle></CardHeader>
