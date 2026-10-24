@@ -1,24 +1,19 @@
 'use server';
 
-// Actions de compte et d'équipe, reprises de nextjs/saas-starter (MIT) et traduites.
-// Ajouts : nom d'entreprise et modèles par défaut à l'inscription, mot de passe oublié,
-// e-mail d'invitation, suppression réelle des données à la suppression du compte.
+// Actions de compte et d'équipe (base nextjs/saas-starter, MIT). Authentification : Better Auth.
 
-import { createHash, randomBytes } from 'node:crypto';
+import { compare } from 'bcryptjs';
 import { z } from 'zod';
-import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
-import { cookies, headers } from 'next/headers';
+import { isAPIError } from 'better-auth/api';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
-import {
-  activityLogs, ActivityType, businessProfiles, invitations, passwordResets, teamMembers, teams, templates, users,
-  type NewTeam, type NewUser, type User,
-} from '@/lib/db/schema';
-import { comparePasswords, hashPassword, setSession } from '@/lib/auth/session';
-import { createCheckoutSession, getStripe, stripeConfigured } from '@/lib/payments/stripe';
+import { accounts, activityLogs, ActivityType, invitations, teamMembers, teams, users, type User } from '@/lib/db/schema';
+import { auth } from '@/lib/auth/auth';
+import { getStripe, stripeConfigured } from '@/lib/payments/stripe';
 import { getUser, getUserWithTeam } from '@/lib/db/queries';
-import { validatedAction, validatedActionWithUser } from '@/lib/auth/middleware';
-import { ensureInboundToken } from '@/lib/leads/service';
+import { validatedActionWithUser } from '@/lib/auth/middleware';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { siteConfig } from '@/lib/config';
 import { planForTeam } from '@/lib/plans';
@@ -29,103 +24,11 @@ async function logActivity(teamId: number | null | undefined, userId: number, ty
   await db.insert(activityLogs).values({ teamId, userId, action: type, ipAddress: ipAddress.slice(0, 45) });
 }
 
-const DEFAULT_TEMPLATES = [
-  {
-    name: 'Première réponse',
-    kind: 'reponse' as const,
-    subject: 'Votre mariage du {{date}} — {{entreprise}}',
-    body: 'Bonjour {{prenoms}},\n\nMerci beaucoup pour votre message et félicitations pour votre mariage !\n\n[Présentez en deux phrases votre approche et ce qui vous rend unique.]\n\nPour vous proposer une offre adaptée, pourriez-vous me dire en quelques mots comment vous imaginez cette journée ? Je vous propose aussi un appel de 15 minutes cette semaine, au moment qui vous arrange.\n\nBelle journée,\n{{signature}}',
-  },
-  {
-    name: 'Relance douce',
-    kind: 'relance' as const,
-    subject: 'Suite à votre demande — {{entreprise}}',
-    body: 'Bonjour {{prenoms}},\n\nJe me permets de revenir vers vous au sujet de votre mariage du {{date}}. Avez-vous eu le temps de réfléchir à votre projet ?\n\nJe reste disponible pour un appel ou pour répondre à vos questions.\n\nBelle journée,\n{{signature}}',
-  },
-];
-
 const emailSchema = z.string().trim().toLowerCase().email('Adresse e-mail invalide.').max(255);
 const passwordSchema = z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères.').max(100);
 
-const signInSchema = z.object({ email: emailSchema, password: z.string().min(1).max(100) });
-
-export const signIn = validatedAction(signInSchema, async (data, formData) => {
-  const { email, password } = data;
-  const rows = await db
-    .select({ user: users, team: teams })
-    .from(users)
-    .leftJoin(teamMembers, eq(users.id, teamMembers.userId))
-    .leftJoin(teams, eq(teamMembers.teamId, teams.id))
-    .where(and(eq(users.email, email), isNull(users.deletedAt)))
-    .limit(1);
-  const found = rows[0];
-  if (!found || !(await comparePasswords(password, found.user.passwordHash))) {
-    return { error: 'E-mail ou mot de passe incorrect.', email };
-  }
-  await Promise.all([setSession(found.user), logActivity(found.team?.id, found.user.id, ActivityType.SIGN_IN)]);
-  if (formData.get('redirect') === 'checkout') {
-    return createCheckoutSession({ team: found.team, priceId: String(formData.get('priceId') ?? '') });
-  }
-  redirect('/dashboard');
-});
-
-const signUpSchema = z.object({
-  email: emailSchema,
-  password: passwordSchema,
-  company: z.string().trim().max(100).optional(),
-  inviteId: z.string().optional(),
-});
-
-export const signUp = validatedAction(signUpSchema, async (data, formData) => {
-  const { email, password, company, inviteId } = data;
-  const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-  if (existing.length > 0) return { error: 'Un compte existe déjà avec cette adresse. Connectez-vous ou réinitialisez votre mot de passe.', email, company };
-
-  const newUser: NewUser = { email, passwordHash: await hashPassword(password), role: 'owner' };
-  const [createdUser] = await db.insert(users).values(newUser).returning();
-  if (!createdUser) return { error: 'Création du compte impossible. Réessayez.', email, company };
-
-  let teamId: number;
-  let userRole: string;
-  let createdTeam: typeof teams.$inferSelect | null = null;
-
-  if (inviteId) {
-    const [invitation] = await db.select().from(invitations)
-      .where(and(eq(invitations.id, Number(inviteId)), eq(invitations.email, email), eq(invitations.status, 'pending')))
-      .limit(1);
-    if (!invitation) {
-      await db.delete(users).where(eq(users.id, createdUser.id));
-      return { error: 'Invitation invalide ou expirée.', email };
-    }
-    teamId = invitation.teamId;
-    userRole = invitation.role;
-    await db.update(invitations).set({ status: 'accepted' }).where(eq(invitations.id, invitation.id));
-    await logActivity(teamId, createdUser.id, ActivityType.ACCEPT_INVITATION);
-    [createdTeam] = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
-  } else {
-    const newTeam: NewTeam = { name: company || email.split('@')[0] };
-    [createdTeam] = await db.insert(teams).values(newTeam).returning();
-    if (!createdTeam) return { error: 'Création de l’espace impossible. Réessayez.', email, company };
-    teamId = createdTeam.id;
-    userRole = 'owner';
-    await Promise.all([
-      ensureInboundToken(createdTeam),
-      db.insert(businessProfiles).values({ teamId, replyEmail: email, signature: company || null }),
-      db.insert(templates).values(DEFAULT_TEMPLATES.map((template) => ({ ...template, teamId }))),
-      logActivity(teamId, createdUser.id, ActivityType.CREATE_TEAM),
-    ]);
-  }
-
-  await Promise.all([
-    db.insert(teamMembers).values({ userId: createdUser.id, teamId, role: userRole }),
-    logActivity(teamId, createdUser.id, ActivityType.SIGN_UP),
-    setSession(createdUser),
-  ]);
-  if (formData.get('redirect') === 'checkout') {
-    return createCheckoutSession({ team: createdTeam, priceId: String(formData.get('priceId') ?? '') });
-  }
-  redirect('/dashboard?bienvenue=1');
-});
+// Connexion, inscription, mot de passe oublié : gérés par Better Auth depuis le navigateur
+// (lib/auth/client.ts → /api/auth/*), ce qui applique la limitation des essais et le contrôle d'origine.
 
 export async function signOut() {
   const user = await getUser();
@@ -133,42 +36,21 @@ export async function signOut() {
     const userWithTeam = await getUserWithTeam(user.id);
     await logActivity(userWithTeam?.teamId, user.id, ActivityType.SIGN_OUT);
   }
-  (await cookies()).delete('session');
+  await auth.api.signOut({ headers: await headers() }).catch(() => undefined);
 }
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-
-export const requestPasswordReset = validatedAction(z.object({ email: emailSchema }), async ({ email }) => {
-  const notice = { success: 'Si un compte existe pour cette adresse, un lien de réinitialisation vient d’être envoyé.' };
-  if (!emailConfigured()) return { error: 'L’envoi d’e-mails n’est pas encore configuré sur ce serveur. Contactez le support.' };
-  const [user] = await db.select().from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
-  if (!user) return notice;
-  const token = randomBytes(32).toString('hex');
-  await db.insert(passwordResets).values({ userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 60 * 60 * 1000) });
-  const link = `${process.env.BASE_URL || 'http://localhost:3000'}/nouveau-mot-de-passe?token=${token}`;
-  await sendEmail({
-    to: email,
-    fromName: siteConfig.name,
-    subject: `Réinitialiser votre mot de passe ${siteConfig.name}`,
-    text: `Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable une heure) :\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.\n\n${siteConfig.name}`,
-  });
-  return notice;
-});
-
-const resetSchema = z.object({ token: z.string().length(64), password: passwordSchema, confirmPassword: z.string() });
-
-export const resetPassword = validatedAction(resetSchema, async ({ token, password, confirmPassword }) => {
-  if (password !== confirmPassword) return { error: 'Les deux mots de passe ne correspondent pas.' };
-  const [reset] = await db.select().from(passwordResets)
-    .where(and(eq(passwordResets.tokenHash, hashToken(token)), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, new Date())))
-    .limit(1);
-  if (!reset) return { error: 'Ce lien a expiré ou a déjà servi. Faites une nouvelle demande.' };
-  await db.update(passwordResets).set({ usedAt: new Date() }).where(eq(passwordResets.id, reset.id));
-  await db.update(users).set({ passwordHash: await hashPassword(password), updatedAt: new Date() }).where(eq(users.id, reset.userId));
-  const [user] = await db.select().from(users).where(eq(users.id, reset.userId)).limit(1);
-  await setSession(user);
-  redirect('/dashboard');
-});
+/** Message lisible pour une erreur Better Auth (jamais de détail technique). */
+function authError(error: unknown, fallback: string): string {
+  const code = isAPIError(error) ? String((error.body as { code?: string } | undefined)?.code ?? '') : '';
+  const messages: Record<string, string> = {
+    INVALID_PASSWORD: 'Le mot de passe actuel est incorrect.',
+    PASSWORD_TOO_SHORT: 'Le mot de passe doit contenir au moins 10 caractères.',
+    PASSWORD_COMPROMISED: 'Ce mot de passe figure dans une fuite de données connue. Choisissez-en un autre.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Votre compte utilise la connexion Google : définissez d’abord un mot de passe via « Mot de passe oublié ».',
+    SESSION_EXPIRED: 'Par sécurité, reconnectez-vous puis recommencez.',
+  };
+  return messages[code] ?? fallback;
+}
 
 const updatePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(100),
@@ -178,19 +60,34 @@ const updatePasswordSchema = z.object({
 
 export const updatePassword = validatedActionWithUser(updatePasswordSchema, async (data, _, user) => {
   const { currentPassword, newPassword, confirmPassword } = data;
-  if (!(await comparePasswords(currentPassword, user.passwordHash))) return { error: 'Le mot de passe actuel est incorrect.' };
   if (currentPassword === newPassword) return { error: 'Choisissez un mot de passe différent de l’actuel.' };
   if (confirmPassword !== newPassword) return { error: 'Les deux nouveaux mots de passe ne correspondent pas.' };
+  try {
+    // Les autres appareils sont déconnectés : utile si le mot de passe a fuité.
+    await auth.api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers: await headers() });
+  } catch (error) {
+    return { error: authError(error, 'Le mot de passe n’a pas pu être changé. Réessayez.') };
+  }
   const userWithTeam = await getUserWithTeam(user.id);
-  await Promise.all([
-    db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, user.id)),
-    logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_PASSWORD),
-  ]);
-  return { success: 'Mot de passe modifié.' };
+  await logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_PASSWORD);
+  return { success: 'Mot de passe modifié. Vos autres appareils ont été déconnectés.' };
 });
 
-export const deleteAccount = validatedActionWithUser(z.object({ password: z.string().min(1).max(100) }), async ({ password }, _, user) => {
-  if (!(await comparePasswords(password, user.passwordHash))) return { error: 'Mot de passe incorrect : le compte n’a pas été supprimé.' };
+/** Le compte a-t-il un mot de passe (sinon : connexion Google, Microsoft…) ? */
+async function credentialOf(userId: number) {
+  const [row] = await db.select().from(accounts).where(and(eq(accounts.userId, userId), eq(accounts.providerId, 'credential'))).limit(1);
+  return row?.password ? row.password : null;
+}
+
+const deleteSchema = z.object({ password: z.string().max(100).optional(), confirm: z.string().max(40).optional() });
+
+export const deleteAccount = validatedActionWithUser(deleteSchema, async ({ password, confirm }, _, user) => {
+  const stored = await credentialOf(user.id);
+  if (stored) {
+    if (!password || !(await compare(password, stored))) return { error: 'Mot de passe incorrect : le compte n’a pas été supprimé.' };
+  } else if ((confirm ?? '').trim().toUpperCase() !== 'SUPPRIMER') {
+    return { error: 'Tapez SUPPRIMER pour confirmer : le compte n’a pas été supprimé.' };
+  }
   const userWithTeam = await getUserWithTeam(user.id);
   const teamId = userWithTeam?.teamId;
   if (teamId) {
@@ -207,22 +104,29 @@ export const deleteAccount = validatedActionWithUser(z.object({ password: z.stri
       await db.delete(teams).where(eq(teams.id, teamId));
     }
   }
+  // Sessions, comptes Google… supprimés en cascade avec l'utilisateur.
   await db.delete(users).where(eq(users.id, user.id));
-  (await cookies()).delete('session');
+  await auth.api.signOut({ headers: await headers() }).catch(() => undefined);
   redirect('/connexion?compte=supprime');
 });
 
 const updateAccountSchema = z.object({ name: z.string().trim().min(1, 'Indiquez votre nom.').max(100), email: emailSchema });
 
 export const updateAccount = validatedActionWithUser(updateAccountSchema, async ({ name, email }, _, user) => {
-  const taken = await db.select({ id: users.id }).from(users).where(and(eq(users.email, email), ne(users.id, user.id))).limit(1);
-  if (taken.length > 0) return { error: 'Cette adresse est déjà utilisée par un autre compte.' };
   const userWithTeam = await getUserWithTeam(user.id);
-  await Promise.all([
-    db.update(users).set({ name, email, updatedAt: new Date() }).where(eq(users.id, user.id)),
-    logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_ACCOUNT),
-  ]);
-  return { name, success: 'Informations enregistrées.' };
+  await db.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, user.id));
+  await logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_ACCOUNT);
+  if (email === user.email) return { name, success: 'Informations enregistrées.' };
+
+  const taken = await db.select({ id: users.id }).from(users).where(and(eq(users.email, email), ne(users.id, user.id))).limit(1);
+  if (taken.length > 0) return { name, error: 'Cette adresse est déjà utilisée par un autre compte.' };
+  try {
+    // Nouvelle adresse : elle ne remplace l'ancienne qu'après un clic sur le lien de confirmation.
+    await auth.api.changeEmail({ body: { newEmail: email, callbackURL: '/dashboard/compte?email=confirme' }, headers: await headers() });
+  } catch (error) {
+    return { name, error: authError(error, 'Le changement d’adresse n’a pas pu être lancé. Réessayez.') };
+  }
+  return { name, success: user.emailVerified ? `Nom enregistré. Un lien de confirmation a été envoyé à ${email} : l’adresse changera après votre clic.` : 'Informations enregistrées.' };
 });
 
 async function requireOwner(user: User) {

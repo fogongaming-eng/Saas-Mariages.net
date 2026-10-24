@@ -14,7 +14,16 @@ const nextConfig: NextConfig = {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+        // Pas d'intégration dans un autre site, pas de plugin, pas de changement de <base>.
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+        ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
       ],
+    }, {
+      // Pages et réponses personnelles : jamais gardées en cache partagé.
+      source: '/(dashboard|api)/:path*',
+      headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
     }];
   },
 };

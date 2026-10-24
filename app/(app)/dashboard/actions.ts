@@ -1,5 +1,7 @@
 'use server';
 
+import { toE164 } from '@/lib/phone';
+
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -186,7 +188,7 @@ export async function updateLeadAction(_: FormState, formData: FormData): Promis
   const parsed = leadSchema.omit({ message: true }).extend({ notes: optionalText(5000) }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.errors[0].message };
   const dateConflict = await isDateBlocked(team.id, parsed.data.weddingDate);
-  await db.update(leads).set({ ...parsed.data, dateConflict, updatedAt: new Date() }).where(eq(leads.id, lead.id));
+  await db.update(leads).set({ ...parsed.data, phoneE164: toE164(parsed.data.phone), dateConflict, updatedAt: new Date() }).where(eq(leads.id, lead.id));
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   return { success: 'Fiche enregistrée.' };
 }

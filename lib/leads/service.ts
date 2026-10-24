@@ -9,6 +9,8 @@ import {
 } from '@/lib/db/schema';
 import { aiConfigured, generateDraft, type DraftResult } from '@/lib/ai/draft';
 import { emitLeadEvent } from '@/lib/connector/notify';
+import { toE164 } from '@/lib/phone';
+import { syncLeadToGoogle } from '@/lib/google/sync';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
 import { emailConfigured, sendEmail } from '@/lib/email';
@@ -88,7 +90,7 @@ export async function createLead(team: Team, input: LeadInput, options: { source
   const dateConflict = await isDateBlocked(team.id, input.weddingDate);
   const [lead] = await db
     .insert(leads)
-    .values({ ...input, teamId: team.id, source: options.source, externalId: options.externalId ?? null, dateConflict, lastContactAt: new Date() })
+    .values({ ...input, phoneE164: toE164(input.phone), teamId: team.id, source: options.source, externalId: options.externalId ?? null, dateConflict, lastContactAt: new Date() })
     .onConflictDoNothing({ target: [leads.teamId, leads.externalId] })
     .returning();
   if (!lead) return null;
@@ -187,14 +189,16 @@ export async function createAiDraft(team: Team, lead: Lead, mode: 'reponse' | 'r
  * Sinon le brouillon attend la relecture du professionnel.
  */
 export async function handleNewLead(team: Team, lead: Lead) {
-  // 1. Notification « À traiter » + prévenir les destinations (Discord, Telegram…) via le connecteur.
+  // 1. Google (Agenda, Sheets, Contacts, Docs) directement depuis le serveur : aucun logiciel à laisser ouvert.
+  await syncLeadToGoogle(team, lead);
+  // 2. Notification « À traiter » + prévenir les autres destinations (Discord, Telegram…) via le connecteur.
   await emitLeadEvent(team, lead, 'lead.created');
   if ((!team.autoDraft && !team.autoReply) || !aiConfigured() || !lead.message) return;
-  // 2. L'IA prépare la réponse et son plan.
+  // 3. L'IA prépare la réponse et son plan.
   const draft = await createAiDraft(team, lead, 'reponse');
   if (!draft.ok) return;
   await emitLeadEvent(team, lead, 'draft.ready', { draft: { subject: draft.subject, body: draft.body, plan: draft.plan } });
-  // 3. Envoi automatique seulement si tout est sûr ; sinon le brouillon attend le professionnel.
+  // 4. Envoi automatique seulement si tout est sûr ; sinon le brouillon attend le professionnel.
   if (!team.autoReply || !lead.email || lead.dateConflict || draft.checks.length > 0 || !emailConfigured()) return;
   await sendLeadEmail(team, lead, { subject: draft.subject, body: draft.body, isFollowUp: false, aiGenerated: true }, null);
 }

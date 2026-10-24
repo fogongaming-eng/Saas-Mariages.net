@@ -13,9 +13,10 @@ const MODES = {
   import: { label: 'Import CSV', title: 'Importer des demandes', description: 'Les colonnes Nom, E-mail, Téléphone, Date, Lieu, Invités et Message sont reconnues automatiquement. Les doublons sont ignorés.' },
 } as const;
 
-export default async function NewLeadPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
-  const { mode: rawMode } = await searchParams;
-  const mode = (rawMode && rawMode in MODES ? rawMode : 'email') as keyof typeof MODES;
+export default async function NewLeadPage({ searchParams }: { searchParams: Promise<{ mode?: string; telephone?: string }> }) {
+  const { mode: rawMode, telephone } = await searchParams;
+  // Depuis la fiche d'appel : saisie manuelle, numéro déjà rempli.
+  const mode = (rawMode && rawMode in MODES ? rawMode : telephone ? 'manuel' : 'email') as keyof typeof MODES;
   return (
     <>
       <PageHeader title="Ajouter une demande" description={<>Astuce : avec la <Link href="/dashboard/automatisations" className="text-primary underline">réception automatique</Link>, vos demandes Mariages.net arrivent seules.</>} />
@@ -26,7 +27,7 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
       </nav>
       <Card className="max-w-3xl">
         <CardHeader><CardTitle>{MODES[mode].title}</CardTitle><CardDescription>{MODES[mode].description}</CardDescription></CardHeader>
-        <CardContent>{mode === 'email' ? <PasteEmailForm /> : mode === 'manuel' ? <ManualLeadForm /> : <CsvImportForm />}</CardContent>
+        <CardContent>{mode === 'email' ? <PasteEmailForm /> : mode === 'manuel' ? <ManualLeadForm phone={telephone?.slice(0, 40)} /> : <CsvImportForm />}</CardContent>
       </Card>
     </>
   );

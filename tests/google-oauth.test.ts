@@ -48,10 +48,13 @@ test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
 });
 
 test('services : seuls les services connus sont gardés', () => {
-  assert.deepEqual(parseServices(['sheets', 'gmail', 'calendar', 'sheets']), ['calendar', 'sheets']);
+  assert.deepEqual(parseServices(['sheets', 'drive', 'calendar', 'sheets']), ['calendar', 'sheets']);
+  assert.deepEqual(parseServices(['gmail contacts']), ['contacts', 'gmail']);
   assert.deepEqual(parseServices(['calendar docs']), ['calendar', 'docs']);
   assert.deepEqual(parseServices([]), []);
-  assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.docs.scope} https://www.googleapis.com/auth/gmail.readonly`), ['docs']);
+  // Seules les autorisations réellement accordées comptent ; une autorisation plus large (gmail.modify) n'est jamais reconnue.
+  assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.docs.scope} https://www.googleapis.com/auth/gmail.modify`), ['docs']);
+  assert.deepEqual(grantedServices(`openid ${GOOGLE_SERVICES.gmail.scope}`), ['gmail']);
 });
 
 test('cookie d’état : signé, expirant, lié à la clé du serveur', async () => {

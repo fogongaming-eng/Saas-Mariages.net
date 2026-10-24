@@ -6,6 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { checkDestination, KIND_LABELS, type DestinationKind } from '@/lib/connector/destinations';
 import { sendTestEvent } from '@/lib/connector/notify';
+import { accessTokenFor } from '@/lib/google/sync';
 import { decryptSecret } from '@/lib/google/crypto';
 import { isOAuthGoogle } from '@/lib/google/destination';
 import { revokeToken } from '@/lib/google/oauth';
@@ -60,6 +61,12 @@ export async function toggleDestinationAction(formData: FormData) {
 export async function testDestinationAction(_: DestinationState, formData: FormData): Promise<DestinationState> {
   const own = await ownDestination(formData);
   if (!own) return { error: 'Destination introuvable.' };
+  if (isOAuthGoogle(own.row.kind, own.row.config)) {
+    // Vérifié directement auprès de Google, sans rien écrire dans l'agenda ni le tableur.
+    const token = await accessTokenFor(own.row);
+    revalidatePath('/dashboard/automatisations');
+    return token ? { success: 'Accès Google vérifié : les prochaines demandes y seront ajoutées automatiquement.' } : { error: 'Google refuse l’accès : cliquez sur « Reconnecter ».' };
+  }
   const test = await sendTestEvent(own.team, own.row);
   if (!test.ok) return { error: test.error };
   const result = test.results.find((item) => item.id === own.row.id);

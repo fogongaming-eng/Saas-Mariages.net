@@ -1,49 +1,19 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { signToken, verifyToken } from '@/lib/auth/session';
+import { getSessionCookie } from 'better-auth/cookies';
 
-const protectedRoutes = '/dashboard';
-
-export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const sessionCookie = request.cookies.get('session');
-  const isProtectedRoute = pathname.startsWith(protectedRoutes);
-
-  if (isProtectedRoute && !sessionCookie) {
-    return NextResponse.redirect(new URL('/connexion', request.url));
+// Filtre rapide : sans cookie de session, l'espace client renvoie vers la connexion.
+// La session elle-même est vérifiée en base à chaque page (lib/auth/session.ts) : un cookie volé
+// puis révoqué, ou expiré, ne donne accès à rien.
+export function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/dashboard') && !getSessionCookie(request, { cookiePrefix: 'aumatly' })) {
+    const url = new URL('/connexion', request.url);
+    url.searchParams.set('suite', request.nextUrl.pathname);
+    return NextResponse.redirect(url);
   }
-
-  let res = NextResponse.next();
-
-  if (sessionCookie && request.method === 'GET') {
-    try {
-      const parsed = await verifyToken(sessionCookie.value);
-      const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-      res.cookies.set({
-        name: 'session',
-        value: await signToken({
-          ...parsed,
-          expires: expiresInOneDay.toISOString()
-        }),
-        httpOnly: true,
-        secure: true,
-        sameSite: 'lax',
-        expires: expiresInOneDay
-      });
-    } catch (error) {
-      console.error('Error updating session:', error);
-      res.cookies.delete('session');
-      if (isProtectedRoute) {
-        return NextResponse.redirect(new URL('/connexion', request.url));
-      }
-    }
-  }
-
-  return res;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
-  runtime: 'nodejs'
+  matcher: ['/dashboard/:path*'],
 };

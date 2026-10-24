@@ -26,14 +26,8 @@ function TestButton({ id }: { id: number }) {
   );
 }
 
-const GOOGLE_HINTS: Record<GoogleService, string> = {
-  calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
-  sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
-  docs: 'Un compte rendu par demande, dans un document créé pour vous.',
-};
-
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
-  const [checked, setChecked] = useState<GoogleService[]>(['calendar']);
+  const [checked, setChecked] = useState<GoogleService[]>(['gmail', 'calendar', 'sheets', 'contacts']);
   const toggle = (service: GoogleService) => setChecked((current) => (current.includes(service) ? current.filter((item) => item !== service) : [...current, service]));
   return (
     <form action="/api/google/start" method="get" className="space-y-5 rounded-2xl border p-5">
@@ -50,11 +44,11 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
         {SERVICE_KEYS.map((service) => (
           <label key={service} className="hover:bg-muted flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors">
             <input type="checkbox" name="services" value={service} checked={checked.includes(service)} onChange={() => toggle(service)} className="accent-primary mt-1 size-4" />
-            <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_HINTS[service]}</span></span>
+            <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_SERVICES[service].detail}</span></span>
           </label>
         ))}
       </fieldset>
-      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly n’accède jamais à votre boîte Gmail. Vous pouvez retirer l’accès à tout moment avec le bouton « Supprimer » de la connexion.</p>
+      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Avec Gmail coché, Aumatly lit uniquement les e-mails envoyés par Mariages.net, et rien d’autre. Tant qu’Aumatly n’a pas reçu la validation officielle de Google, un écran « application non validée » peut s’afficher : c’est normal pendant la phase pilote. Vous pouvez retirer l’accès à tout moment avec « Supprimer ».</p>
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
       ) : (

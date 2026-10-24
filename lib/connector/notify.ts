@@ -6,6 +6,9 @@ import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
 import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
+import { accessTokenFor, googleDestinations } from '@/lib/google/sync';
+import { googleServicesOf } from '@/lib/google/destination';
+import { appendDocEntry } from '@/lib/google/api';
 
 export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
 export type ReportEventType = 'report.ready';
@@ -141,7 +144,9 @@ export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEvent
       await resolveNotifications(team.id, lead.id);
     }
     if (!connectorConfigured()) return { sent: false as const, reason: 'not_configured' as const };
-    const targets = await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true)));
+    // Google « en un clic » est traité directement par le serveur (lib/google/sync.ts) : pas de doublon.
+    const targets = (await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true))))
+      .filter((target) => !isOAuthGoogle(target.kind, target.config));
     if (targets.length === 0) return { sent: false as const, reason: 'no_destination' as const };
     const base = baseUrl();
     const event = {
@@ -169,8 +174,10 @@ export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEvent
 /** Partage un rapport (récapitulatif, diagnostic, critères) avec les destinations du professionnel. Ne lève jamais. */
 export async function emitReportEvent(team: Team, text: string) {
   try {
+    await appendReportToGoogleDocs(team.id, text);
     if (!connectorConfigured()) return;
-    const targets = await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true)));
+    const targets = (await db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true))))
+      .filter((target) => !isOAuthGoogle(target.kind, target.config));
     if (targets.length === 0) return;
     await postToConnector({
       id: `evt_${randomUUID()}`, type: 'report.ready' satisfies ReportEventType, occurredAt: new Date().toISOString(), teamName: team.name,
@@ -180,5 +187,18 @@ export async function emitReportEvent(team: Team, text: string) {
     });
   } catch (error) {
     console.error('Rapport (connecteur)', error instanceof Error ? error.message : error);
+  }
+}
+
+/** Rapport ajouté au document « Aumatly — Comptes rendus » des comptes Google reliés. Ne lève jamais. */
+async function appendReportToGoogleDocs(teamId: number, text: string) {
+  try {
+    for (const destination of await googleDestinations(teamId)) {
+      if (!googleServicesOf(destination.config).includes('docs') || !destination.config.documentId) continue;
+      const token = await accessTokenFor(destination);
+      if (token) await appendDocEntry(token, destination.config.documentId, `Rapport du ${new Date().toLocaleDateString('fr-FR')}`, text);
+    }
+  } catch (error) {
+    console.error('Rapport (Google Docs)', error instanceof Error ? error.message : 'erreur inattendue');
   }
 }

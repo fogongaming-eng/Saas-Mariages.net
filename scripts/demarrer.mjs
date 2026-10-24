@@ -57,7 +57,7 @@ const kids = [run('app', ['dev']), run('connecteur', ['connecteur'])];
 console.log('\nOuvrez http://localhost:3000 → « Essayer sans compte ». Ctrl+C pour tout arrêter.\n');
 
 // Tâches de fond en local (en production, un planificateur appelle ces mêmes routes) :
-// relève de la boîte Gmail toutes les 2 minutes, relances dues toutes les heures.
+// relève des demandes (Gmail) toutes les 2 minutes, relances dues toutes les heures.
 const APP = 'http://localhost:3000';
 async function job(name, path) {
   try {
@@ -70,7 +70,8 @@ async function job(name, path) {
 if (process.env.CRON_SECRET) {
   const ready = async () => { for (let i = 0; i < 120; i++) { try { await fetch(APP, { signal: AbortSignal.timeout(2000) }); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } } };
   ready().then(() => {
-    if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) { job('relève', '/api/cron/boite'); setInterval(() => job('relève', '/api/cron/boite'), 2 * 60_000); }
+    // Gmail relié des prestataires (et boîte du projet si configurée) : toutes les 2 minutes.
+    job('relève', '/api/cron/boite'); setInterval(() => job('relève', '/api/cron/boite'), 2 * 60_000);
     job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
   });
 }

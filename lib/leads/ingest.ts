@@ -24,7 +24,11 @@ export async function ingestEmail(email: IncomingEmail): Promise<IngestResult> {
   if (!token) return { status: 'unknown_recipient' };
   const team = (await db.select().from(teams).where(eq(teams.inboundToken, token)).limit(1))[0];
   if (!team) return { status: 'unknown_recipient' };
+  return ingestEmailForTeam(team, email);
+}
 
+/** Même traitement pour un espace déjà identifié (ex. e-mail relevé dans le Gmail relié du prestataire). */
+export async function ingestEmailForTeam(team: Team, email: Omit<IncomingEmail, 'to'>): Promise<IngestResult> {
   const parsed = parseLeadEmail(email);
   const externalId = (email.messageId || createHash('sha256').update(`${email.from}|${email.subject}|${email.text ?? email.html}`).digest('hex')).slice(0, 255);
 

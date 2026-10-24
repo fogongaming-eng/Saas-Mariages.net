@@ -1,8 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { toE164 } from '@/lib/phone';
 import Stripe from 'stripe';
 import { getDb } from './drizzle';
-import { blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
-import { hashPassword } from '@/lib/auth/session';
+import { accounts, blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
+import { hash } from 'bcryptjs';
 
 // Compte de démonstration + produits Stripe (si STRIPE_SECRET_KEY est définie).
 const DEMO_EMAIL = 'demo@aumatly.fr';
@@ -45,7 +46,8 @@ async function seed() {
       }
     }
   } else {
-    const [user] = await db.insert(users).values({ email: DEMO_EMAIL, name: 'Camille Martin', passwordHash: await hashPassword(DEMO_PASSWORD), role: 'owner' }).returning();
+    const [user] = await db.insert(users).values({ email: DEMO_EMAIL, name: 'Camille Martin', emailVerified: true, role: 'owner' }).returning();
+    await db.insert(accounts).values({ userId: user.id, providerId: 'credential', accountId: String(user.id), password: await hash(DEMO_PASSWORD, 12) });
     const [team] = await db.insert(teams).values({ name: 'Atelier Lumière', inboundToken: 'a1b2c3d4e5f6a7b8c9d0e1f2', autoDraft: true }).returning();
     await db.insert(teamMembers).values({ teamId: team.id, userId: user.id, role: 'owner' });
     await db.insert(businessProfiles).values({
@@ -67,7 +69,7 @@ async function seed() {
     await db.insert(blockedDates).values({ teamId: team.id, day: '2027-06-19', note: 'Mariage Durand' });
 
     const demo = [
-      { coupleName: 'Léa & Thomas', email: 'lea.thomas@exemple.fr', weddingDate: '2027-06-14', location: 'Domaine de Rochevieille', guests: 120, budget: 2500, source: 'mariages_net', status: 'nouveau' as const, message: 'Bonjour, nous nous marions le 14 juin 2027 au Domaine de Rochevieille, avec environ 120 invités. Nous adorons votre style naturel. Seriez-vous disponible et quels sont vos tarifs pour une journée complète ?', createdAt: days(-0.2) },
+      { coupleName: 'Léa & Thomas', email: 'lea.thomas@exemple.fr', phone: '06 12 34 56 78', phoneE164: '+33612345678', weddingDate: '2027-06-14', location: 'Domaine de Rochevieille', guests: 120, budget: 2500, source: 'mariages_net', status: 'nouveau' as const, message: 'Bonjour, nous nous marions le 14 juin 2027 au Domaine de Rochevieille, avec environ 120 invités. Nous adorons votre style naturel. Seriez-vous disponible et quels sont vos tarifs pour une journée complète ?', createdAt: days(-0.2) },
       { coupleName: 'Sarah & Nicolas', email: 'sarah.n@exemple.fr', weddingDate: '2027-06-19', location: 'Annecy', guests: 80, source: 'mariages_net', status: 'nouveau' as const, message: 'Bonjour, êtes-vous libre le 19 juin 2027 à Annecy ? Mariage intimiste, 80 personnes.', createdAt: days(-1), dateConflict: true },
       { coupleName: 'Inès & Karim', email: 'ines.karim@exemple.fr', weddingDate: '2027-09-06', location: 'Lyon', guests: 150, source: 'mariages_net', status: 'repondu' as const, message: 'Bonjour, nous cherchons un photographe pour le 6 septembre 2027 à Lyon.', createdAt: days(-6), firstResponseAt: days(-5.8), nextFollowUpAt: days(-1) },
       { coupleName: 'Chloé & Marc', email: 'chloe.marc@exemple.fr', weddingDate: '2027-05-23', location: 'Château de Pizay', guests: 100, source: 'email', status: 'devis' as const, message: 'Bonjour, pourriez-vous nous envoyer un devis pour la formule Signature ?', createdAt: days(-12), firstResponseAt: days(-11.9), nextFollowUpAt: days(2), followUpCount: 1 },
@@ -92,7 +94,20 @@ async function seed() {
     }
     console.log(`Compte de démonstration créé : ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
   }
+  await backfillPhones();
   await createStripeProducts();
+}
+
+/** Demandes créées avant l'identification des appels : leur numéro est mis au format international. */
+async function backfillPhones() {
+  const db = getDb();
+  const rows = await db.select({ id: leads.id, phone: leads.phone }).from(leads).where(and(isNotNull(leads.phone), isNull(leads.phoneE164)));
+  let updated = 0;
+  for (const row of rows) {
+    const phoneE164 = toE164(row.phone);
+    if (phoneE164) { await db.update(leads).set({ phoneE164 }).where(eq(leads.id, row.id)); updated++; }
+  }
+  if (updated) console.log(`${updated} numéro(s) de téléphone mis au format international.`);
 }
 
 seed()

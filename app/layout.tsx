@@ -1,8 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
-import { SWRConfig } from 'swr';
-import { getTeamForUser, getUser } from '@/lib/db/queries';
 import { siteConfig } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -29,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-dvh">
-        <SWRConfig value={{ fallback: { '/api/user': getUser(), '/api/team': getTeamForUser() } }}>{children}</SWRConfig>
+        {children}
       </body>
     </html>
   );

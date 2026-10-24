@@ -10,6 +10,7 @@ import {
   jsonb,
   uniqueIndex,
   index,
+  bigint,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -17,11 +18,62 @@ export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }),
   email: varchar('email', { length: 255 }).notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  // Adresse confirmée (lien reçu par e-mail, ou compte Google). Géré par Better Auth.
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  // Ancien mot de passe (avant Better Auth) : recopié dans `accounts` par la migration 0004, plus utilisé.
+  passwordHash: text('password_hash'),
   role: varchar('role', { length: 20 }).notNull().default('member'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
+});
+
+// ── Better Auth : sessions, comptes de connexion (mot de passe, Google…), jetons de vérification ──
+export const sessions = pgTable('sessions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('sessions_user_idx').on(t.userId)]);
+
+export const accounts = pgTable('accounts', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // « credential » = e-mail + mot de passe ; sinon le fournisseur (google, microsoft, apple…).
+  providerId: varchar('provider_id', { length: 40 }).notNull(),
+  accountId: text('account_id').notNull(),
+  password: text('password'),
+  // Jetons du fournisseur, chiffrés par Better Auth (encryptOAuthTokens).
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  scope: text('scope'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('accounts_user_idx').on(t.userId), uniqueIndex('accounts_provider_account_idx').on(t.providerId, t.accountId)]);
+
+export const verifications = pgTable('verifications', {
+  id: serial('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('verifications_identifier_idx').on(t.identifier)]);
+
+// Limitation du nombre d'essais (connexion, inscription, mot de passe oublié), partagée entre serveurs.
+export const rateLimits = pgTable('rate_limits', {
+  id: serial('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
 
 export const teams = pgTable('teams', {
@@ -63,6 +115,8 @@ export const leads = pgTable(
     coupleName: varchar('couple_name', { length: 160 }).notNull(),
     email: varchar('email', { length: 255 }),
     phone: varchar('phone', { length: 40 }),
+    // Numéro au format international (+33612345678) : sert à reconnaître le couple quand il appelle.
+    phoneE164: varchar('phone_e164', { length: 20 }),
     weddingDate: date('wedding_date'),
     guests: integer('guests'),
     location: varchar('location', { length: 200 }),
@@ -78,11 +132,14 @@ export const leads = pgTable(
     firstResponseAt: timestamp('first_response_at'),
     lastContactAt: timestamp('last_contact_at'),
     notes: text('notes'),
+    // Éléments créés chez Google pour cette demande (pour ne jamais les créer deux fois).
+    google: jsonb('google').$type<{ eventId?: string; sheetRow?: boolean; contact?: string }>().notNull().default({}),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (t) => [
     index('leads_team_status_idx').on(t.teamId, t.status),
+    index('leads_team_phone_idx').on(t.teamId, t.phoneE164),
     uniqueIndex('leads_team_external_idx').on(t.teamId, t.externalId),
   ]
 );
@@ -152,6 +209,18 @@ export const reports = pgTable(
   },
   (t) => [index('reports_team_idx').on(t.teamId, t.createdAt)]
 );
+
+// Accès de l'application mobile Aumatly (identification des appels) : un jeton par téléphone, révocable.
+export const deviceTokens = pgTable('device_tokens', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  label: varchar('label', { length: 100 }).notNull(),
+  // Seule l'empreinte SHA-256 est gardée : le jeton n'est montré qu'une fois.
+  tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+  lastUsedAt: timestamp('last_used_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
 
 export const templates = pgTable('templates', {
   id: serial('id').primaryKey(),
@@ -301,6 +370,8 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Report = typeof reports.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
+export type DeviceToken = typeof deviceTokens.$inferSelect;
+export type Account = typeof accounts.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Team = typeof teams.$inferSelect;
 export type NewTeam = typeof teams.$inferInsert;

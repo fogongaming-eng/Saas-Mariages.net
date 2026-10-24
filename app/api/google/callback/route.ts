@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { and, count, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
+import { pollGmailDestination } from '@/lib/google/gmail-sync';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { buildGoogleConfig, isOAuthGoogle } from '@/lib/google/destination';
@@ -47,8 +48,13 @@ export async function GET(request: NextRequest) {
     }
     const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
     const config = buildGoogleConfig({ email: tokens.email, refreshToken: tokens.refreshToken, services, ...files });
-    if (existing) await db.update(destinations).set({ config, enabled: true }).where(eq(destinations.id, existing.id));
-    else await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${tokens.email}`.slice(0, 100), config });
+    // Reconnexion : on garde le groupe Contacts et la position de relève Gmail (pas de doublons).
+    for (const key of ['contactGroup', 'gmailCursor'] as const) if (existing?.config[key]) config[key] = existing.config[key];
+    const [stored] = existing
+      ? await db.update(destinations).set({ config, enabled: true }).where(eq(destinations.id, existing.id)).returning()
+      : await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${tokens.email}`.slice(0, 100), config }).returning();
+    // Gmail relié : les demandes Mariages.net déjà reçues (14 derniers jours) sont récupérées tout de suite.
+    if (stored && services.includes('gmail')) after(() => pollGmailDestination(stored));
     revalidatePath(RETURN_PATH);
     return back(files.errors.length ? 'partiel' : 'ok');
   } catch (error) {

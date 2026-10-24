@@ -25,13 +25,13 @@ export function PasteEmailForm() {
   );
 }
 
-export function ManualLeadForm() {
+export function ManualLeadForm({ phone }: { phone?: string }) {
   const [state, action] = useActionState(createLeadAction, {});
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2 sm:col-span-2"><Label htmlFor="coupleName">Couple *</Label><Input id="coupleName" name="coupleName" required placeholder="Léa & Thomas" /></div>
       <div className="space-y-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" /></div>
-      <div className="space-y-2"><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" type="tel" /></div>
+      <div className="space-y-2"><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" type="tel" defaultValue={phone} /></div>
       <div className="space-y-2"><Label htmlFor="weddingDate">Date du mariage</Label><Input id="weddingDate" name="weddingDate" type="date" /></div>
       <div className="space-y-2"><Label htmlFor="location">Lieu</Label><Input id="location" name="location" /></div>
       <div className="space-y-2"><Label htmlFor="guests">Invités</Label><Input id="guests" name="guests" inputMode="numeric" /></div>

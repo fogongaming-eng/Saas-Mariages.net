@@ -38,11 +38,13 @@ export function PasswordForm() {
   );
 }
 
-export function DeleteAccountForm() {
+export function DeleteAccountForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, action] = useActionState<ActionState, FormData>(deleteAccount, {});
   return (
     <form action={action} className="max-w-md space-y-3">
-      <div className="space-y-1.5"><Label htmlFor="deletePassword">Confirmez avec votre mot de passe</Label><Input id="deletePassword" name="password" type="password" autoComplete="current-password" required /></div>
+      {hasPassword
+        ? <div className="space-y-1.5"><Label htmlFor="deletePassword">Confirmez avec votre mot de passe</Label><Input id="deletePassword" name="password" type="password" autoComplete="current-password" required /></div>
+        : <div className="space-y-1.5"><Label htmlFor="deleteConfirm">Tapez SUPPRIMER pour confirmer</Label><Input id="deleteConfirm" name="confirm" autoComplete="off" required /></div>}
       <Feedback state={state} />
       <SubmitButton variant="destructive">Supprimer définitivement mon compte</SubmitButton>
     </form>

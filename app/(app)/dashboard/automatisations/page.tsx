@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Inbox, Repeat, Send } from 'lucide-react';
+import { Inbox, PhoneIncoming, Repeat, Send } from 'lucide-react';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
-import { destinations } from '@/lib/db/schema';
+import { destinations, deviceTokens } from '@/lib/db/schema';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
@@ -17,13 +17,14 @@ import { ollamaAvailable } from '@/lib/ai/ollama';
 import { CopyField } from './copy-field';
 import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
+import { CallsPanel } from './calls-panel';
 
 export const metadata: Metadata = { title: 'Connexions' };
 export const dynamic = 'force-dynamic';
 
 // Messages de retour après la liaison Google (paramètre « google » de l'adresse).
 const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
-  ok: { tone: 'ok', text: 'Google est connecté. Cliquez sur « Tester » : une demande d’exemple arrive dans les services reliés.' },
+  ok: { tone: 'ok', text: 'Google est connecté. Les demandes Mariages.net de votre Gmail sont récupérées automatiquement (les 14 derniers jours d’abord, puis toutes les 2 à 5 minutes), et chaque nouvelle demande arrive seule dans votre Agenda, votre Sheets et vos Contacts.' },
   partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document n’a pas pu être créé. Relancez la connexion Google pour réessayer.' },
   annule: { tone: 'warn', text: 'Connexion annulée : rien n’a été relié à votre compte Google.' },
   erreur: { tone: 'warn', text: 'La connexion à Google n’a pas abouti. Réessayez ; si cela continue, contactez le support.' },
@@ -50,6 +51,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   });
 
   const [aiOk, online] = await Promise.all([ollamaAvailable(), connectorOnline()]);
+  const contactsOn = rows.some((row) => row.enabled && isOAuthGoogle(row.kind, row.config) && row.config.reconnect !== 'true' && googleServicesOf(row.config).includes('contacts'));
+  const devices = (await db.select().from(deviceTokens).where(eq(deviceTokens.teamId, team.id)).orderBy(asc(deviceTokens.createdAt)))
+    .map((device) => ({ id: device.id, label: device.label, lastUsedAt: device.lastUsedAt?.toISOString() ?? null }));
 
   return (
     <>
@@ -93,6 +97,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           <CardContent>
             <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} />
           </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><PhoneIncoming className="text-primary size-4" /> Appels entrants</CardTitle>
+            <CardDescription>Quand un couple vous appelle, vous savez qui c’est avant de décrocher, et vous retrouvez toute son offre en un geste.</CardDescription>
+          </CardHeader>
+          <CardContent><CallsPanel contactsOn={contactsOn} devices={devices} /></CardContent>
         </Card>
         <Card>
           <CardHeader>
