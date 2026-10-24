@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#E2A6C9</color>
+    <color name="brand_soft">#3A2633</color>
+    <color name="on_brand">#2A1022</color>
+    <color name="gold">#E0B871</color>
+    <color name="background">#1D171A</color>
+    <color name="surface">#261D22</color>
+    <color name="text">#F3EEE9</color>
+    <color name="muted">#B3A6AD</color>
+    <color name="border">#3A2E34</color>
+    <color name="success">#6CC497</color>
+    <color name="warning">#E2B05A</color>
+    <color name="danger">#EF8A78</color>
+    <color name="bubble_couple">#2E2429</color>
+    <color name="bubble_vous">#3A2633</color>
+</resources>

@@ -237,6 +237,33 @@ export const deviceTokens = pgTable('device_tokens', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
+// Appairage d'un téléphone : code court (QR ou saisie), valable 10 minutes, utilisable une seule fois.
+export const devicePairings = pgTable('device_pairings', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: varchar('code_hash', { length: 64 }).notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  usedAt: timestamp('used_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Appels signalés par l'application mobile : affichés en direct dans l'espace web et sur la fiche du couple.
+export const callEvents = pgTable(
+  'call_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    deviceId: integer('device_id').references(() => deviceTokens.id, { onDelete: 'set null' }),
+    number: varchar('number', { length: 20 }).notNull(),
+    // sonne = appel entrant, decroche = appel pris, termine = raccroché
+    state: varchar('state', { length: 12 }).$type<'sonne' | 'decroche' | 'termine'>().notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('call_events_team_idx').on(t.teamId, t.createdAt), index('call_events_lead_idx').on(t.leadId)]
+);
+
 export const templates = pgTable('templates', {
   id: serial('id').primaryKey(),
   teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
@@ -386,6 +413,7 @@ export type NewUser = typeof users.$inferInsert;
 export type Report = typeof reports.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
 export type DeviceToken = typeof deviceTokens.$inferSelect;
+export type CallEvent = typeof callEvents.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Team = typeof teams.$inferSelect;
