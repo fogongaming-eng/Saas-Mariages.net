@@ -18,3 +18,12 @@ test('affichage lisible', () => {
   assert.equal(formatPhone('+33612345678'), '+33 6 12 34 56 78');
   assert.equal(formatPhone('+32470123456'), '+32470123456');
 });
+
+test('salutation : un vrai prénom seulement', async () => {
+  const { firstNameOf } = await import('../lib/greeting');
+  assert.equal(firstNameOf('Camille Martin', 'Atelier Lumière'), 'Camille');
+  assert.equal(firstNameOf('Studio Pivoine', 'Studio Pivoine'), null, 'nom de l’entreprise repris à l’inscription');
+  assert.equal(firstNameOf('camille.martin', 'Atelier'), null, 'début de l’adresse e-mail');
+  assert.equal(firstNameOf('', 'Atelier'), null);
+  assert.equal(firstNameOf(null), null);
+});

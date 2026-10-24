@@ -12,6 +12,7 @@ import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { SERVICE_KEYS } from '@/lib/google/services';
 import { requireTeam } from '@/lib/team';
+import { firstNameOf } from '@/lib/greeting';
 import { welcomeSampleAction } from './actions';
 import { WelcomeProfileForm } from './welcome-form';
 
@@ -30,7 +31,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
     db.select().from(destinations).where(eq(destinations.teamId, team.id)),
   ]);
   const linked = rows.some((row) => isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('gmail'));
-  const firstName = user.name?.split(/[\s@]/)[0];
+  const firstName = firstNameOf(user.name, team.name);
   const googleHref = `/api/google/start?${SERVICE_KEYS.map((service) => `services=${service}`).join('&')}&next=${encodeURIComponent('/dashboard/bienvenue?etape=3')}`;
 
   return (

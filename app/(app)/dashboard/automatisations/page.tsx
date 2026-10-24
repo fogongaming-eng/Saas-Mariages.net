@@ -82,7 +82,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <CardDescription>{accounts.length ? 'Tout ce qui est coché fonctionne automatiquement, sans logiciel à laisser ouvert.' : 'Un seul bouton : Aumatly s’occupe ensuite de tout.'}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            <GoogleCard accounts={accounts} ready={googleCredentials() !== null} canEdit={role === 'owner'} />
+            <GoogleCard accounts={accounts} ready={googleCredentials() !== null} canEdit={role === 'owner'} verified={process.env.GOOGLE_APP_VERIFIED === 'true'} />
             {!gmailReception && (
               <details className="group rounded-xl border px-4 py-3">
                 <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">

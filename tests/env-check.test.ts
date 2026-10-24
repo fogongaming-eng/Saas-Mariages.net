@@ -18,3 +18,12 @@ test('production sans IA hébergée : alerte seulement (les modèles de réponse
   assert.equal(problems[0].level, 'alerte');
   assert.match(problems[0].message, /GROQ_API_KEY/);
 });
+
+test('migrations : une base venant d’une autre version du code est refusée, sans rien modifier', async () => {
+  const { checkMigrationHistory } = await import('../lib/db/migration-check');
+  assert.deepEqual(checkMigrationHistory([], ['a', 'b']), { ok: true, pending: 2 });
+  assert.deepEqual(checkMigrationHistory(['a'], ['a', 'b']), { ok: true, pending: 1 });
+  const refused = checkMigrationHistory(['a', 'x', 'y'], ['a', 'b']);
+  assert.equal(refused.ok, false);
+  assert.equal(!refused.ok && refused.foreign, 2);
+});

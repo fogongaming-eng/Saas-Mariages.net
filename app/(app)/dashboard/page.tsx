@@ -10,6 +10,7 @@ import { db } from '@/lib/db/drizzle';
 import { businessProfiles, destinations, deviceTokens, LEAD_STATUSES, leadMessages, leads, notifications, priceItems } from '@/lib/db/schema';
 import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
 import { GoogleLogo } from '@/components/google-logo';
+import { firstNameOf } from '@/lib/greeting';
 import { SERVICE_KEYS } from '@/lib/google/services';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
@@ -77,7 +78,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     { done: total[0].value > 0, label: 'Traiter une première demande', hint: 'Générez une réponse en un clic.', href: '/dashboard/notifications' },
   ];
   const showOnboarding = bienvenue === '1' || onboarding.some((step) => !step.done);
-  const firstName = user.name?.split(' ')[0];
+  const firstName = firstNameOf(user.name, team.name);
 
   const todo = [
     ...unanswered.map((lead) => ({ lead, kind: 'reponse' as const })),
@@ -98,7 +99,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <p className="text-muted-foreground mt-6 text-sm">
           Vous avez déjà une demande ? <Link href="/dashboard/demandes/nouvelle" className="text-primary font-medium underline-offset-4 hover:underline">Collez l’e-mail de Mariages.net</Link>
         </p>
-        <p className="text-muted-foreground mt-10 text-xs">Pour de meilleures réponses, décrivez ensuite vos offres et vos tarifs dans <Link href="/dashboard/profil" className="underline underline-offset-4">Mon activité</Link>.</p>
+        {!hasProfile && <p className="text-muted-foreground mt-10 text-xs">Pour de meilleures réponses, décrivez ensuite vos offres et vos tarifs dans <Link href="/dashboard/profil" className="underline underline-offset-4">Mon activité</Link>.</p>}
       </div>
     );
   }

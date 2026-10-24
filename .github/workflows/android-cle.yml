@@ -1,0 +1,65 @@
+name: Créer la clé Android
+
+# À lancer UNE seule fois (Actions → « Créer la clé Android » → Run workflow), avant de diffuser
+# l'application largement ou de l'enregistrer chez Google. Le fichier produit est disponible
+# 24 heures dans l'onglet de l'exécution : téléchargez-le, gardez-le précieusement (sans cette clé,
+# plus aucune mise à jour possible), puis créez les trois secrets indiqués dans LISEZ-MOI.txt.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Générer la clé de signature
+        run: |
+          set -euo pipefail
+          mkdir -p cle
+          PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32)"
+          echo "::add-mask::$PASSWORD"
+          keytool -genkeypair -v -keystore cle/aumatly-production.keystore -storetype PKCS12 \
+            -alias aumatly -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PASSWORD" -keypass "$PASSWORD" \
+            -dname "CN=Aumatly, O=Aumatly, C=FR" > /dev/null 2>&1
+          base64 -w0 cle/aumatly-production.keystore > cle/ANDROID_KEYSTORE_BASE64.txt
+          printf '%s' "$PASSWORD" > cle/ANDROID_KEYSTORE_PASSWORD.txt
+          printf 'aumatly' > cle/ANDROID_KEY_ALIAS.txt
+          keytool -list -v -keystore cle/aumatly-production.keystore -storepass "$PASSWORD" | grep -E 'SHA256:' | head -1 > cle/empreinte-SHA256.txt
+          cat > cle/LISEZ-MOI.txt <<'TXT'
+          Clé de signature de l'application Android Aumatly
+          =================================================
+
+          1. Gardez ce dossier en lieu sûr (gestionnaire de mots de passe, coffre chiffré) :
+             sans cette clé, l'application installée chez vos clients ne pourra plus être mise à jour.
+
+          2. Sur GitHub : Settings → Secrets and variables → Actions → New repository secret,
+             créez trois secrets en copiant le contenu exact de chaque fichier :
+               ANDROID_KEYSTORE_BASE64   ← ANDROID_KEYSTORE_BASE64.txt
+               ANDROID_KEYSTORE_PASSWORD ← ANDROID_KEYSTORE_PASSWORD.txt
+               ANDROID_KEY_ALIAS         ← ANDROID_KEY_ALIAS.txt
+
+          3. Relancez le workflow « Application Android » : l'application est alors signée avec cette clé.
+             Les téléphones qui avaient la version pilote doivent la désinstaller une fois, puis installer
+             la nouvelle (la signature change).
+
+          4. Enregistrement chez Google (obligatoire en France à partir de 2027 pour les applications
+             installées hors Play Store) : https://developer.android.com/developer-verification
+             Nom du paquet : fr.aumatly.app — empreinte de la clé : voir empreinte-SHA256.txt
+          TXT
+          sed -i 's/^          //' cle/LISEZ-MOI.txt
+
+      - name: Mettre la clé à disposition (24 heures)
+        uses: actions/upload-artifact@v7
+        with:
+          name: cle-android-aumatly
+          path: cle/
+          retention-days: 1

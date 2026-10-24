@@ -15,7 +15,7 @@ export const GOOGLE_SERVICES = {
     label: 'Réception des demandes',
     scope: 'https://www.googleapis.com/auth/gmail.readonly',
     accepts: ['https://www.googleapis.com/auth/gmail.readonly'],
-    detail: 'Aumatly lit uniquement les e-mails envoyés par Mariages.net et en crée les fiches. Aucun autre e-mail n’est lu.',
+    detail: 'Aumatly lit uniquement les e-mails de Mariages.net et les réponses des couples que vous suivez, et en crée les fiches. Aucun autre e-mail n’est lu.',
   },
   gmailSend: {
     label: 'Réponses depuis votre adresse',

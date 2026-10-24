@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { eq } from 'drizzle-orm';
-import { Check, CircleHelp, X } from 'lucide-react';
+import { BarChart3, Check, CircleHelp, X } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { db } from '@/lib/db/drizzle';
@@ -28,7 +29,7 @@ export default async function ReportsPage() {
     <>
       <PageHeader title="Rapports" description="Chaque semaine, l’IA analyse vos échanges : ce qui fonctionne, ce qui ne fonctionne pas, et ce qu’il faut améliorer. Le rapport est aussi envoyé à vos destinations (Discord, Telegram, Google Docs…)."><GenerateButton /></PageHeader>
       {!report || !metrics ? (
-        <Card><CardContent className="text-muted-foreground px-5 py-6 text-sm">Aucun rapport pour l’instant : le premier est généré automatiquement, ou tout de suite avec le bouton ci-dessus.</CardContent></Card>
+        <EmptyState icon={BarChart3} title="Aucun rapport pour l’instant">Un rapport est préparé chaque semaine dès qu’il y a de l’activité. Vous pouvez aussi le générer tout de suite avec le bouton ci-dessus.</EmptyState>
       ) : (
         <div className="grid gap-6">
           <Card>

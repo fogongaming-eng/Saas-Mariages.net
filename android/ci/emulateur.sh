@@ -17,7 +17,15 @@ mkdir -p "$ANDROID_AVD_HOME"
 } > "$OUT/machine.txt" 2>&1
 
 yes | sdkmanager --licenses > /dev/null 2>&1
-sdkmanager --install "platform-tools" "emulator" "$IMAGE" > "$OUT/sdkmanager.log" 2>&1
+# Téléchargement parfois tronqué (« unknown archive ») : jusqu'à 3 essais, journal sans barres de progression.
+IMAGE_DIR="$SDK/system-images/android-${API}/default/x86_64"
+for attempt in 1 2 3; do
+  sdkmanager --install "platform-tools" "emulator" "$IMAGE" 2>&1 | tr '\r' '\n' | grep -vE '^\s*$|\[=*\s*\]|Downloading|Unzipping|Loading|Fetch remote|Computing' >> "$OUT/sdkmanager.log"
+  [ -f "$IMAGE_DIR/system.img" ] && break
+  echo "image système incomplète, essai $attempt" >> "$OUT/machine.txt"
+  rm -rf "$IMAGE_DIR"
+  sleep 15
+done
 echo no | avdmanager create avd -n ci -k "$IMAGE" -d pixel --force > "$OUT/avd.log" 2>&1
 { echo; echo "== AVD disponibles"; emulator -list-avds; ls -la "$ANDROID_AVD_HOME"; } >> "$OUT/avd.log" 2>&1
 emulator -accel-check >> "$OUT/machine.txt" 2>&1

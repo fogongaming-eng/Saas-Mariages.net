@@ -23,7 +23,7 @@ export type GoogleAccount = {
 const ICONS: Record<GoogleService, typeof Inbox> = { gmail: Inbox, gmailSend: Send, calendar: CalendarDays, sheets: Sheet, docs: Sheet };
 
 /** Compte Google : un seul bouton pour tout relier ; ensuite, une ligne claire de ce qui tourne. */
-export function GoogleCard({ accounts, ready, canEdit }: { accounts: GoogleAccount[]; ready: boolean; canEdit: boolean }) {
+export function GoogleCard({ accounts, ready, canEdit, verified = false }: { accounts: GoogleAccount[]; ready: boolean; canEdit: boolean; verified?: boolean }) {
   const [custom, setCustom] = useState(false);
   const [checked, setChecked] = useState<GoogleService[]>([...SERVICE_KEYS]);
   const [polling, setPolling] = useState<string | null>(null);
@@ -121,7 +121,7 @@ export function GoogleCard({ accounts, ready, canEdit }: { accounts: GoogleAccou
         <Button type="submit" size="lg" variant="outline" disabled={checked.length === 0} className="gap-3"><GoogleLogo /> Lier mon compte Google</Button>
         {!custom && <button type="button" onClick={() => setCustom(true)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"><ChevronDown className="size-4" /> Personnaliser</button>}
       </div>
-      <p className="text-muted-foreground text-xs leading-relaxed">Vous choisissez votre compte sur la page de Google, vous acceptez, et c’est tout : rien à copier ni à régler. Vous pouvez délier le compte à tout moment. Pendant la phase pilote, Google peut afficher « application non validée » : cliquez sur « Paramètres avancés » puis « Accéder à Aumatly ».</p>
+      <p className="text-muted-foreground text-xs leading-relaxed">Vous choisissez votre compte sur la page de Google, vous acceptez, et c’est tout : rien à copier ni à régler. Vous pouvez délier le compte à tout moment.{!verified && ' Pendant la phase pilote, Google peut afficher « application non validée » : cliquez sur « Paramètres avancés » puis « Accéder à Aumatly ».'}</p>
     </form>
   );
 }
