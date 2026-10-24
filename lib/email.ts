@@ -32,7 +32,8 @@ function senderAddress(): string {
 
 const safeName = (name: string) => name.replace(/["<>\r\n]/g, '').slice(0, 80);
 
-type SendArgs = { to: string; subject: string; text: string; fromName: string; replyTo?: string | null };
+type Attachment = { filename: string; content: Buffer; contentType: string };
+type SendArgs = { to: string; subject: string; text: string; fromName: string; replyTo?: string | null; attachments?: Attachment[] };
 type SendResult = { ok: true; id: string | null } | { ok: false; error: string };
 
 async function sendWithBrevo(args: SendArgs): Promise<SendResult> {
@@ -46,6 +47,7 @@ async function sendWithBrevo(args: SendArgs): Promise<SendResult> {
         replyTo: args.replyTo ? { email: args.replyTo } : undefined,
         subject: args.subject.slice(0, 255),
         textContent: args.text,
+        attachment: args.attachments?.map((file) => ({ name: file.filename, content: file.content.toString('base64') })),
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -69,6 +71,7 @@ async function sendWithResend(args: SendArgs): Promise<SendResult> {
     subject: args.subject.slice(0, 255),
     text: args.text,
     replyTo: args.replyTo ?? undefined,
+    attachments: args.attachments?.map((file) => ({ filename: file.filename, content: file.content })),
   });
   if (error) {
     console.error('Resend', error.name, error.message);
@@ -92,6 +95,7 @@ async function sendWithGmail(args: SendArgs): Promise<SendResult> {
       replyTo: args.replyTo ?? undefined,
       subject: args.subject.slice(0, 255),
       text: args.text,
+      attachments: args.attachments?.map((file) => ({ filename: file.filename, content: file.content, contentType: file.contentType })),
     });
     return { ok: true, id: info.messageId ?? null };
   } catch (error) {

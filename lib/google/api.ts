@@ -1,6 +1,13 @@
 // Appels aux API Google au nom d'un prestataire. Sans base de données ni Next.js : testable seul
 // (on peut injecter `fetch`). Ne lève jamais d'erreur réseau : renvoie un résultat explicite.
 // Aucun jeton ni corps de réponse Google n'est écrit dans les journaux.
+//
+// Références (vérifiées) :
+// - Agenda : events.insert / patch / delete / list — https://developers.google.com/workspace/calendar/api/v3/reference/events
+//   (identifiant d'événement : caractères a-v et 0-9, 5 à 1024 caractères)
+// - Sheets : spreadsheets.values.append / update — autorisation drive.file (fichiers créés par Aumatly)
+// - Docs : documents.batchUpdate (insertText en fin de document)
+// - Gmail : users.messages.list (q=…), users.messages.get (format=raw), users.messages.send (raw + threadId)
 
 import { formatPhone } from '@/lib/phone';
 
@@ -21,7 +28,7 @@ async function call<T>(url: string, init: RequestInit, fetchImpl: Fetch): Promis
   }
 }
 
-/** Jeton d'accès (1 h) obtenu avec le jeton durable. `reauth` : le prestataire doit reconnecter Google. */
+/** Jeton d'accès (1 h) obtenu avec le jeton durable. `reauth` : le prestataire doit relier Google à nouveau. */
 export async function refreshAccessToken(
   p: { clientId: string; clientSecret: string; refreshToken: string },
   fetchImpl: Fetch = fetch,
@@ -49,14 +56,16 @@ const json = (accessToken: string, method: string, body?: unknown): RequestInit 
 
 export type LeadForGoogle = {
   id: number; teamId: number; coupleName: string; email: string | null; phone: string | null; phoneE164: string | null;
-  weddingDate: string | null; location: string | null; guests: number | null; budget: number | null; message: string | null; source: string;
+  weddingDate: string | null; location: string | null; guests: number | null; budget: number | null; message: string | null;
+  source: string; status?: string;
 };
 
 export const SOURCE_LABELS: Record<string, string> = { mariages_net: 'Mariages.net', email: 'E-mail', manuel: 'Saisie', import: 'Import', exemple: 'Exemple' };
+export const STATUS_LABELS: Record<string, string> = { nouveau: 'Nouveau', repondu: 'Répondu', rdv: 'Rendez-vous', devis: 'Devis envoyé', gagne: 'Signé', perdu: 'Perdu' };
 
 const frenchDate = (day: string | null) => (day ? new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null);
 
-/** Ligne grise affichée sous le nom (contact, appel) : « Mariages.net · 14 juin 2027 · Lyon ». */
+/** Ligne grise affichée sous le numéro qui appelle : « Mariages.net · 14 juin 2027 · Lyon ». */
 export function callerLabel(lead: Pick<LeadForGoogle, 'source' | 'weddingDate' | 'location'>): string {
   return [SOURCE_LABELS[lead.source] ?? 'Aumatly', frenchDate(lead.weddingDate), lead.location].filter(Boolean).join(' · ');
 }
@@ -75,19 +84,30 @@ export function leadSummary(lead: LeadForGoogle, link: string): string {
   ].filter(Boolean).join('\n');
 }
 
-/** Identifiant d'événement stable (caractères a-v et 0-9 exigés par Google) : jamais deux options pour une demande. */
+// ── Agenda ───────────────────────────────────────────────────────────────────────────────────
+
+/** Identifiant d'événement stable (a-v, 0-9) : jamais deux options pour une même demande. */
 export const calendarEventId = (lead: Pick<LeadForGoogle, 'id' | 'teamId'>) => `aumat${lead.teamId}v${lead.id}`;
+
+const nextDay = (day: string) => new Date(new Date(`${day}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+
+/** Minuit à Paris pour une date AAAA-MM-JJ, au format RFC 3339 (gère l'heure d'été). */
+export function parisMidnight(day: string): string {
+  const probe = new Date(`${day}T12:00:00Z`);
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'longOffset' })
+    .formatToParts(probe).find((part) => part.type === 'timeZoneName')?.value.replace('GMT', '') || '+00:00';
+  return `${day}T00:00:00${offset}`;
+}
 
 export async function createCalendarOption(accessToken: string, calendarId: string, lead: LeadForGoogle, link: string, fetchImpl: Fetch = fetch) {
   if (!lead.weddingDate) return { ok: false as const, status: 0, reauth: false, skipped: true };
-  const next = new Date(new Date(`${lead.weddingDate}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
   const result = await call<{ id?: string }>(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`, json(accessToken, 'POST', {
     id: calendarEventId(lead),
     summary: `Option — ${lead.coupleName}`,
     description: leadSummary(lead, link),
     location: lead.location || undefined,
     start: { date: lead.weddingDate },
-    end: { date: next },
+    end: { date: nextDay(lead.weddingDate) },
     status: 'tentative',
     transparency: 'transparent', // n'occupe pas la journée tant que rien n'est signé
     source: { title: 'Ouvrir dans Aumatly', url: link },
@@ -97,17 +117,66 @@ export async function createCalendarOption(accessToken: string, calendarId: stri
   return result;
 }
 
+/** Demande signée : l'option devient un événement confirmé qui occupe la journée. */
+export async function confirmCalendarEvent(accessToken: string, calendarId: string, eventId: string, coupleName: string, fetchImpl: Fetch = fetch) {
+  return call(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    json(accessToken, 'PATCH', { summary: `Mariage — ${coupleName}`, status: 'confirmed', transparency: 'opaque' }), fetchImpl);
+}
+
+/** Demande perdue : la date est libérée (410 = déjà supprimé, considéré comme fait). */
+export async function deleteCalendarEvent(accessToken: string, calendarId: string, eventId: string, fetchImpl: Fetch = fetch) {
+  const result = await call(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, json(accessToken, 'DELETE'), fetchImpl);
+  return !result.ok && (result.status === 404 || result.status === 410) ? { ok: true as const, status: result.status, data: null } : result;
+}
+
+type CalendarEvent = { id?: string; summary?: string; status?: string; transparency?: string; eventType?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string } };
+
+/** Ce qui occupe déjà ce jour dans l'agenda (journées entières et longs créneaux), hors options d'Aumatly. */
+export async function busyOnDay(accessToken: string, calendarId: string, day: string, fetchImpl: Fetch = fetch): Promise<{ ok: boolean; titles: string[] }> {
+  const params = new URLSearchParams({ timeMin: parisMidnight(day), timeMax: parisMidnight(nextDay(day)), singleEvents: 'true', maxResults: '50', orderBy: 'startTime' });
+  const result = await call<{ items?: CalendarEvent[] }>(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params}`, json(accessToken, 'GET'), fetchImpl);
+  if (!result.ok) return { ok: false, titles: [] };
+  const titles = (result.data?.items ?? []).filter((event) => {
+    if (event.status === 'cancelled' || event.id?.startsWith('aumat')) return false;
+    if (event.eventType && !['default', 'fromGmail'].includes(event.eventType)) return false; // lieu de travail, concentration…
+    if (event.start?.date) return true; // journée entière
+    const start = Date.parse(event.start?.dateTime ?? '');
+    const end = Date.parse(event.end?.dateTime ?? '');
+    return Number.isFinite(start) && Number.isFinite(end) && end - start >= 5 * 3_600_000; // 5 h ou plus
+  }).map((event) => (event.summary ?? 'Événement sans titre').slice(0, 120));
+  return { ok: true, titles };
+}
+
+/** Un titre d'agenda qui ressemble à une prestation déjà réservée (et pas à un anniversaire, par exemple). */
+export const looksLikeBooking = (title: string) => /mariage|wedding|r[ée]serv|prestation|option|[ée]v[ée]nement|shooting|reportage|c[ée]r[ée]monie|soir[ée]e|contrat|sign[ée]/i.test(title);
+
+// ── Tableur de suivi ─────────────────────────────────────────────────────────────────────────
+
 export const SHEET_TAB = 'Demandes';
+export const SHEET_HEADERS = ['Reçue le', 'Couple', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget', 'Source', 'Lien', 'Message', 'Statut'];
 
 export async function appendSheetRow(accessToken: string, spreadsheetId: string, lead: LeadForGoogle, link: string, receivedAt: Date, fetchImpl: Fetch = fetch) {
-  const range = encodeURIComponent(`${SHEET_TAB}!A:K`);
-  return call(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, json(accessToken, 'POST', {
+  const range = encodeURIComponent(`${SHEET_TAB}!A:L`);
+  const result = await call<{ updates?: { updatedRange?: string } }>(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, json(accessToken, 'POST', {
     values: [[
       receivedAt.toISOString().slice(0, 16).replace('T', ' '), lead.coupleName, lead.email ?? '', lead.phoneE164 ? formatPhone(lead.phoneE164) : lead.phone ?? '',
       lead.weddingDate ?? '', lead.location ?? '', lead.guests ?? '', lead.budget ?? '', SOURCE_LABELS[lead.source] ?? lead.source, link, (lead.message ?? '').slice(0, 500),
+      STATUS_LABELS[lead.status ?? 'nouveau'] ?? '',
     ]],
   }), fetchImpl);
+  // « Demandes!A7:L7 » → ligne 7 : gardée pour mettre le statut à jour ensuite.
+  const row = result.ok ? Number(result.data?.updates?.updatedRange?.match(/![A-Z]+(\d+)/)?.[1]) || null : null;
+  return { ...result, row };
 }
+
+export async function updateSheetStatus(accessToken: string, spreadsheetId: string, row: number, status: string, fetchImpl: Fetch = fetch) {
+  const range = encodeURIComponent(`${SHEET_TAB}!L${row}`);
+  return call(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?valueInputOption=RAW`, json(accessToken, 'PUT', {
+    values: [[STATUS_LABELS[status] ?? status]],
+  }), fetchImpl);
+}
+
+// ── Journal (Docs) ───────────────────────────────────────────────────────────────────────────
 
 export async function appendDocEntry(accessToken: string, documentId: string, title: string, text: string, fetchImpl: Fetch = fetch) {
   return call(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(documentId)}:batchUpdate`, json(accessToken, 'POST', {
@@ -115,43 +184,28 @@ export async function appendDocEntry(accessToken: string, documentId: string, ti
   }), fetchImpl);
 }
 
-/** Groupe « Aumatly » dans Google Contacts (créé une fois). */
-export async function ensureContactGroup(accessToken: string, fetchImpl: Fetch = fetch): Promise<string | null> {
-  const created = await call<{ resourceName?: string }>('https://people.googleapis.com/v1/contactGroups', json(accessToken, 'POST', { contactGroup: { name: 'Aumatly' } }), fetchImpl);
-  if (created.ok && created.data?.resourceName) return created.data.resourceName;
-  // 409 : le groupe existe déjà (ex. reconnexion) : on le retrouve.
-  const list = await call<{ contactGroups?: { resourceName: string; name?: string }[] }>('https://people.googleapis.com/v1/contactGroups?pageSize=200', json(accessToken, 'GET'), fetchImpl);
-  return list.ok ? list.data?.contactGroups?.find((group) => group.name === 'Aumatly')?.resourceName ?? null : null;
-}
+// ── Gmail : lecture des seules demandes Mariages.net, envoi des réponses validées ─────────────
 
-/**
- * Fiche contact du couple : son nom s'affiche sur l'écran d'appel du téléphone du prestataire
- * (contacts Google synchronisés sur Android et iPhone). Le lien ouvre toute l'offre dans Aumatly.
- */
-export async function createContact(accessToken: string, lead: LeadForGoogle, link: string, groupResourceName: string | null, fetchImpl: Fetch = fetch) {
-  if (!lead.phoneE164 && !lead.email) return { ok: false as const, status: 0, reauth: false, skipped: true };
-  return call<{ resourceName?: string }>('https://people.googleapis.com/v1/people:createContact?personFields=names', json(accessToken, 'POST', {
-    names: [{ givenName: lead.coupleName.slice(0, 120), familyName: `(${SOURCE_LABELS[lead.source] ?? 'Aumatly'})` }],
-    phoneNumbers: lead.phoneE164 ? [{ value: lead.phoneE164, type: 'mobile' }] : undefined,
-    emailAddresses: lead.email ? [{ value: lead.email }] : undefined,
-    organizations: [{ name: callerLabel(lead), title: 'Mariage' }],
-    biographies: [{ value: leadSummary(lead, link), contentType: 'TEXT_PLAIN' }],
-    urls: [{ value: link, type: 'Aumatly' }],
-    memberships: groupResourceName ? [{ contactGroupMembership: { contactGroupResourceName: groupResourceName } }] : undefined,
-  }), fetchImpl);
-}
-
-// ── Gmail : lecture seule des demandes Mariages.net ───────────────────────────────────────────
-
-/** Seuls les e-mails envoyés par Mariages.net sont demandés à Google (filtre côté Google). */
+/** Seuls les e-mails envoyés par Mariages.net sont demandés à Google (filtre appliqué chez Google). */
 export function gmailQuery(afterEpochSeconds: number | null): string {
   return ['from:(mariages.net)', afterEpochSeconds ? `after:${afterEpochSeconds}` : 'newer_than:14d'].join(' ');
 }
 
 export async function listGmailMessages(accessToken: string, query: string, fetchImpl: Fetch = fetch) {
-  return call<{ messages?: { id: string }[] }>(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=${encodeURIComponent(query)}`, json(accessToken, 'GET'), fetchImpl);
+  return call<{ messages?: { id: string; threadId?: string }[] }>(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=${encodeURIComponent(query)}`, json(accessToken, 'GET'), fetchImpl);
 }
 
 export async function getGmailRaw(accessToken: string, id: string, fetchImpl: Fetch = fetch) {
-  return call<{ raw?: string; internalDate?: string }>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=raw`, json(accessToken, 'GET'), fetchImpl);
+  return call<{ raw?: string; internalDate?: string; threadId?: string }>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=raw`, json(accessToken, 'GET'), fetchImpl);
+}
+
+/**
+ * Envoie un e-mail déjà composé (RFC 2822) depuis la boîte du prestataire. Avec `threadId` et les
+ * en-têtes In-Reply-To / References, Gmail le range dans la même conversation que la demande.
+ */
+export async function sendGmailRaw(accessToken: string, rfc822: Buffer, threadId: string | null, fetchImpl: Fetch = fetch) {
+  return call<{ id?: string; threadId?: string }>('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', json(accessToken, 'POST', {
+    raw: rfc822.toString('base64url'),
+    ...(threadId ? { threadId } : {}),
+  }), fetchImpl);
 }

@@ -12,7 +12,8 @@ import { createDeviceAction, revokeDeviceAction, type DeviceState } from './devi
 
 type Device = { id: number; label: string; lastUsedAt: string | null };
 
-export function CallsPanel({ contactsOn, devices }: { contactsOn: boolean; devices: Device[] }) {
+export function CallsPanel({ devices }: { devices: Device[] }) {
+  const contactsOn = false;
   const [state, action] = useActionState<DeviceState, FormData>(createDeviceAction, {});
   return (
     <div className="space-y-5">

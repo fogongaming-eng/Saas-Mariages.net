@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
     clientId: credentials.clientId,
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),
     services, state: nonce, challenge,
+    loginHint: owner.user.email,
   }));
   response.cookies.set(OAUTH_COOKIE, cookie, { httpOnly: true, secure: true, sameSite: 'lax', path: '/api/google', maxAge: 600 });
   return response;

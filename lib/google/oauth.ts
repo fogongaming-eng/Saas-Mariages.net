@@ -3,7 +3,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { oauthSigningKey } from './crypto';
-import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from './services';
+import { SHEET_HEADERS, SHEET_TAB } from './api';
+import { GOOGLE_SERVICES, SERVICE_KEYS, scopesFor, type GoogleService } from './services';
 
 export { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService };
 
@@ -45,13 +46,15 @@ export function newNonce(): string {
   return randomBytes(24).toString('base64url');
 }
 
-export function buildAuthUrl(p: { clientId: string; redirectUri: string; services: GoogleService[]; state: string; challenge: string }): string {
+export function buildAuthUrl(p: { clientId: string; redirectUri: string; services: GoogleService[]; state: string; challenge: string; loginHint?: string | null }): string {
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: p.clientId,
     redirect_uri: p.redirectUri,
     response_type: 'code',
-    scope: [...IDENTITY_SCOPES, ...p.services.map((service) => GOOGLE_SERVICES[service].scope)].join(' '),
+    scope: [...IDENTITY_SCOPES, ...scopesFor(p.services)].join(' '),
+    // Compte déjà connu (connexion avec Google) : Google le présélectionne, un clic de moins.
+    ...(p.loginHint ? { login_hint: p.loginHint } : {}),
     state: p.state,
     code_challenge: p.challenge,
     code_challenge_method: 'S256',
@@ -132,7 +135,7 @@ export async function exchangeCode(
 /** Les services réellement accordés, relus depuis la réponse de Google (jamais supposés). */
 export function grantedServices(scope: string): GoogleService[] {
   const granted = new Set(scope.split(/\s+/));
-  return SERVICE_KEYS.filter((key) => granted.has(GOOGLE_SERVICES[key].scope));
+  return SERVICE_KEYS.filter((key) => (GOOGLE_SERVICES[key].accepts as readonly string[]).some((accepted) => granted.has(accepted)));
 }
 
 /** Retire l'accès côté Google. Ne lève jamais ; renvoie false si Google n'a pas confirmé. */
@@ -152,8 +155,6 @@ export async function revokeToken(token: string, fetchImpl: Fetch = fetch): Prom
 
 // ── Fichiers créés au nom du prestataire (le prestataire n'a rien à copier) ────────────────────
 
-export const SHEET_TAB = 'Demandes';
-export const SHEET_HEADERS = ['Reçue le', 'Couple', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget', 'Source', 'Lien', 'Message'];
 
 export type Provisioned = { calendarId?: string; spreadsheetId?: string; documentId?: string; errors: string[] };
 

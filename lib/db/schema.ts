@@ -104,6 +104,21 @@ export const passwordResets = pgTable('password_resets', {
   usedAt: timestamp('used_at'),
 });
 
+/** Ce qu'Aumatly a créé ou relevé chez Google pour une demande (jamais en double). */
+export type LeadGoogle = {
+  eventId?: string; // option d'agenda
+  calendarId?: string;
+  sheetRow?: number | boolean; // ligne du tableur de suivi (true = ajoutée, numéro inconnu)
+  busy?: string[]; // ce que l'agenda du pro contient déjà ce jour-là
+  threadId?: string; // conversation Gmail d'origine (les réponses y sont rangées)
+  messageId?: string; // Message-ID de l'e-mail d'origine (In-Reply-To)
+  replyTo?: string; // adresse de réponse indiquée par l'e-mail d'origine
+  subject?: string; // objet d'origine (pour « Re: »)
+  outThreadId?: string; // conversation Gmail ouverte par la première réponse envoyée depuis Aumatly
+  outMessageId?: string;
+  outSubject?: string;
+};
+
 export const LEAD_STATUSES = ['nouveau', 'repondu', 'rdv', 'devis', 'gagne', 'perdu'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
@@ -133,7 +148,7 @@ export const leads = pgTable(
     lastContactAt: timestamp('last_contact_at'),
     notes: text('notes'),
     // Éléments créés chez Google pour cette demande (pour ne jamais les créer deux fois).
-    google: jsonb('google').$type<{ eventId?: string; sheetRow?: boolean; contact?: string }>().notNull().default({}),
+    google: jsonb('google').$type<LeadGoogle>().notNull().default({}),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },

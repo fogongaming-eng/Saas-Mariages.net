@@ -59,7 +59,7 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
   );
 }
 
-export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean }) {
+export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, viaGmail = false }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean; viaGmail?: boolean }) {
   const [state, action] = useActionState(sendDraftAction, {});
   useEffect(() => { if (state.mailto) window.location.href = state.mailto; }, [state.mailto]);
   return (
@@ -70,7 +70,7 @@ export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { lead
         <Textarea name="body" defaultValue={draft.body} rows={14} aria-label="Message" className="leading-relaxed" />
         <Feedback state={state} />
         <div className="flex flex-wrap gap-2">
-          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> Envoyer</SubmitButton>}
+          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> {viaGmail ? 'Envoyer depuis mon Gmail' : 'Envoyer'}</SubmitButton>}
           <SubmitButton name="via" value="manuel" variant={canSendDirect && hasEmail ? 'outline' : 'default'}><Mail /> {hasEmail ? 'Ouvrir dans ma messagerie' : 'Marquer comme envoyé'}</SubmitButton>
         </div>
       </form>

@@ -10,7 +10,8 @@ import {
 import { aiConfigured, generateDraft, type DraftResult } from '@/lib/ai/draft';
 import { emitLeadEvent } from '@/lib/connector/notify';
 import { toE164 } from '@/lib/phone';
-import { syncLeadToGoogle } from '@/lib/google/sync';
+import { syncLeadToGoogle, syncStatusToGoogle } from '@/lib/google/sync';
+import { gmailSendAvailable, sendFromProGmail, type Attachment } from '@/lib/google/gmail-send';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { compileKnowledge, knowledgeToPrompt, type KnowledgeLead } from '@/lib/ai/knowledge';
 import { emailConfigured, sendEmail } from '@/lib/email';
@@ -188,9 +189,10 @@ export async function createAiDraft(team: Team, lead: Lead, mode: 'reponse' | 'r
  * activé et que tout est sûr (e-mail du couple connu, date libre, rien à vérifier), elle part par e-mail.
  * Sinon le brouillon attend la relecture du professionnel.
  */
-export async function handleNewLead(team: Team, lead: Lead) {
-  // 1. Google (Agenda, Sheets, Contacts, Docs) directement depuis le serveur : aucun logiciel à laisser ouvert.
-  await syncLeadToGoogle(team, lead);
+export async function handleNewLead(team: Team, received: Lead) {
+  // 1. Google (date déjà prise ? option d'agenda, tableur, journal) directement depuis le serveur.
+  const google = await syncLeadToGoogle(team, received);
+  const lead = google.conflict ? { ...received, dateConflict: true } : received;
   // 2. Notification « À traiter » + prévenir les autres destinations (Discord, Telegram…) via le connecteur.
   await emitLeadEvent(team, lead, 'lead.created');
   if ((!team.autoDraft && !team.autoReply) || !aiConfigured() || !lead.message) return;
@@ -199,7 +201,7 @@ export async function handleNewLead(team: Team, lead: Lead) {
   if (!draft.ok) return;
   await emitLeadEvent(team, lead, 'draft.ready', { draft: { subject: draft.subject, body: draft.body, plan: draft.plan } });
   // 4. Envoi automatique seulement si tout est sûr ; sinon le brouillon attend le professionnel.
-  if (!team.autoReply || !lead.email || lead.dateConflict || draft.checks.length > 0 || !emailConfigured()) return;
+  if (!team.autoReply || !(lead.email || lead.google?.replyTo) || lead.dateConflict || draft.checks.length > 0 || !(await canSendEmail(team.id))) return;
   await sendLeadEmail(team, lead, { subject: draft.subject, body: draft.body, isFollowUp: false, aiGenerated: true }, null);
 }
 
@@ -227,15 +229,29 @@ export async function recordSentMessage(team: Team, lead: Lead, message: { subje
   await emitLeadEvent(team, { ...lead, status }, 'reply.sent');
 }
 
-/** Envoie par e-mail via la plateforme si possible ; sinon l'appelant propose l'envoi depuis la messagerie du pro. */
-export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: string; body: string; isFollowUp: boolean; aiGenerated: boolean }, userId: number | null) {
-  if (!lead.email) return { ok: false as const, error: 'Cette demande n’a pas d’adresse e-mail.' };
-  if (!emailConfigured()) return { ok: false as const, error: 'L’envoi d’e-mails n’est pas configuré (boîte Gmail du projet : GMAIL_USER et GMAIL_APP_PASSWORD).' };
+/** Aumatly peut-il envoyer un e-mail pour cette équipe ? (Gmail du prestataire relié, ou service d'envoi du serveur) */
+export async function canSendEmail(teamId: number): Promise<boolean> {
+  return emailConfigured() || (await gmailSendAvailable(teamId));
+}
+
+/**
+ * Envoie la réponse validée : depuis le Gmail du prestataire s'il est relié (sa propre adresse, même
+ * conversation), sinon par le service d'envoi du serveur (réponses dirigées vers l'adresse du pro).
+ */
+export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: string; body: string; isFollowUp: boolean; aiGenerated: boolean; attachments?: Attachment[] }, userId: number | null) {
+  const viaGmail = await sendFromProGmail(team, lead, message);
+  if (viaGmail.ok) {
+    await recordSentMessage(team, lead, message, userId);
+    return { ok: true as const, via: 'gmail' as const };
+  }
+  if (viaGmail.reason === 'failed') return { ok: false as const, error: 'Gmail a refusé l’envoi. Vérifiez la liaison Google (Connexions), puis réessayez.' };
+  if (viaGmail.reason === 'no_recipient' || !lead.email) return { ok: false as const, error: 'Cette demande n’a pas d’adresse e-mail.' };
+  if (!emailConfigured()) return { ok: false as const, error: 'Aucun moyen d’envoi : reliez votre compte Google (Connexions) pour répondre depuis votre adresse Gmail.' };
   const profile = (await db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1))[0];
-  const sent = await sendEmail({ to: lead.email, subject: message.subject, text: message.body, fromName: team.name, replyTo: profile?.replyEmail });
+  const sent = await sendEmail({ to: lead.email, subject: message.subject, text: message.body, fromName: team.name, replyTo: profile?.replyEmail, attachments: message.attachments });
   if (!sent.ok) return { ok: false as const, error: 'L’e-mail n’a pas pu être envoyé. Réessayez ou envoyez-le depuis votre messagerie.' };
   await recordSentMessage(team, lead, message, userId);
-  return { ok: true as const };
+  return { ok: true as const, via: 'serveur' as const };
 }
 
 /** Un nouveau message du couple arrête la séquence de relance. */
@@ -255,6 +271,8 @@ export async function updateLeadStatus(team: Team, lead: Lead, status: Lead['sta
     updatedAt: new Date(),
   }).where(eq(leads.id, lead.id));
   if (status === 'gagne') await logActivity(team.id, ActivityType.LEAD_WON, userId);
+  // Agenda (option confirmée ou retirée), tableur, dates réservées : tout suit le statut.
+  if (status !== lead.status) await syncStatusToGoogle(team, lead, status);
 }
 
 /**
@@ -284,7 +302,7 @@ export async function processDueFollowUps(now = new Date()) {
   let sent = 0;
   let skipped = 0;
   for (const { lead, team } of due) {
-    if (!planForTeam(team).autoFollowUp || !lead.email || !emailConfigured()) { skipped++; continue; }
+    if (!planForTeam(team).autoFollowUp || !(lead.email || lead.google?.replyTo) || !(await canSendEmail(team.id))) { skipped++; continue; }
     const template = (await db.select().from(templates).where(and(eq(templates.teamId, team.id), eq(templates.kind, 'relance'))).orderBy(desc(templates.createdAt)).limit(1))[0];
     let subject: string;
     let body: string;

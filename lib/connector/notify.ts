@@ -10,11 +10,12 @@ import { accessTokenFor, googleDestinations } from '@/lib/google/sync';
 import { googleServicesOf } from '@/lib/google/destination';
 import { appendDocEntry } from '@/lib/google/api';
 
-export type ConnectorEventType = 'lead.created' | 'draft.ready' | 'reply.sent' | 'followup.due';
+export type ConnectorEventType = 'lead.created' | 'message.received' | 'draft.ready' | 'reply.sent' | 'followup.due';
 export type ReportEventType = 'report.ready';
 
 const TITLES: Record<ConnectorEventType, string> = {
   'lead.created': 'Nouvelle demande',
+  'message.received': 'Nouveau message',
   'draft.ready': 'Réponse prête',
   'reply.sent': 'Réponse envoyée',
   'followup.due': 'Relance à faire',
@@ -129,7 +130,7 @@ export async function resolveNotifications(teamId: number, leadId: number) {
  * Prévient les destinations du professionnel via le connecteur. Ne lève jamais : une panne du
  * connecteur ne doit jamais bloquer la réception d'une demande ni l'envoi d'une réponse.
  */
-export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEventType, extra?: { draft?: { subject: string; body: string; plan?: string[] } | null }) {
+export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEventType, extra?: { draft?: { subject: string; body: string; plan?: string[] } | null; note?: string }) {
   try {
     if (type === 'followup.due' && lead.nextFollowUpAt) {
       // Une seule alerte par échéance de relance, même si le professionnel l'a fermée (✕).
@@ -139,7 +140,8 @@ export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEvent
     }
     if (type !== 'reply.sent') {
       const plan = extra?.draft?.plan?.length ? `Plan de réponse :\n${extra.draft.plan.map((step, index) => `${index + 1}. ${step}`).join('\n')}` : undefined;
-      await upsertNotification(team, lead, type, plan);
+      const note = extra?.note ? `Message du couple :\n« ${extra.note.slice(0, 500)}${extra.note.length > 500 ? '…' : ''} »` : undefined;
+      await upsertNotification(team, lead, type, [note, plan].filter(Boolean).join('\n\n') || undefined);
     } else {
       await resolveNotifications(team.id, lead.id);
     }
@@ -158,7 +160,7 @@ export async function emitLeadEvent(team: Team, lead: Lead, type: ConnectorEvent
         id: lead.id, coupleName: lead.coupleName, email: lead.email, phone: lead.phone, weddingDate: lead.weddingDate,
         location: lead.location, guests: lead.guests, budget: lead.budget, message: lead.message, source: lead.source, dateConflict: lead.dateConflict,
       },
-      recap: buildRecap(lead),
+      recap: extra?.note ? `${buildRecap(lead)}\n\nMessage du couple :\n« ${extra.note.slice(0, 600)} »` : buildRecap(lead),
       links: { lead: `${base}/dashboard/demandes/${lead.id}`, generateReply: `${base}/dashboard/demandes/${lead.id}?ia=1`, notifications: `${base}/dashboard/notifications` },
       draft: extra?.draft ?? null,
       destinations: targets.map((target) => ({ id: target.id, kind: target.kind, config: target.config })),

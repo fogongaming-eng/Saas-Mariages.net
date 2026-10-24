@@ -4,6 +4,7 @@ export function buildMessage(event) {
   const name = coupleName || 'couple';
   const title = {
     'lead.created': `Nouvelle demande — ${name}`,
+    'message.received': `Nouveau message — ${name}`,
     'draft.ready': `Réponse prête — ${name}`,
     'reply.sent': `Réponse envoyée — ${name}`,
     'followup.due': `Relance à faire — ${name}`,

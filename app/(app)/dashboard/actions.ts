@@ -11,12 +11,11 @@ import { db } from '@/lib/db/drizzle';
 import { blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { aiConfigured } from '@/lib/ai/draft';
-import { emailConfigured } from '@/lib/email';
 import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
 import { parseLeadsCsv } from '@/lib/leads/csv';
 import { renderTemplate } from '@/lib/leads/render';
 import {
-  createAiDraft, createLead, getLeadForTeam, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
+  createAiDraft, createLead, getLeadForTeam, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus, canSendEmail
 } from '@/lib/leads/service';
 
 export type FormState = { error?: string; success?: string; checks?: string[]; quota?: boolean; mailto?: string };
@@ -141,7 +140,7 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
   const [draft] = await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1);
   const message = { ...parsed.data, isFollowUp: draft?.isFollowUp ?? false, aiGenerated: draft?.aiGenerated ?? false };
 
-  if (formData.get('via') === 'manuel' || !emailConfigured() || !lead.email) {
+  if (formData.get('via') === 'manuel' || !(await canSendEmail(team.id)) || !(lead.email || lead.google?.replyTo)) {
     // Envoi depuis la messagerie du pro : on prépare le lien, puis on enregistre l'envoi.
     await recordSentMessage(team, lead, message, user.id);
     revalidatePath(`/dashboard/demandes/${lead.id}`);
@@ -150,7 +149,7 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
   }
   const result = await sendLeadEmail(team, lead, message, user.id);
   revalidatePath(`/dashboard/demandes/${lead.id}`);
-  return result.ok ? { success: 'E-mail envoyé. La relance est programmée.' } : { error: result.error };
+  return result.ok ? { success: result.via === 'gmail' ? 'E-mail envoyé depuis votre Gmail. La relance est programmée.' : 'E-mail envoyé. La relance est programmée.' } : { error: result.error };
 }
 
 export async function discardDraftAction(formData: FormData) {

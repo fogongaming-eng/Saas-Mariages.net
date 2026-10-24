@@ -9,9 +9,9 @@ import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
 import { templates } from '@/lib/db/schema';
 import { aiConfigured } from '@/lib/ai/draft';
-import { emailConfigured } from '@/lib/email';
 import { formatWeddingDate } from '@/lib/leads/render';
-import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
+import { canSendEmail, getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
+import { gmailSendAvailable } from '@/lib/google/gmail-send';
 import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
 import { deleteLeadAction } from '../../actions';
@@ -26,10 +26,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { team, plan } = await requireTeam();
   const lead = await getLeadForTeam(team.id, Number((await params).id));
   if (!lead) notFound();
-  const [messages, teamTemplates] = await Promise.all([
+  const [messages, teamTemplates, canSend, viaGmail] = await Promise.all([
     getLeadMessages(team.id, lead.id),
     db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name)),
+    canSendEmail(team.id),
+    gmailSendAvailable(team.id),
   ]);
+  const busy = lead.google?.busy?.filter(Boolean) ?? [];
   const draft = messages.find((message) => message.kind === 'draft');
   const conversation = messages.filter((message) => message.kind !== 'draft');
   const followUpDue = Boolean(lead.nextFollowUpAt && lead.nextFollowUpAt <= new Date());
@@ -50,6 +53,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <Badge variant={STATUS_META[lead.status].variant} className="self-start text-sm sm:self-auto">{STATUS_META[lead.status].label}</Badge>
       </div>
 
+      {!lead.dateConflict && busy.length > 0 && (
+        <div className="bg-warning/10 mb-6 flex items-start gap-3 rounded-xl border border-warning/30 p-4 text-sm">
+          <CalendarClock className="mt-0.5 size-4 shrink-0" />
+          <p>Votre agenda Google contient déjà ce jour-là : <strong>{busy.slice(0, 3).join(', ')}</strong>. Vérifiez que vous êtes disponible avant de répondre.</p>
+        </div>
+      )}
+
       {lead.dateConflict && (
         <div className="bg-destructive/8 text-destructive mb-6 flex items-start gap-3 rounded-xl border border-destructive/20 p-4 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -65,7 +75,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               {draft?.aiGenerated && <Badge variant="gold">Rédigé par l’IA</Badge>}
             </CardHeader>
             <CardContent className="space-y-5">
-              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={emailConfigured()} hasEmail={Boolean(lead.email)} />}
+              {draft && <DraftComposer key={draft.id} leadId={lead.id} draft={draft} canSendDirect={canSend} hasEmail={Boolean(lead.email || lead.google?.replyTo)} viaGmail={viaGmail} />}
               <div className={cn(draft && 'border-t pt-5')}>
                 <AiPanel leadId={lead.id} templates={teamTemplates} aiReady={aiConfigured()} followUpDue={followUpDue} />
               </div>

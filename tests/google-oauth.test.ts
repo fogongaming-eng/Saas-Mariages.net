@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decryptSecret, encryptSecret } from '../lib/google/crypto';
 import {
-  GOOGLE_SERVICES, GoogleOAuthError, buildAuthUrl, createPkce, exchangeCode, grantedServices, googleCredentials,
+  GOOGLE_SERVICES, SERVICE_KEYS, GoogleOAuthError, buildAuthUrl, createPkce, exchangeCode, grantedServices, googleCredentials,
   parseServices, provisionFiles, redirectUri, revokeToken, signOAuthCookie, verifyOAuthCookie,
 } from '../lib/google/oauth';
 import { buildGoogleConfig, connectorConfig, googleView, isOAuthGoogle } from '../lib/google/destination';
@@ -35,9 +35,27 @@ test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, 
   assert.equal(url.searchParams.get('include_granted_scopes'), 'true');
   assert.equal(url.searchParams.get('state'), 'etat');
   const scopes = url.searchParams.get('scope')!.split(' ');
-  assert.deepEqual(scopes, ['openid', 'email', GOOGLE_SERVICES.calendar.scope, GOOGLE_SERVICES.sheets.scope]);
+  assert.deepEqual(scopes, ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/drive.file']);
   assert.ok(!url.toString().includes('client_secret'));
-  assert.ok(!scopes.some((scope) => /gmail|drive/.test(scope)), 'jamais de lecture de la boîte Gmail ni de tout Drive');
+  assert.equal(url.searchParams.get('login_hint'), null);
+});
+
+test('liaison complète : chaque autorisation une seule fois, jamais plus large que nécessaire', () => {
+  const { challenge } = createPkce();
+  const url = new URL(buildAuthUrl({ clientId: 'c', redirectUri: 'http://x/cb', services: SERVICE_KEYS, state: 's', challenge, loginHint: 'pro@exemple.fr' }));
+  const scopes = url.searchParams.get('scope')!.split(' ');
+  assert.deepEqual(scopes, [
+    'openid', 'email',
+    'https://www.googleapis.com/auth/gmail.readonly',
+    'https://www.googleapis.com/auth/gmail.send',
+    'https://www.googleapis.com/auth/calendar.events',
+    'https://www.googleapis.com/auth/drive.file',
+  ]);
+  assert.equal(new Set(scopes).size, scopes.length, 'drive.file demandée une seule fois pour le tableur et le journal');
+  for (const forbidden of ['https://mail.google.com/', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/drive', 'https://www.googleapis.com/auth/contacts', 'https://www.googleapis.com/auth/calendar']) {
+    assert.ok(!scopes.includes(forbidden), `jamais ${forbidden}`);
+  }
+  assert.equal(url.searchParams.get('login_hint'), 'pro@exemple.fr');
 });
 
 test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
@@ -49,12 +67,15 @@ test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
 
 test('services : seuls les services connus sont gardés', () => {
   assert.deepEqual(parseServices(['sheets', 'drive', 'calendar', 'sheets']), ['calendar', 'sheets']);
-  assert.deepEqual(parseServices(['gmail contacts']), ['contacts', 'gmail']);
+  assert.deepEqual(parseServices(['gmail contacts gmailSend']), ['gmail', 'gmailSend'], 'les contacts ne sont plus proposés');
   assert.deepEqual(parseServices(['calendar docs']), ['calendar', 'docs']);
   assert.deepEqual(parseServices([]), []);
   // Seules les autorisations réellement accordées comptent ; une autorisation plus large (gmail.modify) n'est jamais reconnue.
-  assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.docs.scope} https://www.googleapis.com/auth/gmail.modify`), ['docs']);
+  assert.deepEqual(grantedServices(`openid email ${GOOGLE_SERVICES.calendar.scope} https://www.googleapis.com/auth/gmail.modify`), ['calendar']);
   assert.deepEqual(grantedServices(`openid ${GOOGLE_SERVICES.gmail.scope}`), ['gmail']);
+  // drive.file couvre le tableur et le journal ; les anciennes connexions (spreadsheets, documents) restent reconnues.
+  assert.deepEqual(grantedServices('openid https://www.googleapis.com/auth/drive.file'), ['sheets', 'docs']);
+  assert.deepEqual(grantedServices('https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/documents'), ['sheets', 'docs']);
 });
 
 test('cookie d’état : signé, expirant, lié à la clé du serveur', async () => {
@@ -112,7 +133,7 @@ test('destination : le jeton est chiffré en base, absent de la vue, restitué s
   assert.ok(isOAuthGoogle('google', config));
   assert.ok(!JSON.stringify(config).includes('SECRET-REFRESH'), 'rien en clair en base');
   const view = googleView(config);
-  assert.deepEqual(view, { email: 'pro@exemple.fr', services: ['Agenda', 'Sheets'], reconnect: false });
+  assert.deepEqual(view, { email: 'pro@exemple.fr', services: ['Agenda', 'Tableur de suivi'], reconnect: false });
   assert.ok(!JSON.stringify(view).includes('SECRET-REFRESH') && !JSON.stringify(view).includes('refreshTokenEnc'));
   assert.equal(googleView({ ...config, reconnect: 'true' }).reconnect, true);
 

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 export function SubmitButton({ children, pendingLabel = 'Un instant…', ...props }: React.ComponentProps<typeof Button> & { pendingLabel?: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending || props.disabled} {...props}>
+    <Button type="submit" {...props} disabled={pending || props.disabled}>
       {pending ? <><Loader2 className="animate-spin" />{pendingLabel}</> : children}
     </Button>
   );

@@ -1,16 +1,19 @@
 import 'server-only';
 
 // Récupération automatique des demandes : dans le Gmail relié du prestataire, Aumatly demande à
-// Google uniquement les e-mails envoyés par Mariages.net (filtre appliqué chez Google), en crée
-// les fiches (nom, date, lieu, téléphone…) et lance le reste (Agenda, Sheets, Contacts, IA).
-// Aucun autre e-mail n'est lu. Lancée toutes les 2 à 5 minutes et juste après la connexion de Google.
+// Google uniquement :
+//   1. les e-mails envoyés par Mariages.net (nouvelles demandes et nouveaux messages) ;
+//   2. les e-mails des couples déjà suivis (leurs réponses arrêtent les relances).
+// Le filtre est appliqué chez Google : aucun autre e-mail n'est lu. Lancée toutes les 2 à 5 minutes,
+// juste après la liaison du compte, et à la demande (« Vérifier maintenant »).
 
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, notInArray } from 'drizzle-orm';
 import { simpleParser } from 'mailparser';
 import { db } from '@/lib/db/drizzle';
-import { destinations, teams, type Destination } from '@/lib/db/schema';
+import { destinations, leads, teams, type Destination } from '@/lib/db/schema';
 import { ingestEmailForTeam } from '@/lib/leads/ingest';
-import { handleNewLead } from '@/lib/leads/service';
+import { handleNewLead, recordReceivedMessage } from '@/lib/leads/service';
+import { emitLeadEvent } from '@/lib/connector/notify';
 import { googleServicesOf, isOAuthGoogle } from './destination';
 import { getGmailRaw, gmailQuery, listGmailMessages, type Fetch } from './api';
 import { accessTokenFor, markReconnect } from './sync';
@@ -18,6 +21,15 @@ import { accessTokenFor, markReconnect } from './sync';
 export type GmailStats = { accounts: number; checked: number; created: number; attached: number; duplicates: number; ignored: number };
 
 const empty = (): GmailStats => ({ accounts: 0, checked: 0, created: 0, attached: 0, duplicates: 0, ignored: 0 });
+
+/** Adresses des couples suivis (demandes ouvertes), pour relever leurs réponses directes. */
+async function followedAddresses(teamId: number, own: string): Promise<string[]> {
+  const rows = await db.select({ email: leads.email }).from(leads)
+    .where(and(eq(leads.teamId, teamId), isNotNull(leads.email), notInArray(leads.status, ['gagne', 'perdu'])))
+    .orderBy(desc(leads.lastContactAt)).limit(40);
+  const safe = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+  return [...new Set(rows.map((row) => row.email!.toLowerCase()))].filter((email) => safe.test(email) && email !== own.toLowerCase() && !/mariages\.net$/i.test(email));
+}
 
 /** Relève un compte Google relié. Ne lève jamais. */
 export async function pollGmailDestination(destination: Destination, fetchImpl: Fetch = fetch): Promise<GmailStats> {
@@ -31,27 +43,66 @@ export async function pollGmailDestination(destination: Destination, fetchImpl: 
     stats.accounts = 1;
 
     const cursor = Number(destination.config.gmailCursor) || null; // secondes : dernier e-mail traité
-    const list = await listGmailMessages(token, gmailQuery(cursor ? cursor - 60 : null), fetchImpl);
-    if (!list.ok) { if (list.reauth) await markReconnect(destination); return stats; }
+    const after = cursor ? cursor - 60 : null;
+    const couples = await followedAddresses(team.id, destination.config.email ?? '');
+    const queries = [gmailQuery(after)];
+    if (couples.length) queries.push(`from:(${couples.join(' OR ')}) ${after ? `after:${after}` : 'newer_than:14d'}`);
+
+    const ids = new Map<string, true>();
+    for (const query of queries) {
+      const list = await listGmailMessages(token, query, fetchImpl);
+      if (!list.ok) { if (list.reauth) await markReconnect(destination); return stats; }
+      for (const message of list.data?.messages ?? []) ids.set(message.id, true);
+    }
     let newest = cursor ?? 0;
 
-    // Du plus ancien au plus récent : les réponses d'un couple se rattachent à sa demande.
-    for (const { id } of [...(list.data?.messages ?? [])].reverse()) {
+    // Du plus ancien au plus récent (Gmail renvoie le plus récent d'abord) : les réponses suivent leur demande.
+    const fetched: { id: string; at: number; raw: string; threadId: string | null }[] = [];
+    for (const id of ids.keys()) {
       const message = await getGmailRaw(token, id, fetchImpl);
       if (!message.ok || !message.data?.raw) continue;
+      fetched.push({ id, at: Number(message.data.internalDate ?? 0), raw: message.data.raw, threadId: message.data.threadId ?? null });
+    }
+    fetched.sort((a, b) => a.at - b.at);
+
+    for (const message of fetched) {
       stats.checked++;
-      newest = Math.max(newest, Math.floor(Number(message.data.internalDate ?? 0) / 1000));
-      const parsed = await simpleParser(Buffer.from(message.data.raw, 'base64url'));
+      newest = Math.max(newest, Math.floor(message.at / 1000));
+      const parsed = await simpleParser(Buffer.from(message.raw, 'base64url'));
+      const messageId = parsed.messageId ?? `gmail:${message.id}`;
+
+      // Réponse directe d'un couple suivi : rattachée à sa demande par son adresse (le texte cité,
+      // qui contient souvent la signature du prestataire, est retiré et n'est jamais analysé).
+      const sender = parsed.from?.value?.[0]?.address?.toLowerCase();
+      if (sender && couples.includes(sender)) {
+        const lead = (await db.select().from(leads)
+          .where(and(eq(leads.teamId, team.id), eq(leads.email, sender), notInArray(leads.status, ['gagne', 'perdu'])))
+          .orderBy(desc(leads.createdAt)).limit(1))[0];
+        const body = stripQuoted(parsed.text ?? '');
+        if (lead && body) {
+          const attached = await recordReceivedMessage(team, lead, body, messageId.slice(0, 255));
+          if (attached) { stats.attached++; await emitLeadEvent(team, lead, 'message.received', { note: body }); }
+          else stats.duplicates++;
+          continue;
+        }
+      }
+
       const result = await ingestEmailForTeam(team, {
         from: parsed.from?.text ?? null,
         replyTo: parsed.replyTo?.text ?? null,
         subject: parsed.subject ?? null,
         text: parsed.text ?? null,
         html: typeof parsed.html === 'string' ? parsed.html : null,
-        messageId: parsed.messageId ?? `gmail:${id}`,
+        messageId,
       });
-      if (result.status === 'created') { stats.created++; await handleNewLead(result.team, result.lead); }
-      else if (result.status === 'attached') stats.attached++;
+      if (result.status === 'created') {
+        stats.created++;
+        // Conversation d'origine : pour répondre au bon endroit depuis le Gmail du prestataire.
+        const replyTo = parsed.replyTo?.value?.[0]?.address?.toLowerCase() ?? undefined;
+        const google = { ...(result.lead.google ?? {}), threadId: message.threadId ?? undefined, messageId: parsed.messageId ?? undefined, replyTo, subject: parsed.subject?.slice(0, 255) };
+        await db.update(leads).set({ google }).where(eq(leads.id, result.lead.id));
+        await handleNewLead(result.team, { ...result.lead, google });
+      } else if (result.status === 'attached') stats.attached++;
       else if (result.status === 'duplicate') stats.duplicates++;
       else stats.ignored++;
     }
@@ -64,7 +115,7 @@ export async function pollGmailDestination(destination: Destination, fetchImpl: 
   return stats;
 }
 
-/** Tous les comptes Google reliés avec Gmail (tâche planifiée). */
+/** Tous les comptes Google reliés avec la réception (tâche planifiée). */
 export async function pollAllGmail(fetchImpl: Fetch = fetch): Promise<GmailStats> {
   const total = empty();
   const rows = await db.select().from(destinations).where(eq(destinations.kind, 'google'));
@@ -74,4 +125,16 @@ export async function pollAllGmail(fetchImpl: Fetch = fetch): Promise<GmailStats
     for (const key of Object.keys(total) as (keyof GmailStats)[]) total[key] += stats[key];
   }
   return total;
+}
+
+/** Garde la réponse elle-même : coupe au premier « Le … a écrit : » / « On … wrote: » ou bloc cité « > ». */
+export function stripQuoted(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  for (const line of lines) {
+    if (/^\s*>/.test(line)) break;
+    if (/^\s*(le\s.+a\s[ée]crit\s*:|on\s.+wrote\s*:|-{2,}\s*(message d.origine|original message)|de\s*:\s.+@)/i.test(line)) break;
+    out.push(line);
+  }
+  return out.join('\n').trim().slice(0, 10000);
 }

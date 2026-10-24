@@ -3,6 +3,7 @@ import { and, count, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { pollGmailDestination } from '@/lib/google/gmail-sync';
+import { backfillOpenLeads } from '@/lib/google/backfill';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { buildGoogleConfig, isOAuthGoogle } from '@/lib/google/destination';
@@ -48,13 +49,18 @@ export async function GET(request: NextRequest) {
     }
     const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
     const config = buildGoogleConfig({ email: tokens.email, refreshToken: tokens.refreshToken, services, ...files });
-    // Reconnexion : on garde le groupe Contacts et la position de relève Gmail (pas de doublons).
-    for (const key of ['contactGroup', 'gmailCursor'] as const) if (existing?.config[key]) config[key] = existing.config[key];
+    // Reconnexion : on garde la position de relève Gmail (pas de doublons).
+    if (existing?.config.gmailCursor) config.gmailCursor = existing.config.gmailCursor;
     const [stored] = existing
       ? await db.update(destinations).set({ config, enabled: true }).where(eq(destinations.id, existing.id)).returning()
       : await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${tokens.email}`.slice(0, 100), config }).returning();
-    // Gmail relié : les demandes Mariages.net déjà reçues (14 derniers jours) sont récupérées tout de suite.
-    if (stored && services.includes('gmail')) after(() => pollGmailDestination(stored));
+    // Juste après la liaison, sans rien demander de plus au prestataire :
+    // 1. les demandes Mariages.net des 14 derniers jours sont récupérées ;
+    // 2. les demandes déjà en cours rejoignent l'agenda et le tableur.
+    if (stored) after(async () => {
+      if (services.includes('gmail')) await pollGmailDestination(stored);
+      await backfillOpenLeads(owner.team);
+    });
     revalidatePath(RETURN_PATH);
     return back(files.errors.length ? 'partiel' : 'ok');
   } catch (error) {
