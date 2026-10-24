@@ -163,3 +163,18 @@ export async function syncStatusToGoogle(team: Pick<Team, 'id'>, lead: Lead, sta
     console.error('Google (statut)', error instanceof Error ? error.message : 'erreur inattendue');
   }
 }
+
+/** Demande supprimée : son option d'agenda est retirée (la date redevient libre). Ne lève jamais. */
+export async function removeLeadFromGoogle(team: Pick<Team, 'id'>, lead: Lead, fetchImpl: Fetch = fetch) {
+  try {
+    const google = lead.google ?? {};
+    if (!google.eventId) return;
+    for (const destination of await googleDestinations(team.id)) {
+      if (!googleServicesOf(destination.config).includes('calendar')) continue;
+      const token = await accessTokenFor(destination, fetchImpl);
+      if (token) await deleteCalendarEvent(token, google.calendarId || destination.config.calendarId || 'primary', google.eventId, fetchImpl);
+    }
+  } catch (error) {
+    console.error('Google (suppression)', error instanceof Error ? error.message : 'erreur inattendue');
+  }
+}

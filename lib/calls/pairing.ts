@@ -8,12 +8,14 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { devicePairings, teams, users } from '@/lib/db/schema';
 import { createDeviceToken } from './lookup';
+import { normalizeCode } from './pairing-code';
+
+export { normalizeCode };
 
 // Sans caractères ambigus (0/O, 1/I/L) : facile à recopier si besoin.
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const VALIDITY_MS = 10 * 60 * 1000;
 
-export const normalizeCode = (code: string) => code.toUpperCase().replace(/[^0-9A-Z]/g, '');
 const hashCode = (code: string) => createHash('sha256').update(`aumatly-appairage:${normalizeCode(code)}`).digest('hex');
 
 /** Nouveau code « XXXX-XXXX » (31⁸ combinaisons), valable 10 minutes, utilisable une fois. */

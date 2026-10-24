@@ -92,7 +92,7 @@ export async function leadCard(teamId: number, leadId: number) {
   if (!lead) return null;
   const messages = await db.select().from(leadMessages)
     .where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.teamId, teamId), inArray(leadMessages.kind, ['received', 'sent'])))
-    .orderBy(desc(leadMessages.createdAt)).limit(40);
+    .orderBy(desc(leadMessages.createdAt), desc(leadMessages.id)).limit(40);
   const calls = await db.select().from(callEvents).where(and(eq(callEvents.leadId, lead.id), eq(callEvents.state, 'sonne'))).orderBy(desc(callEvents.createdAt)).limit(10);
   return {
     ...toMatch(lead),

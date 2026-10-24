@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { asc, eq } from 'drizzle-orm';
-import { AlertTriangle, ArrowLeft, CalendarClock, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, PhoneIncoming, Sparkles, Trash2 } from 'lucide-react';
+import { ConfirmButton } from '@/components/confirm-button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { templates } from '@/lib/db/schema';
+import { callEvents, templates } from '@/lib/db/schema';
+import { and, desc } from 'drizzle-orm';
 import { aiConfigured } from '@/lib/ai/draft';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { canSendEmail, getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
@@ -32,6 +34,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     canSendEmail(team.id),
     gmailSendAvailable(team.id),
   ]);
+  const calls = await db.select().from(callEvents).where(and(eq(callEvents.leadId, lead.id), eq(callEvents.teamId, team.id), eq(callEvents.state, 'sonne'))).orderBy(desc(callEvents.createdAt)).limit(5);
   const busy = lead.google?.busy?.filter(Boolean) ?? [];
   const draft = messages.find((message) => message.kind === 'draft');
   const conversation = messages.filter((message) => message.kind !== 'draft');
@@ -118,9 +121,19 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <CardHeader><CardTitle>Informations</CardTitle></CardHeader>
             <CardContent><LeadInfoForm lead={lead} /></CardContent>
           </Card>
+          {calls.length > 0 && (
+            <Card className="gap-3">
+              <CardHeader><CardTitle className="flex items-center gap-2"><PhoneIncoming className="size-4" /> Appels reçus</CardTitle></CardHeader>
+              <CardContent>
+                <ul className="text-muted-foreground space-y-1 text-sm">
+                  {calls.map((call) => <li key={call.id}>{dateTime(call.createdAt)}</li>)}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
           <form action={deleteLeadAction}>
             <input type="hidden" name="leadId" value={lead.id} />
-            <button type="submit" className="text-muted-foreground hover:text-destructive inline-flex items-center gap-1.5 text-sm"><Trash2 className="size-4" /> Supprimer la demande</button>
+            <ConfirmButton label="Supprimer la demande" confirmLabel="Confirmer la suppression" icon={<Trash2 />} />
           </form>
         </div>
       </div>

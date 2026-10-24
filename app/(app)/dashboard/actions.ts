@@ -1,6 +1,7 @@
 'use server';
 
 import { toE164 } from '@/lib/phone';
+import { removeLeadFromGoogle } from '@/lib/google/sync';
 
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
@@ -194,7 +195,11 @@ export async function updateLeadAction(_: FormState, formData: FormData): Promis
 
 export async function deleteLeadAction(formData: FormData) {
   const { team, lead } = await leadFromForm(formData);
-  if (lead) await db.delete(leads).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
+  if (lead) {
+    // La date réservée en option dans l'agenda Google est libérée avant la suppression.
+    await removeLeadFromGoogle(team, lead);
+    await db.delete(leads).where(and(eq(leads.id, lead.id), eq(leads.teamId, team.id)));
+  }
   redirect('/dashboard/demandes');
 }
 

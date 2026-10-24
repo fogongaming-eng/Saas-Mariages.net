@@ -5,19 +5,23 @@ import { leads, notifications } from '@/lib/db/schema';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { getUsage } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
+import { IncomingCall } from '@/components/app/incoming-call';
+import { deviceTokens } from '@/lib/db/schema';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, team, plan } = await requireTeam();
-  const [[{ value: newLeads }], [{ value: todo }], usage] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], usage, [{ value: phones }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     getUsage(team.id),
+    db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
   ]);
   return (
     <div className="min-h-dvh">
       <Sidebar teamName={team.name} userLabel={user.name || user.email} planName={plan.name} newLeads={newLeads} todo={todo} usage={{ used: usage.aiDrafts, limit: plan.aiDraftsPerMonth }} localAi={Boolean(ollamaConfig())} />
       <div className="lg:pl-64">
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">{children}</main>
+        {phones > 0 && <IncomingCall />}
       </div>
     </div>
   );
