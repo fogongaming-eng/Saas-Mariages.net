@@ -16,8 +16,9 @@ const sameText = (a: string, b: string) => a.length === b.length && timingSafeEq
 
 /** Retour de Google : vérifie l'état, échange le code, crée la destination (jeton chiffré) puis revient à Connexions. */
 export async function GET(request: NextRequest) {
+  let returnTo = RETURN_PATH;
   const back = (code: string) => {
-    const response = NextResponse.redirect(appUrl(`${RETURN_PATH}?google=${code}`));
+    const response = NextResponse.redirect(appUrl(`${returnTo}${returnTo.includes('?') ? '&' : '?'}google=${code}`));
     response.cookies.delete({ name: OAUTH_COOKIE, path: '/api/google' });
     return response;
   };
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
   const code = params.get('code');
   const state = params.get('state');
   const saved = await verifyOAuthCookie(request.cookies.get(OAUTH_COOKIE)?.value ?? '');
+  if (saved?.next) returnTo = saved.next;
   // Anti-falsification : l'état doit correspondre au cookie, à la session et à l'équipe de départ.
   if (!code || !state || !saved || !sameText(state, saved.nonce) || saved.uid !== owner.user.id || saved.tid !== owner.team.id) return back('erreur');
   const credentials = googleCredentials();

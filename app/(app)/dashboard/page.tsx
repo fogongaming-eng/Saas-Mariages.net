@@ -7,7 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { businessProfiles, destinations, LEAD_STATUSES, leadMessages, leads, notifications } from '@/lib/db/schema';
+import { businessProfiles, destinations, deviceTokens, LEAD_STATUSES, leadMessages, leads, notifications, priceItems } from '@/lib/db/schema';
+import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
+import { GoogleLogo } from '@/components/google-logo';
+import { SERVICE_KEYS } from '@/lib/google/services';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { SubmitButton } from '@/components/submit-button';
@@ -58,13 +61,19 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     db.select({ value: count() }).from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
   ]);
+  const [googleRows, [{ value: catalogCount }], [{ value: phoneCount }]] = await Promise.all([
+    db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'))),
+    db.select({ value: count() }).from(priceItems).where(eq(priceItems.teamId, team.id)),
+    db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
+  ]);
   const draftIds = new Set(drafts.map((draft) => draft.leadId));
   const pipelineMax = Math.max(1, ...pipeline.map((row) => row.value));
   const hasProfile = Boolean(profile[0]?.offers || profile[0]?.pricing);
+  const googleLinked = googleRows.some((row) => isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('gmail'));
   const onboarding = [
-    { done: hasProfile, label: 'Décrire vos offres et tarifs', hint: 'L’IA ne cite que ce que vous renseignez.', href: '/dashboard/profil' },
-    { done: destCount > 0, label: 'Brancher un outil (téléphone, Discord, Google…)', hint: 'Être prévenu et remplir agenda et tableurs.', href: '/dashboard/automatisations' },
-    { done: Boolean(team.inboundToken) && total[0].value > 0, label: 'Recevoir vos demandes automatiquement', hint: 'Adresse à ajouter dans Mariages.net.', href: '/dashboard/automatisations' },
+    { done: googleLinked, label: 'Lier votre compte Google', hint: 'Vos demandes arrivent seules, l’agenda se remplit.', href: '/dashboard/automatisations' },
+    { done: hasProfile || catalogCount > 0, label: 'Décrire vos offres et tarifs', hint: 'L’IA et les devis s’appuient dessus.', href: '/dashboard/profil' },
+    { done: phoneCount > 0, label: 'Relier votre téléphone', hint: 'Le nom du couple s’affiche quand il appelle.', href: '/dashboard/automatisations' },
     { done: total[0].value > 0, label: 'Traiter une première demande', hint: 'Générez une réponse en un clic.', href: '/dashboard/notifications' },
   ];
   const showOnboarding = bienvenue === '1' || onboarding.some((step) => !step.done);
@@ -79,10 +88,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     return (
       <div className="mx-auto max-w-xl py-6 text-center sm:py-12">
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-3 text-base">Aumatly prépare vos réponses aux couples. Voyez comment ça marche avec une demande d’exemple : une minute, rien n’est envoyé.</p>
-        <form action={createSampleLeadAction} className="mt-8 flex justify-center">
-          <SubmitButton size="lg" pendingLabel="Préparation…"><Sparkles /> Voir un exemple</SubmitButton>
-        </form>
+        <p className="text-muted-foreground mt-3 text-base">{googleLinked ? 'Votre compte Google est relié : vos prochaines demandes Mariages.net apparaîtront ici toutes seules.' : 'Reliez votre compte Google : vos demandes Mariages.net arrivent ici toutes seules, avec une réponse déjà préparée.'}</p>
+        <div className="mt-8 flex flex-col items-center gap-3">
+          {!googleLinked && <Button asChild size="lg" variant="outline" className="gap-3"><a href={`/api/google/start?${SERVICE_KEYS.map((service) => `services=${service}`).join('&')}&next=${encodeURIComponent('/dashboard')}`}><GoogleLogo /> Lier mon compte Google</a></Button>}
+          <form action={createSampleLeadAction}>
+            <SubmitButton size="lg" variant={googleLinked ? 'default' : 'ghost'} pendingLabel="Préparation…"><Sparkles /> Voir un exemple</SubmitButton>
+          </form>
+        </div>
         <p className="text-muted-foreground mt-6 text-sm">
           Vous avez déjà une demande ? <Link href="/dashboard/demandes/nouvelle" className="text-primary font-medium underline-offset-4 hover:underline">Collez l’e-mail de Mariages.net</Link>
         </p>

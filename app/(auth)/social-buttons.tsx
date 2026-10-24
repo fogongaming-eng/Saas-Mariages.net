@@ -43,7 +43,7 @@ export function SocialButtons({ providers, callbackURL, mode }: { providers: Log
     const { error: failure } = await authClient.signIn.social({
       provider,
       callbackURL,
-      newUserCallbackURL: '/dashboard?bienvenue=1',
+      newUserCallbackURL: '/dashboard/bienvenue',
       errorCallbackURL: `/${mode}?erreur=fournisseur`,
     });
     if (failure) {

@@ -63,13 +63,13 @@ export function AuthForm({ mode, providers }: { mode: 'connexion' | 'inscription
     if (isSignup) {
       const company = String(form.get('company') ?? '').trim();
       const { data, error: failure } = await authClient.signUp.email({
-        email, password, name: company || email.split('@')[0], callbackURL: '/dashboard?bienvenue=1',
+        email, password, name: company || email.split('@')[0], callbackURL: '/dashboard/bienvenue',
         // Lus par Aumatly à la création du compte (nom de l'espace, invitation).
         ...({ company, inviteId } as Record<string, string>),
       });
       setPending(false);
       if (failure) return setError(messageFor(failure, 'Création du compte impossible. Réessayez.'));
-      if (data && 'token' in data && data.token) { router.push('/dashboard?bienvenue=1'); router.refresh(); return; }
+      if (data && 'token' in data && data.token) { router.push('/dashboard/bienvenue'); router.refresh(); return; }
       return setSent(email); // confirmation de l'adresse demandée
     }
 
