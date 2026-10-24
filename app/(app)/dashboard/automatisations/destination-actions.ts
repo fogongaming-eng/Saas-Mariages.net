@@ -11,6 +11,7 @@ import { decryptSecret } from '@/lib/google/crypto';
 import { isOAuthGoogle } from '@/lib/google/destination';
 import { revokeToken } from '@/lib/google/oauth';
 import { requireTeam } from '@/lib/team';
+import { createTelegramLink, telegramLinkStatus } from '@/lib/connector/telegram-link';
 
 export type DestinationState = { error?: string; success?: string };
 
@@ -71,4 +72,21 @@ export async function testDestinationAction(_: DestinationState, formData: FormD
   if (!test.ok) return { error: test.error };
   const result = test.results.find((item) => item.id === own.row.id);
   return result?.ok ? { success: 'Message de test envoyé.' } : { error: result?.error ?? 'Échec de l’envoi.' };
+}
+
+/** Telegram en un clic : lien vers le bot Aumatly avec un code à usage unique. */
+export async function startTelegramAction(): Promise<{ id?: number; url?: string; error?: string }> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire de l’espace peut ajouter une connexion.' };
+  const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, team.id));
+  if (value >= 8) return { error: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' };
+  const link = await createTelegramLink(team.id);
+  return link ?? { error: 'Telegram n’est pas encore activé sur ce serveur.' };
+}
+
+export async function telegramStatusAction(id: number): Promise<'relie' | 'attente' | 'expire'> {
+  const { team } = await requireTeam();
+  const status = await telegramLinkStatus(team.id, id);
+  if (status === 'relie') revalidatePath('/dashboard/automatisations');
+  return status;
 }

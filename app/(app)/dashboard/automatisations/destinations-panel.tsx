@@ -9,6 +9,7 @@ import { BrandIcon } from '@/components/brand-icon';
 import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { addDestinationAction, removeDestinationAction, testDestinationAction, toggleDestinationAction } from './destination-actions';
+import { DiscordOneClick, TelegramOneClick } from './one-click';
 
 type Item = { id: number; kind: string; label: string; enabled: boolean };
 
@@ -54,7 +55,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
   );
 }
 
-export function DestinationsPanel({ items, canEdit }: { items: Item[]; canEdit: boolean }) {
+export function DestinationsPanel({ items, canEdit, oneClick = { telegram: false, discord: false } }: { items: Item[]; canEdit: boolean; oneClick?: { telegram: boolean; discord: boolean } }) {
   const [selected, setSelected] = useState<Connection | null>(null);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
@@ -87,7 +88,11 @@ export function DestinationsPanel({ items, canEdit }: { items: Item[]; canEdit: 
       {items.length === 0 && !picking && !selected && (
         <p className="text-muted-foreground text-sm">Aucune pour l’instant. C’est facultatif : les notifications restent toujours visibles dans Aumatly (« À traiter »).</p>
       )}
-      {canEdit && selected && <ConnectForm key={selected.kind} entry={selected} onBack={() => { setSelected(null); close(); }} />}
+      {canEdit && selected && (
+        selected.kind === 'telegram' && oneClick.telegram ? <TelegramOneClick onBack={() => { setSelected(null); close(); }} />
+          : selected.kind === 'discord' && oneClick.discord ? <DiscordOneClick onBack={() => { setSelected(null); close(); }} />
+            : <ConnectForm key={selected.kind} entry={selected} onBack={() => { setSelected(null); close(); }} />
+      )}
       {canEdit && !selected && !picking && (
         <Button type="button" variant="outline" onClick={() => setPicking(true)}><Plus /> Ajouter une connexion</Button>
       )}

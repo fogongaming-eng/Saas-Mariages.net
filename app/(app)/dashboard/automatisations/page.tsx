@@ -16,6 +16,7 @@ import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
 import { CallsPanel } from './calls-panel';
 import { GoogleCard, type GoogleAccount } from './google-card';
+import { discordAppReady, telegramBotReady } from '@/lib/connector/bots';
 
 export const metadata: Metadata = { title: 'Connexions' };
 export const dynamic = 'force-dynamic';
@@ -32,10 +33,20 @@ const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
 };
 
-export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
+  ok: { tone: 'ok', text: 'Discord est relié : la catégorie « Aumatly » et ses salons (demandes, relances, devis, rapports) sont prêts.' },
+  annule: { tone: 'warn', text: 'Liaison Discord annulée.' },
+  erreur: { tone: 'warn', text: 'La liaison Discord n’a pas abouti. Réessayez.' },
+  permissions: { tone: 'warn', text: 'Aumatly n’a pas pu créer ses salons : vérifiez que vous avez accepté toutes les autorisations demandées par Discord, puis réessayez.' },
+  non_configure: { tone: 'warn', text: 'La liaison Discord n’est pas encore activée sur ce serveur.' },
+  refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier Discord.' },
+  limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
+};
+
+export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string }> }) {
   const { team, role, plan } = await requireTeam();
-  const { google } = await searchParams;
-  const notice = google ? GOOGLE_NOTICES[google] : undefined;
+  const { google, discord } = await searchParams;
+  const notice = google ? GOOGLE_NOTICES[google] : discord ? DISCORD_NOTICES[discord] : undefined;
   const token = await ensureInboundToken(team);
   const address = inboundAddress(token);
   const rows = await db.select().from(destinations).where(eq(destinations.teamId, team.id)).orderBy(asc(destinations.createdAt));
@@ -101,7 +112,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <CardDescription>Un récapitulatif à chaque nouvelle demande, nouveau message ou relance à faire, là où vous êtes déjà (Telegram, Discord, WhatsApp…).</CardDescription>
           </CardHeader>
           <CardContent>
-            <DestinationsPanel items={others} canEdit={role === 'owner'} />
+            <DestinationsPanel items={others} canEdit={role === 'owner'} oneClick={{ telegram: telegramBotReady(), discord: discordAppReady() }} />
           </CardContent>
         </Card>
 

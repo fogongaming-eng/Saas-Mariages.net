@@ -6,6 +6,8 @@ import { db } from '@/lib/db/drizzle';
 import { destinations, notifications, type Lead, type Team } from '@/lib/db/schema';
 import { connectorConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { buildRecap } from './recap';
+import { dispatchEvent } from './dispatch';
+import { botConfig } from './bots';
 import { accessTokenFor, googleDestinations } from '@/lib/google/sync';
 import { googleServicesOf } from '@/lib/google/destination';
 import { appendDocEntry } from '@/lib/google/api';
@@ -21,9 +23,14 @@ const TITLES: Record<ConnectorEventType, string> = {
   'followup.due': 'Relance à faire',
 };
 
-/** Le connecteur répond-il vraiment ? (et pas seulement : le secret est-il défini) */
+/**
+ * Les événements partent directement du serveur (lib/connector/dispatch.ts). Le connecteur autonome
+ * (connector/) reste utilisable en le désignant explicitement : CONNECTOR_MODE=externe.
+ */
+const externalConnector = () => process.env.CONNECTOR_MODE === 'externe' && Boolean(process.env.CONNECTOR_SECRET);
+
 export async function connectorOnline(): Promise<boolean> {
-  if (!connectorConfigured()) return false;
+  if (!externalConnector()) return true;
   const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
   try {
     const response = await fetch(`${url}/v1/health`, { signal: AbortSignal.timeout(1500), cache: 'no-store' });
@@ -34,7 +41,7 @@ export async function connectorOnline(): Promise<boolean> {
 }
 
 export function connectorConfigured(): boolean {
-  return Boolean(process.env.CONNECTOR_SECRET);
+  return true;
 }
 
 function baseUrl(): string {
@@ -47,13 +54,13 @@ type EventDestination = { id: number; kind: string; config: Record<string, strin
 
 /** Les destinations Google « en un clic » sont déchiffrées ici, au dernier moment, et jamais ailleurs. */
 function withConnectorConfigs(event: unknown): { event: unknown; broken: number[] } {
-  const record = event as { destinations?: EventDestination[] };
+  const record = event as { type?: string; destinations?: EventDestination[] };
   if (!Array.isArray(record?.destinations)) return { event, broken: [] };
   const broken: number[] = [];
   const mapped = record.destinations.map((destination) => {
     const resolved = connectorConfig(destination.kind, destination.config);
     if (resolved.broken) broken.push(destination.id);
-    return { ...destination, config: resolved.config };
+    return { ...destination, config: botConfig(destination.kind, resolved.config, record.type ?? '') };
   });
   return { event: { ...record, destinations: mapped }, broken };
 }
@@ -72,25 +79,28 @@ async function flagGoogleReconnect(results: ConnectorResult[], broken: number[])
   }
 }
 
-/** Envoie un événement au connecteur local et renvoie le résultat par destination. */
+/** Envoie un événement aux destinations (directement, ou via le connecteur autonome) ; résultat par destination. */
 export async function postToConnector(event: unknown): Promise<{ ok: true; results: ConnectorResult[] } | { ok: false; error: string }> {
-  if (!connectorConfigured()) return { ok: false, error: 'Connecteur non configuré (CONNECTOR_SECRET manquant).' };
-  const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
   try {
     const prepared = withConnectorConfigs(event);
-    const response = await fetch(`${url}/v1/events`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-connector-secret': process.env.CONNECTOR_SECRET! },
-      body: JSON.stringify(prepared.event),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) return { ok: false, error: `Le connecteur a répondu ${response.status}.` };
-    const data = (await response.json()) as { results?: ConnectorResult[] };
-    const results = data.results ?? [];
+    let results: ConnectorResult[];
+    if (externalConnector()) {
+      const url = (process.env.CONNECTOR_URL || 'http://localhost:4710').replace(/\/$/, '');
+      const response = await fetch(`${url}/v1/events`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-connector-secret': process.env.CONNECTOR_SECRET! },
+        body: JSON.stringify(prepared.event),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) return { ok: false, error: `Le connecteur a répondu ${response.status}.` };
+      results = ((await response.json()) as { results?: ConnectorResult[] }).results ?? [];
+    } else {
+      results = await dispatchEvent(prepared.event as Parameters<typeof dispatchEvent>[0]);
+    }
     await flagGoogleReconnect(results, prepared.broken).catch(() => undefined);
     return { ok: true, results };
   } catch {
-    return { ok: false, error: 'Connecteur injoignable : lancez « npm run demarrer » (ou « npm run connecteur ») sur cet ordinateur.' };
+    return { ok: false, error: externalConnector() ? 'Connecteur injoignable : lancez « npm run connecteur ».' : 'Envoi impossible pour le moment. Réessayez.' };
   }
 }
 
