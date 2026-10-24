@@ -70,7 +70,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
               ) : googleCredentials() ? (
                 <div className="space-y-4">
                   <Button asChild size="lg" variant="outline" className="w-full gap-3"><a href={googleHref}><GoogleLogo /> Lier mon compte Google</a></Button>
-                  <p className="text-muted-foreground text-xs">Aumatly ne lit que les e-mails envoyés par Mariages.net. Vous pouvez délier le compte à tout moment.</p>
+                  <p className="text-muted-foreground text-xs">Aumatly ne lit que les e-mails de Mariages.net et les réponses des couples que vous suivez. Vous pouvez délier le compte à tout moment.</p>
                   <Link href="/dashboard/bienvenue?etape=3" className="text-muted-foreground hover:text-foreground block text-sm">Je le ferai plus tard</Link>
                 </div>
               ) : (

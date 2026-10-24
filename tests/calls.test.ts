@@ -98,3 +98,25 @@ test('annuaire et appels : numéros normalisés, alerte en direct pour la bonne 
   assert.equal((await m.lookup.recentCalls(b.team.id, new Date(Date.now() - 60_000))).length, 0);
   assert.equal(recent.find((call: any) => call.caller)?.display, '+33 6 55 55 55 55');
 });
+
+test('ménage : numéros inconnus effacés après 24 h, historique des couples conservé', async () => {
+  const { db, schema } = m;
+  const { cleanUp } = await import('../lib/housekeeping');
+  const a = await team('Atelier Eta', '+33677777777');
+  const old = new Date(Date.now() - 2 * 86_400_000);
+  const [unknownOld] = await db.insert(schema.callEvents).values({ teamId: a.team.id, number: '+33600000001', state: 'sonne', createdAt: old }).returning();
+  const [unknownNew] = await db.insert(schema.callEvents).values({ teamId: a.team.id, number: '+33600000002', state: 'sonne' }).returning();
+  const [knownOld] = await db.insert(schema.callEvents).values({ teamId: a.team.id, number: '+33677777777', state: 'sonne', leadId: a.lead.id, createdAt: old }).returning();
+  await db.insert(schema.rateLimits).values({ key: 'test:ancien', count: 3, lastRequest: Date.now() - 2 * 86_400_000 });
+  await db.insert(schema.rateLimits).values({ key: 'test:recent', count: 1, lastRequest: Date.now() });
+
+  const result = await cleanUp();
+  assert.ok(result.unknownCalls >= 1);
+  const ids = (await db.select({ id: schema.callEvents.id }).from(schema.callEvents)).map((row: any) => row.id);
+  assert.equal(ids.includes(unknownOld.id), false, 'numéro inconnu ancien effacé');
+  assert.ok(ids.includes(unknownNew.id), 'appel récent gardé pour l’alerte en direct');
+  assert.ok(ids.includes(knownOld.id), 'appel d’un couple suivi gardé dans sa fiche');
+  const keys = (await db.select({ key: schema.rateLimits.key }).from(schema.rateLimits)).map((row: any) => row.key);
+  assert.equal(keys.includes('test:ancien'), false);
+  assert.ok(keys.includes('test:recent'));
+});

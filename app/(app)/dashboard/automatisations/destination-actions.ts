@@ -7,9 +7,8 @@ import { destinations } from '@/lib/db/schema';
 import { checkDestination, KIND_LABELS, type DestinationKind } from '@/lib/connector/destinations';
 import { sendTestEvent } from '@/lib/connector/notify';
 import { accessTokenFor } from '@/lib/google/sync';
-import { decryptSecret } from '@/lib/google/crypto';
 import { isOAuthGoogle } from '@/lib/google/destination';
-import { revokeToken } from '@/lib/google/oauth';
+import { revokeGoogleDestination } from '@/lib/google/revoke';
 import { requireTeam } from '@/lib/team';
 import { createTelegramLink, telegramLinkStatus } from '@/lib/connector/telegram-link';
 
@@ -44,10 +43,7 @@ export async function removeDestinationAction(formData: FormData) {
   const own = await ownDestination(formData);
   if (own) {
     // Google « en un clic » : l'accès est d'abord retiré chez Google, puis le jeton est supprimé.
-    if (isOAuthGoogle(own.row.kind, own.row.config) && own.row.config.refreshTokenEnc) {
-      const token = decryptSecret(own.row.config.refreshTokenEnc);
-      if (token) await revokeToken(token);
-    }
+    await revokeGoogleDestination(own.row);
     await db.delete(destinations).where(eq(destinations.id, own.row.id));
   }
   revalidatePath('/dashboard/automatisations');

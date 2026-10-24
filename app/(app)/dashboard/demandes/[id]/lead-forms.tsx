@@ -42,7 +42,7 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
           <p className="text-muted-foreground text-xs">
             {process.env.NODE_ENV === 'production'
               ? 'La rédaction par l’IA n’est pas encore activée : partez de l’un de vos modèles ci-dessous.'
-              : 'IA non configurée : renseignez OLLAMA_MODEL, OPENROUTER_API_KEY ou ANTHROPIC_API_KEY dans .env, puis relancez.'}
+              : 'IA non configurée : renseignez GROQ_API_KEY (gratuit) ou OLLAMA_MODEL dans .env, puis relancez.'}
           </p>
         )}
         <Feedback state={state} />

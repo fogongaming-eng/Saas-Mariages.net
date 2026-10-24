@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkEnv } from '../lib/env-check';
 
-const good = { NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(64), POSTGRES_URL: 'postgres://u:p@h/db', BASE_URL: 'https://app.aumatly.fr', CRON_SECRET: 'c', GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', BREVO_API_KEY: 'k' };
+const good = { NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(64), POSTGRES_URL: 'postgres://u:p@h/db', BASE_URL: 'https://app.aumatly.fr', CRON_SECRET: 'c', GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', BREVO_API_KEY: 'k', GROQ_API_KEY: 'g' };
 
 test('production complète : aucun problème', () => assert.deepEqual(checkEnv(good), []));
 test('production sans base, sans https, secret faible : arrêt', () => {
@@ -11,4 +11,10 @@ test('production sans base, sans https, secret faible : arrêt', () => {
 });
 test('développement : simple alerte, jamais d’arrêt', () => {
   assert.ok(checkEnv({ NODE_ENV: 'development' }).every((p) => p.level === 'alerte'));
+});
+test('production sans IA hébergée : alerte seulement (les modèles de réponse suffisent)', () => {
+  const problems = checkEnv({ ...good, GROQ_API_KEY: undefined });
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].level, 'alerte');
+  assert.match(problems[0].message, /GROQ_API_KEY/);
 });

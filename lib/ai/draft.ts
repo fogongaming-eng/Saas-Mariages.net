@@ -20,7 +20,7 @@ export type Draft = z.infer<typeof DraftSchema>;
 
 export type DraftResult = { ok: true; draft: Draft } | { ok: false; reason: 'not_configured' | 'refused' | 'unavailable' | 'invalid' };
 
-/** Une IA est configurée : Ollama (local), OpenRouter (hébergée, modèles gratuits) ou Claude. */
+/** Une IA est configurée : Ollama (local), Groq ou OpenRouter (hébergées), ou Claude. */
 export function aiConfigured(): boolean {
   return aiProvider() !== null;
 }
@@ -96,8 +96,8 @@ export async function generateDraft(args: {
 
   const userContent = `${task}\n${args.instruction ? `Consigne du prestataire : ${args.instruction}\n` : ''}\nDemande :\n${leadText(args.lead, args.dateBlocked)}\n\n<messages_du_couple>\n${history || args.lead.message || '(aucun message)'}\n</messages_du_couple>`;
 
-  // Ollama (local) ou OpenRouter (hébergé) : on demande un JSON, validé et nettoyé ensuite.
-  if (aiProvider() === 'ollama' || aiProvider() === 'openrouter') {
+  // Ollama, Groq ou OpenRouter : on demande un JSON, validé et nettoyé ensuite.
+  if (aiProvider() !== 'claude') {
     const result = await aiJson({
       system: `${system}\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"subject": "...", "body": "...", "plan": ["..."], "checks": ["..."]}. "plan" = 2 à 4 étapes courtes de ta stratégie de réponse. "checks" est une liste vide [] si tout ce que tu annonces figure dans le profil ; sinon, liste ce que le professionnel doit vérifier.`,
       user: userContent,

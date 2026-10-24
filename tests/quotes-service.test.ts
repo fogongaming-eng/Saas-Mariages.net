@@ -7,7 +7,7 @@ import path from 'node:path';
 process.env.PGLITE_DIR = mkdtempSync(path.join(tmpdir(), 'aumatly-devis-'));
 process.env.AUTH_SECRET = 'secret-de-test-'.padEnd(64, 'x');
 delete process.env.POSTGRES_URL;
-delete process.env.OLLAMA_MODEL; delete process.env.OPENROUTER_API_KEY; delete process.env.ANTHROPIC_API_KEY;
+delete process.env.OLLAMA_MODEL; delete process.env.GROQ_API_KEY; delete process.env.OPENROUTER_API_KEY; delete process.env.ANTHROPIC_API_KEY;
 
 let m: any;
 before(async () => {

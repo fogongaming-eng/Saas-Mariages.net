@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
 import { accounts, activityLogs, ActivityType, invitations, teamMembers, teams, users, type User } from '@/lib/db/schema';
 import { auth } from '@/lib/auth/auth';
+import { revokeTeamGoogleAccess } from '@/lib/google/revoke';
 import { getStripe, stripeConfigured } from '@/lib/payments/stripe';
 import { getUser, getUserWithTeam } from '@/lib/db/queries';
 import { validatedActionWithUser } from '@/lib/auth/middleware';
@@ -101,6 +102,8 @@ export const deleteAccount = validatedActionWithUser(deleteSchema, async ({ pass
           return { error: 'L’abonnement n’a pas pu être résilié : rien n’a été supprimé. Réessayez ou résiliez-le depuis la page Abonnement.' };
         }
       }
+      // Accès Google retiré chez Google avant l'effacement des jetons.
+      await revokeTeamGoogleAccess(teamId);
       await db.delete(teams).where(eq(teams.id, teamId));
     }
   }

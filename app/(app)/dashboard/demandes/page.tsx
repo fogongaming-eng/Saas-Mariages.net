@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
-import { AlertTriangle, Inbox, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Download, Inbox, Plus, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,7 +29,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   const filters: SQL[] = [eq(leads.teamId, team.id)];
   if (status) filters.push(eq(leads.status, status));
-  if (q) filters.push(or(ilike(leads.coupleName, `%${q}%`), ilike(leads.email, `%${q}%`), ilike(leads.location, `%${q}%`))!);
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+    // Un numéro tapé « 06 12 34… » se cherche sans le 0 initial dans le format international.
+    const digits = q.replace(/\D/g, '').replace(/^0+/, '');
+    filters.push(or(
+      ilike(leads.coupleName, like), ilike(leads.email, like), ilike(leads.location, like),
+      ...(digits.length >= 4 ? [ilike(leads.phoneE164, `%${digits}%`)] : []),
+    )!);
+  }
 
   const [rows, counts, [{ value: matching }]] = await Promise.all([
     db.select().from(leads).where(and(...filters)).orderBy(desc(leads.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
@@ -54,6 +62,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Demandes" description="Toutes les demandes reçues, par e-mail, import ou saisie.">
+        {total > 0 && <Button asChild variant="ghost"><a href="/api/demandes/export" download><Download /> Exporter</a></Button>}
         <Button asChild variant="outline"><Link href="/dashboard/demandes/nouvelle?mode=import">Importer</Link></Button>
         <Button asChild><Link href="/dashboard/demandes/nouvelle"><Plus /> Ajouter</Link></Button>
       </PageHeader>

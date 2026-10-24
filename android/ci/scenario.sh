@@ -5,6 +5,11 @@ set -uo pipefail
 cd "$(dirname "$0")"
 OUT="$PWD/out"
 mkdir -p "$OUT"
+# Chaque étape GitHub démarre un nouveau shell : outils Android remis dans le PATH, tout est journalisé.
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+exec > >(tee -a "$OUT/scenario.log") 2>&1
+command -v adb > /dev/null || { echo "adb introuvable dans $SDK/platform-tools"; exit 1; }
 PKG=fr.aumatly.app
 APK=../app/build/outputs/apk/release/app-release.apk
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "capture $1"; }

@@ -46,9 +46,10 @@ if (model) {
       fetch(`${url}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, prompt: '', keep_alive: '30m' }) }).catch(() => {});
     } else opt(`modèle « ${model} » introuvable dans Ollama`, `disponibles : ${names.join(', ') || 'aucun'}`);
   } catch { opt('Ollama injoignable', 'lancez l’application Ollama'); }
-} else if (env.OPENROUTER_API_KEY) ok('IA : OpenRouter');
+} else if (env.GROQ_API_KEY) ok('IA : Groq (hébergée, gratuite)');
+else if (env.OPENROUTER_API_KEY) ok('IA : OpenRouter');
 else if (env.ANTHROPIC_API_KEY) ok('IA : Claude');
-else opt('IA non configurée', 'les modèles de réponse restent disponibles (OLLAMA_MODEL, OPENROUTER_API_KEY ou ANTHROPIC_API_KEY)');
+else opt('IA non configurée', 'les modèles de réponse restent disponibles (gratuit : GROQ_API_KEY, ou OLLAMA_MODEL en local)');
 
 if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME) ok('Telegram en un clic'); else opt('Telegram en un clic désactivé', 'TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME');
 if (env.DISCORD_CLIENT_ID && env.DISCORD_BOT_TOKEN) ok('Discord en un clic'); else opt('Discord en un clic désactivé', 'DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN');
