@@ -344,6 +344,8 @@ export const businessProfiles = pgTable('business_profiles', {
   quoteValidityDays: integer('quote_validity_days').notNull().default(30),
   quoteDepositPercent: integer('quote_deposit_percent').notNull().default(30),
   quotePrefix: varchar('quote_prefix', { length: 12 }).notNull().default('D'),
+  // Mentions obligatoires imprimées sur les devis : raison sociale, adresse, SIRET, n° de TVA, conditions.
+  quoteMentions: text('quote_mentions'),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 

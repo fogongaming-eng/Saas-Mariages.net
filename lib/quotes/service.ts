@@ -101,6 +101,7 @@ export function quoteData(args: { number: string; createdAt: Date; validUntil: D
     nom_couple: lead.coupleName,
     email: lead.email ?? '',
     telephone: lead.phoneE164 ? formatPhone(lead.phoneE164) : lead.phone ?? '',
+    contact: [lead.email, lead.phoneE164 ? formatPhone(lead.phoneE164) : lead.phone].filter(Boolean).join(' · '),
     date_evenement: formatWeddingDate(lead.weddingDate) || 'à préciser',
     lieu: lead.location ?? 'à préciser',
     invites: lead.guests ?? '',
@@ -123,6 +124,7 @@ export function quoteData(args: { number: string; createdAt: Date; validUntil: D
     acompte: `${euros(totals.depositCents)} (${args.depositPercent} %)`,
     reste_a_payer: euros(totals.ttcCents - totals.depositCents),
     signature: args.profile?.signature ?? args.team.name,
+    mentions: args.profile?.quoteMentions ?? '',
   };
 }
 

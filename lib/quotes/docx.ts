@@ -28,7 +28,9 @@ export const QUOTE_TAGS: { tag: string; label: string }[] = [
   { tag: 'total_ttc', label: 'Total TTC' },
   { tag: 'acompte', label: 'Acompte demandé' },
   { tag: 'reste_a_payer', label: 'Reste à payer' },
+  { tag: 'contact', label: 'E-mail et téléphone du couple, séparés' },
   { tag: 'signature', label: 'Votre signature' },
+  { tag: 'mentions', label: 'Vos mentions (SIRET, adresse, n° de TVA, conditions de paiement)' },
 ];
 
 export class DocxError extends Error {}
@@ -116,7 +118,7 @@ export function defaultTemplate(): Buffer {
     para(run('{{entreprise}}', { bold: true, size: 32, color: '5E2450' }), { after: 40 }),
     para(run('Devis n° {{numero_devis}} · établi le {{date_devis}} · valable jusqu’au {{validite}}', { size: 18, color: '7A6A73' }), { after: 240 }),
     para(run('Pour : ', { size: 20, color: '7A6A73' }) + run('{{nom_couple}}', { bold: true, size: 20 }), { after: 20 }),
-    para(run('{{email}} {{telephone}}', { size: 18, color: '7A6A73' }), { after: 20 }),
+    para(run('{{contact}}', { size: 18, color: '7A6A73' }), { after: 20 }),
     para(run('Mariage du {{date_evenement}} · {{lieu}} · {{invites}} invités', { size: 18 }), { after: 240 }),
     linesTable(),
     para('', { after: 120 }),
@@ -129,7 +131,8 @@ export function defaultTemplate(): Buffer {
     totalsLine('Reste à payer', 'reste_a_payer', false, 'avec_acompte'),
     para('', { after: 240 }),
     para(run('Bon pour accord (date et signature) :', { size: 18, color: '7A6A73' }), { after: 600 }),
-    para(run('{{signature}}', { size: 18 }), { after: 0 }),
+    para(run('{{signature}}', { size: 18 }), { after: 360 }),
+    para(run('{{mentions}}', { size: 15, color: '7A6A73' }), { after: 0 }),
   ].join('');
 
   const zip = new PizZip();

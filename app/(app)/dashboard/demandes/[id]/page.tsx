@@ -79,7 +79,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card className={cn(draft && 'ring-gold/50 ring-2')}>
             <CardHeader className="flex flex-row items-center justify-between">

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { attachment } from '@/lib/http';
 import { requireTeamApi } from '@/lib/calls/api-auth';
 import { quoteFile } from '@/lib/quotes/service';
 
@@ -13,6 +14,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const quote = await quoteFile(session.teamId, Number((await params).id));
   if (!quote) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   return new NextResponse(new Uint8Array(quote.file), {
-    headers: { 'content-type': DOCX, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(quote.filename)}`, 'cache-control': 'private, no-store' },
+    headers: { 'content-type': DOCX, 'content-disposition': attachment(quote.filename), 'cache-control': 'private, no-store' },
   });
 }

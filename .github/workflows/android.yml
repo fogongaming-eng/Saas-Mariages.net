@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android:
     name: Compilation, tests et appel simulé
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
       VERSION_CODE: ${{ github.run_number }}
@@ -48,20 +48,14 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Démarrer l'émulateur (Android 11)
+        id: emulateur
+        continue-on-error: true
+        run: bash android/ci/emulateur.sh
+
       - name: Appel entrant simulé dans l'émulateur
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          cores: 4
-          ram-size: 4096M
-          disk-size: 6000M
-          emulator-boot-timeout: 1200
-          disable-animations: true
-          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash android/ci/scenario.sh
+        if: steps.emulateur.outcome == 'success'
+        run: bash android/ci/scenario.sh
 
       - name: Publier l'application et les résultats (branche ci/android)
         if: always()

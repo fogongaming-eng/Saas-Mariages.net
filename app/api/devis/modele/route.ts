@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { attachment } from '@/lib/http';
 import { requireTeamApi } from '@/lib/calls/api-auth';
 import { currentTemplate } from '@/lib/quotes/service';
 
@@ -11,6 +12,6 @@ export async function GET() {
   const template = await currentTemplate(session.teamId);
   if (!template) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   return new NextResponse(new Uint8Array(template.content), {
-    headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(template.filename)}`, 'cache-control': 'private, no-store' },
+    headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-disposition': attachment(template.filename), 'cache-control': 'private, no-store' },
   });
 }

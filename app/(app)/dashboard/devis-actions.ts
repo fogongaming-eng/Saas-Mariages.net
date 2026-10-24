@@ -78,6 +78,7 @@ const settingsSchema = z.object({
   quoteValidityDays: z.coerce.number().int().min(1, 'Validité : au moins 1 jour.').max(365),
   quoteDepositPercent: z.coerce.number().int().min(0).max(100, 'Acompte : 100 % maximum.'),
   quotePrefix: z.string().trim().regex(/^[A-Za-z0-9]{1,8}$/, 'Préfixe : 1 à 8 lettres ou chiffres.'),
+  quoteMentions: z.string().trim().max(2000).optional().transform((value) => value || null),
 });
 
 export async function saveQuoteSettingsAction(_: DevisState, formData: FormData): Promise<DevisState> {

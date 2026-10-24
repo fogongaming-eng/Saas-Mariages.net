@@ -119,7 +119,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       {showOnboarding && (
         <Card className="bg-grain mb-8">
           <CardHeader><CardTitle className="font-display text-xl">Bien démarrer avec Aumatly</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {onboarding.map((step, index) => (
               <Link key={step.label} href={step.href} className="bg-card hover:border-primary flex items-center gap-3 rounded-xl border p-4 text-sm transition-colors">
                 {step.done ? <CheckCircle2 className="text-success size-5 shrink-0" /> : <Circle className="text-muted-foreground size-5 shrink-0" />}
@@ -130,14 +130,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.received)} hint="30 derniers jours" />
         <Kpi icon={Clock} label="Délai de réponse" value={hoursLabel(stats.avgHours == null ? null : Number(stats.avgHours))} hint="Moyenne, 30 derniers jours" />
         <Kpi icon={Trophy} label="Taux de signature" value={stats.closed ? `${Math.round((stats.won / stats.closed) * 100)} %` : '—'} hint={`${stats.won} signé${stats.won > 1 ? 's' : ''} sur ${stats.closed} clôturé${stats.closed > 1 ? 's' : ''}`} />
         <Kpi icon={Euro} label="Chiffre signé" value={`${stats.revenue.toLocaleString('fr-FR')} €`} hint="Depuis le 1er janvier" />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>À faire maintenant</CardTitle>

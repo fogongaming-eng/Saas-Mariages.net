@@ -5,12 +5,13 @@ import { Download, FileText, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { SubmitButton } from '@/components/submit-button';
 import { ConfirmButton } from '@/components/confirm-button';
 import { deleteTemplateAction, saveQuoteSettingsAction, uploadTemplateAction, type DevisState } from '../devis-actions';
 
 type Template = { name: string; filename: string; fields: string[]; createdAt: string } | null;
-type Settings = { quoteValidityDays: number; quoteDepositPercent: number; quotePrefix: string };
+type Settings = { quoteValidityDays: number; quoteDepositPercent: number; quotePrefix: string; quoteMentions: string };
 
 /** Modèle Word du prestataire (sa mise en page) et réglages des devis. */
 export function QuoteTemplate({ template, settings, tags, canEdit }: { template: Template; settings: Settings; tags: { tag: string; label: string }[]; canEdit: boolean }) {
@@ -57,6 +58,11 @@ export function QuoteTemplate({ template, settings, tags, canEdit }: { template:
         <div className="space-y-1.5"><Label htmlFor="quoteValidityDays">Validité (jours)</Label><Input id="quoteValidityDays" name="quoteValidityDays" type="number" min={1} max={365} defaultValue={settings.quoteValidityDays} disabled={!canEdit} /></div>
         <div className="space-y-1.5"><Label htmlFor="quoteDepositPercent">Acompte (%)</Label><Input id="quoteDepositPercent" name="quoteDepositPercent" type="number" min={0} max={100} defaultValue={settings.quoteDepositPercent} disabled={!canEdit} /></div>
         <div className="space-y-1.5"><Label htmlFor="quotePrefix">Préfixe des numéros</Label><Input id="quotePrefix" name="quotePrefix" defaultValue={settings.quotePrefix} maxLength={8} disabled={!canEdit} /></div>
+        <div className="space-y-1.5 sm:col-span-3">
+          <Label htmlFor="quoteMentions">Mentions imprimées sur vos devis</Label>
+          <Textarea id="quoteMentions" name="quoteMentions" rows={3} defaultValue={settings.quoteMentions} maxLength={2000} disabled={!canEdit} placeholder={'Atelier Lumière — 12 rue des Lilas, 69002 Lyon — SIRET 123 456 789 00012 — TVA FR12 123456789\nAcompte de 30 % à la signature, solde 8 jours avant la date.'} />
+          <p className="text-muted-foreground text-xs">Obligatoires sur un devis : identité de l’entreprise, adresse, SIRET (et n° de TVA si vous la facturez), conditions de paiement.</p>
+        </div>
         {saved.error && <p className="text-destructive text-sm sm:col-span-3">{saved.error}</p>}
         {saved.success && <p className="text-success text-sm sm:col-span-3">{saved.success}</p>}
         {canEdit && <div className="sm:col-span-3"><SubmitButton variant="outline" size="sm">Enregistrer les réglages</SubmitButton></div>}

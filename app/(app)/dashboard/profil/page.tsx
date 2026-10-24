@@ -26,11 +26,11 @@ export default async function ProfilePage() {
     listPriceItems(team.id),
     currentTemplate(team.id),
   ]);
-  const settings = { quoteValidityDays: profile[0]?.quoteValidityDays ?? 30, quoteDepositPercent: profile[0]?.quoteDepositPercent ?? 30, quotePrefix: profile[0]?.quotePrefix ?? 'D' };
+  const settings = { quoteValidityDays: profile[0]?.quoteValidityDays ?? 30, quoteDepositPercent: profile[0]?.quoteDepositPercent ?? 30, quotePrefix: profile[0]?.quotePrefix ?? 'D', quoteMentions: profile[0]?.quoteMentions ?? '' };
   return (
     <>
       <PageHeader title="Mon activité" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses et les devis." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Card>
             <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>

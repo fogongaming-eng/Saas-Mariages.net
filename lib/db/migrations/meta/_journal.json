@@ -50,6 +50,13 @@
       "when": 1792843854057,
       "tag": "0006_devis",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792845588657,
+      "tag": "0007_mentions_devis",
+      "breakpoints": true
     }
   ]
 }
