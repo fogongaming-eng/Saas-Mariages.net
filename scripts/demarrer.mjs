@@ -1,46 +1,59 @@
-// Démarre tout d'un coup : migrations, application, connecteur — et vérifie l'IA locale.
+// Démarre tout d'un coup : secrets locaux, migrations, application et tâches de fond.
+// Rien à configurer pour essayer : les secrets manquants sont créés dans .env automatiquement.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-if (existsSync('.env')) {
-  for (const line of readFileSync('.env', 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+const ENV = '.env';
+if (!existsSync(ENV)) writeFileSync(ENV, readFileSync('.env.example', 'utf8'), { mode: 0o600 });
+const readEnv = () => Object.fromEntries(readFileSync(ENV, 'utf8').split('\n')
+  .map((line) => line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)).filter(Boolean).map((m) => [m[1], m[2].replace(/^['"]|['"]$/g, '')]));
+
+// Secrets indispensables : créés une fois, gardés ensuite (ne jamais les changer en production).
+let file = readEnv();
+const created = [];
+for (const name of ['AUTH_SECRET', 'CRON_SECRET']) {
+  if (!file[name]) {
+    const value = randomBytes(32).toString('hex');
+    const content = readFileSync(ENV, 'utf8');
+    if (new RegExp(`^${name}=.*$`, 'm').test(content)) writeFileSync(ENV, content.replace(new RegExp(`^${name}=.*$`, 'm'), `${name}=${value}`));
+    else appendFileSync(ENV, `\n${name}=${value}\n`);
+    created.push(name);
   }
 }
+try { chmodSync(ENV, 0o600); } catch { /* Windows */ }
+file = readEnv();
+for (const [key, value] of Object.entries(file)) if (process.env[key] === undefined) process.env[key] = value;
+
 const ok = (t) => console.log(`  ✓ ${t}`);
-const ko = (t, fix) => console.log(`  ✗ ${t}${fix ? `\n      → ${fix}` : ''}`);
+const opt = (t, fix) => console.log(`  ○ ${t}${fix ? ` — ${fix}` : ''}`);
+const env = process.env;
 
 console.log('\nAumatly — vérification\n');
-if (!process.env.CONNECTOR_SECRET) ko('CONNECTOR_SECRET absent de .env', 'ajoutez une ligne CONNECTOR_SECRET=un-secret-long'); else ok('secret du connecteur présent');
+if (created.length) ok(`secrets créés dans .env : ${created.join(', ')}`); else ok('secrets présents');
+ok(env.POSTGRES_URL ? 'base de données : Supabase (POSTGRES_URL)' : 'base de données : locale (./.data), rien à installer');
+if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) ok('Google : connexion et liaison en un clic actives');
+else opt('Google non configuré', 'GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET (voir DEVELOPPEMENT.md, « Google en un clic »)');
 
-const model = process.env.OLLAMA_MODEL;
-const url = process.env.OLLAMA_URL || 'http://localhost:11434';
-if (!model) ko('OLLAMA_MODEL absent de .env', 'ajoutez OLLAMA_MODEL=qwen-coder-abliterated (nom exact via « ollama list »)');
-else {
+const model = env.OLLAMA_MODEL;
+if (model) {
+  const url = env.OLLAMA_URL || 'http://localhost:11434';
   try {
     const tags = await (await fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(3000) })).json();
     const names = (tags.models ?? []).map((x) => x.name);
-    const found = names.some((n) => n === model || n.startsWith(`${model}:`));
-    if (!found) ko(`modèle « ${model} » introuvable (disponibles : ${names.join(', ') || 'aucun'})`, 'corrigez OLLAMA_MODEL dans .env');
-    else {
-      ok(`Ollama joignable, modèle « ${model} » présent`);
-      // Préchauffage : charge le modèle en mémoire pour que la 1re réponse ne soit pas lente.
-      fetch(`${url}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, prompt: '', keep_alive: '30m' }) })
-        .then(() => ok('modèle préchauffé (réponses rapides)')).catch(() => {});
-    }
-  } catch { ko('Ollama injoignable', 'lancez Ollama (application ou « ollama serve »)'); }
-}
+    if (names.some((n) => n === model || n.startsWith(`${model}:`))) {
+      ok(`IA : locale (Ollama, ${model})`);
+      fetch(`${url}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, prompt: '', keep_alive: '30m' }) }).catch(() => {});
+    } else opt(`modèle « ${model} » introuvable dans Ollama`, `disponibles : ${names.join(', ') || 'aucun'}`);
+  } catch { opt('Ollama injoignable', 'lancez l’application Ollama'); }
+} else if (env.OPENROUTER_API_KEY) ok('IA : OpenRouter');
+else if (env.ANTHROPIC_API_KEY) ok('IA : Claude');
+else opt('IA non configurée', 'les modèles de réponse restent disponibles (OLLAMA_MODEL, OPENROUTER_API_KEY ou ANTHROPIC_API_KEY)');
 
-// Bilan des fonctions : ✓ active, ○ facultative et désactivée (l'application marche sans).
-const opt = (t, fix) => console.log(`  ○ ${t}${fix ? ` — ${fix}` : ''}`);
-console.log('');
-if (process.env.POSTGRES_URL) ok('base de données : Supabase (POSTGRES_URL)'); else ok('base de données : locale (./.data), rien à installer');
-if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ok(`boîte du projet : ${process.env.GMAIL_USER} (réception des demandes + envoi)`);
-else opt('boîte Gmail du projet non configurée', 'réception par « Coller un e-mail », envoi depuis la messagerie du pro (npm run cles)');
-if (process.env.ANTHROPIC_API_KEY) ok('IA : Claude (ANTHROPIC_API_KEY)');
-else if (model) ok('IA : locale (Ollama)'); else opt('IA non configurée', 'les modèles de réponse restent disponibles');
-if (!process.env.CRON_SECRET) ko('CRON_SECRET absent de .env', 'relève et relances automatiques désactivées');
+if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME) ok('Telegram en un clic'); else opt('Telegram en un clic désactivé', 'TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME');
+if (env.DISCORD_CLIENT_ID && env.DISCORD_BOT_TOKEN) ok('Discord en un clic'); else opt('Discord en un clic désactivé', 'DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN');
+if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD || env.BREVO_API_KEY || env.RESEND_API_KEY) ok('e-mails du service (confirmation d’adresse, mot de passe oublié)');
+else opt('e-mails du service non configurés', 'en local, les liens de confirmation s’affichent dans ce terminal');
 
 console.log('\nMigrations…');
 const mig = spawnSync('npm', ['run', 'db:migrate'], { stdio: 'inherit' });
@@ -53,7 +66,9 @@ const run = (name, args) => {
   child.stdout.on('data', out); child.stderr.on('data', out);
   return child;
 };
-const kids = [run('app', ['dev']), run('connecteur', ['connecteur'])];
+const kids = [run('app', ['dev'])];
+// Connecteur autonome seulement s'il est demandé explicitement (sinon les envois partent du serveur).
+if (env.CONNECTOR_MODE === 'externe') kids.push(run('connecteur', ['connecteur']));
 console.log('\nOuvrez http://localhost:3000 → « Essayer sans compte ». Ctrl+C pour tout arrêter.\n');
 
 // Tâches de fond en local (en production, un planificateur appelle ces mêmes routes) :
@@ -61,18 +76,15 @@ console.log('\nOuvrez http://localhost:3000 → « Essayer sans compte ». Ctrl+
 const APP = 'http://localhost:3000';
 async function job(name, path) {
   try {
-    const response = await fetch(APP + path, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, signal: AbortSignal.timeout(55_000) });
+    const response = await fetch(APP + path, { headers: { authorization: `Bearer ${env.CRON_SECRET}` }, signal: AbortSignal.timeout(55_000) });
     const body = await response.json().catch(() => ({}));
     if (response.ok && (body.created || body.attached || body.sent)) console.log(`[${name}] ${JSON.stringify(body)}`);
     else if (!response.ok && response.status !== 503) console.log(`[${name}] erreur ${response.status} ${body.error ?? ''}`);
   } catch { /* application en cours de démarrage */ }
 }
-if (process.env.CRON_SECRET) {
-  const ready = async () => { for (let i = 0; i < 120; i++) { try { await fetch(APP, { signal: AbortSignal.timeout(2000) }); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } } };
-  ready().then(() => {
-    // Gmail relié des prestataires (et boîte du projet si configurée) : toutes les 2 minutes.
-    job('relève', '/api/cron/boite'); setInterval(() => job('relève', '/api/cron/boite'), 2 * 60_000);
-    job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
-  });
-}
+const ready = async () => { for (let i = 0; i < 120; i++) { try { await fetch(APP, { signal: AbortSignal.timeout(2000) }); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } } };
+ready().then(() => {
+  job('relève', '/api/cron/boite'); setInterval(() => job('relève', '/api/cron/boite'), 2 * 60_000);
+  job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
+});
 process.on('SIGINT', () => { kids.forEach((k) => k.kill()); process.exit(0); });
