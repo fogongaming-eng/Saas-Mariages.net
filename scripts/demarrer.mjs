@@ -2,7 +2,7 @@
 // (application, connecteur, Temporal + worker, tâches de fond). Ctrl+C arrête tout.
 // Journal complet : .data/demarrage.log
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, platform, arch } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,19 @@ function loadEnv() {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (m) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
   }
+}
+
+// 0. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans base Supabase ni identifiants Google,
+// l'application tournerait sur une base locale vide, sans les vrais comptes. Dans le Terminal, l'assistant guide
+// pas à pas (saisies masquées, jamais affichées), une seule fois : la réponse est retenue dans .data.
+loadEnv();
+const ESSENTIAL_MARK = '.data/.reglages-essentiels';
+const missingEssentials = !process.env.POSTGRES_URL || !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET;
+if (missingEssentials && process.stdin.isTTY && !existsSync(ESSENTIAL_MARK)) {
+  log('Réglages essentiels manquants (base Supabase et/ou Google) : l’assistant va vous guider.');
+  spawnSync('npx', ['tsx', 'scripts/connexions.ts', '--essentiel'], { stdio: 'inherit' });
+  writeFileSync(ESSENTIAL_MARK, new Date().toISOString());
+  loadEnv();
 }
 
 // 1. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
@@ -148,6 +161,10 @@ run('app', 'npm', ['run', 'dev']);
 run('connecteur', 'npm', ['run', 'connecteur']);
 const APP = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 log(`\nOuvrez ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
+if (!process.env.POSTGRES_URL) {
+  log('! Base locale : vos vrais comptes, demandes et connexions Google ne sont pas ici.');
+  log('  Pour les retrouver : npm run connexions, puis répondre « o » à « Base de données ».\n');
+}
 
 // 5. Tâches de fond (en production, un planificateur appelle ces mêmes routes)
 async function job(name, path) {

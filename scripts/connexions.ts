@@ -18,6 +18,9 @@ import { temporalIsRequired } from '../temporal/connection';
 
 const ENV_FILE = '.env';
 const auto = process.argv.includes('--auto') || !process.stdin.isTTY;
+// --essentiel : seulement ce sans quoi le vrai produit ne marche pas (base Supabase, Google, adresse fondateur).
+// Lancé par « npm run demarrer » au premier démarrage d'un dossier, dans le Terminal.
+const essentiel = process.argv.includes('--essentiel');
 
 function readEnv(): Record<string, string> {
   if (!existsSync(ENV_FILE)) return {};
@@ -220,7 +223,9 @@ async function main() {
   if (!auto) {
     const startingDatabase = env.POSTGRES_URL;
     const todo = results.filter((r) => ['requise', 'erreur'].includes(r.state));
-    const guided: Record<string, (ctx: DoctorContext) => Promise<void>> = { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
+    const guided: Record<string, (ctx: DoctorContext) => Promise<void>> = essentiel
+      ? { google: setupGoogle }
+      : { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
     const discordOnly = process.argv.includes('--discord');
     if (discordOnly) await guided.discord!(ctx);
     // Sans POSTGRES_URL, Aumatly démarre sur une base locale vide : proposer d'abord de relier la vraie base.
@@ -233,7 +238,7 @@ async function main() {
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
     }
     const robot = results.find((result) => result.id === 'robot');
-    if (robot?.state !== 'erreur') {
+    if (!essentiel && robot?.state !== 'erreur') {
       const answer = (await ask('\nMariages.net : ouvrir Chromium pour préparer votre session locale ? (o/N) ')).toLowerCase();
       if (answer.startsWith('o')) await setupMariagesSession(env);
     }
