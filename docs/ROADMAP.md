@@ -220,3 +220,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   L’adresse Supabase se colle telle que « Connect » l’affiche (avec [YOUR-PASSWORD]) et le mot de passe à part,
   encodé par l’assistant (un @, : ou / ne casse plus l’adresse) ; l’adresse reçue s’affiche mot de passe masqué.
   Vérifié de bout en bout sur un vrai serveur Postgres : saisie, enregistrement, 20 migrations, application.
+  Plus simple encore : l’identifiant du projet Supabase (ou l’adresse de sa page) et le mot de passe suffisent ;
+  l’assistant ouvre la page de réinitialisation du mot de passe et trouve seul le serveur du projet (pooler de la
+  bonne région). Saisie masquée corrigée : un collage long ou sur plusieurs lignes ne s’affiche plus.

@@ -15,7 +15,10 @@ import {
   STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
 } from '../lib/integrations/doctor';
 import { temporalIsRequired } from '../temporal/connection';
-import { cleanPasted, databaseUrlAdvice, isDatabaseUrl, maskDatabaseUrl, needsPassword, withPassword } from '../lib/integrations/database-url';
+import {
+  cleanPasted, databaseUrlAdvice, firstWorkingUrl, isDatabaseUrl, maskDatabaseUrl, needsPassword, poolerCandidates,
+  supabaseProjectRef, withPassword,
+} from '../lib/integrations/database-url';
 
 const ENV_FILE = '.env';
 const auto = process.argv.includes('--auto') || !process.stdin.isTTY;
@@ -50,9 +53,23 @@ const open = (url: string) => execFile(process.platform === 'darwin' ? 'open' : 
 function ask(question: string, hidden = false): Promise<string> {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    if (hidden) (rl as any)._writeToOutput = (text: string) => { if (text.includes(question)) process.stdout.write(text); };
-    rl.question(question, (answer) => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(answer.trim()); });
+    if (!hidden) {
+      rl.question(question, (answer) => { rl.close(); resolve(answer.trim()); });
+      return;
+    }
+    // Saisie masquée : la question est écrite une fois, puis plus rien n'est réaffiché, même quand le terminal
+    // redessine la ligne (collage long ou sur plusieurs lignes). Les lignes collées en trop sont ignorées.
+    process.stdout.write(question);
+    (rl as any)._writeToOutput = () => {};
+    rl.question('', (answer) => { rl.close(); process.stdout.write('\n'); resolve(answer.trim()); });
   });
+}
+
+/** Une connexion d'essai à la base, refermée aussitôt. */
+async function tryDatabase(url: string) {
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(url, { prepare: false, connect_timeout: 8, max: 1, onnotice: () => {} });
+  try { await sql`select 1`; } finally { await sql.end({ timeout: 1 }).catch(() => {}); }
 }
 
 async function pingDatabase(env: Record<string, string | undefined>) {
@@ -102,31 +119,60 @@ async function withRetry(step: (ctx: DoctorContext) => Promise<boolean>, ctx: Do
 async function setupDatabase(ctx: DoctorContext) {
   console.log(`
 Base de données — relier Aumatly à votre base Supabase (comptes, demandes, connexions Google)
-  1. Sur la page qui s’ouvre, ouvrez le projet de votre base (actif, pas « paused »), cliquez sur « Connect »
-     en haut, onglet « Transaction pooler » (port 6543), et copiez l’adresse telle quelle.
-  2. Collez-la ci-dessous ; si elle contient [YOUR-PASSWORD], l’assistant demande ensuite le mot de passe à part.
-     Mot de passe oublié ? Project Settings → Database → « Reset database password » → « Generate a password ».
+  Deux choses suffisent : l’identifiant du projet, puis le mot de passe de la base.
+  L’identifiant, ce sont les 20 lettres après « /project/ » dans l’adresse de la page du projet sur supabase.com
+  (la page des projets s’ouvre). Vous pouvez aussi coller l’adresse entière de cette page, ou une adresse postgresql://…
   Tout est vérifié, puis enregistré dans .env, sans jamais être affiché.`);
   open('https://supabase.com/dashboard/projects');
   await withRetry(askDatabase, ctx);
 }
 
+/** Mot de passe saisi tel quel (seulement les espaces autour : un guillemet peut en faire partie). */
+async function askDatabasePassword(): Promise<string> {
+  const password = (await ask('  Mot de passe de la base (rien ne s’affiche pendant la saisie, c’est normal) : ', true)).trim();
+  if (!password) console.log('  ✗ Mot de passe vide : rien n’a été enregistré.');
+  return password;
+}
+
 async function askDatabase(ctx: DoctorContext): Promise<boolean> {
-  const pasted = cleanPasted(await ask('  Adresse copiée depuis « Connect » (postgresql://…, rien ne s’affiche pendant la saisie, c’est normal) : ', true));
+  const pasted = cleanPasted(await ask('  Identifiant du projet Supabase (ou adresse de sa page, ou postgresql://…) : ', true));
   if (!pasted) return true; // Entrée seule : on passe
-  if (!isDatabaseUrl(pasted)) {
-    console.log('  ✗ Ce n’est pas une adresse de base (elle commence par postgresql://) : rien n’a été enregistré.');
-    return false;
-  }
-  let url = pasted;
-  if (needsPassword(url)) {
-    // Mot de passe : seulement les espaces autour (un guillemet peut en faire partie).
-    const password = (await ask('  Mot de passe de la base (rien ne s’affiche pendant la saisie, c’est normal) : ', true)).trim();
-    if (!password) {
-      console.log('  ✗ Mot de passe vide : rien n’a été enregistré.');
+  let url: string;
+  const ref = isDatabaseUrl(pasted) ? null : supabaseProjectRef(pasted);
+  if (isDatabaseUrl(pasted)) {
+    url = pasted;
+    if (needsPassword(url)) {
+      const password = await askDatabasePassword();
+      if (!password) return false;
+      url = withPassword(url, password);
+    }
+  } else if (ref) {
+    console.log(`  Projet Supabase reconnu : ${ref}`);
+    console.log('  Mot de passe : sur la page qui s’ouvre, « Reset database password » → « Generate a password » → copiez-le,');
+    console.log('  validez « Reset password », puis collez-le ici. (Vous le connaissez ? Collez-le directement.)');
+    open(`https://supabase.com/dashboard/project/${ref}/database/settings`);
+    const password = await askDatabasePassword();
+    if (!password) return false;
+    console.log('  Recherche du serveur de votre projet…');
+    const found = await firstWorkingUrl(poolerCandidates(ref, password), tryDatabase);
+    if (!('url' in found)) {
+      const reason = {
+        mot_de_passe: 'mot de passe refusé',
+        injoignable: 'serveurs Supabase injoignables (connexion internet ?)',
+        projet_inconnu: 'projet introuvable ou en pause',
+        autre: `connexion refusée${found.message ? ` (${found.message.slice(0, 120)})` : ''}`,
+      }[found.failure];
+      console.log(`  ✗ ${reason} : rien n’a été enregistré.`);
+      const advice = found.failure === 'mot_de_passe'
+        ? databaseUrlAdvice('', 'mot de passe refusé')
+        : found.failure === 'projet_inconnu' ? 'Vérifiez l’identifiant (20 lettres) et que le projet est actif, pas « paused ».' : null;
+      if (advice) console.log(`    ${advice}`);
       return false;
     }
-    url = withPassword(url, password);
+    url = found.url;
+  } else {
+    console.log('  ✗ Ni un identifiant de projet (20 lettres), ni une adresse postgresql:// : rien n’a été enregistré.');
+    return false;
   }
   console.log(`  Adresse reçue : ${maskDatabaseUrl(url)}`);
   const { default: postgres } = await import('postgres');
