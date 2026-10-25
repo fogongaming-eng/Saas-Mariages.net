@@ -58,17 +58,7 @@ const steps = [
 
 console.log('\nConfiguration des clés Aumatly — Entrée pour passer une étape.\n');
 
-// Base Supabase : URL de connexion construite à partir du mot de passe déjà généré.
-// L'identifiant et l'hôte du pooler viennent de .env (SUPABASE_DB_USER, SUPABASE_DB_HOST) : rien de propre à un projet n'est écrit dans le code.
-if (values.SUPABASE_APP_DB_PASSWORD && !values.POSTGRES_URL) {
-  if (values.SUPABASE_DB_USER && values.SUPABASE_DB_HOST) {
-    values.POSTGRES_URL = `postgresql://${values.SUPABASE_DB_USER}:${values.SUPABASE_APP_DB_PASSWORD}@${values.SUPABASE_DB_HOST}:6543/postgres`;
-    delete values.SUPABASE_APP_DB_PASSWORD;
-    console.log('✓ Base Supabase enregistrée dans POSTGRES_URL.\n');
-  } else {
-    console.log('○ Base Supabase : ajoutez SUPABASE_DB_USER et SUPABASE_DB_HOST dans .env (voir .env.example), puis relancez.\n');
-  }
-}
+// La base n'est pas réglée ici : « npm run demarrer » crée et lance le moteur PostgreSQL d'Aumatly.
 
 for (const step of steps) {
   console.log(`— ${step.title}${values[step.key] ? ' (déjà configurée)' : ''}`);

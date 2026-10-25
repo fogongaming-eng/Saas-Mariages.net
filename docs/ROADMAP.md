@@ -223,3 +223,10 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   Plus simple encore : l’identifiant du projet Supabase (ou l’adresse de sa page) et le mot de passe suffisent ;
   l’assistant ouvre la page de réinitialisation du mot de passe et trouve seul le serveur du projet (pooler de la
   bonne région). Saisie masquée corrigée : un collage long ou sur plusieurs lignes ne s’affiche plus.
+- 2026-10-26 — Sortie de Supabase : Aumatly fait tourner son propre moteur PostgreSQL 17 (`scripts/moteur-postgres.mjs`,
+  binaires npm épinglés, données dans `~/.aumatly/postgres`), créé et lancé par `npm run demarrer` : aucun compte chez
+  un tiers, aucun mot de passe à saisir, ni pause ni quota. Rôles séparés (administrateur / application sans droits
+  d’administration), écoute locale seulement, fuseau UTC. Audit du dépôt (aucun usage de supabase-js, Auth, Storage,
+  Realtime ou Edge Functions) et plan dans `docs/infra/moteur-postgres.md`. Reprise de l’essentiel de Nuptia
+  (`npm run reprise`) : tout ou rien, identifiants et connexions conservés, sans doublon ; répétée avec l’export réel
+  sur un vrai serveur (connexion et demandes vérifiées dans l’application). Prochaine étape : sauvegardes testées.

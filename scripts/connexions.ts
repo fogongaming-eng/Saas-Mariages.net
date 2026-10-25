@@ -5,6 +5,7 @@
  * (page ouverte, saisie masquée, vérification immédiate, enregistrement dans .env) pour ce qui demande un humain.
  *   --auto     : vérifier et réparer sans poser de question (utilisé par « npm run demarrer »)
  *   --discord  : lancer directement l'assistant de configuration Discord
+ *   --base-externe : relier une base PostgreSQL hébergée ailleurs (par défaut : le moteur PostgreSQL d'Aumatly)
  */
 import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -308,8 +309,6 @@ async function setupMariagesSession(env: Record<string, string | undefined>) {
 // ── Programme ───────────────────────────────────────────────────────────────────────────────
 
 async function main() {
-  // Dossier neuf (copie, archive, nouvel ordinateur) : aucun réglage, donc ni la base Supabase ni Google.
-  const freshFolder = !existsSync(ENV_FILE);
   const env: Record<string, string | undefined> = { ...readEnv() };
   const ctx: DoctorContext = { env, writeEnv, repair: true, pingDatabase: () => pingDatabase(env) };
 
@@ -325,11 +324,9 @@ async function main() {
       : { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
     const discordOnly = process.argv.includes('--discord');
     if (discordOnly) await guided.discord!(ctx);
-    // Sans POSTGRES_URL, Aumatly démarre sur une base locale vide : proposer d'abord de relier la vraie base.
-    if (!env.POSTGRES_URL && !discordOnly) {
-      const answer = (await ask('\nBase de données : relier votre base Supabase (vos comptes, demandes et connexions) ? (o/N) ')).toLowerCase();
-      if (answer.startsWith('o')) await setupDatabase(ctx);
-    }
+    // La base est le moteur PostgreSQL d'Aumatly (« npm run demarrer » le crée et le démarre). Une base hébergée
+    // ailleurs reste possible, en option avancée : jamais proposée au premier démarrage.
+    if (!essentiel && !discordOnly && process.argv.includes('--base-externe')) await setupDatabase(ctx);
     for (const item of todo.filter((r) => guided[r.id] && !(discordOnly && r.id === 'discord'))) {
       const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
@@ -353,11 +350,6 @@ async function main() {
   const blocking = results.filter((r) => r.state === 'erreur');
   console.log(blocking.length ? `\n${blocking.length} point(s) à corriger ci-dessus.` : '\nTout ce qui est configuré fonctionne.');
   if (auto && results.some((r) => r.state === 'requise')) console.log('Pour configurer le reste en quelques minutes : npm run connexions');
-  if (auto && freshFolder && !env.POSTGRES_URL) {
-    console.log('\n! Ce dossier n’avait pas de fichier .env : Aumatly démarre sur une base locale vide, sans vos comptes.');
-    console.log('  Pour retrouver vos comptes et vos demandes : arrêtez (Ctrl+C), lancez « npm run connexions »,');
-    console.log('  répondez « o » à « Base de données », puis relancez Aumatly.');
-  }
   console.log('');
   if (auto && temporalIsRequired(env) && results.some((r) => r.id === 'temporal' && r.state !== 'operationnelle')) {
     process.exit(1);

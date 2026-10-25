@@ -20,7 +20,7 @@ Le nom et les textes de marque sont dans `lib/config.ts` ; les forfaits dans `li
 
 ## Démarrer en local (2 minutes)
 
-Node.js 20 ou plus récent. Aucune base à installer : sans `POSTGRES_URL`, une base PGlite est créée dans `./.data`.
+Node.js 20 ou plus récent. Aucune base à installer ni à louer : `npm run demarrer` crée et lance le moteur PostgreSQL d’Aumatly (un vrai PostgreSQL 17, données dans `~/.aumatly/postgres`). Sans lui, une base PGlite de secours est créée dans `./.data`.
 
 ```bash
 npm install
@@ -37,7 +37,7 @@ Vérifications : `npm test` (lecture des e-mails, import CSV, modèles, forfaits
 
 | Fonction | Variables | Sans configuration |
 | --- | --- | --- |
-| Base de données | `POSTGRES_URL` | Base locale PGlite |
+| Base de données | `POSTGRES_URL` (écrit par `npm run demarrer` : moteur PostgreSQL d’Aumatly) | Base PGlite de secours |
 | Brouillons IA | Ollama (`OLLAMA_MODEL`) ou vLLM (`VLLM_MODEL`), prioritaires ; Claude payant requiert `ANTHROPIC_PAID_ENABLED=true`, une clé et les deux tarifs actuels | Brouillon déterministe et modèles utilisables |
 | Envoi d’e-mails | `RESEND_API_KEY`, `EMAIL_FROM` | Envoi depuis la messagerie du pro (lien `mailto:`) ; pas de relance automatique ni de mot de passe oublié |
 | Réception des demandes | `INBOUND_EMAIL_DOMAIN`, `INBOUND_WEBHOOK_SECRET` | « Coller un e-mail » et import CSV |
@@ -59,9 +59,9 @@ Le connecteur (`connector/`) est un petit service local, gratuit et sans dépend
 **Rapports** (`/dashboard/rapports`) : chaque semaine, indicateurs, évaluation de vos critères, ce qui fonctionne / ne fonctionne pas, actions, objectifs proposés par l'IA. Même rapport partagé aux destinations.
 SMS et WhatsApp ne sont pas gratuits chez les opérateurs : passer par un webhook vers un service de son choix.
 
-## Mise en production (Vercel + Supabase)
+## Mise en production (serveur auto-hébergé)
 
-1. **Base** : créer un projet Supabase, copier la chaîne de connexion Postgres (mode « Transaction », port 6543) dans `POSTGRES_URL`, puis `npm run db:migrate` depuis votre poste avec cette variable.
+1. **Base** : le moteur PostgreSQL d’Aumatly tourne sur le serveur lui-même (`npm run demarrer`), sans service tiers ni quota. Décision et plan : `docs/infra/moteur-postgres.md`.
 2. **Hébergement** : importer le dépôt dans Vercel, renseigner les variables de `.env.example` (`BASE_URL` = URL publique). Le fichier `vercel.json` planifie `/api/cron/relances` chaque jour à 8 h UTC ; Vercel envoie `CRON_SECRET` automatiquement.
 3. **E-mails sortants** : vérifier un domaine dans Resend, renseigner `RESEND_API_KEY` et `EMAIL_FROM`.
 4. **E-mails entrants** : par exemple avec Postmark (Inbound) : faire pointer le MX d’un sous-domaine (ex. `in.votre-domaine.fr`) vers Postmark, et régler l’URL du webhook sur `https://<app>/api/inbound` avec le secret en authentification basique (`https://x:<INBOUND_WEBHOOK_SECRET>@<app>/api/inbound`). Renseigner `INBOUND_EMAIL_DOMAIN=in.votre-domaine.fr`. Chaque espace reçoit l’adresse `demandes+<jeton>@in.votre-domaine.fr`, affichée dans **Automatisations**. Les formats Postmark, Mailgun/SendGrid et JSON générique (`from`, `to`, `subject`, `text`, `html`, `messageId`) sont acceptés.

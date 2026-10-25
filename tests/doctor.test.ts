@@ -69,10 +69,15 @@ test('adresse du site : http accepté en local, refusé en ligne', () => {
   assert.equal(checkBaseUrl({ env: { BASE_URL: 'http://app.aumatly.fr' } }).state, 'erreur');
 });
 
-test('base Supabase en pause : diagnostic compréhensible', async () => {
-  const check = await checkDatabase({ env: { POSTGRES_URL: 'postgres://x' }, pingDatabase: async () => { throw new Error('getaddrinfo ENOTFOUND db.supabase.co'); } });
-  assert.equal(check.state, 'erreur');
-  assert.match(check.detail, /pause/);
+test('base de données : moteur d’Aumatly ou base externe, diagnostic compréhensible', async () => {
+  const stopped = await checkDatabase({ env: { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly' }, pingDatabase: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:5433'); } });
+  assert.equal(stopped.state, 'erreur');
+  assert.match(stopped.detail, /moteur PostgreSQL d’Aumatly.*moteur arrêté/);
+  assert.match(stopped.todo!, /npm run demarrer/);
+  const external = await checkDatabase({ env: { POSTGRES_URL: 'postgres://u:p@db.exemple.fr:5432/db' }, pingDatabase: async () => { throw new Error('getaddrinfo ENOTFOUND db.exemple.fr'); } });
+  assert.match(external.detail, /PostgreSQL externe \(db\.exemple\.fr\) : serveur injoignable/);
+  const ok = await checkDatabase({ env: { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly' }, pingDatabase: async () => {} });
+  assert.equal(ok.state, 'operationnelle');
 });
 
 test('Temporal : configuration TLS/API key partagée par client et worker', () => {

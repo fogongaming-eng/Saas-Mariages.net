@@ -2,11 +2,12 @@
 // (application, connecteur, Temporal + worker, tâches de fond). Ctrl+C arrête tout.
 // Journal complet : .data/demarrage.log
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, platform, arch } from 'node:os';
 import { join } from 'node:path';
 import { repairExecutables } from './repare-executables.mjs';
+import { isLocalDatabaseUrl, platformPackage, startEngine } from './moteur-postgres.mjs';
 
 mkdirSync('.data', { recursive: true });
 // Écriture synchrone : le journal existe même si le démarrage s'arrête dès les premières lignes.
@@ -14,9 +15,11 @@ const journal = openSync('.data/demarrage.log', 'w');
 const log = (line = '') => { console.log(line); try { writeSync(journal, `${line}\n`); } catch { /* disque plein */ } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const kids = [];
+let engine = null; // moteur PostgreSQL démarré par ce lancement (arrêté avec lui)
 function stop(message, code = 1) {
   log(message);
   kids.forEach((child) => child.kill());
+  if (engine && !engine.reused) engine.stop();
   process.exit(code);
 }
 
@@ -26,6 +29,16 @@ function loadEnv() {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (m) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
   }
+}
+
+/** Met à jour une ligne de .env sans toucher au reste ; droits 600 ; la valeur n'est jamais affichée. */
+function writeEnvValue(key, value) {
+  let text = existsSync('.env') ? readFileSync('.env', 'utf8') : '';
+  const line = `${key}=${value}`;
+  const pattern = new RegExp(`^\\s*${key}\\s*=.*$`, 'm');
+  text = pattern.test(text) ? text.replace(pattern, line) : `${text.replace(/\n?$/, text ? '\n' : '')}${line}\n`;
+  writeFileSync('.env', text);
+  try { chmodSync('.env', 0o600); } catch { /* Windows */ }
 }
 
 // Programmes lancés avec Node directement (pas par node_modules/.bin) : rien ne dépend des droits d'exécution.
@@ -43,23 +56,49 @@ if (repaired.brokenLinks.length || !existsSync(TSX) || !existsSync(NEXT)) {
   if (ci.status !== 0) stop('✗ Réinstallation impossible : lancez « npm ci », puis relancez Aumatly.');
   repairExecutables();
 }
+// Après une mise à jour (git pull), une dépendance nouvelle peut manquer : elle est installée avant de démarrer.
+const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+const wanted = [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})];
+if (Object.keys(manifest.optionalDependencies ?? {}).includes(platformPackage())) wanted.push(platformPackage());
+const missing = wanted.filter((name) => !existsSync(join('node_modules', name, 'package.json')));
+if (missing.length) {
+  log(`↺ Nouvelle(s) dépendance(s) à installer (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}) : npm install…`);
+  const install = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { stdio: 'inherit' });
+  if (install.status !== 0) stop('✗ Installation impossible : lancez « npm install », puis relancez Aumatly.');
+  repairExecutables();
+}
 
-// 1. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans base Supabase ni identifiants Google,
-// l'application tournerait sur une base locale vide, sans les vrais comptes. Dans le Terminal, l'assistant guide
-// pas à pas (saisies masquées, jamais affichées). Il revient tant qu'il n'est pas allé au bout une fois.
+// 1. Base de données : le moteur PostgreSQL d'Aumatly (sur cet ordinateur), sauf si .env désigne une base externe.
+// Aucun compte chez un tiers, aucun mot de passe à saisir : il est créé au premier démarrage puis réutilisé.
 loadEnv();
+if (process.env.POSTGRES_URL && !isLocalDatabaseUrl(process.env.POSTGRES_URL)) {
+  log(`Base de données : PostgreSQL externe (${new URL(process.env.POSTGRES_URL).hostname}).`);
+} else {
+  try {
+    engine = await startEngine({ log });
+  } catch (error) {
+    stop(`✗ Moteur PostgreSQL : ${error instanceof Error ? error.message : error}`);
+  }
+  process.env.POSTGRES_URL = engine.url;
+  writeEnvValue('POSTGRES_URL', engine.url);
+  log(`✓ Moteur PostgreSQL d’Aumatly prêt (port ${engine.port}${engine.reused ? ', déjà lancé' : ''}) — données : ${engine.dir}`);
+}
+
+// 2. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans identifiants Google, ni la connexion
+// avec Google ni le tri Gmail ne marchent. Dans le Terminal, l'assistant guide pas à pas (saisies masquées, jamais
+// affichées). Il revient tant qu'il n'est pas allé au bout une fois.
 const ESSENTIAL_MARK = '.data/.assistant-essentiel';
 rmSync('.data/.reglages-essentiels', { force: true }); // ancien repère : il pouvait être posé sans que l'assistant ait tourné
-const missingEssentials = !process.env.POSTGRES_URL || !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET;
+const missingEssentials = !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET;
 if (missingEssentials && process.stdin.isTTY && !existsSync(ESSENTIAL_MARK)) {
-  log('Réglages essentiels manquants (base Supabase et/ou Google) : l’assistant va vous guider.');
+  log('Identifiant Google d’Aumatly manquant : l’assistant va vous guider.');
   const assistant = tsx(['scripts/connexions.ts', '--essentiel'], { stdio: 'inherit' });
   if (assistant.status === 0) writeFileSync(ESSENTIAL_MARK, new Date().toISOString());
   else log('! L’assistant s’est arrêté avant la fin : il sera reproposé au prochain démarrage.');
   loadEnv();
 }
 
-// 2. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
+// 3. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
 const doctor = tsx(['scripts/connexions.ts', '--auto'], { encoding: 'utf8' });
 log([doctor.stdout, doctor.stderr].map((text) => text?.trimEnd()).filter(Boolean).join('\n'));
 if (doctor.error || doctor.status !== 0) {
@@ -69,11 +108,16 @@ if (doctor.error || doctor.status !== 0) {
 }
 loadEnv(); // relire .env : des secrets ont pu être créés
 
-// 3. Base de données
+// 4. Schéma à jour, puis reprise des données déposées dans .data/reprise (ancienne base), puis compte de démonstration.
 log('\nMigrations…');
 const mig = tsx(['lib/db/migrate.ts'], { encoding: 'utf8' });
 log(`${mig.stdout ?? ''}${mig.stderr ?? ''}`.trim().split('\n').slice(-3).join('\n'));
 if (mig.status !== 0) stop('Migrations en échec : arrêt. Détail ci-dessus.');
+if (existsSync('.data/reprise')) {
+  const reprise = tsx(['scripts/reprise.ts'], { encoding: 'utf8' });
+  const output = `${reprise.stdout ?? ''}${reprise.stderr ?? ''}`.trim();
+  if (output) log(output);
+}
 tsx(['lib/db/seed.ts'], { stdio: 'ignore' });
 
 let failedStart = false;
@@ -99,23 +143,16 @@ function run(name, command, args, env = {}) {
   return child;
 }
 
-// 4. Application et connecteur, tout de suite : Temporal et le navigateur du robot s'installent pendant ce temps.
+// 5. Application et connecteur, tout de suite : Temporal et le navigateur du robot s'installent pendant ce temps.
 if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED === 'true') {
   failStart('✗ Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
-}
-if (process.env.TEMPORAL_REQUIRED === 'true' && !process.env.POSTGRES_URL) {
-  failStart('✗ Temporal obligatoire : configurez POSTGRES_URL ; PGlite ne peut pas être partagé avec le worker.');
 }
 const APP = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 run('app', process.execPath, [NEXT, 'dev', '--turbopack']);
 run('connecteur', process.execPath, ['connector/index.mjs']);
 log(`\nDémarrage de l’application sur ${APP}…`);
-if (!process.env.POSTGRES_URL) {
-  log('! Base locale : vos vrais comptes, demandes et connexions Google ne sont pas ici.');
-  log('  Pour les retrouver : npm run connexions, puis répondre « o » à « Base de données ».\n');
-}
 
-// 5. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
+// 6. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
 const outils = process.env.AUMATLY_OUTILS_DIR || (existsSync(join(homedir(), 'Claude')) ? join(homedir(), 'Claude', 'outils') : join(homedir(), '.aumatly', 'outils'));
 const temporalAddress = process.env.TEMPORAL_ADDRESS || 'localhost:7233';
 const temporalUrl = new URL(`tcp://${temporalAddress}`);
@@ -155,11 +192,6 @@ async function temporalBinary() {
 }
 
 async function prepareTemporal() {
-  if (!process.env.POSTGRES_URL) {
-    // La base locale (PGlite) ne s'ouvre que dans un seul programme : pas de worker séparé.
-    log('  ○ Temporal en pause : base locale. Avec Supabase (POSTGRES_URL), les workflows durables s’activent. Tout marche quand même en mode direct.');
-    return;
-  }
   if (process.env.TEMPORAL_DISABLED === 'true') { log('  ○ Temporal désactivé (TEMPORAL_DISABLED=true).'); return; }
   if (!(await portOpen(temporalPort, temporalHost)) && localTemporal) {
     const bin = await temporalBinary();
@@ -202,7 +234,7 @@ function openBrowser(url) {
   try { spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* pas de navigateur */ }
 }
 
-// 6. Dès que l'application répond : adresse affichée, navigateur ouvert, tâches de fond lancées
+// 7. Dès que l'application répond : adresse affichée, navigateur ouvert, tâches de fond lancées
 // (en production, un planificateur appelle ces mêmes routes).
 async function job(name, path) {
   try {

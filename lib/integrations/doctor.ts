@@ -85,20 +85,25 @@ export function checkBaseUrl(ctx: DoctorContext): Check {
 }
 
 export async function checkDatabase(ctx: DoctorContext): Promise<Check> {
-  const where = ctx.env.POSTGRES_URL ? 'Supabase (POSTGRES_URL)' : 'base locale (.data)';
+  const url = ctx.env.POSTGRES_URL;
+  let host = '';
+  try { host = url ? new URL(url).hostname : ''; } catch { host = 'adresse illisible'; }
+  const local = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host);
+  const where = !url ? 'base locale de secours (.data)' : local ? 'moteur PostgreSQL d’Aumatly (cet ordinateur)' : `PostgreSQL externe (${host})`;
   if (!ctx.pingDatabase) return { id: 'base', label: 'Base de données', state: 'operationnelle', detail: where };
   try {
     await ctx.pingDatabase();
     return { id: 'base', label: 'Base de données', state: 'operationnelle', detail: `${where} : joignable.` };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const hint = /password|authentication/i.test(message) ? 'mot de passe refusé : recopiez la chaîne de connexion depuis Supabase.'
-      : /ENOTFOUND|EAI_AGAIN|timeout|ECONNREFUSED/i.test(message) ? 'serveur injoignable : le projet Supabase est peut-être en pause (rouvrez-le sur supabase.com) ou la connexion internet est coupée.'
+    const hint = /password|authentication/i.test(message) ? 'mot de passe refusé.'
+      : /ENOTFOUND|EAI_AGAIN|timeout|ECONNREFUSED/i.test(message) ? (local ? 'moteur arrêté.' : 'serveur injoignable (connexion internet ?).')
       : message.slice(0, 160);
     return {
       id: 'base', label: 'Base de données', state: 'erreur', detail: `${where} : ${hint}`,
-      todo: ctx.env.POSTGRES_URL ? 'Rouvrez le projet sur supabase.com, ou retirez POSTGRES_URL de .env pour utiliser la base locale.' : 'Fermez les autres fenêtres « npm run demarrer » : la base locale ne s’ouvre qu’une fois.',
-      url: ctx.env.POSTGRES_URL ? 'https://supabase.com/dashboard/projects' : undefined,
+      todo: local || !url
+        ? 'Lancez Aumatly avec « npm run demarrer » : il démarre son moteur PostgreSQL tout seul.'
+        : 'Vérifiez POSTGRES_URL dans .env, ou retirez-le pour utiliser le moteur PostgreSQL d’Aumatly.',
     };
   }
 }
@@ -320,7 +325,7 @@ export async function checkTemporal(ctx: DoctorContext): Promise<Check> {
       detail: required
         ? 'Temporal est obligatoire mais POSTGRES_URL est absent : PGlite ne peut pas être partagé avec le worker.'
         : 'En pause avec la base locale (un seul programme peut l’ouvrir). Mode direct : tout fonctionne, sans reprise durable.',
-      todo: required ? 'Configurez POSTGRES_URL puis relancez « npm run demarrer ».' : 'Avec Supabase (POSTGRES_URL), « npm run demarrer » lance Temporal tout seul.',
+      todo: required ? 'Lancez « npm run demarrer » : il démarre le moteur PostgreSQL, puis Temporal.' : 'Avec le moteur PostgreSQL d’Aumatly, « npm run demarrer » lance Temporal tout seul.',
     };
   }
   const address = ctx.env.TEMPORAL_ADDRESS || 'localhost:7233';

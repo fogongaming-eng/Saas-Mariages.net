@@ -8,6 +8,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx lib/db/migrate.ts",
     "db:seed": "tsx lib/db/seed.ts",
+    "reprise": "tsx scripts/reprise.ts",
     "db:studio": "drizzle-kit studio",
     "test": "tsx --test tests/*.test.ts && tsx --conditions=react-server --test tests/quote-service.server.ts tests/paperclip.server.ts tests/upgrade.server.ts && node --test connector/test/*.test.mjs",
     "typecheck": "tsc --noEmit",
@@ -75,7 +76,12 @@
     "esbuild@0.28.2": true,
     "@tailwindcss/oxide@4.1.7": true,
     "sharp@0.34.5": true,
-    "fsevents@2.3.3": true
+    "fsevents@2.3.3": true,
+    "@embedded-postgres/darwin-arm64@17.10.0-beta.17": true,
+    "@embedded-postgres/darwin-x64@17.10.0-beta.17": true,
+    "@embedded-postgres/linux-arm64@17.10.0-beta.17": true,
+    "@embedded-postgres/linux-x64@17.10.0-beta.17": true,
+    "@embedded-postgres/windows-x64@17.10.0-beta.17": true
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
@@ -83,6 +89,13 @@
     "@types/mailparser": "^3.9.0",
     "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/darwin-arm64": "17.10.0-beta.17",
+    "@embedded-postgres/darwin-x64": "17.10.0-beta.17",
+    "@embedded-postgres/linux-arm64": "17.10.0-beta.17",
+    "@embedded-postgres/linux-x64": "17.10.0-beta.17",
+    "@embedded-postgres/windows-x64": "17.10.0-beta.17"
   },
   "name": "aumatly",
   "version": "0.1.0"

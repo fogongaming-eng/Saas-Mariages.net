@@ -6,7 +6,7 @@ import { temporalClient } from '@/lib/workflows/client';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-// Relève de la boîte Gmail du projet, appelée toutes les 5 minutes (planificateur Supabase,
+// Relève de la boîte Gmail du projet, appelée toutes les 5 minutes (tâche de fond de « npm run demarrer », cron du serveur,
 // GitHub Actions ou cron de l'hébergeur) avec « Authorization: Bearer CRON_SECRET ».
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;

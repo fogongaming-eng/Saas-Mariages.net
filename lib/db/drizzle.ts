@@ -8,8 +8,8 @@ dotenv.config();
 
 type Database = ReturnType<typeof drizzlePostgres<typeof schema>>;
 
-// Production : POSTGRES_URL (Supabase, Neon, Vercel Postgres…).
-// Développement sans configuration : base PGlite enregistrée dans ./.data/pglite.
+// POSTGRES_URL : le moteur PostgreSQL d'Aumatly (écrit par « npm run demarrer »), ou une base PostgreSQL externe.
+// Sans POSTGRES_URL (tests, essai rapide) : base PGlite de secours dans ./.data/pglite.
 export const usingLocalDatabase = !process.env.POSTGRES_URL;
 export const LOCAL_DATABASE_DIR = process.env.PGLITE_DIR || './.data/pglite';
 

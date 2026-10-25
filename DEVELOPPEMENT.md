@@ -229,7 +229,7 @@ Vérifie chaque connexion avec un vrai appel au service, répare seul ce qui peu
 |---|---|---|
 | Secrets | présence de AUTH_SECRET, CRON_SECRET, CONNECTOR_SECRET | les crée dans `.env` |
 | Adresse | BASE_URL lisible, https en ligne | — |
-| Base | `select 1` sur Supabase | — (dit si le projet est en pause) |
+| Base | `select 1` sur le moteur PostgreSQL d’Aumatly (ou la base externe) | — (`npm run demarrer` démarre le moteur) |
 | IA | modèle présent dans Ollama, ou clé Anthropic valide | — |
 | Google | échange d'un faux code : `invalid_grant` = identifiant bon | guide la création (5 min) |
 | Telegram | `getMe` | nom du robot, commandes, webhook/local |
@@ -266,8 +266,8 @@ sécurité annuelle (CASA), payante. À prévoir avant le lancement commercial.
 - Local : `npm run demarrer` installe le CLI Temporal dans `~/Claude/outils/temporal` (ou `~/.aumatly/outils`),
   lance `temporal server start-dev` (données dans `.data/temporal.db`, tableau de bord http://localhost:8233) et le
   worker (`npm run worker`).
-- Il faut Supabase (POSTGRES_URL) : la base locale PGlite ne s'ouvre que dans un seul programme. Sans Temporal,
-  tout marche en mode direct (même code, sans reprise durable).
+- La base est le moteur PostgreSQL d'Aumatly (plusieurs programmes peuvent s'y connecter, contrairement à PGlite).
+  Sans Temporal, tout marche en mode direct (même code, sans reprise durable).
 - Au démarrage, le worker reprend les workflows des demandes ouvertes et de chaque boîte Gmail déjà autorisée.
   L'identifiant stable évite de lancer deux workflows pour une même boîte.
 - Le scan complet choisi par le titulaire conserve son curseur et sa file dans PostgreSQL. Chaque lot est
@@ -355,8 +355,8 @@ l'espace sur ordinateur (1366 px) et téléphone (390 px) : aucune erreur dans l
 ## Le jour de la publication
 
 1. **Hébergement** : Netlify gratuit (usage commercial accepté) ou Vercel (offre gratuite non commerciale). Renseigner les variables de `.env.example`, avec `BASE_URL` = adresse publique.
-2. **Base** : la base Supabase « Nuptia » (Paris) est déjà prête, tables créées et fermées à l’API publique. `npm run cles` enregistre son adresse dans `POSTGRES_URL`.
-3. **Tâches planifiées** : appeler `/api/cron/boite` toutes les 5 minutes et `/api/cron/relances` toutes les heures, avec l’en-tête `Authorization: Bearer <CRON_SECRET>` (planificateur Supabase, GitHub Actions ou cron de l’hébergeur).
+2. **Base** : le moteur PostgreSQL d’Aumatly, sur le serveur (`npm run demarrer`). Supabase n’est plus utilisé ; ses données ont été reprises (`npm run reprise`). Voir `docs/infra/moteur-postgres.md`.
+3. **Tâches planifiées** : appeler `/api/cron/boite` toutes les 5 minutes et `/api/cron/relances` toutes les heures, avec l’en-tête `Authorization: Bearer <CRON_SECRET>` (cron du serveur ou GitHub Actions).
 4. **Légal** : compléter les éléments entre crochets des pages Mentions légales, CGV et Confidentialité.
 5. **À vérifier sur un vrai compte** : que Mariages.net accepte une adresse de réception contenant « + », et le format exact de ses e-mails de notification.
 6. **Forfaits payants**, après les premiers clients : `PAID_PLANS_ENABLED=true`, clés Stripe, puis `npm run db:seed` pour créer les produits.

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
+import { sql } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import {
   isAdminEmail, listContactMessages, listTeams, markContactRead, platformStats, saveContactMessage, signupsPerDay,
@@ -15,6 +16,9 @@ import {
 async function setup() {
   const db = drizzle(new PGlite(), { schema });
   await migrate(db, { migrationsFolder: './lib/db/migrations' });
+  // Heure de la base en UTC, comme en service (moteur Aumatly, ancienne base Supabase) : PGlite prend sinon le
+  // fuseau de l'ordinateur et décale les jours autour de minuit.
+  await db.execute(sql`set time zone 'UTC'`);
   const old = new Date(Date.now() - 40 * 24 * 3600 * 1000);
   const [a] = await db.insert(schema.teams).values({ name: 'Studio A', subscriptionStatus: 'active', planName: 'Pro' }).returning();
   const [b] = await db.insert(schema.teams).values({ name: 'Studio B', createdAt: old }).returning();
