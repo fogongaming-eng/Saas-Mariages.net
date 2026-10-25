@@ -70,6 +70,45 @@ sans créer de doublon. **Exporter mes données** télécharge un CSV comprenant
 métadonnées des e-mails triés, les tarifs, les devis et les dates bloquées. Les cellules sont échappées contre les
 formules tableur ; les corps d’e-mails et secrets de connexion n’y figurent pas.
 
+**Agenda Google modifiable** : la page lit chaque calendrier Google autorisé de l’équipe à chaque affichage. Les
+événements Google peuvent être créés, modifiés et supprimés depuis Aumatly ; les écritures sont envoyées à l’API
+Google du compte sélectionné, sans cache local faisant croire à une synchronisation. Les changements réalisés dans
+Google apparaissent au prochain affichage/rechargement d’Aumatly. Une connexion, un refus de scope ou une erreur
+Google est signalé, jamais remplacé par un succès local.
+Quand plusieurs comptes Google sont connectés, les opérations Sheets privilégient le compte qui possède un
+`spreadsheetId` provisionné; les identifiants d’un autre compte ou espace ne sont pas réutilisés.
+
+**Tâches** : la page Tâches prend en charge les sous-tâches, dates d’échéance et prérequis. Une tâche ne peut pas
+être terminée tant que ses dépendances ou ses sous-tâches sont ouvertes. Les cycles, liens vers une autre équipe et
+dépendances d’une sous-tâche envers son parent sont refusés.
+
+## Authentification Better Auth
+
+Better Auth est monté sur `/api/auth/*` avec l’adaptateur Drizzle et les tables `auth_accounts`, `auth_sessions` et
+`auth_verifications`. Les utilisateurs gardent leurs IDs numériques; les comptes credential et identités Google
+déjà présents sont repris par migration. Les parcours existants e-mail/mot de passe et les cookies historiques
+restent compatibles pendant la transition. `AUTH_SECRET` reste obligatoire en production.
+
+Le parcours Better Auth Google ne demande que l’identité `openid`/`email`; la connexion de service Gmail/Agenda/Sheets
+reste une autorisation séparée, explicitement accordée par le titulaire. Le client OAuth serveur se configure avec
+`GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`.
+
+## Paperclip
+
+Paperclip est un serveur séparé. L’interface fondateur Aumatly ne montre des agents ou tâches que si les lectures
+authentifiées réussissent; les créations utilisent l’API Paperclip avec une clé d’idempotence. Configuration côté
+serveur : `PAPERCLIP_API_URL`, `PAPERCLIP_API_KEY` (clé Board, préfixe `pcp_board_`) et `PAPERCLIP_COMPANY_ID`.
+Utilisez une instance privée; une URL distante doit être HTTPS. Lancer Paperclip localement :
+
+```powershell
+npx paperclipai@latest onboard --yes --bind localhost
+```
+
+Le test de santé et la lecture de l’entreprise se font à chaque ouverture de l’écran fondateur. Sans instance,
+clé valide et ID d’entreprise accessible, l’interface reste « Connexion requise » et ne crée rien. L’installation
+Paperclip n’a pas pu être confirmée sur le poste courant; l’orchestration réelle est donc bloquée jusqu’à ce que ces
+variables soient configurées et que `/api/health` réponde.
+
 Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
 
 ## Plan de contrôle de l'IA

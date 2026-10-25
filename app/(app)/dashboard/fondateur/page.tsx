@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, CreditCard, Euro, Inbox, Mail, ShieldAlert, Store } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +62,7 @@ export default async function FounderPage() {
   return (
     <>
       <PageHeader title="Espace fondateur" description="La plateforme d’un coup d’œil : prestataires, abonnements, IA et messages reçus. Visible seulement par les adresses de ADMIN_EMAILS." />
+      <div className="mb-4 flex justify-end"><Button asChild variant="outline"><Link href="/dashboard/fondateur/paperclip">Paperclip · agents développeurs</Link></Button></div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Store} label="Prestataires" value={String(stats.teamsTotal)} hint={`+${stats.teamsNew} ces 7 derniers jours`} />

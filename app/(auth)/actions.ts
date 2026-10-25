@@ -4,14 +4,14 @@
 // Ajouts : nom d'entreprise et modèles par défaut à l'inscription, mot de passe oublié,
 // e-mail d'invitation, suppression réelle des données à la suppression du compte.
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db/drizzle';
 import {
-  activityLogs, ActivityType, invitations, passwordResets, teamMembers, teams, users,
+  activityLogs, ActivityType, authAccounts, invitations, passwordResets, teamMembers, teams, users,
   type NewUser, type User,
 } from '@/lib/db/schema';
 import { comparePasswords, hashPassword, setSession } from '@/lib/auth/session';
@@ -22,6 +22,7 @@ import { createOwnerWorkspace } from '@/lib/auth/workspace';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { siteConfig } from '@/lib/config';
 import { planForTeam } from '@/lib/plans';
+import { betterAuthInstance } from '@/lib/auth/better-auth';
 
 async function logActivity(teamId: number | null | undefined, userId: number, type: ActivityType) {
   if (teamId == null) return;
@@ -47,6 +48,11 @@ export const signIn = validatedAction(signInSchema, async (data, formData) => {
   if (!found || !(await comparePasswords(password, found.user.passwordHash))) {
     return { error: 'E-mail ou mot de passe incorrect.', email };
   }
+  try {
+    await betterAuthInstance.api.signInEmail({ body: { email, password }, headers: await headers() });
+  } catch {
+    return { error: 'La connexion sécurisée a échoué. Réessayez.', email };
+  }
   await Promise.all([setSession(found.user), logActivity(found.team?.id, found.user.id, ActivityType.SIGN_IN)]);
   if (formData.get('redirect') === 'checkout') {
     return createCheckoutSession({ team: found.team, priceId: String(formData.get('priceId') ?? '') });
@@ -69,6 +75,10 @@ export const signUp = validatedAction(signUpSchema, async (data, formData) => {
   const newUser: NewUser = { email, passwordHash: await hashPassword(password), role: 'owner' };
   const [createdUser] = await db.insert(users).values(newUser).returning();
   if (!createdUser) return { error: 'Création du compte impossible. Réessayez.', email, company };
+  await db.insert(authAccounts).values({
+    id: randomUUID(), accountId: String(createdUser.id), providerId: 'credential', userId: createdUser.id,
+    password: createdUser.passwordHash,
+  });
 
   let teamId: number;
   let userRole: string;
@@ -111,6 +121,7 @@ export async function signOut() {
     const userWithTeam = await getUserWithTeam(user.id);
     await logActivity(userWithTeam?.teamId, user.id, ActivityType.SIGN_OUT);
   }
+  await betterAuthInstance.api.signOut({ headers: await headers() });
   (await cookies()).delete('session');
 }
 
@@ -142,7 +153,11 @@ export const resetPassword = validatedAction(resetSchema, async ({ token, passwo
     .limit(1);
   if (!reset) return { error: 'Ce lien a expiré ou a déjà servi. Faites une nouvelle demande.' };
   await db.update(passwordResets).set({ usedAt: new Date() }).where(eq(passwordResets.id, reset.id));
-  await db.update(users).set({ passwordHash: await hashPassword(password), updatedAt: new Date() }).where(eq(users.id, reset.userId));
+  const passwordHash = await hashPassword(password);
+  await Promise.all([
+    db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, reset.userId)),
+    db.update(authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(and(eq(authAccounts.userId, reset.userId), eq(authAccounts.providerId, 'credential'))),
+  ]);
   const [user] = await db.select().from(users).where(eq(users.id, reset.userId)).limit(1);
   await setSession(user);
   redirect('/dashboard');
@@ -160,8 +175,10 @@ export const updatePassword = validatedActionWithUser(updatePasswordSchema, asyn
   if (currentPassword === newPassword) return { error: 'Choisissez un mot de passe différent de l’actuel.' };
   if (confirmPassword !== newPassword) return { error: 'Les deux nouveaux mots de passe ne correspondent pas.' };
   const userWithTeam = await getUserWithTeam(user.id);
+  const passwordHash = await hashPassword(newPassword);
   await Promise.all([
-    db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, user.id)),
+    db.update(users).set({ passwordHash }).where(eq(users.id, user.id)),
+    db.update(authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(and(eq(authAccounts.userId, user.id), eq(authAccounts.providerId, 'credential'))),
     logActivity(userWithTeam?.teamId, user.id, ActivityType.UPDATE_PASSWORD),
   ]);
   return { success: 'Mot de passe modifié.' };

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
-  Activity, CalendarDays, ChartColumn, Crown, ChevronDown, CreditCard, Download, FileText, Inbox, LayoutDashboard, LogOut, Mail, Menu, Settings, Store, Tags, Users, X, Zap,
+  Activity, CalendarDays, ChartColumn, Crown, ChevronDown, CreditCard, Download, FileText, Inbox, LayoutDashboard, ListChecks, LogOut, Mail, Menu, Settings, Store, Tags, Users, X, Zap,
 } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ const main = [
 ];
 const more = [
   { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
+  { href: '/dashboard/taches', label: 'Tâches', icon: ListChecks },
   { href: '/dashboard/tarifs', label: 'Tarifs et devis', icon: Tags },
   { href: '/dashboard/export', label: 'Exporter mes données', icon: Download },
   { href: '/dashboard/modeles', label: 'Modèles de réponse', icon: FileText },

@@ -21,7 +21,7 @@ export async function savePriceItemAction(_: PriceActionState, formData: FormDat
     unit: formData.get('unit'),
     vatRate: formData.get('vatRate'),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? 'Vérifiez les informations de la prestation.' };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Vérifiez les informations de la prestation.' };
   const id = Number(formData.get('id'));
   if (Number.isInteger(id) && id > 0) {
     const [updated] = await db.update(priceItems).set({ ...parsed.data, updatedAt: new Date() })

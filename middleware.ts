@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { getSessionCookie } from 'better-auth/cookies';
 import { signToken, verifyToken } from '@/lib/auth/session';
 import { canonicalUrl, cookieSecure } from '@/lib/http/site';
 
@@ -11,9 +12,10 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get('session');
+  const betterAuthCookie = getSessionCookie(request);
   const isProtectedRoute = pathname.startsWith(protectedRoutes);
 
-  if (isProtectedRoute && !sessionCookie) {
+  if (isProtectedRoute && !sessionCookie && !betterAuthCookie) {
     return NextResponse.redirect(new URL('/connexion', request.url));
   }
 
@@ -38,7 +40,7 @@ export async function middleware(request: NextRequest) {
     } catch (error) {
       console.error('Error updating session:', error);
       res.cookies.delete('session');
-      if (isProtectedRoute) {
+      if (isProtectedRoute && !betterAuthCookie) {
         return NextResponse.redirect(new URL('/connexion', request.url));
       }
     }

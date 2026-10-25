@@ -7,9 +7,10 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '@/lib/db/schema';
 import { buildGoogleConfig } from '@/lib/google/destination';
+import { googleAccessForTeam } from '@/lib/google/connection';
 import { createQuote, QuoteError } from '@/lib/quotes/service';
 import { renderQuoteDocument } from '@/lib/quotes/document';
-import { calendarMonth, createLeadCalendarEvent, getAgendaData } from '@/lib/calendar/google';
+import { calendarMonth, createCalendarEvent, createLeadCalendarEvent, deleteCalendarEvent, getAgendaData, updateCalendarEvent } from '@/lib/calendar/google';
 import { appendQuoteToSheet, PRICE_HEADERS, readPriceSheet } from '@/lib/google/spreadsheets';
 
 test('crée un devis contrôlé, refuse les données hors équipe et produit un DOCX lisible', async (t) => {
@@ -94,13 +95,14 @@ test('crée un devis contrôlé, refuse les données hors équipe et produit un 
         else process.env[name] = value;
       }
     });
-    await database.insert(schema.destinations).values({
+    const [calendarDestination] = await database.insert(schema.destinations).values({
       teamId: teamA.id,
       kind: 'google',
       label: 'Google Agenda',
       enabled: true,
       config: buildGoogleConfig({ email: 'studio@example.fr', refreshToken: 'refresh-token', services: ['calendar'] }),
-    });
+    }).returning();
+    assert.ok(calendarDestination);
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const method = init?.method ?? 'GET';
@@ -122,6 +124,16 @@ test('crée un devis contrôlé, refuse les données hors équipe et produit un 
         googleEvents.set(eventId, body);
         return new Response(JSON.stringify({ ...body, htmlLink: 'https://calendar.google.test/created' }), { status: 200 });
       }
+      const pathEventId = new URL(url).pathname.split('/').at(-1);
+      if (method === 'PATCH' && pathEventId) {
+        const existing = googleEvents.get(pathEventId) ?? { id: pathEventId };
+        googleEvents.set(pathEventId, { ...existing, ...body });
+        return new Response(JSON.stringify(googleEvents.get(pathEventId)), { status: 200 });
+      }
+      if (method === 'DELETE' && pathEventId) {
+        googleEvents.delete(pathEventId);
+        return new Response(null, { status: 204 });
+      }
       throw new Error(`Requête Google inattendue : ${method} ${url}`);
     };
     globalThis.fetch = mockFetch;
@@ -140,6 +152,29 @@ test('crée un devis contrôlé, refuse les données hors équipe et produit un 
     assert.equal('attendees' in (body ?? {}), false);
     await createLeadCalendarEvent(teamA.id, leadA, 'https://aumatly.test');
     assert.equal(methods.filter((method) => method === 'PUT').length, 1);
+    const appEvent = await createCalendarEvent(teamA.id, calendarDestination.id, 'stable-request-key', {
+      summary: 'Rendez-vous client', day: '2027-06-15', location: 'Annecy',
+    });
+    const appEventId = String((appEvent as { id: string }).id);
+    assert.equal((googleEvents.get(appEventId)?.summary), 'Rendez-vous client');
+    const repeated = await createCalendarEvent(teamA.id, calendarDestination.id, 'stable-request-key', {
+      summary: 'Rendez-vous client', day: '2027-06-15', location: 'Annecy',
+    });
+    assert.equal((repeated as { id: string }).id, appEventId);
+    googleEvents.set('remote1', { id: 'remote1', summary: 'Ancien titre', description: 'Détails à garder', attendees: [{ email: 'client@example.fr' }] });
+    await updateCalendarEvent(teamA.id, calendarDestination.id, 'remote1', {
+      summary: 'Rendez-vous déplacé', day: '2027-06-16', location: 'Lyon',
+    });
+    assert.equal(googleEvents.get('remote1')?.description, 'Détails à garder');
+    assert.deepEqual(googleEvents.get('remote1')?.attendees, [{ email: 'client@example.fr' }]);
+    await updateCalendarEvent(teamA.id, calendarDestination.id, appEventId, {
+      summary: 'Rendez-vous déplacé', day: '2027-06-16', location: 'Lyon',
+    });
+    assert.equal(googleEvents.get(appEventId)?.summary, 'Rendez-vous déplacé');
+    assert.deepEqual(googleEvents.get(appEventId)?.start, { date: '2027-06-16' });
+    await deleteCalendarEvent(teamA.id, calendarDestination.id, appEventId);
+    assert.equal(googleEvents.has(appEventId), false);
+    await assert.rejects(calendarMonth(teamB.id, new Date('2027-06-01T00:00:00Z'), new Date('2027-07-01T00:00:00Z'), calendarDestination.id));
     assert.equal((await getAgendaData(teamB.id, '2027-06-01', '2027-06-30')).bookings[0]?.id, leadB.id);
   });
 
@@ -167,6 +202,34 @@ test('crée un devis contrôlé, refuse les données hors équipe et produit un 
     assert.match(appendUrl, /valueInputOption=RAW/);
     assert.doesNotMatch(appendUrl, /USER_ENTERED/);
     assert.equal(appendedValues[0]?.[2], '=HYPERLINK("https://example.test")');
+  });
+
+  await t.test('Google Sheets choisit le compte avec un tableur provisionné', async (sub) => {
+    const envNames = ['AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const;
+    const previousEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
+    const previousFetch = globalThis.fetch;
+    sub.after(() => {
+      globalThis.fetch = previousFetch;
+      for (const name of envNames) {
+        const value = previousEnv[name];
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    });
+    Object.assign(process.env, {
+      AUTH_SECRET: 'sheets-selection-test-secret-000000000000',
+      GOOGLE_CLIENT_ID: 'test-client',
+      GOOGLE_CLIENT_SECRET: 'test-secret',
+    });
+    await database.insert(schema.destinations).values([
+      { teamId: teamA.id, kind: 'google', label: 'Sheets incomplet', config: buildGoogleConfig({ email: 'incomplete@example.fr', refreshToken: 'token-a', services: ['sheets'] }) },
+      { teamId: teamA.id, kind: 'google', label: 'Sheets prêt', config: buildGoogleConfig({ email: 'ready@example.fr', refreshToken: 'token-b', services: ['sheets'], spreadsheetId: 'sheet-ready' }) },
+    ]);
+    globalThis.fetch = async (input) => String(input) === 'https://oauth2.googleapis.com/token'
+      ? new Response(JSON.stringify({ access_token: 'access-token' }), { status: 200 })
+      : new Response('{}', { status: 404 });
+    const access = await googleAccessForTeam(teamA.id, 'sheets');
+    assert.equal(access.config.spreadsheetId, 'sheet-ready');
   });
 });
 

@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { getDb } from './drizzle';
-import { blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
+import { authAccounts, blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
 import { hashPassword } from '@/lib/auth/session';
 
 // Compte de démonstration + produits Stripe (si STRIPE_SECRET_KEY est définie).
@@ -46,6 +47,7 @@ async function seed() {
     }
   } else {
     const [user] = await db.insert(users).values({ email: DEMO_EMAIL, name: 'Camille Martin', passwordHash: await hashPassword(DEMO_PASSWORD), role: 'owner' }).returning();
+    await db.insert(authAccounts).values({ id: randomUUID(), accountId: String(user.id), providerId: 'credential', userId: user.id, password: user.passwordHash }).onConflictDoNothing();
     const [team] = await db.insert(teams).values({ name: 'Atelier Lumière', inboundToken: 'a1b2c3d4e5f6a7b8c9d0e1f2', autoDraft: true }).returning();
     await db.insert(teamMembers).values({ teamId: team.id, userId: user.id, role: 'owner' });
     await db.insert(businessProfiles).values({

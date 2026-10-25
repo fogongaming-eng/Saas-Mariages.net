@@ -1,7 +1,18 @@
 /** Autorisation Discord, cartographie des salons et webhooks de notification. */
 import { SignJWT, jwtVerify } from 'jose';
 import { CHANNELS, type Channel, type ChannelKey } from './channels';
+import {
+  DISCORD_EVENT_OPTIONS, isDiscordEventType,
+  type DiscordChannelWebhooks, type DiscordEventRoutes, type DiscordEventType,
+  type DiscordGuildCandidate, type DiscordGuildChannel,
+} from './discord-shared';
 import { decryptSecret, encryptSecret } from '@/lib/google/crypto';
+
+export {
+  DISCORD_EVENT_OPTIONS, isDiscordEventType,
+  type DiscordChannelWebhooks, type DiscordEventRoutes, type DiscordEventType,
+  type DiscordGuildCandidate, type DiscordGuildChannel,
+} from './discord-shared';
 
 type Env = Record<string, string | undefined>;
 type Config = Record<string, string>;
@@ -24,24 +35,6 @@ const DISCORD_CHANNELS = CHANNELS.filter((channel): channel is Channel & { key: 
 
 const WEBHOOK_URL = /^https:\/\/discord\.com\/api\/webhooks\/(\d{5,25})\/([\w-]{8,})$/;
 export const DISCORD_WEBHOOK_PURPOSE = 'discord-webhooks-v1';
-
-export const DISCORD_EVENT_OPTIONS = [
-  { key: 'lead.created', label: 'Nouvelles demandes' },
-  { key: 'draft.ready', label: 'Réponses prêtes' },
-  { key: 'reply.sent', label: 'Réponses envoyées' },
-  { key: 'followup.due', label: 'Relances à effectuer' },
-  { key: 'report.ready', label: 'Rapports' },
-] as const;
-export type DiscordEventType = (typeof DISCORD_EVENT_OPTIONS)[number]['key'];
-
-export type DiscordGuildChannel = { id: string; name: string; parentId: string | null; parentName: string | null };
-export type DiscordEventRoutes = Partial<Record<DiscordEventType, string>>;
-export type DiscordChannelWebhooks = Record<string, string>;
-export type DiscordGuildCandidate = { id: string; name: string; icon: string | null };
-
-export function isDiscordEventType(value: string): value is DiscordEventType {
-  return DISCORD_EVENT_OPTIONS.some((item) => item.key === value);
-}
 
 export function discordRedirectUri(baseUrl: string) {
   return `${baseUrl.replace(/\/$/, '')}/api/discord/callback`;

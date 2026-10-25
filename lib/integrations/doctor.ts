@@ -347,6 +347,47 @@ export async function checkTemporal(ctx: DoctorContext): Promise<Check> {
   }
 }
 
+export async function checkPaperclip(ctx: DoctorContext): Promise<Check> {
+  const base = ctx.env.PAPERCLIP_API_URL?.trim();
+  const apiKey = ctx.env.PAPERCLIP_API_KEY?.trim();
+  const companyId = ctx.env.PAPERCLIP_COMPANY_ID?.trim();
+  if (!base || !apiKey || !companyId) {
+    return {
+      id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'requise',
+      detail: 'Paperclip n’est pas relié. Aucun agent externe ni tâche Paperclip n’est déclaré opérationnel.',
+      todo: 'Installez Paperclip en mode privé, créez une clé Board pcp_board_… et renseignez PAPERCLIP_API_URL, PAPERCLIP_API_KEY et PAPERCLIP_COMPANY_ID dans .env.',
+      url: 'https://docs.paperclip.ing/guides/getting-started/five-minute-path/',
+    };
+  }
+  let url: URL;
+  try { url = new URL(base); } catch {
+    return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'PAPERCLIP_API_URL n’est pas une URL valide.' };
+  }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if ((url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash) {
+    return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'Paperclip doit utiliser HTTPS, sauf en boucle locale privée.' };
+  }
+  const fetchImpl = ctx.fetch ?? fetch;
+  try {
+    const health = await fetchImpl(new URL('/api/health', url), { signal: AbortSignal.timeout(10000) });
+    if (!health.ok) return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: `Le contrôle de santé Paperclip a répondu ${health.status}.` };
+    const response = await fetchImpl(new URL(`/api/companies/${encodeURIComponent(companyId)}`, url), {
+      headers: { authorization: `Bearer ${apiKey}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 401) return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'Paperclip refuse la clé Board configurée.' };
+    if (response.status === 403 || response.status === 404) return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'La clé Board n’a pas accès à cette entreprise Paperclip.' };
+    if (!response.ok) return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: `La vérification de l’entreprise Paperclip a répondu ${response.status}.` };
+    const body: unknown = await response.json();
+    if (!body || typeof body !== 'object' || !('id' in body) || !('name' in body) || body.id !== companyId || typeof body.name !== 'string') {
+      return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'Paperclip a renvoyé une entreprise différente ou invalide.' };
+    }
+    return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'operationnelle', detail: `API et entreprise « ${body.name} » vérifiées. Les agents et tâches seront lus depuis Paperclip.` };
+  } catch {
+    return { id: 'paperclip', label: 'Paperclip (agents développeurs)', state: 'erreur', detail: 'Paperclip est injoignable. Vérifiez son URL et son état.' };
+  }
+}
+
 /** Le navigateur du robot Mariages.net est-il installé sur cet ordinateur ? */
 export async function checkRobotBrowser(): Promise<Check> {
   try {
@@ -368,7 +409,7 @@ export async function checkRobotBrowser(): Promise<Check> {
 // ── Bilan ───────────────────────────────────────────────────────────────────────────────────
 
 export async function runDoctor(ctx: DoctorContext, extra: ((ctx: DoctorContext) => Promise<Check> | Check)[] = []): Promise<Check[]> {
-  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, checkTemporal, checkRobotBrowser, ...extra];
+  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, checkTemporal, checkPaperclip, checkRobotBrowser, ...extra];
   const results: Check[] = [];
   // L'un après l'autre : certaines réparations (secrets) servent aux vérifications suivantes.
   for (const check of ordered) {

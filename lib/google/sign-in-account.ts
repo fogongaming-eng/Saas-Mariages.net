@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { hashPassword } from '@/lib/auth/session';
 import { createOwnerWorkspace } from '@/lib/auth/workspace';
 import { db } from '@/lib/db/drizzle';
-import { ActivityType, activityLogs, teamMembers, teams, users, type User } from '@/lib/db/schema';
+import { ActivityType, activityLogs, authAccounts, teamMembers, teams, users, type User } from '@/lib/db/schema';
 import type { GoogleIdentity } from './oauth';
 
 export class GoogleSignInAccountError extends Error {
@@ -50,6 +50,12 @@ export async function authenticateGoogleIdentity(identity: GoogleIdentity) {
     .limit(1);
   const team = membership?.team ?? await createOwnerWorkspace(user);
   const role = membership?.role ?? 'owner';
+  await db.insert(authAccounts).values({
+    id: `google-${user.id}`,
+    accountId: identity.subject,
+    providerId: 'google',
+    userId: user.id,
+  }).onConflictDoNothing();
 
   await db.insert(activityLogs).values({
     teamId: team.id,

@@ -25,12 +25,13 @@ export default defineConfig({
     { name: 'telephone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `rm -rf ${DB} && npm run setup && npx next dev -p ${PORT}`,
+    command: 'node scripts/e2e-server.mjs',
     url: `http://localhost:${PORT}`,
     timeout: 240_000,
     reuseExistingServer: false,
     env: {
       PGLITE_DIR: DB,
+      AUTH_SECRET: 'e2e-auth-secret-with-more-than-thirty-two-characters',
       ADMIN_EMAILS: 'demo@aumatly.fr',
       AGENTS_DISABLED: 'true',
       POSTGRES_URL: '',

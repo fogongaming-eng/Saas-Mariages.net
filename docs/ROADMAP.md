@@ -181,3 +181,16 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   des demandes, e-mails (métadonnées), tarifs, devis et dates bloquées avec neutralisation des formules tableur.
   Les statistiques e-mail distinguent les règles, l’IA et les messages à vérifier. Tests de calcul, isolation
   d’équipe, génération DOCX, calendrier idempotent et échappement CSV ajoutés.
+- 2026-10-24 — Liaison Google autorisée pour plusieurs comptes par espace : le callback des intégrations reste lié
+  à la session Aumatly, sans imposer son identité Google au compte de service. Les e-mails Gmail sont désormais
+  idempotents par destination, avec migration conservant les lignes historiques non attribuables ; un test couvre
+  deux boîtes de la même équipe qui réutilisent un identifiant Gmail.
+- 2026-10-24 — Better Auth installé avec Drizzle, route `/api/auth/*`, IDs numériques préservés et reprise des hash
+  bcrypt/identités Google existants; sessions historiques conservées pendant la transition. Agenda Google devient
+  modifiable depuis Aumatly et lit tous les comptes autorisés; créations idempotentes, édition/suppression côté
+  Google. Sheets préfère le compte dont le tableur est provisionné. Tâches natives ajoutées avec sous-tâches,
+  prérequis, blocages et refus des cycles.
+- 2026-10-24 — Connecteur Paperclip réel (santé, entreprise, roster, tâches et création idempotente) et diagnostic
+  fondateur ajoutés. Le serveur local n’a pas été installé/démarré avec succès sur le poste; l’interface reste
+  explicitement non configurée tant que `PAPERCLIP_API_URL`, `PAPERCLIP_API_KEY` et `PAPERCLIP_COMPANY_ID` ne sont
+  pas renseignés et vérifiés.

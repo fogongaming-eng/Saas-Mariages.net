@@ -1,5 +1,6 @@
 import {
   pgTable,
+  type AnyPgColumn,
   serial,
   varchar,
   text,
@@ -15,14 +16,52 @@ import { relations } from 'drizzle-orm';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  name: varchar('name', { length: 100 }),
+  name: varchar('name', { length: 100 }).notNull().default(''),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
   googleSubject: varchar('google_subject', { length: 255 }).unique(),
-  passwordHash: text('password_hash').notNull(),
+  passwordHash: text('password_hash').notNull().default(''),
   role: varchar('role', { length: 20 }).notNull().default('member'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
+});
+
+export const authAccounts = pgTable('auth_accounts', {
+  id: text('id').primaryKey(),
+  accountId: text('account_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [uniqueIndex('auth_accounts_provider_account_idx').on(t.providerId, t.accountId)]);
+
+export const authSessions = pgTable('auth_sessions', {
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expires_at').notNull(),
+  token: text('token').notNull().unique(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  ipAddress: varchar('ip_address', { length: 255 }),
+  userAgent: text('user_agent'),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+});
+
+export const authVerifications = pgTable('auth_verifications', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
 export const teams = pgTable('teams', {
@@ -319,6 +358,40 @@ export const aiInstructions = pgTable(
   (t) => [index('ai_instructions_team_idx').on(t.teamId, t.active)]
 );
 
+export const WORK_TASK_STATUSES = ['a_faire', 'en_cours', 'terminee'] as const;
+export type WorkTaskStatus = (typeof WORK_TASK_STATUSES)[number];
+
+export const workTasks = pgTable(
+  'work_tasks',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    parentId: integer('parent_id').references((): AnyPgColumn => workTasks.id, { onDelete: 'set null' }),
+    title: varchar('title', { length: 200 }).notNull(),
+    description: text('description'),
+    status: varchar('status', { length: 12 }).$type<WorkTaskStatus>().notNull().default('a_faire'),
+    dueDate: date('due_date'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('work_tasks_team_parent_idx').on(t.teamId, t.parentId), index('work_tasks_team_status_idx').on(t.teamId, t.status)]
+);
+
+export const workTaskDependencies = pgTable(
+  'work_task_dependencies',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => workTasks.id, { onDelete: 'cascade' }),
+    dependsOnTaskId: integer('depends_on_task_id').notNull().references(() => workTasks.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('work_task_dependencies_unique_idx').on(t.teamId, t.taskId, t.dependsOnTaskId),
+    index('work_task_dependencies_blocker_idx').on(t.teamId, t.dependsOnTaskId),
+  ]
+);
+
 export type AiInstruction = typeof aiInstructions.$inferSelect;
 
 // ---------------------------------------------------------------------------
@@ -470,6 +543,7 @@ export const mailItems = pgTable(
   {
     id: serial('id').primaryKey(),
     teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    destinationId: integer('destination_id').references(() => destinations.id, { onDelete: 'cascade' }),
     gmailId: varchar('gmail_id', { length: 64 }).notNull(),
     threadId: varchar('thread_id', { length: 64 }),
     sender: varchar('sender', { length: 255 }),
@@ -483,7 +557,7 @@ export const mailItems = pgTable(
     labeled: boolean('labeled').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('mail_items_team_gmail_idx').on(t.teamId, t.gmailId), index('mail_items_team_time_idx').on(t.teamId, t.createdAt)]
+  (t) => [uniqueIndex('mail_items_destination_gmail_idx').on(t.destinationId, t.gmailId), index('mail_items_team_time_idx').on(t.teamId, t.createdAt)]
 );
 
 /** Où en est la lecture de la boîte : point de reprise Gmail (historyId), dernier passage, dernière erreur. */

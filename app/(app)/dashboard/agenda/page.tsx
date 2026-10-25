@@ -1,22 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { db } from '@/lib/db/drizzle';
-import { destinations } from '@/lib/db/schema';
 import { getAgendaData, GoogleCalendarError, calendarMonth } from '@/lib/calendar/google';
-import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
+import { googleDestinationsForTeam } from '@/lib/google/connection';
 import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
+import { CreateGoogleCalendarEventForm, GoogleCalendarEventEditor } from '@/components/app/calendar-event-controls';
 
 export const metadata: Metadata = { title: 'Agenda' };
 export const dynamic = 'force-dynamic';
 
-type AgendaItem = { label: string; kind: 'mariage' | 'reserve' | 'google'; href?: string; location?: string | null; googleUrl?: string | null };
+type AgendaItem = { label: string; kind: 'mariage' | 'reserve' | 'google'; href?: string; location?: string | null; googleUrl?: string | null; googleEvent?: { id: string; destinationId: number; summary: string; day: string; location: string | null } };
 const monthLabel = (date: Date) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
 const weekDays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
@@ -29,20 +28,21 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const nextMonth = new Date(Date.UTC(year!, month!, 1));
   const endDay = new Date(nextMonth.getTime() - 86400000).toISOString().slice(0, 10);
   const startDay = start.toISOString().slice(0, 10);
-  const [local, destinationsForTeam] = await Promise.all([
+  const [local, googleDestinations] = await Promise.all([
     getAgendaData(team.id, startDay, endDay),
-    db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'))),
+    googleDestinationsForTeam(team.id, 'calendar'),
   ]);
-  const googleDestination = destinationsForTeam.find((row) => row.enabled && isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('calendar'));
-  let googleEvents: Awaited<ReturnType<typeof calendarMonth>> = [];
-  let calendarError: string | null = null;
-  if (googleDestination) {
+  const calendars = await Promise.all(googleDestinations.map(async (destination) => {
     try {
-      googleEvents = await calendarMonth(team.id, start, nextMonth);
+      return { destinationId: destination.id, email: destination.config.email ?? '', events: await calendarMonth(team.id, start, nextMonth, destination.id), error: null };
     } catch (error) {
-      calendarError = error instanceof GoogleCalendarError ? error.message : 'La lecture de Google Agenda a échoué.';
+      return { destinationId: destination.id, email: destination.config.email ?? '', events: [], error: error instanceof GoogleCalendarError ? error.message : 'La lecture de Google Agenda a échoué.' };
     }
-  }
+  }));
+  const calendarError = calendars.find((calendar) => calendar.error)?.error ?? null;
+  const googleEvents = calendars.flatMap((calendar) => calendar.events.flatMap((event) => event.day
+    ? [{ ...event, day: event.day, destinationId: calendar.destinationId, email: calendar.email }]
+    : []));
 
   const itemsByDay = new Map<string, AgendaItem[]>();
   const add = (day: string, item: AgendaItem) => itemsByDay.set(day, [...(itemsByDay.get(day) ?? []), item]);
@@ -56,7 +56,10 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   for (const date of local.blocked) add(date.day, { label: date.note || 'Date bloquée', kind: 'reserve' });
   for (const event of googleEvents) {
     if (!event.day || linkedGoogleIds.has(event.id)) continue;
-    add(event.day, { label: event.summary, kind: 'google', location: event.location, googleUrl: event.htmlLink });
+    add(event.day, {
+      label: event.summary, kind: 'google', location: event.location, googleUrl: event.htmlLink,
+      googleEvent: { id: event.id, destinationId: event.destinationId, summary: event.summary, day: event.day, location: event.location },
+    });
   }
 
   const offset = (start.getUTCDay() + 6) % 7;
@@ -75,8 +78,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       <PageHeader title="Agenda" description="Les dates de mariage suivies dans Aumatly, vos dates bloquées et les événements Google Agenda autorisés.">
         <Button asChild variant="outline"><Link href="/api/google/start?services=calendar">Connecter Google Agenda</Link></Button>
       </PageHeader>
-      {calendarError && <p role="alert" className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{calendarError} <Link href="/dashboard/automatisations" className="underline">Vérifier la connexion</Link>.</p>}
-      {!googleDestination && <p className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Google Agenda n’est pas connecté. Les demandes et dates bloquées dans Aumatly restent visibles ici.</p>}
+      {calendarError && <p role="alert" className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Au moins un calendrier Google n’a pas pu être lu : {calendarError}</p>}
+      {!googleDestinations.length && <p className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Google Agenda n’est pas connecté. Les demandes et dates bloquées dans Aumatly restent visibles ici.</p>}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div><CardTitle className="capitalize">{monthLabel(start)}</CardTitle><CardDescription>Fuseau du calendrier Google respecté pour les événements externes.</CardDescription></div>
@@ -114,7 +117,27 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           <div className="mt-3 flex flex-wrap gap-3 text-xs">
             <Badge variant="secondary"><CalendarDays /> Demande Aumatly</Badge>
             <Badge variant="warning">Date bloquée</Badge>
-            {googleDestination && <Badge variant="muted"><ExternalLink /> Google Agenda</Badge>}
+            {googleDestinations.length > 0 && <Badge variant="muted"><ExternalLink /> Google Agenda</Badge>}
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle>Événements Google Agenda</CardTitle>
+          <CardDescription>Les changements sont écrits dans le compte Google choisi et relus depuis Google à chaque affichage.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <CreateGoogleCalendarEventForm destinations={googleDestinations.map((destination) => ({ id: destination.id, email: destination.config.email ?? 'Compte Google' }))} day={startDay} requestKey={randomUUID()} />
+          <div className="divide-y">
+            {googleEvents.length === 0 ? <p className="text-muted-foreground py-3 text-sm">Aucun événement Google sur ce mois.</p> : googleEvents.map((event) => (
+              <div key={`${event.destinationId}-${event.id}`} className="grid min-w-0 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center">
+                <div className="min-w-0 text-sm">
+                  <p className="truncate font-medium">{event.summary}</p>
+                  <p className="text-muted-foreground truncate text-xs">{event.day} · {event.email}{event.location ? ` · ${event.location}` : ''}</p>
+                </div>
+                <GoogleCalendarEventEditor event={{ id: event.id, destinationId: event.destinationId, summary: event.summary, day: event.day, location: event.location }} />
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>

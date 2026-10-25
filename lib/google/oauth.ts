@@ -72,7 +72,6 @@ export type OAuthCookie = {
   nonce: string;
   verifier: string;
   gmailHistory?: 'recent' | 'all';
-  expectedSub?: string;
 };
 
 export type GoogleSignInCookie = {
@@ -115,15 +114,10 @@ export async function verifyGoogleSignInCookie(token: string, secret?: string): 
 export async function verifyOAuthCookie(token: string, secret?: string): Promise<OAuthCookie | null> {
   try {
     const { payload } = await jwtVerify(token, oauthSigningKey(secret ?? process.env.AUTH_SECRET), { algorithms: ['HS256'] });
-    const { uid, tid, services, nonce, verifier, gmailHistory, expectedSub } = payload as Partial<OAuthCookie>;
+    const { uid, tid, services, nonce, verifier, gmailHistory } = payload as Partial<OAuthCookie>;
     if (typeof uid !== 'number' || typeof tid !== 'number' || typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
     if (gmailHistory !== undefined && gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
-    if (expectedSub !== undefined && (typeof expectedSub !== 'string' || expectedSub.length === 0 || expectedSub.length > 255)) return null;
-    return {
-      uid, tid, nonce, verifier, services: parseServices(services.map(String)),
-      ...(gmailHistory ? { gmailHistory } : {}),
-      ...(expectedSub ? { expectedSub } : {}),
-    };
+    return { uid, tid, nonce, verifier, services: parseServices(services.map(String)), ...(gmailHistory ? { gmailHistory } : {}) };
   } catch {
     return null;
   }

@@ -14,7 +14,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
 import { CHANNELS } from '@/lib/messaging/channels';
-import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildCandidate, type DiscordGuildChannel } from '@/lib/messaging/discord';
+import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildCandidate, type DiscordGuildChannel } from '@/lib/messaging/discord-shared';
 import {
   addDestinationAction, configureDiscordRoutesAction, createTelegramLinkAction, inspectDiscordGuildAction, removeDestinationAction, telegramLinkStatusAction, testDestinationAction, toggleDestinationAction,
   type TelegramLinkState,

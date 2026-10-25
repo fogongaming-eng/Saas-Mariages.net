@@ -26,7 +26,6 @@ export async function GET(request: NextRequest) {
     nonce,
     verifier,
     gmailHistory,
-    ...(owner.user.googleSubject ? { expectedSub: owner.user.googleSubject } : {}),
   });
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,

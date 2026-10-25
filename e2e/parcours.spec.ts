@@ -64,7 +64,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   await login(page);
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
-    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
+    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur',
   ]) {
     await checkPage(page, path);

@@ -176,7 +176,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     if (ids.length) {
       const processed = await db.select({
         id: mailItems.gmailId, itemId: mailItems.id, category: mailItems.category, labeled: mailItems.labeled,
-      }).from(mailItems).where(and(eq(mailItems.teamId, teamId), inArray(mailItems.gmailId, ids)));
+      }).from(mailItems).where(and(eq(mailItems.teamId, teamId), eq(mailItems.destinationId, destinationId), inArray(mailItems.gmailId, ids)));
       for (const row of processed) done.set(row.id, { itemId: row.itemId, category: row.category, labeled: row.labeled });
     }
     const known = new Set<string>((await db.select({ email: leads.email }).from(leads).where(and(eq(leads.teamId, teamId), isNotNull(leads.email))))
@@ -196,6 +196,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
             await db.update(mailItems).set({ labeled: true }).where(and(
               eq(mailItems.id, processed.itemId),
               eq(mailItems.teamId, teamId),
+              eq(mailItems.destinationId, destinationId),
               eq(mailItems.gmailId, id),
             ));
           }
@@ -217,7 +218,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
       }
       // Le message est d'abord enregistré (verrou d'idempotence), puis libellé dans Gmail.
       const inserted = await db.insert(mailItems).values({
-        teamId, gmailId: id, threadId: message.threadId, sender: message.from?.slice(0, 255) ?? null, subject: message.subject?.slice(0, 255) ?? null,
+        teamId, destinationId, gmailId: id, threadId: message.threadId, sender: message.from?.slice(0, 255) ?? null, subject: message.subject?.slice(0, 255) ?? null,
         receivedAt: message.date, category: decision.category, decidedBy: decision.decidedBy, reason: decision.reason.slice(0, 200), leadId,
       }).onConflictDoNothing().returning({ id: mailItems.id });
       if (inserted.length === 0) { stats.skipped++; continue; }

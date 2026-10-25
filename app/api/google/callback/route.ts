@@ -88,7 +88,6 @@ export async function GET(request: NextRequest) {
     const tokens = await exchangeCode({ code, verifier: saved.verifier, ...credentials, redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000') });
     const identity = await fetchGoogleIdentity(tokens.accessToken);
     if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
-    if (saved.expectedSub && saved.expectedSub !== identity.subject) return back('compte_different');
     const services = grantedServices(tokens.scope);
     if (!tokens.refreshToken) return back('erreur');
     if (services.length === 0) return back('aucun_service');

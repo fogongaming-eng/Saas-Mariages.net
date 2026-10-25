@@ -16,12 +16,12 @@ export async function createQuoteAction(_: QuoteActionState, formData: FormData)
     return QuoteLineInputSchema.safeParse({ priceItemId, quantity: formData.get(`quantity-${priceItemId}`) });
   });
   const invalid = items.find((item) => !item.success);
-  if (invalid && !invalid.success) return { error: invalid.error.errors[0]?.message ?? 'Vérifiez les prestations sélectionnées.' };
+  if (invalid && !invalid.success) return { error: invalid.error.issues[0]?.message ?? 'Vérifiez les prestations sélectionnées.' };
   const options = QuoteOptionsSchema.safeParse({
     discountPercent: formData.get('discountPercent') ?? 0,
     validityDays: formData.get('validityDays') ?? 30,
   });
-  if (!options.success) return { error: options.error.errors[0]?.message ?? 'Vérifiez la remise et la durée de validité.' };
+  if (!options.success) return { error: options.error.issues[0]?.message ?? 'Vérifiez la remise et la durée de validité.' };
   try {
     const result = await createQuote({
       teamId: team.id,

@@ -65,7 +65,7 @@ test('services : seuls les services connus sont gardés', () => {
 });
 
 test('cookie d’état : signé, expirant, lié à la clé du serveur', async () => {
-  const payload = { uid: 7, tid: 3, services: ['gmail' as const], nonce: 'n1', verifier: 'v1', gmailHistory: 'all' as const, expectedSub: 'google-user-1' };
+  const payload = { uid: 7, tid: 3, services: ['gmail' as const], nonce: 'n1', verifier: 'v1', gmailHistory: 'all' as const };
   const cookie = await signOAuthCookie(payload, SECRET);
   assert.deepEqual(await verifyOAuthCookie(cookie, SECRET), payload);
   assert.equal(await verifyOAuthCookie(cookie, 'b'.repeat(64)), null);

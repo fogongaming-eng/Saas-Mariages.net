@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { and, eq, gte, lte } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { blockedDates, leads, type Lead } from '@/lib/db/schema';
-import { googleAccessForTeam } from '@/lib/google/connection';
+import { googleAccessForDestination, googleAccessForTeam } from '@/lib/google/connection';
 import { z } from 'zod';
 
 const CalendarEventSchema = z.object({
@@ -33,6 +33,7 @@ async function calendarRequest(token: string, calendarId: string, path: string, 
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new GoogleCalendarError(`Google Agenda a répondu ${response.status}.`, response.status);
+  if (response.status === 204) return null;
   try {
     return await response.json() as unknown;
   } catch {
@@ -40,8 +41,10 @@ async function calendarRequest(token: string, calendarId: string, path: string, 
   }
 }
 
-export async function calendarMonth(teamId: number, start: Date, end: Date) {
-  const { accessToken, config } = await googleAccessForTeam(teamId, 'calendar');
+export async function calendarMonth(teamId: number, start: Date, end: Date, destinationId?: number) {
+  const { accessToken, config } = destinationId
+    ? await googleAccessForDestination(teamId, destinationId, 'calendar')
+    : await googleAccessForTeam(teamId, 'calendar');
   const params = new URLSearchParams({
     timeMin: start.toISOString(),
     timeMax: end.toISOString(),
@@ -67,6 +70,56 @@ export async function calendarMonth(teamId: number, start: Date, end: Date) {
     day: event.start?.date ?? event.start?.dateTime?.slice(0, 10) ?? null,
     allDay: Boolean(event.start?.date),
   })).filter((event) => event.day);
+}
+
+export async function createCalendarEvent(
+  teamId: number,
+  destinationId: number,
+  requestKey: string,
+  event: { summary: string; day: string; location?: string },
+) {
+  const { accessToken, config } = await googleAccessForDestination(teamId, destinationId, 'calendar');
+  const id = `aumatl${createHash('sha256').update(`${teamId}:${destinationId}:${requestKey}`).digest('hex').slice(0, 48)}`;
+  const [year, month, day] = event.day.split('-').map(Number);
+  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10);
+  const body = {
+    id,
+    summary: event.summary,
+    ...(event.location ? { location: event.location } : {}),
+    start: { date: event.day },
+    end: { date: nextDay },
+  };
+  try {
+    return await calendarRequest(accessToken, config.calendarId || 'primary', '', { method: 'POST', body: JSON.stringify(body) });
+  } catch (error) {
+    if (!(error instanceof GoogleCalendarError) || error.status !== 409) throw error;
+    return calendarRequest(accessToken, config.calendarId || 'primary', `/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+  }
+}
+
+export async function updateCalendarEvent(
+  teamId: number,
+  destinationId: number,
+  eventId: string,
+  event: { summary: string; day: string; location?: string },
+) {
+  const { accessToken, config } = await googleAccessForDestination(teamId, destinationId, 'calendar');
+  const [year, month, day] = event.day.split('-').map(Number);
+  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10);
+  return calendarRequest(accessToken, config.calendarId || 'primary', `/${encodeURIComponent(eventId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      summary: event.summary,
+      ...(event.location ? { location: event.location } : {}),
+      start: { date: event.day },
+      end: { date: nextDay },
+    }),
+  });
+}
+
+export async function deleteCalendarEvent(teamId: number, destinationId: number, eventId: string) {
+  const { accessToken, config } = await googleAccessForDestination(teamId, destinationId, 'calendar');
+  await calendarRequest(accessToken, config.calendarId || 'primary', `/${encodeURIComponent(eventId)}`, { method: 'DELETE' });
 }
 
 export async function createLeadCalendarEvent(teamId: number, lead: Lead, appUrl: string) {

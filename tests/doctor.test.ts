@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAi, checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkSecrets, checkTelegram, checkTemporal, runDoctor } from '../lib/integrations/doctor';
+import { checkAi, checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkPaperclip, checkSecrets, checkTelegram, checkTemporal, runDoctor } from '../lib/integrations/doctor';
 import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '../temporal/connection';
 
 type Route = (url: string, init?: RequestInit) => { status?: number; body: unknown } | undefined;
@@ -114,6 +114,32 @@ test('Temporal facultatif : API vérifiée, repli manuel explicite si inaccessib
   assert.equal(unavailable.state, 'action_manuelle');
 });
 
+test('Paperclip : aucune configuration n’affirme qu’un agent fonctionne', async () => {
+  const check = await checkPaperclip({ env: {} });
+  assert.equal(check.state, 'requise');
+  assert.match(check.todo!, /PAPERCLIP_API_KEY/);
+});
+
+test('Paperclip : vérifie la santé, la clé Board et l’entreprise liée', async () => {
+  const token = 'pcp_board_test-secret';
+  const fetchFn = fakeFetch(
+    (url) => url.endsWith('/api/health') ? { body: { status: 'ok' } } : undefined,
+    (url, init) => url.endsWith('/api/companies/company-1')
+      ? new Headers(init?.headers).get('authorization') === `Bearer ${token}`
+        ? { body: { id: 'company-1', name: 'Aumatly' } }
+        : { status: 401, body: { error: 'unauthorized' } }
+      : undefined,
+  );
+  const check = await checkPaperclip({
+    env: { PAPERCLIP_API_URL: 'http://localhost:3100', PAPERCLIP_API_KEY: token, PAPERCLIP_COMPANY_ID: 'company-1' },
+    fetch: fetchFn,
+  });
+  assert.equal(check.state, 'operationnelle');
+  assert.match(check.detail, /Aumatly/);
+  assert.ok(!JSON.stringify(check).includes(token));
+  assert.equal(fetchFn.calls.length, 2);
+});
+
 test('Google non configuré : « connexion requise » avec l’adresse de retour exacte', async () => {
   const check = await checkGoogle({ env: { BASE_URL: 'http://localhost:3000' } });
   assert.equal(check.state, 'requise');
@@ -180,6 +206,6 @@ test('Discord : jeton d’une autre application = erreur', async () => {
 
 test('bilan complet sans réseau : chaque connexion a un état, aucune exception', async () => {
   const results = await runDoctor({ env: { AUTH_SECRET: 'a'.repeat(40), CRON_SECRET: 'b'.repeat(40), CONNECTOR_SECRET: 'c'.repeat(40) }, fetch: fakeFetch() });
-  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord', 'temporal', 'robot']);
+  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord', 'temporal', 'paperclip', 'robot']);
   assert.ok(results.every((r) => r.state && r.detail));
 });

@@ -1,39 +1,34 @@
 import { desc, and, eq, isNull } from 'drizzle-orm';
 import { db } from './drizzle';
 import { activityLogs, teamMembers, teams, users } from './schema';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { verifyToken } from '@/lib/auth/session';
+import { betterAuthInstance } from '@/lib/auth/better-auth';
 
 export async function getUser() {
+  const session = await betterAuthInstance.api.getSession({ headers: await headers() });
+  const betterAuthUserId = Number(session?.user.id);
+  if (Number.isSafeInteger(betterAuthUserId) && betterAuthUserId > 0) {
+    const [user] = await db.select().from(users)
+      .where(and(eq(users.id, betterAuthUserId), isNull(users.deletedAt))).limit(1);
+    if (user) return user;
+  }
+
   const sessionCookie = (await cookies()).get('session');
-  if (!sessionCookie || !sessionCookie.value) {
-    return null;
+  if (sessionCookie?.value) {
+    try {
+      const sessionData = await verifyToken(sessionCookie.value);
+      if (typeof sessionData.user?.id === 'number' && new Date(sessionData.expires) >= new Date()) {
+        const [user] = await db.select().from(users)
+          .where(and(eq(users.id, sessionData.user.id), isNull(users.deletedAt))).limit(1);
+        if (user) return user;
+      }
+    } catch {
+      // Continue with the Better Auth session during the migration.
+    }
   }
 
-  const sessionData = await verifyToken(sessionCookie.value);
-  if (
-    !sessionData ||
-    !sessionData.user ||
-    typeof sessionData.user.id !== 'number'
-  ) {
-    return null;
-  }
-
-  if (new Date(sessionData.expires) < new Date()) {
-    return null;
-  }
-
-  const user = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.id, sessionData.user.id), isNull(users.deletedAt)))
-    .limit(1);
-
-  if (user.length === 0) {
-    return null;
-  }
-
-  return user[0];
+  return null;
 }
 
 export async function getUserWithTeam(userId: number) {

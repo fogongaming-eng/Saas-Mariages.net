@@ -105,6 +105,21 @@ test('première synchronisation : tout est trié et libellé, la demande part da
   assert.equal(sync!.historyId, '100');
 });
 
+test('deux boîtes Google d’une équipe restent indépendantes même si Gmail réutilise un identifiant', async () => {
+  const { db, teamA, destId } = await setup();
+  const config = buildGoogleConfig({ email: 'second@gmail.com', refreshToken: 'durable-second', services: ['gmail'] }, SECRET);
+  const [second] = await db.insert(schema.destinations).values({ teamId: teamA, kind: 'google', label: 'Google secondaire', config }).returning();
+  const firstGmail = fakeGmail([{ id: 'same-id', from: 'Info <newsletter@example.fr>', subject: 'Actualités', text: 'Nouveautés', headers: { 'List-Unsubscribe': '<mailto:x>' } }]);
+  const secondGmail = fakeGmail([{ id: 'same-id', from: 'Banque <contact@banque.fr>', subject: 'Facture', text: 'Montant dû' }]);
+
+  assert.equal((await syncMailbox(db, teamA, destId, deps(firstGmail))).status, 'operationnelle');
+  assert.equal((await syncMailbox(db, teamA, second!.id, deps(secondGmail))).status, 'operationnelle');
+
+  const items = await db.select().from(schema.mailItems).where(eq(schema.mailItems.teamId, teamA));
+  assert.equal(items.length, 2);
+  assert.deepEqual(new Set(items.map((item) => item.destinationId)), new Set([destId, second!.id]));
+});
+
 test('relancer la synchronisation ne retraite rien et ne recrée pas les libellés', async () => {
   const { db, teamA, destId } = await setup();
   const gmail = fakeGmail(MESSAGES);
