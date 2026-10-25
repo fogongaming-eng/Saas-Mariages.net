@@ -209,3 +209,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   l’équipe, en plus du tri automatique toutes les 2 minutes ; au plus une relance toutes les 30 secondes par boîte,
   boîtes « à reconnecter » sautées, page mise à jour d’elle-même jusqu’au nouveau passage. Même chemin que le tri
   automatique (signal Temporal `synchroniserMaintenant`, sinon passage direct), donc sans doublon.
+- 2026-10-25 — Démarrage fiable d’un dossier copié (constaté sur le Mac du fondateur : « tsx: Permission denied »,
+  puis « L’agent de connexion a bloqué le démarrage »). `npm run demarrer` rend leur droit d’exécution aux
+  programmes de node_modules (`scripts/repare-executables.mjs`), réinstalle proprement (`npm ci`) si des liens sont
+  devenus des copies, et lance tsx et Next avec Node directement. L’assistant des réglages essentiels n’est plus
+  marqué « fait » quand il n’a pas pu démarrer ; il n’affiche que la base, Google et les secrets, et repropose la
+  saisie d’une adresse ou d’un code mal collé. L’application démarre avant l’installation de Temporal et du
+  navigateur du robot ; le navigateur s’ouvre tout seul quand elle répond. Lanceur Mac protégé contre sa propre mise
+  à jour pendant qu’il tourne.

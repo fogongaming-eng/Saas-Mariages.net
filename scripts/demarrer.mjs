@@ -2,15 +2,23 @@
 // (application, connecteur, Temporal + worker, tâches de fond). Ctrl+C arrête tout.
 // Journal complet : .data/demarrage.log
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, platform, arch } from 'node:os';
 import { join } from 'node:path';
+import { repairExecutables } from './repare-executables.mjs';
 
 mkdirSync('.data', { recursive: true });
-const journal = createWriteStream('.data/demarrage.log', { flags: 'w' });
-const log = (line = '') => { console.log(line); journal.write(`${line}\n`); };
+// Écriture synchrone : le journal existe même si le démarrage s'arrête dès les premières lignes.
+const journal = openSync('.data/demarrage.log', 'w');
+const log = (line = '') => { console.log(line); try { writeSync(journal, `${line}\n`); } catch { /* disque plein */ } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const kids = [];
+function stop(message, code = 1) {
+  log(message);
+  kids.forEach((child) => child.kill());
+  process.exit(code);
+}
 
 function loadEnv() {
   if (!existsSync('.env')) return;
@@ -20,37 +28,94 @@ function loadEnv() {
   }
 }
 
-// 0. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans base Supabase ni identifiants Google,
+// Programmes lancés avec Node directement (pas par node_modules/.bin) : rien ne dépend des droits d'exécution.
+const TSX = join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const NEXT = join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next');
+const tsx = (args, options) => spawnSync(process.execPath, [TSX, ...args], options);
+
+// 0. Dossier copié (Drive, archive, autre ordinateur) : programmes de node_modules sans droit d'exécution
+// (« Permission denied »), ou liens devenus copies. Réparé ici, avant tout le reste.
+const repaired = repairExecutables();
+if (repaired.fixed) log(`↺ Droits d’exécution rendus à ${repaired.fixed} programme(s) de node_modules (dossier copié).`);
+if (repaired.brokenLinks.length || !existsSync(TSX) || !existsSync(NEXT)) {
+  log('↺ Dépendances incomplètes ou copiées sans leurs liens : réinstallation propre (npm ci, une à deux minutes)…');
+  const ci = spawnSync('npm', ['ci'], { stdio: 'inherit' });
+  if (ci.status !== 0) stop('✗ Réinstallation impossible : lancez « npm ci », puis relancez Aumatly.');
+  repairExecutables();
+}
+
+// 1. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans base Supabase ni identifiants Google,
 // l'application tournerait sur une base locale vide, sans les vrais comptes. Dans le Terminal, l'assistant guide
-// pas à pas (saisies masquées, jamais affichées), une seule fois : la réponse est retenue dans .data.
+// pas à pas (saisies masquées, jamais affichées). Il revient tant qu'il n'est pas allé au bout une fois.
 loadEnv();
-const ESSENTIAL_MARK = '.data/.reglages-essentiels';
+const ESSENTIAL_MARK = '.data/.assistant-essentiel';
+rmSync('.data/.reglages-essentiels', { force: true }); // ancien repère : il pouvait être posé sans que l'assistant ait tourné
 const missingEssentials = !process.env.POSTGRES_URL || !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET;
 if (missingEssentials && process.stdin.isTTY && !existsSync(ESSENTIAL_MARK)) {
   log('Réglages essentiels manquants (base Supabase et/ou Google) : l’assistant va vous guider.');
-  spawnSync('npx', ['tsx', 'scripts/connexions.ts', '--essentiel'], { stdio: 'inherit' });
-  writeFileSync(ESSENTIAL_MARK, new Date().toISOString());
+  const assistant = tsx(['scripts/connexions.ts', '--essentiel'], { stdio: 'inherit' });
+  if (assistant.status === 0) writeFileSync(ESSENTIAL_MARK, new Date().toISOString());
+  else log('! L’assistant s’est arrêté avant la fin : il sera reproposé au prochain démarrage.');
   loadEnv();
 }
 
-// 1. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
-const doctor = spawnSync('npx', ['tsx', 'scripts/connexions.ts', '--auto'], { encoding: 'utf8' });
-log(doctor.stdout?.trimEnd() || doctor.stderr?.trimEnd());
-if (doctor.status !== 0) {
-  log('✗ L’agent de connexion a bloqué le démarrage. Corrigez le diagnostic avant de réessayer.');
-  journal.end();
-  process.exit(1);
+// 2. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
+const doctor = tsx(['scripts/connexions.ts', '--auto'], { encoding: 'utf8' });
+log([doctor.stdout, doctor.stderr].map((text) => text?.trimEnd()).filter(Boolean).join('\n'));
+if (doctor.error || doctor.status !== 0) {
+  stop(doctor.error
+    ? `✗ L’agent de connexion n’a pas pu démarrer (${doctor.error.message}).`
+    : '✗ L’agent de connexion a bloqué le démarrage. Corrigez le diagnostic ci-dessus avant de réessayer.');
 }
 loadEnv(); // relire .env : des secrets ont pu être créés
 
-// 2. Base de données
+// 3. Base de données
 log('\nMigrations…');
-const mig = spawnSync('npm', ['run', 'db:migrate'], { encoding: 'utf8' });
-log((mig.stdout + mig.stderr).trim().split('\n').slice(-3).join('\n'));
-if (mig.status !== 0) { log('Migrations en échec : arrêt. Détail ci-dessus.'); process.exit(1); }
-spawnSync('npm', ['run', 'db:seed'], { stdio: 'ignore' });
+const mig = tsx(['lib/db/migrate.ts'], { encoding: 'utf8' });
+log(`${mig.stdout ?? ''}${mig.stderr ?? ''}`.trim().split('\n').slice(-3).join('\n'));
+if (mig.status !== 0) stop('Migrations en échec : arrêt. Détail ci-dessus.');
+tsx(['lib/db/seed.ts'], { stdio: 'ignore' });
 
-// 3. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
+let failedStart = false;
+function failStart(message) {
+  if (failedStart) return;
+  failedStart = true;
+  stop(message);
+}
+
+function run(name, command, args, env = {}) {
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+  const out = (d) => String(d).split('\n').filter(Boolean).forEach((l) => log(`[${name}] ${l}`));
+  child.stdout.on('data', out); child.stderr.on('data', out);
+  child.on('error', (error) => {
+    log(`[${name}] impossible à démarrer : ${error.message}`);
+    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker n’a pas démarré.');
+  });
+  child.on('exit', (code) => {
+    if (code && code !== 0) log(`[${name}] arrêté (code ${code})`);
+    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker s’est arrêté.');
+  });
+  kids.push(child);
+  return child;
+}
+
+// 4. Application et connecteur, tout de suite : Temporal et le navigateur du robot s'installent pendant ce temps.
+if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED === 'true') {
+  failStart('✗ Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
+}
+if (process.env.TEMPORAL_REQUIRED === 'true' && !process.env.POSTGRES_URL) {
+  failStart('✗ Temporal obligatoire : configurez POSTGRES_URL ; PGlite ne peut pas être partagé avec le worker.');
+}
+const APP = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+run('app', process.execPath, [NEXT, 'dev', '--turbopack']);
+run('connecteur', process.execPath, ['connector/index.mjs']);
+log(`\nDémarrage de l’application sur ${APP}…`);
+if (!process.env.POSTGRES_URL) {
+  log('! Base locale : vos vrais comptes, demandes et connexions Google ne sont pas ici.');
+  log('  Pour les retrouver : npm run connexions, puis répondre « o » à « Base de données ».\n');
+}
+
+// 5. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
 const outils = process.env.AUMATLY_OUTILS_DIR || (existsSync(join(homedir(), 'Claude')) ? join(homedir(), 'Claude', 'outils') : join(homedir(), '.aumatly', 'outils'));
 const temporalAddress = process.env.TEMPORAL_ADDRESS || 'localhost:7233';
 const temporalUrl = new URL(`tcp://${temporalAddress}`);
@@ -78,7 +143,6 @@ async function temporalBinary() {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`téléchargement refusé (${response.status})`);
     const archive = join(outils, 'temporal', 'temporal.tar.gz');
-    const { writeFileSync } = await import('node:fs');
     writeFileSync(archive, Buffer.from(await response.arrayBuffer()));
     const untar = spawnSync('tar', ['-xzf', archive, '-C', join(outils, 'temporal')], { encoding: 'utf8' });
     if (untar.status !== 0 || !existsSync(local)) throw new Error(untar.stderr || 'archive illisible');
@@ -90,45 +154,13 @@ async function temporalBinary() {
   }
 }
 
-const kids = [];
-let failedStart = false;
-function failStart(message) {
-  if (failedStart) return;
-  failedStart = true;
-  log(message);
-  kids.forEach((child) => child.kill());
-  journal.end();
-  process.exit(1);
-}
-
-function run(name, command, args, env = {}) {
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
-  const out = (d) => String(d).split('\n').filter(Boolean).forEach((l) => log(`[${name}] ${l}`));
-  child.stdout.on('data', out); child.stderr.on('data', out);
-  child.on('error', (error) => {
-    log(`[${name}] impossible à démarrer : ${error.message}`);
-    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker n’a pas démarré.');
-  });
-  child.on('exit', (code) => {
-    if (code && code !== 0) log(`[${name}] arrêté (code ${code})`);
-    if (name === 'worker' && process.env.TEMPORAL_REQUIRED === 'true') failStart('Temporal obligatoire : le worker s’est arrêté.');
-  });
-  kids.push(child);
-  return child;
-}
-
-log('\nPrérequis…');
-let temporalOn = false;
-if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED === 'true') {
-  failStart('✗ Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
-} else if (process.env.TEMPORAL_REQUIRED === 'true' && !process.env.POSTGRES_URL) {
-  failStart('✗ Temporal obligatoire : configurez POSTGRES_URL ; PGlite ne peut pas être partagé avec le worker.');
-} else if (!process.env.POSTGRES_URL) {
-  // La base locale (PGlite) ne s'ouvre que dans un seul programme : pas de worker séparé.
-  log('  ○ Temporal en pause : base locale. Avec Supabase (POSTGRES_URL), les workflows durables s’activent. Tout marche quand même en mode direct.');
-} else if (process.env.TEMPORAL_DISABLED === 'true') {
-  log('  ○ Temporal désactivé (TEMPORAL_DISABLED=true).');
-} else {
+async function prepareTemporal() {
+  if (!process.env.POSTGRES_URL) {
+    // La base locale (PGlite) ne s'ouvre que dans un seul programme : pas de worker séparé.
+    log('  ○ Temporal en pause : base locale. Avec Supabase (POSTGRES_URL), les workflows durables s’activent. Tout marche quand même en mode direct.');
+    return;
+  }
+  if (process.env.TEMPORAL_DISABLED === 'true') { log('  ○ Temporal désactivé (TEMPORAL_DISABLED=true).'); return; }
   if (!(await portOpen(temporalPort, temporalHost)) && localTemporal) {
     const bin = await temporalBinary();
     if (bin) {
@@ -136,37 +168,42 @@ if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED ==
       for (let i = 0; i < 30 && !(await portOpen(temporalPort, temporalHost)); i++) await wait(1000);
     }
   }
-  temporalOn = await portOpen(temporalPort, temporalHost);
-  if (temporalOn) {
+  if (await portOpen(temporalPort, temporalHost)) {
     log(`  ✓ Port Temporal joignable (${temporalAddress})`);
-    run('worker', 'npx', ['tsx', '--conditions=react-server', 'temporal/worker.ts']);
+    run('worker', process.execPath, [TSX, '--conditions=react-server', 'temporal/worker.ts']);
   } else if (process.env.TEMPORAL_REQUIRED === 'true') {
     failStart(`✗ Temporal obligatoire mais serveur injoignable (${temporalAddress}) ; vérifiez le CLI et TEMPORAL_ADDRESS.`);
+  } else {
+    log('  ○ Temporal injoignable : le tri Gmail tourne en mode direct (toutes les 2 minutes).');
   }
 }
 
-// Navigateur du robot Mariages.net (Chromium de Playwright), installé une seule fois.
-try {
-  const { chromium } = await import('playwright');
-  if (existsSync(chromium.executablePath())) log('  ✓ Navigateur du robot Mariages.net prêt');
-  else {
-    log('  … Installation du navigateur du robot (une seule fois, environ 150 Mo)…');
-    const install = spawnSync('npx', ['playwright', 'install', 'chromium'], { encoding: 'utf8' });
-    log(install.status === 0 ? '  ✓ Navigateur installé' : `  ✗ Installation du navigateur impossible : ${(install.stderr || '').split('\n').slice(-2).join(' ')}`);
-  }
-} catch { log('  ✗ Playwright introuvable : lancez « npm install ».'); }
-
-// 4. Application et connecteur
-run('app', 'npm', ['run', 'dev']);
-run('connecteur', 'npm', ['run', 'connecteur']);
-const APP = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-log(`\nOuvrez ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
-if (!process.env.POSTGRES_URL) {
-  log('! Base locale : vos vrais comptes, demandes et connexions Google ne sont pas ici.');
-  log('  Pour les retrouver : npm run connexions, puis répondre « o » à « Base de données ».\n');
+// Navigateur du robot Mariages.net (Chromium de Playwright), installé une seule fois, sans bloquer l'application.
+async function prepareRobotBrowser() {
+  try {
+    const { chromium } = await import('playwright');
+    if (existsSync(chromium.executablePath())) { log('  ✓ Navigateur du robot Mariages.net prêt'); return; }
+    log('  … Installation du navigateur du robot (une seule fois, environ 150 Mo), l’application reste utilisable…');
+    const cli = join(process.cwd(), 'node_modules', 'playwright', 'cli.js');
+    const install = spawn(process.execPath, [cli, 'install', 'chromium'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let errors = '';
+    install.stderr.on('data', (d) => { errors += String(d); });
+    install.on('exit', (code) => log(code === 0 ? '  ✓ Navigateur du robot installé' : `  ✗ Installation du navigateur impossible : ${errors.split('\n').filter(Boolean).slice(-2).join(' ')}`));
+  } catch { log('  ✗ Playwright introuvable : lancez « npm install ».'); }
 }
 
-// 5. Tâches de fond (en production, un planificateur appelle ces mêmes routes)
+log('\nPrérequis…');
+prepareTemporal();
+prepareRobotBrowser();
+
+function openBrowser(url) {
+  if (process.env.AUMATLY_NO_OPEN === '1' || !process.stdout.isTTY) return;
+  const [command, args] = platform() === 'darwin' ? ['open', [url]] : platform() === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+  try { spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* pas de navigateur */ }
+}
+
+// 6. Dès que l'application répond : adresse affichée, navigateur ouvert, tâches de fond lancées
+// (en production, un planificateur appelle ces mêmes routes).
 async function job(name, path) {
   try {
     const response = await fetch(APP + path, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, signal: AbortSignal.timeout(110_000) });
@@ -175,19 +212,27 @@ async function job(name, path) {
     else if (!response.ok && response.status !== 503) log(`[${name}] erreur ${response.status} ${body.error ?? ''}`);
   } catch { /* application en cours de démarrage */ }
 }
-if (process.env.CRON_SECRET) {
-  const ready = async () => { for (let i = 0; i < 120; i++) { try { await fetch(APP, { signal: AbortSignal.timeout(2000) }); return; } catch { await wait(1000); } } };
-  ready().then(() => {
-    // Tri des boîtes Gmail connectées (si Temporal ne tourne pas) et boîte du projet : toutes les 2 minutes.
-    let sorting = false;
-    const sort = async () => { if (sorting) return; sorting = true; await job('tri', '/api/cron/boite'); sorting = false; };
-    sort(); setInterval(sort, 2 * 60_000);
-    job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
-    // Robot Telegram « Aumatly » en local : lit les messages reçus (liaison en un clic, consignes).
-    if (process.env.TELEGRAM_BOT_TOKEN && !APP.startsWith('https://')) {
-      let busy = false;
-      setInterval(async () => { if (busy) return; busy = true; await job('telegram', '/api/cron/telegram'); busy = false; }, 3000);
-    }
-  });
+async function appReady() {
+  for (let i = 0; i < 180; i++) {
+    try { await fetch(APP, { signal: AbortSignal.timeout(5000) }); return true; } catch { await wait(1000); }
+  }
+  return false;
 }
-process.on('SIGINT', () => { kids.forEach((k) => k.kill()); journal.end(); process.exit(0); });
+appReady().then((ready) => {
+  if (!ready) { log(`! L’application ne répond pas encore sur ${APP} : voir les lignes [app] ci-dessus.`); return; }
+  log(`\n✓ Aumatly est prêt : ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
+  openBrowser(APP);
+  if (!process.env.CRON_SECRET) return;
+  // Tri des boîtes Gmail connectées (si Temporal ne tourne pas) et boîte du projet : toutes les 2 minutes.
+  let sorting = false;
+  const sort = async () => { if (sorting) return; sorting = true; await job('tri', '/api/cron/boite'); sorting = false; };
+  sort(); setInterval(sort, 2 * 60_000);
+  job('relances', '/api/cron/relances'); setInterval(() => job('relances', '/api/cron/relances'), 60 * 60_000);
+  // Robot Telegram « Aumatly » en local : lit les messages reçus (liaison en un clic, consignes).
+  if (process.env.TELEGRAM_BOT_TOKEN && !APP.startsWith('https://')) {
+    let busy = false;
+    setInterval(async () => { if (busy) return; busy = true; await job('telegram', '/api/cron/telegram'); busy = false; }, 3000);
+  }
+});
+// Ctrl+C, fenêtre du Terminal fermée ou arrêt demandé : tout s'arrête avec le lanceur, rien ne reste en fond.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop('\nArrêt d’Aumatly.', 0));

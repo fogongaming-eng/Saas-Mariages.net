@@ -1,18 +1,25 @@
 #!/bin/bash
 # Double-cliquez sur ce fichier dans le Finder : il met Aumatly à jour, installe ce qui manque et lance tout.
 # (Première fois : clic droit → Ouvrir, si macOS demande une confirmation.)
-cd "$(dirname "$0")" || exit 1
-echo "Aumatly — mise à jour et démarrage"
-echo
-# npm peut réécrire package-lock.json selon sa version : on reprend celui du dépôt avant de mettre à jour.
-git checkout -- package-lock.json 2>/dev/null
-git pull --ff-only || echo "(mise à jour impossible : on démarre avec la version actuelle)"
-# Dépendances : installées seulement si package.json ou package-lock.json ont changé depuis la dernière fois.
-STAMP=".data/.npm-stamp"
-mkdir -p .data
-SUM="$(cat package.json package-lock.json 2>/dev/null | shasum | cut -d' ' -f1)"
-if [ ! -d node_modules ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$SUM" ]; then
-  echo "Installation des dépendances…"
-  npm install && echo "$SUM" > "$STAMP"
-fi
-npm run demarrer
+# Tout le script est dans une fonction : bash le lit en entier avant de l'exécuter, donc la mise à jour
+# (git pull) peut remplacer ce fichier pendant qu'il tourne sans rien casser.
+demarrer_aumatly() {
+  cd "$(dirname "$0")" || exit 1
+  echo "Aumatly — mise à jour et démarrage"
+  echo
+  # npm peut réécrire package-lock.json selon sa version : on reprend celui du dépôt avant de mettre à jour.
+  git checkout -- package-lock.json 2>/dev/null
+  git pull --ff-only || echo "(mise à jour impossible : on démarre avec la version actuelle)"
+  # Dépendances : installées seulement si package.json ou package-lock.json ont changé depuis la dernière fois.
+  local stamp=".data/.npm-stamp" sum
+  mkdir -p .data
+  sum="$(cat package.json package-lock.json 2>/dev/null | shasum | cut -d' ' -f1)"
+  if [ ! -d node_modules ] || [ "$(cat "$stamp" 2>/dev/null)" != "$sum" ]; then
+    echo "Installation des dépendances…"
+    npm install && echo "$sum" > "$stamp"
+  fi
+  # Le démarrage répare lui-même un dossier copié (droits d'exécution perdus dans node_modules).
+  npm run demarrer
+}
+demarrer_aumatly "$@"
+exit $?

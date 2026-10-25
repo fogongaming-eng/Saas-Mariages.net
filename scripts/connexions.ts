@@ -67,8 +67,11 @@ async function pingDatabase(env: Record<string, string | undefined>) {
 
 const ICON: Record<Check['state'], string> = { operationnelle: '✓', facultative: '○', requise: '•', en_attente: '…', action_manuelle: '!', erreur: '✗' };
 
+// Premier démarrage : seulement ce qui décide si le vrai produit marche ; le reste se règle plus tard (npm run connexions).
+const ESSENTIAL_CHECKS = new Set(['secrets', 'adresse', 'base', 'google']);
+
 function print(results: Check[]) {
-  for (const r of results) {
+  for (const r of results.filter((check) => !essentiel || ESSENTIAL_CHECKS.has(check.id))) {
     console.log(`  ${ICON[r.state]} ${r.label} — ${STATE_LABEL[r.state]}\n      ${r.detail}`);
     for (const fix of r.repaired ?? []) console.log(`      ↺ réparé : ${fix}`);
     if (r.todo && r.state !== 'operationnelle') console.log(`      → ${r.todo}`);
@@ -85,6 +88,16 @@ function databaseHint(error: unknown): string {
   return 'connexion refusée';
 }
 
+/** Une adresse ou un code mal collé arrive souvent : on repropose la saisie au lieu de passer à la suite. */
+async function withRetry(step: (ctx: DoctorContext) => Promise<boolean>, ctx: DoctorContext) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (await step(ctx)) return;
+    if (attempt === 3) return;
+    const again = (await ask('  Réessayer ? (o/N) ')).toLowerCase();
+    if (!again.startsWith('o')) return;
+  }
+}
+
 async function setupDatabase(ctx: DoctorContext) {
   console.log(`
 Base de données — relier Aumatly à votre base Supabase (comptes, demandes, connexions Google)
@@ -94,11 +107,16 @@ Base de données — relier Aumatly à votre base Supabase (comptes, demandes, c
      « Reset database password » (seul Aumatly l’utilise).
   3. Collez l’adresse ci-dessous : elle est vérifiée, puis enregistrée dans .env sans être affichée.`);
   open('https://supabase.com/dashboard/projects');
-  const url = await ask('  Adresse de connexion (postgresql://…) : ', true);
-  if (!url) return;
+  await withRetry(askDatabase, ctx);
+}
+
+async function askDatabase(ctx: DoctorContext): Promise<boolean> {
+  const url = (await ask('  Adresse de connexion (postgresql://…, rien ne s’affiche pendant la saisie, c’est normal) : ', true))
+    .replace(/^['"]|['"]$/g, '');
+  if (!url) return true; // Entrée seule : on passe
   if (!/^postgres(ql)?:\/\//.test(url) || /\[YOUR-PASSWORD\]/i.test(url)) {
     console.log('  ✗ Adresse incomplète (elle commence par postgresql:// et contient le mot de passe) : rien n’a été enregistré.');
-    return;
+    return false;
   }
   const { default: postgres } = await import('postgres');
   const sql = postgres(url, { prepare: false, connect_timeout: 10, max: 1 });
@@ -113,8 +131,14 @@ Base de données — relier Aumatly à votre base Supabase (comptes, demandes, c
     writeEnv({ POSTGRES_URL: url });
     ctx.env.POSTGRES_URL = url;
     console.log(`  ✓ Base joignable : ${summary}`);
+    return true;
   } catch (error) {
-    console.log(`  ✗ ${databaseHint(error)} : rien n’a été enregistré.`);
+    const hint = databaseHint(error);
+    console.log(`  ✗ ${hint} : rien n’a été enregistré.`);
+    // L'adresse « Direct connection » (db.<projet>.supabase.co) passe par IPv6, absent de beaucoup de box.
+    if (/@db\.[a-z0-9]+\.supabase\.co/i.test(url)) console.log('    Cette adresse est la « Direct connection » : prenez plutôt « Transaction pooler » (…pooler.supabase.com:6543).');
+    else if (hint === 'mot de passe refusé') console.log('    Mot de passe oublié ? Project Settings → Database → « Reset database password ».');
+    return false;
   } finally {
     await sql.end({ timeout: 2 }).catch(() => {});
   }
@@ -122,25 +146,42 @@ Base de données — relier Aumatly à votre base Supabase (comptes, demandes, c
 
 async function setupGoogle(ctx: DoctorContext) {
   console.log(`
-Google — créer l’identifiant d’Aumatly (une seule fois, gratuit)
-  1. Sur la page qui s’ouvre : créez un projet « Aumatly » (menu en haut à gauche), puis
-     « API et services » → « Bibliothèque » : activez Gmail API, Google Calendar API, Google Sheets API, Google Docs API.
-  2. « Écran de consentement OAuth » : type Externe, nom Aumatly, votre e-mail ; dans « Utilisateurs test »,
-     ajoutez votre adresse Gmail et celle du prestataire pilote.
-  3. « Identifiants » → « Créer des identifiants » → « ID client OAuth » → type « Application Web ».
-     URI de redirection autorisés : ${googleRedirect(ctx.env)}
-  4. Copiez l’ID client et le code secret ci-dessous.`);
+Google — identifiant OAuth d’Aumatly (le même pour tous vos clients)
+  Le projet Google « Aumatly » existe déjà : il suffit de recopier son identifiant.
+  1. Sur la page qui s’ouvre (Google Cloud → Identifiants), choisissez le projet Aumatly en haut à gauche.
+  2. Dans « ID clients OAuth 2.0 », ouvrez le client de type « Application Web ».
+     « URI de redirection autorisés » doit contenir : ${googleRedirect(ctx.env)}
+  3. Copiez l’« ID client » ci-dessous. Code secret plus affiché ? « Ajouter un code secret », puis copiez
+     le nouveau tout de suite (Google ne le montre qu’une fois ; l’ancien reste valable).
+  Pas encore de projet ? « Nouveau projet » Aumatly ; « API et services » → « Bibliothèque » : activez Gmail,
+  Google Calendar, Google Sheets et Google Docs ; écran de consentement « Externe » ; puis « Créer des
+  identifiants » → « ID client OAuth » → « Application Web », avec l’URI de redirection ci-dessus.`);
   open('https://console.cloud.google.com/apis/credentials');
-  const id = await ask('  ID client (…apps.googleusercontent.com) : ');
-  if (!id) return;
-  const secret = await ask('  Code secret du client : ', true);
+  await withRetry(askGoogle, ctx);
+}
+
+async function askGoogle(ctx: DoctorContext): Promise<boolean> {
+  const id = (await ask('  ID client (…apps.googleusercontent.com) : ')).replace(/^['"]|['"]$/g, '');
+  if (!id) return true; // Entrée seule : on passe
+  if (!/\.apps\.googleusercontent\.com$/.test(id)) {
+    console.log('  ✗ Un ID client se termine par « .apps.googleusercontent.com » : rien n’a été enregistré.');
+    return false;
+  }
+  const secret = (await ask('  Code secret du client (rien ne s’affiche pendant la saisie, c’est normal) : ', true)).replace(/^['"]|['"]$/g, '');
+  if (!secret) {
+    console.log('  ✗ Code secret vide : rien n’a été enregistré.');
+    return false;
+  }
   const env = { ...ctx.env, GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret };
   const verdict = await checkGoogle({ ...ctx, env });
   if (verdict.state === 'operationnelle' || verdict.state === 'action_manuelle') {
     writeEnv({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
     Object.assign(ctx.env, { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
     console.log(`  ✓ Google reconnaît l’identifiant. ${verdict.state === 'action_manuelle' ? verdict.todo : ''}`);
-  } else console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+    return true;
+  }
+  console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+  return false;
 }
 
 async function setupTelegram(ctx: DoctorContext) {
