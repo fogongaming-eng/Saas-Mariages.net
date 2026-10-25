@@ -46,6 +46,7 @@ Tout est facultatif en local ; chaque fonction s'active dès que ses variables s
 - [docs/MISE-EN-PRODUCTION.md](docs/MISE-EN-PRODUCTION.md) : mise en ligne pas à pas (base, hébergement, Google, IA, Telegram, Discord, Android, pages légales).
 - [docs/LIAISON-GOOGLE.md](docs/LIAISON-GOOGLE.md) : liaison Google en un clic, autorisations et vérification Google.
 - [docs/IDENTIFICATION-APPELS.md](docs/IDENTIFICATION-APPELS.md) : application Android d'identification des appels.
+- [docs/AGENTS-PAPERCLIP.md](docs/AGENTS-PAPERCLIP.md) : l'équipe d'agents (Décisionnaire, technique, recette, sécurité, produit, croissance) qui fait évoluer Aumatly dans Paperclip.
 - [docs/FONCTION-DEVIS.md](docs/FONCTION-DEVIS.md) et [docs/EXPERIENCE-CLIENT.md](docs/EXPERIENCE-CLIENT.md) : cahiers des charges d'origine.
 
 ## Structure
@@ -64,7 +65,9 @@ lib/ai                fournisseurs d'IA, rédaction, rapports
 lib/connector         notifications (Telegram, Discord, webhooks…)
 android/              application Android (Kotlin) et tests sur émulateur
 lib/db                schéma Drizzle, migrations (avec garde-fou), données de démonstration
+lib/agents            signaux produit et accès de l'équipe d'agents (API /api/agents)
 lib/http              adresse publique, adresses autorisées pour se connecter
+paperclip/aumatly     l'équipe d'agents au format agentcompanies/v1 (import : npm run agents:paperclip)
 ```
 
 ## Base et licence

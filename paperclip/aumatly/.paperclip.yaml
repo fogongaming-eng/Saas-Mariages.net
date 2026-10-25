@@ -1,0 +1,309 @@
+# Réglages Paperclip de l'équipe Aumatly (format agentcompanies/v1, extension Paperclip).
+# Import : `npm run agents:paperclip` (voir docs/AGENTS-PAPERCLIP.md).
+#
+# Réglages prudents à l'import : rien ne tourne tout seul tant que le fondateur ne l'a pas décidé.
+# - chaque agent demande les autorisations (dangerouslySkipPermissions: false) ;
+# - aucun réveil automatique (heartbeat désactivé), routines importées en pause ;
+# - aucun agent ne peut en créer d'autres ; toute embauche passe par l'accord du fondateur ;
+# - la première tâche attend dans « backlog ».
+# Le fondateur active ensuite, agent par agent, ce qu'il accepte de laisser faire en autonomie.
+schema: "paperclip/v1"
+schemaVersion: 7
+
+company:
+  # Toute embauche d'un nouvel agent passe par l'accord du fondateur.
+  requireBoardApprovalForNewAgents: true
+  feedbackDataSharingEnabled: false
+
+agents:
+  decisionnaire:
+    role: "ceo"
+    icon: "crown"
+    capabilities: "Décide des priorités d'Aumatly à partir des signaux réels et des retours des prestataires, délègue et vérifie."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-opus-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 300
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        intervalSec: 14400
+        cooldownSec: 60
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+    permissionGrants:
+      - permissionKey: "tasks:assign"
+
+  directrice-technique:
+    role: "cto"
+    icon: "cpu"
+    capabilities: "Transforme les priorités en tâches techniques, relit et fusionne le code, garde l'architecture saine."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-opus-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 300
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        intervalSec: 14400
+        cooldownSec: 60
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+    permissionGrants:
+      - permissionKey: "tasks:assign"
+
+  dev-web:
+    role: "engineer"
+    icon: "code"
+    capabilities: "Développe l'application web Next.js d'Aumatly (écrans, actions serveur, base de données, tests)."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 400
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 2
+        skipTimerWhenNoActionableWork: true
+
+  dev-android:
+    role: "engineer"
+    icon: "package"
+    capabilities: "Développe l'application Android d'Aumatly (identification des appels, fiche du couple, alertes)."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 400
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+  integrations-google:
+    role: "engineer"
+    icon: "puzzle"
+    capabilities: "Fait fonctionner Gmail, Agenda, Sheets et Docs pour chaque compte Google relié, compte par compte."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 400
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+  qa-recette:
+    role: "qa"
+    icon: "bug"
+    capabilities: "Vérifie chaque livraison comme un prestataire : parcours complets sur ordinateur et téléphone, captures, régressions."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 300
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+  securite-conformite:
+    role: "security"
+    icon: "shield"
+    capabilities: "Protège les comptes, les données des couples et l'accès Google ; peut bloquer une livraison."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-opus-5"
+        effort: "high"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 200
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+  produit-ux:
+    role: "pm"
+    icon: "lightbulb"
+    capabilities: "Conçoit des parcours simples et rassurants pour les prestataires, écrit les textes de l'application."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "medium"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 200
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+    permissionGrants:
+      - permissionKey: "tasks:assign"
+
+  croissance:
+    role: "cmo"
+    icon: "target"
+    capabilities: "Fait connaître Aumatly aux prestataires de mariage et améliore la conversion du site public."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "medium"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 200
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+  support-retours:
+    role: "general"
+    icon: "message-square"
+    capabilities: "Lit chaque retour des prestataires, le regroupe, le transmet et répond à chacun."
+    adapter:
+      type: "claude_local"
+      config:
+        model: "claude-sonnet-5"
+        effort: "medium"
+        engine: "cli"
+        dangerouslySkipPermissions: false
+        maxTurnsPerRun: 150
+        timeoutSec: 0
+        graceSec: 15
+    runtime:
+      heartbeat:
+        enabled: false
+        wakeOnDemand: true
+        maxConcurrentRuns: 1
+        skipTimerWhenNoActionableWork: true
+
+projects:
+  produit-aumatly:
+    status: "in_progress"
+    icon: "rocket"
+    color: "#6d5bd0"
+    workspaces:
+      depot-aumatly:
+        name: "Dépôt Aumatly"
+        sourceType: "git_repo"
+        repoUrl: "https://github.com/fogongaming-eng/Saas-Mariages.net"
+        repoRef: "v2-auth-google-appels"
+        defaultRef: "main"
+        setupCommand: "npm ci"
+        isPrimary: true
+    inputs:
+      env:
+        AUMATLY_URL:
+          kind: "plain"
+          requirement: "optional"
+          description: "Adresse publique d'Aumatly en https (ex. https://app.aumatly.fr), une fois en ligne."
+        AUMATLY_AGENTS_TOKEN:
+          kind: "secret"
+          requirement: "optional"
+          description: "Même valeur que AGENTS_API_TOKEN chez l'hébergeur d'Aumatly (32 caractères minimum)."
+
+tasks:
+  feuille-de-route-lancement:
+    priority: "high"
+    status: "backlog"
+
+routines:
+  revue-quotidienne:
+    concurrencyPolicy: "skip_if_active"
+    catchUpPolicy: "skip_missed"
+    triggers:
+      - kind: "schedule"
+        label: "Jours ouvrés, 9 h"
+        cronExpression: "0 9 * * 1-5"
+        timezone: "Europe/Paris"
+  revue-hebdomadaire:
+    concurrencyPolicy: "skip_if_active"
+    catchUpPolicy: "skip_missed"
+    triggers:
+      - kind: "schedule"
+        label: "Lundi, 10 h"
+        cronExpression: "0 10 * * 1"
+        timezone: "Europe/Paris"
+  retours-prestataires:
+    concurrencyPolicy: "skip_if_active"
+    catchUpPolicy: "skip_missed"
+    triggers:
+      - kind: "schedule"
+        label: "Jours ouvrés, 9 h 30 et 15 h 30"
+        cronExpression: "30 9,15 * * 1-5"
+        timezone: "Europe/Paris"
+  veille-securite:
+    concurrencyPolicy: "skip_if_active"
+    catchUpPolicy: "skip_missed"
+    triggers:
+      - kind: "schedule"
+        label: "Lundi, 8 h"
+        cronExpression: "0 8 * * 1"
+        timezone: "Europe/Paris"
+  recette-hebdomadaire:
+    concurrencyPolicy: "skip_if_active"
+    catchUpPolicy: "skip_missed"
+    triggers:
+      - kind: "schedule"
+        label: "Jeudi, 7 h"
+        cronExpression: "0 7 * * 4"
+        timezone: "Europe/Paris"

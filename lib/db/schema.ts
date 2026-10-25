@@ -317,6 +317,41 @@ export const quotes = pgTable('quotes', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (t) => [index('quotes_lead_idx').on(t.leadId), uniqueIndex('quotes_team_number_idx').on(t.teamId, t.number)]);
 
+// Retours des prestataires (idée, problème) : lus par l'équipe produit, agents compris, pour faire
+// évoluer Aumatly. Jamais de donnée Gmail ici : seulement ce que le prestataire écrit lui-même.
+export const FEEDBACK_KINDS = ['idee', 'probleme'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const FEEDBACK_STATUSES = ['nouveau', 'pris_en_charge', 'livre', 'refuse'] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export const feedback = pgTable('feedback', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: varchar('kind', { length: 20 }).$type<FeedbackKind>().notNull(),
+  message: text('message').notNull(),
+  page: varchar('page', { length: 200 }),
+  status: varchar('status', { length: 20 }).$type<FeedbackStatus>().notNull().default('nouveau'),
+  agentNote: text('agent_note'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('feedback_status_idx').on(t.status, t.createdAt), index('feedback_team_idx').on(t.teamId)]);
+
+// Erreurs serveur regroupées (sans contenu de requête ni donnée personnelle) : signal pour les agents.
+export const errorEvents = pgTable('error_events', {
+  id: serial('id').primaryKey(),
+  fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+  route: varchar('route', { length: 200 }).notNull(),
+  kind: varchar('kind', { length: 40 }).notNull(),
+  message: varchar('message', { length: 300 }).notNull(),
+  count: integer('count').notNull().default(1),
+  firstAt: timestamp('first_at').notNull().defaultNow(),
+  lastAt: timestamp('last_at').notNull().defaultNow(),
+}, (t) => [uniqueIndex('error_events_fingerprint_idx').on(t.fingerprint), index('error_events_last_idx').on(t.lastAt)]);
+
+export type Feedback = typeof feedback.$inferSelect;
+export type ErrorEvent = typeof errorEvents.$inferSelect;
+
 export const templates = pgTable('templates', {
   id: serial('id').primaryKey(),
   teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),

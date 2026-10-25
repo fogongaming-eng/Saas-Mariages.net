@@ -27,3 +27,10 @@ test('migrations : une base venant d’une autre version du code est refusée, s
   assert.equal(refused.ok, false);
   assert.equal(!refused.ok && refused.foreign, 2);
 });
+
+test('jeton des agents : facultatif, mais jamais trop court', () => {
+  assert.deepEqual(checkEnv({ ...good, AGENTS_API_TOKEN: 'a'.repeat(64) }), []);
+  const problems = checkEnv({ ...good, AGENTS_API_TOKEN: 'court' });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0].message, /AGENTS_API_TOKEN/);
+});

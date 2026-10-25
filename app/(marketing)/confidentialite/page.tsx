@@ -51,6 +51,11 @@ export default function Page() {
       <ul>
         <li>Identifiants des salons Telegram ou Discord, ou adresses de webhook que vous connectez pour être prévenu d’une nouvelle demande.</li>
       </ul>
+      <h3>Vos idées et signalements</h3>
+      <ul>
+        <li>Ce que vous écrivez avec le bouton « Une idée ? Un souci ? » et la page où vous l’avez écrit. L’équipe produit, aidée d’assistants d’intelligence artificielle (Anthropic), les lit pour faire évoluer {name} et vous répond dans l’application. Ces assistants ne voient ni vos demandes, ni les données des couples, ni vos e-mails : seulement vos messages et des chiffres d’utilisation agrégés.</li>
+        <li>Les erreurs techniques sont enregistrées sans contenu personnel (adresses, numéros et jetons sont retirés du message).</li>
+      </ul>
 
       <h2>Données Google</h2>
       <p>Relier un compte Google est facultatif. Vous choisissez les services autorisés au moment de la liaison et pouvez délier le compte à tout moment depuis la page Connexions, ou retirer l’accès sur <a href="https://myaccount.google.com/permissions" className="text-primary underline" rel="noopener noreferrer" target="_blank">myaccount.google.com/permissions</a>.</p>
@@ -71,6 +76,7 @@ export default function Page() {
       <ul>
         <li>Fournir le service (centraliser les demandes, préparer les réponses, devis, relances, rappels d’appel) : exécution du contrat.</li>
         <li>Sécuriser les comptes (journal de connexion, limitation des essais) : intérêt légitime.</li>
+        <li>Améliorer le service à partir de vos idées et des erreurs constatées : intérêt légitime.</li>
         <li>E-mails de service (confirmation d’adresse, mot de passe oublié) : exécution du contrat.</li>
         <li>Facturation, lorsque les forfaits payants seront ouverts : obligation légale.</li>
       </ul>
@@ -90,6 +96,7 @@ export default function Page() {
       <ul>
         <li>Compte, profil et demandes : tant que votre espace existe. Vous pouvez supprimer une demande à tout moment ; la suppression de votre compte efface immédiatement votre espace et ses données.</li>
         <li>Numéros d’appel qui ne correspondent à aucune demande : 24 heures.</li>
+        <li>Idées et signalements : tant que votre espace existe.</li>
         <li>Journal de sécurité : 12 mois.</li>
         <li>Données de facturation : 10 ans (obligation comptable), lorsque les forfaits payants seront ouverts.</li>
       </ul>
