@@ -33,6 +33,7 @@ export default defineConfig({
       PGLITE_DIR: DB,
       AUTH_SECRET: 'e2e-auth-secret-with-more-than-thirty-two-characters',
       ADMIN_EMAILS: 'demo@aumatly.fr',
+      SEED_DEMO: '1',
       AGENTS_DISABLED: 'true',
       POSTGRES_URL: '',
       BASE_URL: `http://localhost:${PORT}`,

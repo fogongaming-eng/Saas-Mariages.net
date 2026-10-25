@@ -16,6 +16,7 @@ import {
   STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
 } from '../lib/integrations/doctor';
 import { temporalIsRequired } from '../temporal/connection';
+import { AUMATLY_GOOGLE_APP, googleClientConsoleUrl } from '../lib/google/app';
 import {
   cleanPasted, databaseUrlAdvice, firstWorkingUrl, isDatabaseUrl, maskDatabaseUrl, needsPassword, poolerCandidates,
   supabaseProjectRef, withPassword,
@@ -202,29 +203,30 @@ async function askDatabase(ctx: DoctorContext): Promise<boolean> {
 }
 
 async function setupGoogle(ctx: DoctorContext) {
+  const known = AUMATLY_GOOGLE_APP.clientId;
   console.log(`
-Google — identifiant OAuth d’Aumatly (le même pour tous vos clients)
-  Le projet Google « Aumatly » existe déjà : il suffit de recopier son identifiant.
-  1. Sur la page qui s’ouvre (Google Cloud → Identifiants), choisissez le projet Aumatly en haut à gauche.
-  2. Dans « ID clients OAuth 2.0 », ouvrez le client de type « Application Web ».
-     « URI de redirection autorisés » doit contenir : ${googleRedirect(ctx.env)}
-  3. Copiez l’« ID client » ci-dessous. Code secret plus affiché ? « Ajouter un code secret », puis copiez
-     le nouveau tout de suite (Google ne le montre qu’une fois ; l’ancien reste valable).
-  Pas encore de projet ? « Nouveau projet » Aumatly ; « API et services » → « Bibliothèque » : activez Gmail,
-  Google Calendar, Google Sheets et Google Docs ; écran de consentement « Externe » ; puis « Créer des
-  identifiants » → « ID client OAuth » → « Application Web », avec l’URI de redirection ci-dessus.`);
-  open('https://console.cloud.google.com/apis/credentials');
-  await withRetry(askGoogle, ctx);
+Google — l’application Google d’Aumatly (projet « ${AUMATLY_GOOGLE_APP.project} », « ${AUMATLY_GOOGLE_APP.clientName} »)
+  Son ID client est déjà connu : il ne manque que son code secret, à créer une fois.
+  1. La page de « ${AUMATLY_GOOGLE_APP.clientName} » s’ouvre dans votre navigateur (connectez-vous à Google si besoin).
+  2. Dans « Codes secrets du client », cliquez sur « Ajouter un code secret », puis copiez le code affiché
+     (il commence par GOCSPX-). Google ne le montre qu’une fois ; les anciens codes restent valables.
+  3. Collez-le ci-dessous. Il est vérifié auprès de Google, puis enregistré dans .env sans jamais être affiché.
+  Adresse de retour qui doit figurer dans le client : ${googleRedirect(ctx.env)}`);
+  open(googleClientConsoleUrl(known));
+  await withRetry((context) => askGoogle(context, known), ctx);
 }
 
-async function askGoogle(ctx: DoctorContext): Promise<boolean> {
-  const id = cleanPasted(await ask('  ID client (…apps.googleusercontent.com) : '));
-  if (!id) return true; // Entrée seule : on passe
-  if (!/\.apps\.googleusercontent\.com$/.test(id)) {
-    console.log('  ✗ Un ID client se termine par « .apps.googleusercontent.com » : rien n’a été enregistré.');
-    return false;
+async function askGoogle(ctx: DoctorContext, knownId?: string): Promise<boolean> {
+  let id = knownId ?? '';
+  if (!id) {
+    id = cleanPasted(await ask('  ID client (…apps.googleusercontent.com) : '));
+    if (!id) return true; // Entrée seule : on passe
+    if (!/\.apps\.googleusercontent\.com$/.test(id)) {
+      console.log('  ✗ Un ID client se termine par « .apps.googleusercontent.com » : rien n’a été enregistré.');
+      return false;
+    }
   }
-  const secret = cleanPasted(await ask('  Code secret du client (rien ne s’affiche pendant la saisie, c’est normal) : ', true));
+  const secret = cleanPasted(await ask('  Code secret du client (GOCSPX-…, rien ne s’affiche pendant la saisie, c’est normal) : ', true));
   if (!secret) {
     console.log('  ✗ Code secret vide : rien n’a été enregistré.');
     return false;
@@ -234,10 +236,11 @@ async function askGoogle(ctx: DoctorContext): Promise<boolean> {
   if (verdict.state === 'operationnelle' || verdict.state === 'action_manuelle') {
     writeEnv({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
     Object.assign(ctx.env, { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
-    console.log(`  ✓ Google reconnaît l’identifiant. ${verdict.state === 'action_manuelle' ? verdict.todo : ''}`);
+    console.log(`  ✓ Google reconnaît le code secret : enregistré. ${verdict.state === 'action_manuelle' ? verdict.todo : ''}`);
     return true;
   }
   console.log(`  ✗ ${verdict.detail} Rien n’a été enregistré.`);
+  if (/invalid_client|client/i.test(verdict.detail)) console.log('    Vérifiez que le code vient bien de « ' + AUMATLY_GOOGLE_APP.clientName + ' » (projet ' + AUMATLY_GOOGLE_APP.project + ').');
   return false;
 }
 
@@ -310,6 +313,7 @@ async function setupMariagesSession(env: Record<string, string | undefined>) {
 
 async function main() {
   const env: Record<string, string | undefined> = { ...readEnv() };
+  if (process.env.AUMATLY_DEMARRAGE) env.AUMATLY_DEMARRAGE = process.env.AUMATLY_DEMARRAGE;
   const ctx: DoctorContext = { env, writeEnv, repair: true, pingDatabase: () => pingDatabase(env) };
 
   console.log('\nAumatly — agent de connexion\n');
@@ -328,6 +332,9 @@ async function main() {
     // ailleurs reste possible, en option avancée : jamais proposée au premier démarrage.
     if (!essentiel && !discordOnly && process.argv.includes('--base-externe')) await setupDatabase(ctx);
     for (const item of todo.filter((r) => guided[r.id] && !(discordOnly && r.id === 'discord'))) {
+      // Au démarrage, l'assistant n'est lancé que parce que Google manque : on y va directement, sans question
+      // oui/non (où un code collé par erreur s'afficherait en clair).
+      if (essentiel && item.id === 'google') { await setupGoogle(ctx); continue; }
       const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
     }

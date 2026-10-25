@@ -29,8 +29,10 @@ const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 async function seed() {
   const db = getDb();
   const existing = await db.select().from(users).where(eq(users.email, DEMO_EMAIL)).limit(1);
-  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
-    console.log('Production : compte de démonstration non créé (identifiants publics). SEED_DEMO=1 pour forcer.');
+  // Le vrai produit ne contient aucune donnée fictive : le compte de démonstration (identifiants publics, couples
+  // inventés) n'existe que si on le demande pour une présentation ou les tests de bout en bout (SEED_DEMO=1).
+  if (process.env.SEED_DEMO !== '1') {
+    console.log('Compte de démonstration non créé (données fictives) : SEED_DEMO=1 pour une présentation.');
   } else if (existing.length > 0) {
     console.log(`Compte de démonstration déjà présent : ${DEMO_EMAIL}`);
     // Remise à niveau : une démo créée avant la boîte « À traiter » reçoit ses notifications.

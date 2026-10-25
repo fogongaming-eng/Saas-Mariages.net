@@ -81,3 +81,25 @@ test('reconnaît un fichier de reprise', () => {
   assert.equal(isRepriseFile({ tables: {} }), false);
   assert.equal(isRepriseFile(null), false);
 });
+
+test('le compte de démonstration et son équipe ne sont jamais repris dans la vraie base', async () => {
+  const { exec, reprise } = await engine();
+  const withDemo: RepriseFile = {
+    ...FILE,
+    tables: {
+      ...FILE.tables,
+      teams: [...FILE.tables.teams!, { id: 9, name: 'Atelier Démo', inbound_token: 'dddddddddddddddddddddddd' }],
+      users: [...FILE.tables.users!, { id: 9, name: 'Démo', email: 'demo@aumatly.fr', password_hash: 'x', role: 'owner' }],
+      team_members: [...FILE.tables.team_members!, { id: 9, user_id: 9, team_id: 9, role: 'owner' }],
+      leads: [...FILE.tables.leads!, { id: 99, team_id: 9, couple_name: 'Couple inventé', message: 'Bonjour', source: 'mariages_net' }],
+      activity_logs: [...FILE.tables.activity_logs!, { id: 99, team_id: 9, user_id: 9, action: 'SIGN_IN' }],
+    },
+  };
+  const result = await reprise(withDemo);
+  assert.equal(result.status, 'importe');
+  const [counts] = await exec(`select (select count(*)::int from users where email = 'demo@aumatly.fr') as demo,
+    (select count(*)::int from teams where id = 9) as team, (select count(*)::int from leads where id = 99) as lead,
+    (select count(*)::int from users) as users`);
+  assert.deepEqual(counts, { demo: 0, team: 0, lead: 0, users: 2 });
+});
+

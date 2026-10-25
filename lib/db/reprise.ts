@@ -40,12 +40,39 @@ function adapt(table: string, row: Record<string, unknown>): Record<string, unkn
   return row;
 }
 
+export const DEMO_EMAIL = 'demo@aumatly.fr';
+
+/**
+ * Le compte de démonstration (identifiants publics, couples inventés) n'est jamais repris dans la vraie base, ni son
+ * équipe quand il en est le seul membre, ni rien de ce qui leur appartient.
+ */
+export function withoutDemo(file: RepriseFile): RepriseFile {
+  const users = file.tables.users ?? [];
+  const demoUsers = new Set(users.filter((user) => String(user.email ?? '').toLowerCase() === DEMO_EMAIL).map((user) => Number(user.id)));
+  if (demoUsers.size === 0) return file;
+  const members = file.tables.team_members ?? [];
+  const demoTeams = new Set(members
+    .filter((member) => demoUsers.has(Number(member.user_id)))
+    .map((member) => Number(member.team_id))
+    .filter((teamId) => members.filter((member) => Number(member.team_id) === teamId).every((member) => demoUsers.has(Number(member.user_id)))));
+  const keep = (table: string, row: Record<string, unknown>) => {
+    if (table === 'users') return !demoUsers.has(Number(row.id));
+    if (table === 'teams') return !demoTeams.has(Number(row.id));
+    if ('team_id' in row && demoTeams.has(Number(row.team_id))) return false;
+    if ('user_id' in row && demoUsers.has(Number(row.user_id))) return false;
+    return true;
+  };
+  const tables = Object.fromEntries(Object.entries(file.tables).map(([table, rows]) => [table, rows.filter((row) => keep(table, row))]));
+  return { ...file, tables };
+}
+
 export function isRepriseFile(value: unknown): value is RepriseFile {
   const file = value as RepriseFile;
   return Boolean(file && typeof file === 'object' && file.tables && typeof file.tables === 'object' && Array.isArray(file.tables.users));
 }
 
-export async function importReprise(exec: Exec, file: RepriseFile): Promise<RepriseResult> {
+export async function importReprise(exec: Exec, source: RepriseFile): Promise<RepriseResult> {
+  const file = withoutDemo(source);
   const incoming = (file.tables.users ?? []) as { id: number; email: string }[];
   const present = await exec('select id, lower(email) as email from users') as { id: number; email: string }[];
   for (const user of incoming) {

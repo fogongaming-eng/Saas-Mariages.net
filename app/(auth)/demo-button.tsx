@@ -2,9 +2,9 @@ import { Sparkles } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
 import { startDemo } from './demo-action';
 
-// Accès direct au compte de démonstration (désactivé en production sauf SEED_DEMO=1).
+// Accès direct au compte de démonstration : seulement pour une présentation ou les tests (SEED_DEMO=1).
 export default function DemoButton() {
-  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
+  if (process.env.SEED_DEMO !== '1') {
     return null;
   }
 

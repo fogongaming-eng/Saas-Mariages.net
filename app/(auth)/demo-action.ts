@@ -7,7 +7,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
 export async function startDemo() {
-  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
+  if (process.env.SEED_DEMO !== '1') {
     redirect('/connexion');
   }
 

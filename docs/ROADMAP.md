@@ -230,3 +230,11 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   Realtime ou Edge Functions) et plan dans `docs/infra/moteur-postgres.md`. Reprise de l’essentiel de Nuptia
   (`npm run reprise`) : tout ou rien, identifiants et connexions conservés, sans doublon ; répétée avec l’export réel
   sur un vrai serveur (connexion et demandes vérifiées dans l’application). Prochaine étape : sauvegardes testées.
+- 2026-10-26 — Constaté sur le Mac du fondateur : la mise à jour n’était pas arrivée (un autre agent avait modifié
+  sept fichiers du dossier, ce qui bloquait `git pull`) ; l’ancienne version tournait sur une base locale vide avec le
+  compte de démonstration, et Google n’était pas relié (`.env` sans identifiant Google). Corrigé : le lanceur met de
+  côté (git stash) les fichiers modifiés hors mise à jour ; la question Google revient à chaque démarrage tant que
+  Google manque, sans question oui/non : l’ID client d’Aumatly est connu, seul le code secret est demandé, page de la
+  console ouverte au bon endroit ; aucune donnée fictive dans le vrai produit (compte de démonstration seulement avec
+  SEED_DEMO=1, jamais repris) ; arrêt net si une ancienne fenêtre occupe le port 3000 ; Temporal « en attente » et
+  non « en panne » pendant le démarrage.

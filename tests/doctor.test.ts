@@ -214,3 +214,10 @@ test('bilan complet sans réseau : chaque connexion a un état, aucune exception
   assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord', 'temporal', 'paperclip', 'robot']);
   assert.ok(results.every((r) => r.state && r.detail));
 });
+
+test('Temporal pas encore lancé pendant « npm run demarrer » : en attente, pas en panne', async () => {
+  const check = await checkTemporal({ env: { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly', AUMATLY_DEMARRAGE: '1' }, pingTemporal: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:7233'); } });
+  assert.equal(check.state, 'en_attente');
+  const later = await checkTemporal({ env: { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly' }, pingTemporal: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:7233'); } });
+  assert.equal(later.state, 'action_manuelle');
+});

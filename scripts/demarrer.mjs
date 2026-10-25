@@ -84,22 +84,23 @@ if (process.env.POSTGRES_URL && !isLocalDatabaseUrl(process.env.POSTGRES_URL)) {
   log(`✓ Moteur PostgreSQL d’Aumatly prêt (port ${engine.port}${engine.reused ? ', déjà lancé' : ''}) — données : ${engine.dir}`);
 }
 
-// 2. Premier démarrage d'un dossier (copie, archive, nouvel ordinateur) : sans identifiants Google, ni la connexion
-// avec Google ni le tri Gmail ne marchent. Dans le Terminal, l'assistant guide pas à pas (saisies masquées, jamais
-// affichées). Il revient tant qu'il n'est pas allé au bout une fois.
-const ESSENTIAL_MARK = '.data/.assistant-essentiel';
-rmSync('.data/.reglages-essentiels', { force: true }); // ancien repère : il pouvait être posé sans que l'assistant ait tourné
-const missingEssentials = !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET;
-if (missingEssentials && process.stdin.isTTY && !existsSync(ESSENTIAL_MARK)) {
-  log('Identifiant Google d’Aumatly manquant : l’assistant va vous guider.');
+// 2. Google : sans l'identifiant de l'application Google d'Aumatly, ni la connexion avec Google ni le tri Gmail ne
+// marchent. Tant qu'il manque, l'assistant le demande dans le Terminal à chaque démarrage (saisie masquée).
+rmSync('.data/.reglages-essentiels', { force: true }); // anciens repères : la question Google n'est plus sautée
+rmSync('.data/.assistant-essentiel', { force: true });
+if ((!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) && process.stdin.isTTY) {
+  log('Google n’est pas encore relié à Aumatly : l’assistant va vous guider (une minute).');
   const assistant = tsx(['scripts/connexions.ts', '--essentiel'], { stdio: 'inherit' });
-  if (assistant.status === 0) writeFileSync(ESSENTIAL_MARK, new Date().toISOString());
-  else log('! L’assistant s’est arrêté avant la fin : il sera reproposé au prochain démarrage.');
+  if (assistant.status !== 0) log('! L’assistant s’est arrêté avant la fin : il sera reproposé au prochain démarrage.');
   loadEnv();
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    log('! Google n’est toujours pas relié : la connexion avec Google et le tri Gmail ne marcheront pas.');
+    log('  Relancez Aumatly et collez le code secret quand l’assistant le demande.');
+  }
 }
 
 // 3. Agent de connexion : vérifie chaque service et répare ce qui peut l'être (secrets, robot Telegram…).
-const doctor = tsx(['scripts/connexions.ts', '--auto'], { encoding: 'utf8' });
+const doctor = tsx(['scripts/connexions.ts', '--auto'], { encoding: 'utf8', env: { ...process.env, AUMATLY_DEMARRAGE: '1' } });
 log([doctor.stdout, doctor.stderr].map((text) => text?.trimEnd()).filter(Boolean).join('\n'));
 if (doctor.error || doctor.status !== 0) {
   stop(doctor.error
@@ -143,12 +144,25 @@ function run(name, command, args, env = {}) {
   return child;
 }
 
+const portOpen = (port, host = '127.0.0.1') => new Promise((resolve) => {
+  const socket = createConnection({ port, host });
+  socket.once('connect', () => { socket.end(); resolve(true); });
+  socket.once('error', () => resolve(false));
+});
+
 // 5. Application et connecteur, tout de suite : Temporal et le navigateur du robot s'installent pendant ce temps.
 if (process.env.TEMPORAL_REQUIRED === 'true' && process.env.TEMPORAL_DISABLED === 'true') {
   failStart('✗ Temporal est obligatoire mais TEMPORAL_DISABLED=true.');
 }
 const APP = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
-run('app', process.execPath, [NEXT, 'dev', '--turbopack']);
+// Une autre fenêtre Aumatly encore ouverte garderait le port : l'application partirait sur un autre port et Google
+// renverrait vers l'ancienne. On s'arrête net avec la consigne.
+const appUrl = new URL(APP);
+const appPort = Number(appUrl.port || (appUrl.protocol === 'https:' ? 443 : 80));
+if (['localhost', '127.0.0.1'].includes(appUrl.hostname) && await portOpen(appPort)) {
+  stop(`✗ Le port ${appPort} est déjà utilisé, sans doute par une autre fenêtre Aumatly : fermez-la (Ctrl+C), puis relancez.`);
+}
+run('app', process.execPath, [NEXT, 'dev', '--turbopack', '-p', String(appPort)]);
 run('connecteur', process.execPath, ['connector/index.mjs']);
 log(`\nDémarrage de l’application sur ${APP}…`);
 
@@ -161,11 +175,7 @@ const temporalHost = temporalUrl.hostname.replace(/^\[|\]$/g, '') === 'localhost
   : temporalUrl.hostname.replace(/^\[|\]$/g, '');
 const temporalPort = Number(temporalUrl.port || 7233);
 const localTemporal = ['127.0.0.1', '::1'].includes(temporalHost);
-const portOpen = (port, host = '127.0.0.1') => new Promise((resolve) => {
-  const socket = createConnection({ port, host });
-  socket.once('connect', () => { socket.end(); resolve(true); });
-  socket.once('error', () => resolve(false));
-});
+
 
 async function temporalBinary() {
   const which = spawnSync(platform() === 'win32' ? 'where' : 'which', ['temporal'], { encoding: 'utf8' });

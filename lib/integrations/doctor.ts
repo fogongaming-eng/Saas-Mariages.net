@@ -344,6 +344,10 @@ export async function checkTemporal(ctx: DoctorContext): Promise<Check> {
     }
     return { id: 'temporal', label: 'Temporal (workflows)', state: 'operationnelle', detail: `API Temporal et espace « ${temporalNamespace(ctx.env)} » vérifiés (${address}).` };
   } catch {
+    // Pendant « npm run demarrer », ce bilan passe avant le lancement de Temporal : ce n'est pas une panne.
+    if (!required && ctx.env.AUMATLY_DEMARRAGE === '1') {
+      return { id: 'temporal', label: 'Temporal (workflows)', state: 'en_attente', detail: 'Lancé juste après ce bilan par « npm run demarrer ».' };
+    }
     return {
       id: 'temporal', label: 'Temporal (workflows)', state: required ? 'erreur' : 'action_manuelle',
       detail: `L’API Temporal ne répond pas correctement (${address}, espace « ${temporalNamespace(ctx.env)} »).`,

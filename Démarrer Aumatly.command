@@ -9,6 +9,12 @@ demarrer_aumatly() {
   echo
   # npm peut réécrire package-lock.json selon sa version : on reprend celui du dépôt avant de mettre à jour.
   git checkout -- package-lock.json 2>/dev/null
+  # Des fichiers du code modifiés hors mise à jour (par un autre outil ou à la main) bloqueraient la mise à jour :
+  # ils sont mis de côté, pas effacés (« git stash list » les montre, « git stash apply » les remet).
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    git stash push -m "mis de côté par le lanceur $(date '+%Y-%m-%d %H:%M')" >/dev/null \
+      && echo "Fichiers du code modifiés hors mise à jour : mis de côté (git stash list)."
+  fi
   git pull --ff-only || echo "(mise à jour impossible : on démarre avec la version actuelle)"
   # Dépendances : installées seulement si package.json ou package-lock.json ont changé depuis la dernière fois.
   local stamp=".data/.npm-stamp" sum
