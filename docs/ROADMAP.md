@@ -205,3 +205,7 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   un `.env` incomplet n’accuse plus le compte Google du prestataire. `npm run connexions` relie la base Supabase
   pas à pas et prévient quand un dossier neuf démarre sans réglages. Dépôt réparé : lanceur Mac de nouveau
   exécutable et bien nommé, verrou npm synchronisé (`npm ci` de la CI), fins de ligne Unix.
+- 2026-10-25 — Bouton « Actualiser » du tri Gmail (E-mails triés et Connexions) : passage immédiat pour les boîtes de
+  l’équipe, en plus du tri automatique toutes les 2 minutes ; au plus une relance toutes les 30 secondes par boîte,
+  boîtes « à reconnecter » sautées, page mise à jour d’elle-même jusqu’au nouveau passage. Même chemin que le tri
+  automatique (signal Temporal `synchroniserMaintenant`, sinon passage direct), donc sans doublon.

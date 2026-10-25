@@ -11,13 +11,24 @@ import { syncAllMailboxes } from './run';
  * puis la tâche de fond de `npm run demarrer` (ou le planificateur en ligne) appelle /api/cron/boite.
  */
 export async function startMailboxSorting(teamId: number, destinationId: number, runLater: (task: () => Promise<unknown>) => void) {
+  return refreshMailboxes(teamId, [destinationId], runLater);
+}
+
+/**
+ * Passage immédiat du tri pour ces boîtes (bouton « Actualiser », ou boîte qui vient d'être connectée) : même tri que
+ * l'automatique. Avec Temporal, le workflow de chaque boîte est réveillé (ou démarré) ; sans Temporal, un passage
+ * direct trie les boîtes de l'équipe en tâche de fond.
+ */
+export async function refreshMailboxes(teamId: number, destinationIds: number[], runLater: (task: () => Promise<unknown>) => void) {
   const client = await temporalClient();
   if (client) {
     try {
-      await client.workflow.signalWithStart('mailboxWorkflow', {
-        taskQueue: TASK_QUEUE, workflowId: mailboxWorkflowId(destinationId), args: [teamId, destinationId],
-        signal: 'synchroniserMaintenant', signalArgs: [],
-      });
+      for (const destinationId of destinationIds) {
+        await client.workflow.signalWithStart('mailboxWorkflow', {
+          taskQueue: TASK_QUEUE, workflowId: mailboxWorkflowId(destinationId), args: [teamId, destinationId],
+          signal: 'synchroniserMaintenant', signalArgs: [],
+        });
+      }
       return 'temporal' as const;
     } catch (error) {
       console.error('Temporal : démarrage du tri impossible, repli direct', error instanceof Error ? error.message : error);

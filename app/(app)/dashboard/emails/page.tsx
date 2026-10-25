@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, count, desc, eq, gte, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { ArrowRight, Inbox, Mail, Search } from 'lucide-react';
+import { MailboxRefreshButton } from '@/components/app/mailbox-refresh-button';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -81,8 +82,8 @@ export default async function EmailsPage({ searchParams }: {
       .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.decidedBy),
     db.select({ value: count() }).from(mailItems)
       .where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
-    db.select({ status: mailboxSyncs.status, email: mailboxSyncs.email })
-      .from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)).limit(1),
+    db.select({ status: mailboxSyncs.status, email: mailboxSyncs.email, lastSyncAt: mailboxSyncs.lastSyncAt })
+      .from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)).orderBy(sql`${mailboxSyncs.lastSyncAt} desc nulls last`).limit(1),
   ]);
 
   const countFor = (value: MailCategory) => categories.find((row) => row.category === value)?.value ?? 0;
@@ -115,6 +116,7 @@ export default async function EmailsPage({ searchParams }: {
   return (
     <>
       <PageHeader title="E-mails triés" description="Visualisez les e-mails lus et classés par Aumatly, puis retrouvez les demandes qui leur sont liées.">
+        {connection && <MailboxRefreshButton lastSyncAt={connection.lastSyncAt?.toISOString() ?? null} />}
         <Button asChild variant="outline"><Link href="/dashboard/demandes">Toutes les demandes <ArrowRight /></Link></Button>
       </PageHeader>
 

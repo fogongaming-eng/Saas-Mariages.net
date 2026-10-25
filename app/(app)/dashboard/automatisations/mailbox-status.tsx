@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, Mail, RefreshCw, TriangleAlert } from 'lucide-react';
+import { MailboxRefreshButton } from '@/components/app/mailbox-refresh-button';
 import { Integrations } from '@/components/ui/integrations';
 import { Badge } from '@/components/ui/badge';
 import { LABELS } from '@/lib/mailbox/triage-labels';
@@ -25,12 +26,15 @@ const since = (iso: string | null) => {
   return minutes < 1 ? 'à l’instant' : minutes < 60 ? `il y a ${minutes} min` : `il y a ${Math.round(minutes / 60)} h`;
 };
 
+const latestSync = (syncs: Sync[]) => syncs.map((sync) => sync.lastSyncAt).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
+
 /** État du tri Gmail : vrai statut lu en base (dernier passage, erreurs), compteurs par libellé. */
 export function MailboxStatus({ syncs, counts }: { syncs: Sync[]; counts: Record<string, number> }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
     <Integrations className="max-w-none" title="Tri de votre boîte Gmail" description="Aumatly lit vos nouveaux e-mails, pose un libellé « Aumatly/… » et crée les demandes. Rien n’est envoyé, archivé ni supprimé.">
       <div className="space-y-3">
+        {syncs.length > 0 && <MailboxRefreshButton lastSyncAt={latestSync(syncs)} />}
         {syncs.map((sync) => {
           const fullScan = sync.status === 'operationnelle' && sync.initialScanMode === 'all' && sync.initialScanPhase !== 'complete';
           const meta = fullScan
