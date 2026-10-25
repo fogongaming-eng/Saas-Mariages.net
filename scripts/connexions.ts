@@ -15,6 +15,7 @@ import {
   STATE_LABEL, checkDiscord, checkGoogle, checkTelegram, discordRedirect, googleRedirect, runDoctor, type Check, type DoctorContext,
 } from '../lib/integrations/doctor';
 import { temporalIsRequired } from '../temporal/connection';
+import { cleanPasted, databaseUrlAdvice, isDatabaseUrl, maskDatabaseUrl, needsPassword, withPassword } from '../lib/integrations/database-url';
 
 const ENV_FILE = '.env';
 const auto = process.argv.includes('--auto') || !process.stdin.isTTY;
@@ -101,23 +102,33 @@ async function withRetry(step: (ctx: DoctorContext) => Promise<boolean>, ctx: Do
 async function setupDatabase(ctx: DoctorContext) {
   console.log(`
 Base de données — relier Aumatly à votre base Supabase (comptes, demandes, connexions Google)
-  1. Sur la page qui s’ouvre : ouvrez votre projet, cliquez sur « Connect » en haut de la page,
-     puis choisissez « Transaction pooler » (port 6543) et copiez l’adresse postgresql://…
-  2. Remplacez [YOUR-PASSWORD] par le mot de passe de la base. Oublié ? Project Settings → Database →
-     « Reset database password » (seul Aumatly l’utilise).
-  3. Collez l’adresse ci-dessous : elle est vérifiée, puis enregistrée dans .env sans être affichée.`);
+  1. Sur la page qui s’ouvre, ouvrez le projet de votre base (actif, pas « paused »), cliquez sur « Connect »
+     en haut, onglet « Transaction pooler » (port 6543), et copiez l’adresse telle quelle.
+  2. Collez-la ci-dessous ; si elle contient [YOUR-PASSWORD], l’assistant demande ensuite le mot de passe à part.
+     Mot de passe oublié ? Project Settings → Database → « Reset database password » → « Generate a password ».
+  Tout est vérifié, puis enregistré dans .env, sans jamais être affiché.`);
   open('https://supabase.com/dashboard/projects');
   await withRetry(askDatabase, ctx);
 }
 
 async function askDatabase(ctx: DoctorContext): Promise<boolean> {
-  const url = (await ask('  Adresse de connexion (postgresql://…, rien ne s’affiche pendant la saisie, c’est normal) : ', true))
-    .replace(/^['"]|['"]$/g, '');
-  if (!url) return true; // Entrée seule : on passe
-  if (!/^postgres(ql)?:\/\//.test(url) || /\[YOUR-PASSWORD\]/i.test(url)) {
-    console.log('  ✗ Adresse incomplète (elle commence par postgresql:// et contient le mot de passe) : rien n’a été enregistré.');
+  const pasted = cleanPasted(await ask('  Adresse copiée depuis « Connect » (postgresql://…, rien ne s’affiche pendant la saisie, c’est normal) : ', true));
+  if (!pasted) return true; // Entrée seule : on passe
+  if (!isDatabaseUrl(pasted)) {
+    console.log('  ✗ Ce n’est pas une adresse de base (elle commence par postgresql://) : rien n’a été enregistré.');
     return false;
   }
+  let url = pasted;
+  if (needsPassword(url)) {
+    // Mot de passe : seulement les espaces autour (un guillemet peut en faire partie).
+    const password = (await ask('  Mot de passe de la base (rien ne s’affiche pendant la saisie, c’est normal) : ', true)).trim();
+    if (!password) {
+      console.log('  ✗ Mot de passe vide : rien n’a été enregistré.');
+      return false;
+    }
+    url = withPassword(url, password);
+  }
+  console.log(`  Adresse reçue : ${maskDatabaseUrl(url)}`);
   const { default: postgres } = await import('postgres');
   const sql = postgres(url, { prepare: false, connect_timeout: 10, max: 1 });
   try {
@@ -135,9 +146,8 @@ async function askDatabase(ctx: DoctorContext): Promise<boolean> {
   } catch (error) {
     const hint = databaseHint(error);
     console.log(`  ✗ ${hint} : rien n’a été enregistré.`);
-    // L'adresse « Direct connection » (db.<projet>.supabase.co) passe par IPv6, absent de beaucoup de box.
-    if (/@db\.[a-z0-9]+\.supabase\.co/i.test(url)) console.log('    Cette adresse est la « Direct connection » : prenez plutôt « Transaction pooler » (…pooler.supabase.com:6543).');
-    else if (hint === 'mot de passe refusé') console.log('    Mot de passe oublié ? Project Settings → Database → « Reset database password ».');
+    const advice = databaseUrlAdvice(url, hint);
+    if (advice) console.log(`    ${advice}`);
     return false;
   } finally {
     await sql.end({ timeout: 2 }).catch(() => {});
@@ -161,13 +171,13 @@ Google — identifiant OAuth d’Aumatly (le même pour tous vos clients)
 }
 
 async function askGoogle(ctx: DoctorContext): Promise<boolean> {
-  const id = (await ask('  ID client (…apps.googleusercontent.com) : ')).replace(/^['"]|['"]$/g, '');
+  const id = cleanPasted(await ask('  ID client (…apps.googleusercontent.com) : '));
   if (!id) return true; // Entrée seule : on passe
   if (!/\.apps\.googleusercontent\.com$/.test(id)) {
     console.log('  ✗ Un ID client se termine par « .apps.googleusercontent.com » : rien n’a été enregistré.');
     return false;
   }
-  const secret = (await ask('  Code secret du client (rien ne s’affiche pendant la saisie, c’est normal) : ', true)).replace(/^['"]|['"]$/g, '');
+  const secret = cleanPasted(await ask('  Code secret du client (rien ne s’affiche pendant la saisie, c’est normal) : ', true));
   if (!secret) {
     console.log('  ✗ Code secret vide : rien n’a été enregistré.');
     return false;

@@ -217,3 +217,6 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   saisie d’une adresse ou d’un code mal collé. L’application démarre avant l’installation de Temporal et du
   navigateur du robot ; le navigateur s’ouvre tout seul quand elle répond. Lanceur Mac protégé contre sa propre mise
   à jour pendant qu’il tourne.
+  L’adresse Supabase se colle telle que « Connect » l’affiche (avec [YOUR-PASSWORD]) et le mot de passe à part,
+  encodé par l’assistant (un @, : ou / ne casse plus l’adresse) ; l’adresse reçue s’affiche mot de passe masqué.
+  Vérifié de bout en bout sur un vrai serveur Postgres : saisie, enregistrement, 20 migrations, application.
