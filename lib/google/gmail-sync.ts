@@ -38,6 +38,8 @@ export async function pollGmailDestination(destination: Destination, fetchImpl: 
     if (!isOAuthGoogle(destination.kind, destination.config) || !googleServicesOf(destination.config).includes('gmail')) return stats;
     const team = (await db.select().from(teams).where(eq(teams.id, destination.teamId)).limit(1))[0];
     if (!team) return stats;
+    // Tour de rôle : la tentative est notée même si Google échoue, pour que les autres comptes passent.
+    await db.update(destinations).set({ config: { ...destination.config, gmailAttemptAt: new Date().toISOString() } }).where(eq(destinations.id, destination.id));
     const token = await accessTokenFor(destination, fetchImpl);
     if (!token) return stats;
     stats.accounts = 1;
@@ -115,16 +117,34 @@ export async function pollGmailDestination(destination: Destination, fetchImpl: 
   return stats;
 }
 
-/** Tous les comptes Google reliés avec la réception (tâche planifiée). */
-export async function pollAllGmail(fetchImpl: Fetch = fetch): Promise<GmailStats> {
+export type PollAllStats = GmailStats & { pending: number };
+
+/**
+ * Tous les comptes Google reliés avec la réception (tâche planifiée). Chaque compte est relevé
+ * séparément, avec son propre accès et son propre curseur, et ses demandes vont dans l'espace de son
+ * prestataire. Le compte relevé il y a le plus longtemps passe en premier et plusieurs comptes sont
+ * relevés en parallèle : si le temps manque, ce sont les suivants qui passent au prochain tour, jamais
+ * toujours les mêmes.
+ */
+export async function pollAllGmail(fetchImpl: Fetch = fetch, options: { budgetMs?: number; concurrency?: number } = {}): Promise<PollAllStats> {
+  const budgetMs = options.budgetMs ?? 45_000;
+  const concurrency = Math.max(1, options.concurrency ?? 4);
+  const startedAt = Date.now();
   const total = empty();
-  const rows = await db.select().from(destinations).where(eq(destinations.kind, 'google'));
-  for (const row of rows) {
-    if (!row.enabled || row.config.reconnect === 'true' || !isOAuthGoogle(row.kind, row.config) || !googleServicesOf(row.config).includes('gmail')) continue;
-    const stats = await pollGmailDestination(row, fetchImpl);
-    for (const key of Object.keys(total) as (keyof GmailStats)[]) total[key] += stats[key];
-  }
-  return total;
+  const checkedAt = (row: Destination) => Date.parse(row.config.gmailAttemptAt ?? row.config.gmailCheckedAt ?? '') || 0;
+  const queue = (await db.select().from(destinations).where(eq(destinations.kind, 'google')))
+    .filter((row) => row.enabled && row.config.reconnect !== 'true' && isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('gmail'))
+    .sort((a, b) => checkedAt(a) - checkedAt(b));
+  let next = 0;
+  const worker = async () => {
+    while (next < queue.length && Date.now() - startedAt < budgetMs) {
+      const row = queue[next++];
+      const stats = await pollGmailDestination(row, fetchImpl);
+      for (const key of Object.keys(total) as (keyof GmailStats)[]) total[key] += stats[key];
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
+  return { ...total, pending: queue.length - next };
 }
 
 /** Garde la réponse elle-même : coupe au premier « Le … a écrit : » / « On … wrote: » ou bloc cité « > ». */

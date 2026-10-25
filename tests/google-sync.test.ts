@@ -301,3 +301,53 @@ test('texte cité retiré des réponses', () => {
   assert.equal(mod.gmail.stripQuoted('Oui, parfait.\n\nOn Mon, May 3, 2027 at 10:00 AM Pro <pro@x.fr> wrote:\n> Bonjour'), 'Oui, parfait.');
   assert.equal(mod.gmail.stripQuoted('Merci !\n> citation'), 'Merci !');
 });
+
+test('relève planifiée : chaque compte Google relié est relevé séparément, à tour de rôle', async () => {
+  const { db, schema, dest, eq } = mod;
+  // Deux prestataires, chacun avec SON compte Google (jetons différents).
+  const accounts = [];
+  for (const [name, email, token, attemptAt] of [['Studio A', 'a@exemple.fr', 'jeton-A', new Date().toISOString()], ['Studio B', 'b@exemple.fr', 'jeton-B', '2020-01-01T00:00:00.000Z']]) {
+    const [team] = await db.insert(schema.teams).values({ name }).returning();
+    const [destination] = await db.insert(schema.destinations).values({
+      teamId: team.id, kind: 'google', label: `Google — ${email}`,
+      config: { ...dest.buildGoogleConfig({ email, refreshToken: token, services: ['gmail'], calendarId: 'primary' }), gmailAttemptAt: attemptAt },
+    }).returning();
+    accounts.push({ team, destination, token });
+  }
+  const mail = (couple: string, address: string, id: string) => raw([
+    'From: Mariages.net <notifications@mariages.net>', `Subject: Nouvelle demande de ${couple}`, `Message-ID: <${id}@mariages.net>`,
+    'Content-Type: text/plain; charset=utf-8', '', `Nom : ${couple}`, `E-mail : ${address}`, 'Date du mariage : 12/09/2027', 'Message : Bonjour !',
+  ]);
+  const order: string[] = [];
+  const google = fakeGoogle({
+    // L'accès de chaque compte vient de SON jeton durable.
+    'oauth2.googleapis.com/token': (call) => ok({ access_token: String(call.body).includes('jeton-A') ? 'acces-A' : 'acces-B', expires_in: 3600 }),
+  });
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const auth = new Headers(init?.headers).get('authorization') ?? '';
+    if (url.includes('/gmail/v1/users/me/messages?')) {
+      order.push(auth);
+      return ok({ messages: [{ id: auth.endsWith('acces-A') ? 'mA' : 'mB' }] });
+    }
+    if (url.includes('/gmail/v1/users/me/messages/mA')) return auth.endsWith('acces-A') ? ok({ raw: mail('Julie & Marc', 'julie@exemple.fr', 'a1'), internalDate: '1792800000000' }) : ok({}, 404);
+    if (url.includes('/gmail/v1/users/me/messages/mB')) return auth.endsWith('acces-B') ? ok({ raw: mail('Inès & Karim', 'ines@exemple.fr', 'b1'), internalDate: '1792800000000' }) : ok({}, 404);
+    return google.fetchImpl(input, init);
+  }) as typeof fetch;
+
+  // Sans temps disponible : rien n'est relevé, tout reste en attente pour le tour suivant.
+  const none = await mod.gmail.pollAllGmail(fetchImpl, { budgetMs: 0 });
+  assert.equal(none.accounts, 0);
+  assert.ok(none.pending >= 2);
+
+  const stats = await mod.gmail.pollAllGmail(fetchImpl, { concurrency: 1 });
+  assert.ok(stats.created >= 2);
+  // Le compte B (relevé il y a le plus longtemps) passe avant A.
+  const mine = order.filter((header) => /acces-[AB]$/.test(header));
+  assert.deepEqual(mine.slice(0, 2), ['Bearer acces-B', 'Bearer acces-A']);
+  // Chaque demande arrive dans l'espace du compte qui l'a reçue, jamais dans celui d'un autre.
+  for (const [account, email] of [[accounts[0], 'julie@exemple.fr'], [accounts[1], 'ines@exemple.fr']] as const) {
+    const leads = await db.select().from(schema.leads).where(eq(schema.leads.teamId, account.team.id));
+    assert.deepEqual(leads.map((lead: any) => lead.email), [email]);
+  }
+});
