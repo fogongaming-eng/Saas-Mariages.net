@@ -1,0 +1,2 @@
+# Fins de ligne Unix dans le dépôt, quel que soit le système (une archive Windows avait introduit des CRLF).
+* text=auto eol=lf

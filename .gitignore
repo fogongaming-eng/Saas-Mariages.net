@@ -11,6 +11,8 @@
 
 # next.js
 /.next/
+# builds séparés (tests de bout en bout : NEXT_DIST_DIR=.next-e2e)
+/.next-*/
 /out/
 
 # production
