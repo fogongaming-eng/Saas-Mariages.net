@@ -224,6 +224,32 @@ test('autorisation retirée chez Google : « à reconnecter », rien n’est lu'
   assert.equal(sync!.status, 'a_reconnecter');
 });
 
+test('boîte de nouveau lisible (reconnexion, bonne clé restaurée) : « à reconnecter » disparaît', async () => {
+  const { db, teamA, destId } = await setup();
+  const [before] = await db.select().from(schema.destinations).where(eq(schema.destinations.id, destId));
+  await db.update(schema.destinations)
+    .set({ config: { ...(before!.config as Record<string, string>), reconnect: 'true' } })
+    .where(eq(schema.destinations.id, destId));
+  const stats = await syncMailbox(db, teamA, destId, deps(fakeGmail(MESSAGES)));
+  assert.equal(stats.status, 'operationnelle');
+  const [dest] = await db.select().from(schema.destinations).where(eq(schema.destinations.id, destId));
+  const config = dest!.config as Record<string, string>;
+  assert.equal(config.reconnect, undefined, 'le badge « À reconnecter » ne reste pas affiché sur une boîte qui marche');
+  assert.ok(config.refreshTokenEnc, 'le jeton chiffré est conservé');
+});
+
+test('identifiants Google absents du serveur : erreur explicite, le compte du prestataire n’est pas accusé', async () => {
+  const { db, teamA, destId } = await setup();
+  const gmail = fakeGmail(MESSAGES);
+  const stats = await syncMailbox(db, teamA, destId, { ...deps(gmail), credentials: null });
+  assert.equal(stats.status, 'erreur');
+  const [dest] = await db.select().from(schema.destinations).where(eq(schema.destinations.id, destId));
+  assert.equal((dest!.config as Record<string, string>).reconnect, undefined, 'aucun « À reconnecter » pour un .env incomplet');
+  const [sync] = await db.select().from(schema.mailboxSyncs);
+  assert.match(sync!.lastError ?? '', /npm run connexions/);
+  assert.equal(gmail.counts.get, 0);
+});
+
 test('sans Gmail coché, aucune lecture de la boîte', async () => {
   const { db, teamA } = await setup();
   const config = buildGoogleConfig({ email: 'x@gmail.com', refreshToken: 'r', services: ['calendar'] }, SECRET);

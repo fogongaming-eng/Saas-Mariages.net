@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db/drizzle';
 import { users } from '@/lib/db/schema';
-import { setSession } from '@/lib/auth/session';
+import { openSession } from '@/lib/auth/open-session';
 import { eq, and, isNull } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 
@@ -19,6 +19,6 @@ export async function startDemo() {
     redirect('/connexion?demo=absent');
   }
 
-  await setSession(user);
+  await openSession(user);
   redirect('/dashboard');
 }

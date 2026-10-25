@@ -14,7 +14,8 @@ import {
   activityLogs, ActivityType, authAccounts, invitations, passwordResets, teamMembers, teams, users,
   type NewUser, type User,
 } from '@/lib/db/schema';
-import { comparePasswords, hashPassword, setSession } from '@/lib/auth/session';
+import { comparePasswords, hashPassword } from '@/lib/auth/session';
+import { openSession } from '@/lib/auth/open-session';
 import { createCheckoutSession, getStripe, stripeConfigured } from '@/lib/payments/stripe';
 import { getUser, getUserWithTeam } from '@/lib/db/queries';
 import { validatedAction, validatedActionWithUser } from '@/lib/auth/middleware';
@@ -48,12 +49,8 @@ export const signIn = validatedAction(signInSchema, async (data, formData) => {
   if (!found || !(await comparePasswords(password, found.user.passwordHash))) {
     return { error: 'E-mail ou mot de passe incorrect.', email };
   }
-  try {
-    await betterAuthInstance.api.signInEmail({ body: { email, password }, headers: await headers() });
-  } catch {
-    return { error: 'La connexion sécurisée a échoué. Réessayez.', email };
-  }
-  await Promise.all([setSession(found.user), logActivity(found.team?.id, found.user.id, ActivityType.SIGN_IN)]);
+  // Le mot de passe est vérifié : la session s'ouvre pour ce compte, en remplaçant celle d'un autre compte.
+  await Promise.all([openSession(found.user, password), logActivity(found.team?.id, found.user.id, ActivityType.SIGN_IN)]);
   if (formData.get('redirect') === 'checkout') {
     return createCheckoutSession({ team: found.team, priceId: String(formData.get('priceId') ?? '') });
   }
@@ -107,7 +104,7 @@ export const signUp = validatedAction(signUpSchema, async (data, formData) => {
   await Promise.all([
     ...(inviteId ? [db.insert(teamMembers).values({ userId: createdUser.id, teamId, role: userRole })] : []),
     logActivity(teamId, createdUser.id, ActivityType.SIGN_UP),
-    setSession(createdUser),
+    openSession(createdUser, password),
   ]);
   if (formData.get('redirect') === 'checkout') {
     return createCheckoutSession({ team: createdTeam, priceId: String(formData.get('priceId') ?? '') });
@@ -121,7 +118,12 @@ export async function signOut() {
     const userWithTeam = await getUserWithTeam(user.id);
     await logActivity(userWithTeam?.teamId, user.id, ActivityType.SIGN_OUT);
   }
-  await betterAuthInstance.api.signOut({ headers: await headers() });
+  try {
+    await betterAuthInstance.api.signOut({ headers: await headers() });
+  } catch (error) {
+    // La déconnexion ne doit jamais échouer : le témoin historique est supprimé quoi qu'il arrive.
+    console.error('Fermeture de la session Better Auth impossible', error instanceof Error ? error.name : 'erreur');
+  }
   (await cookies()).delete('session');
 }
 
@@ -159,7 +161,8 @@ export const resetPassword = validatedAction(resetSchema, async ({ token, passwo
     db.update(authAccounts).set({ password: passwordHash, updatedAt: new Date() }).where(and(eq(authAccounts.userId, reset.userId), eq(authAccounts.providerId, 'credential'))),
   ]);
   const [user] = await db.select().from(users).where(eq(users.id, reset.userId)).limit(1);
-  await setSession(user);
+  if (!user) return { error: 'Ce compte n’existe plus.' };
+  await openSession(user, password);
   redirect('/dashboard');
 });
 

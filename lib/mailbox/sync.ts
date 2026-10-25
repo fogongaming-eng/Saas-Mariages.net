@@ -3,7 +3,7 @@
  * Idempotent : chaque message est enregistré une seule fois (team_id + identifiant Gmail) ; rejouer une
  * synchronisation interrompue ne crée ni demande en double ni libellé en double.
  */
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { destinations, leads, mailItems, mailboxScanItems, mailboxSyncs, teams, type MailCategory } from '@/lib/db/schema';
 import { decryptSecret } from '@/lib/google/crypto';
@@ -100,22 +100,31 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     sync = updated;
   }
 
+  // Le drapeau « à reconnecter » est posé ou retiré par une opération JSON atomique : une reconnexion faite
+  // pendant la synchronisation (nouveau jeton) n'est jamais écrasée par la configuration lue au départ.
+  const whereDestination = and(eq(destinations.id, destinationId), eq(destinations.teamId, teamId));
   const fail = async (status: 'a_reconnecter' | 'erreur', message: string) => {
     await db.update(mailboxSyncs).set({ status, lastError: message.slice(0, 200), lastSyncAt: now() }).where(eq(mailboxSyncs.id, sync.id));
     if (status === 'a_reconnecter') {
-      await db.update(destinations).set({ config: { ...config, reconnect: 'true' } }).where(and(eq(destinations.id, destinationId), eq(destinations.teamId, teamId)));
+      await db.update(destinations).set({ config: sql`${destinations.config} || '{"reconnect":"true"}'::jsonb` }).where(whereDestination);
     }
     return { ...stats, status };
   };
 
+  // Identifiants Google absents côté serveur (.env incomplet) : ce n'est pas au prestataire de reconnecter son compte.
+  if (!deps.credentials) return fail('erreur', 'Identifiants Google du serveur absents : lancez « npm run connexions ».');
   const refreshToken = config.refreshTokenEnc ? decryptSecret(config.refreshTokenEnc, deps.secret) : null;
-  if (!refreshToken || !deps.credentials) return fail('a_reconnecter', 'Autorisation Google illisible : reconnectez Google.');
+  if (!refreshToken) return fail('a_reconnecter', 'Autorisation Google illisible : reconnectez Google.');
 
   let scanQueueRows: { id: number; gmailId: string }[] = [];
   let historyId = sync.historyId;
   try {
     const client = gmailClient(await accessTokenFor({ refreshToken, ...deps.credentials }, deps.fetch), deps.fetch);
     const labels = await ensureLabels(client, sync.labels ?? {});
+    // Gmail a répondu avec ce jeton : la boîte est de nouveau lisible, le badge « À reconnecter » disparaît.
+    if (config.reconnect === 'true') {
+      await db.update(destinations).set({ config: sql`${destinations.config} - 'reconnect'` }).where(whereDestination);
+    }
 
     if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'listing') {
       historyId ??= (await client.profile()).historyId;

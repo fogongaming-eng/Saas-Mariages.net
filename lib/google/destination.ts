@@ -28,12 +28,17 @@ export function buildGoogleConfig(
   return config;
 }
 
-/** Seule vue envoyée à l'interface : jamais de jeton, jamais d'identifiant client. */
-export function googleView(config: Config): { email: string; services: string[]; reconnect: boolean } {
+/**
+ * Seule vue envoyée à l'interface : jamais de jeton, jamais d'identifiant client.
+ * `reconnect` vaut aussi quand le jeton enregistré est illisible avec la clé actuelle (AUTH_SECRET changée) :
+ * le prestataire voit « À reconnecter » tout de suite, plutôt qu'un « Connecté » dont chaque action échoue.
+ */
+export function googleView(config: Config, secret?: string): { email: string; services: string[]; reconnect: boolean } {
+  const readable = Boolean(config.refreshTokenEnc && decryptSecret(config.refreshTokenEnc, secret));
   return {
     email: config.email ?? '',
     services: parseServices([config.services ?? '']).map((key) => GOOGLE_SERVICES[key].label),
-    reconnect: config.reconnect === 'true',
+    reconnect: config.reconnect === 'true' || !readable,
   };
 }
 

@@ -194,3 +194,14 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   fondateur ajoutés. Le serveur local n’a pas été installé/démarré avec succès sur le poste; l’interface reste
   explicitement non configurée tant que `PAPERCLIP_API_URL`, `PAPERCLIP_API_KEY` et `PAPERCLIP_COMPANY_ID` ne sont
   pas renseignés et vérifiés.
+- 2026-10-25 — Fiabilisation des connexions sur le vrai produit (`plan-de-controle`). Changer de compte dans le même
+  navigateur (Google, inscription, démo, nouveau mot de passe) ouvrait l’ancien espace : la session Better Auth du
+  compte précédent restait prioritaire. Chaque connexion passe désormais par `openSession`, qui remplace ou ferme
+  cette session ; une connexion par mot de passe vérifié ne bloque plus sur « La connexion sécurisée a échoué ».
+  Mise à niveau d’une base en service (état 0013, schéma identique à la production) testée de bout en bout :
+  0018 rattache les e-mails déjà triés à la boîte de leur équipe (sinon relus et retriés en double), 0019 ferme à
+  l’API publique de Supabase les nouvelles tables (empreintes de mots de passe, sessions, tâches). « À reconnecter »
+  s’affiche dès qu’un jeton Google est illisible (clé changée) et disparaît après une synchronisation réussie ;
+  un `.env` incomplet n’accuse plus le compte Google du prestataire. `npm run connexions` relie la base Supabase
+  pas à pas et prévient quand un dossier neuf démarre sans réglages. Dépôt réparé : lanceur Mac de nouveau
+  exécutable et bien nommé, verrou npm synchronisé (`npm ci` de la CI), fins de ligne Unix.

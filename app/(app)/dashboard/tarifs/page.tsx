@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { asc, eq } from 'drizzle-orm';
 import { ExternalLink, FileSpreadsheet } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
@@ -37,7 +36,7 @@ export default async function PricesPage() {
               <ImportPricesButton canEdit={role === 'owner'} />
             </>
           ) : (
-            <><Badge variant="warning">Google Sheets non connecté</Badge><Button asChild><Link href="/api/google/start?services=sheets">Connecter Google Sheets</Link></Button></>
+            <><Badge variant="warning">Google Sheets non connecté</Badge><Button asChild><a href="/api/google/start?services=sheets">Connecter Google Sheets</a></Button></>
           )}
         </CardContent>
       </Card>

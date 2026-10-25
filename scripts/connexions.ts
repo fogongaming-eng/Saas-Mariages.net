@@ -74,6 +74,49 @@ function print(results: Check[]) {
 
 // ── Parcours guidés (une seule fois, par le fondateur) ─────────────────────────────────────
 
+/** Message clair pour une connexion Postgres refusée, sans jamais afficher l'adresse (elle contient le mot de passe). */
+function databaseHint(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/password|authentication/i.test(message)) return 'mot de passe refusé';
+  if (/ENOTFOUND|EAI_AGAIN|timeout|ECONNREFUSED|ETIMEDOUT/i.test(message)) return 'serveur injoignable (projet en pause ou connexion internet coupée)';
+  return 'connexion refusée';
+}
+
+async function setupDatabase(ctx: DoctorContext) {
+  console.log(`
+Base de données — relier Aumatly à votre base Supabase (comptes, demandes, connexions Google)
+  1. Sur la page qui s’ouvre : ouvrez votre projet, cliquez sur « Connect » en haut de la page,
+     puis choisissez « Transaction pooler » (port 6543) et copiez l’adresse postgresql://…
+  2. Remplacez [YOUR-PASSWORD] par le mot de passe de la base. Oublié ? Project Settings → Database →
+     « Reset database password » (seul Aumatly l’utilise).
+  3. Collez l’adresse ci-dessous : elle est vérifiée, puis enregistrée dans .env sans être affichée.`);
+  open('https://supabase.com/dashboard/projects');
+  const url = await ask('  Adresse de connexion (postgresql://…) : ', true);
+  if (!url) return;
+  if (!/^postgres(ql)?:\/\//.test(url) || /\[YOUR-PASSWORD\]/i.test(url)) {
+    console.log('  ✗ Adresse incomplète (elle commence par postgresql:// et contient le mot de passe) : rien n’a été enregistré.');
+    return;
+  }
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(url, { prepare: false, connect_timeout: 10, max: 1 });
+  try {
+    await sql`select 1`;
+    const [table] = await sql<{ present: boolean }[]>`select to_regclass('public.users') is not null as present`;
+    let summary = 'base vide : les tables seront créées au démarrage.';
+    if (table?.present) {
+      const [row] = await sql<{ accounts: number }[]>`select count(*)::int as accounts from users where deleted_at is null`;
+      summary = `${row?.accounts ?? 0} compte(s) Aumatly retrouvé(s).`;
+    }
+    writeEnv({ POSTGRES_URL: url });
+    ctx.env.POSTGRES_URL = url;
+    console.log(`  ✓ Base joignable : ${summary}`);
+  } catch (error) {
+    console.log(`  ✗ ${databaseHint(error)} : rien n’a été enregistré.`);
+  } finally {
+    await sql.end({ timeout: 2 }).catch(() => {});
+  }
+}
+
 async function setupGoogle(ctx: DoctorContext) {
   console.log(`
 Google — créer l’identifiant d’Aumatly (une seule fois, gratuit)
@@ -165,6 +208,8 @@ async function setupMariagesSession(env: Record<string, string | undefined>) {
 // ── Programme ───────────────────────────────────────────────────────────────────────────────
 
 async function main() {
+  // Dossier neuf (copie, archive, nouvel ordinateur) : aucun réglage, donc ni la base Supabase ni Google.
+  const freshFolder = !existsSync(ENV_FILE);
   const env: Record<string, string | undefined> = { ...readEnv() };
   const ctx: DoctorContext = { env, writeEnv, repair: true, pingDatabase: () => pingDatabase(env) };
 
@@ -173,10 +218,16 @@ async function main() {
   print(results);
 
   if (!auto) {
+    const startingDatabase = env.POSTGRES_URL;
     const todo = results.filter((r) => ['requise', 'erreur'].includes(r.state));
     const guided: Record<string, (ctx: DoctorContext) => Promise<void>> = { google: setupGoogle, telegram: setupTelegram, discord: setupDiscord };
     const discordOnly = process.argv.includes('--discord');
     if (discordOnly) await guided.discord!(ctx);
+    // Sans POSTGRES_URL, Aumatly démarre sur une base locale vide : proposer d'abord de relier la vraie base.
+    if (!env.POSTGRES_URL && !discordOnly) {
+      const answer = (await ask('\nBase de données : relier votre base Supabase (vos comptes, demandes et connexions) ? (o/N) ')).toLowerCase();
+      if (answer.startsWith('o')) await setupDatabase(ctx);
+    }
     for (const item of todo.filter((r) => guided[r.id] && !(discordOnly && r.id === 'discord'))) {
       const answer = (await ask(`\n${item.label} : on le configure maintenant ? (o/N) `)).toLowerCase();
       if (answer.startsWith('o')) await guided[item.id]!(ctx);
@@ -190,7 +241,7 @@ async function main() {
       const email = await ask('\nVotre adresse de connexion à Aumatly (pour l’Espace fondateur, Entrée pour passer) : ');
       if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { writeEnv({ ADMIN_EMAILS: email.toLowerCase() }); env.ADMIN_EMAILS = email.toLowerCase(); console.log('  ✓ Espace fondateur activé pour cette adresse.'); }
     }
-    if (todo.length) {
+    if (todo.length || env.POSTGRES_URL !== startingDatabase) {
       console.log('\nNouveau bilan :\n');
       results = await runDoctor({ ...ctx, repair: false });
       print(results);
@@ -200,6 +251,11 @@ async function main() {
   const blocking = results.filter((r) => r.state === 'erreur');
   console.log(blocking.length ? `\n${blocking.length} point(s) à corriger ci-dessus.` : '\nTout ce qui est configuré fonctionne.');
   if (auto && results.some((r) => r.state === 'requise')) console.log('Pour configurer le reste en quelques minutes : npm run connexions');
+  if (auto && freshFolder && !env.POSTGRES_URL) {
+    console.log('\n! Ce dossier n’avait pas de fichier .env : Aumatly démarre sur une base locale vide, sans vos comptes.');
+    console.log('  Pour retrouver vos comptes et vos demandes : arrêtez (Ctrl+C), lancez « npm run connexions »,');
+    console.log('  répondez « o » à « Base de données », puis relancez Aumatly.');
+  }
   console.log('');
   if (auto && temporalIsRequired(env) && results.some((r) => r.id === 'temporal' && r.state !== 'operationnelle')) {
     process.exit(1);

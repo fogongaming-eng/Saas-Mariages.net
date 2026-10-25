@@ -3,7 +3,7 @@ import { and, count, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse, after } from 'next/server';
 import { startMailboxSorting } from '@/lib/mailbox/start';
-import { setSession } from '@/lib/auth/session';
+import { openSession } from '@/lib/auth/open-session';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { buildGoogleConfig, googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
@@ -41,7 +41,8 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
     const identity = await fetchGoogleIdentity(tokens.accessToken);
     if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
     const account = await authenticateGoogleIdentity(identity);
-    await setSession(account.user);
+    // Remplace la session d'un autre compte ouverte dans ce navigateur (changement de compte Google).
+    await openSession(account.user);
 
     if (saved.services.includes('gmail')) {
       if (account.role !== 'owner') return back('gmail_reserve_proprietaire', true);

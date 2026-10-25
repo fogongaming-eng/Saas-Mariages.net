@@ -107,6 +107,34 @@ test('une adresse hors ADMIN_EMAILS ne voit pas l’espace fondateur', async ({ 
   await expect(page.getByRole('link', { name: 'Espace fondateur' })).toHaveCount(0);
 });
 
+test('changer de compte dans le même navigateur : le nouveau compte remplace l’ancien, sans mélange', async ({ page }, info) => {
+  await login(page);
+  await page.goto('/dashboard/compte');
+  await expect(page.getByLabel('E-mail de connexion')).toHaveValue('demo@aumatly.fr');
+
+  // Sans se déconnecter : nouveau compte créé depuis la page d'inscription.
+  const email = `bascule+${info.project.name}-${Date.now()}@exemple.fr`;
+  await page.goto('/inscription');
+  await page.getByLabel('Nom de votre entreprise').fill('Studio Bascule');
+  await page.getByLabel('Adresse e-mail').fill(email);
+  await page.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
+  await page.getByRole('button', { name: /créer mon espace/i }).click();
+  await page.waitForURL(/\/dashboard/);
+  await page.goto('/dashboard/compte');
+  await expect(page.getByLabel('E-mail de connexion')).toHaveValue(email);
+
+  // Retour au premier compte par mot de passe, toujours sans se déconnecter.
+  await login(page);
+  await page.goto('/dashboard/compte');
+  await expect(page.getByLabel('E-mail de connexion')).toHaveValue('demo@aumatly.fr');
+
+  // Témoin historique expiré (24 h sans visite) : la session Better Auth, seule, garde le bon compte.
+  await page.context().clearCookies({ name: 'session' });
+  const response = await page.goto('/dashboard/compte');
+  expect(response?.url()).toContain('/dashboard/compte');
+  await expect(page.getByLabel('E-mail de connexion')).toHaveValue('demo@aumatly.fr');
+});
+
 test('nouvel arrivant : inscription, première demande et connexions', async ({ page }, info) => {
   await page.goto('/inscription');
   await page.getByLabel('Nom de votre entreprise').fill('Studio Nouveau');

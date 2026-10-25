@@ -148,10 +148,15 @@ test('destination : le jeton est chiffré en base, absent de la vue, restitué s
   assert.equal(fullHistory.gmailHistory, 'all');
   assert.ok(isOAuthGoogle('google', config));
   assert.ok(!JSON.stringify(config).includes('SECRET-REFRESH'), 'rien en clair en base');
-  const view = googleView(config);
+  const view = googleView(config, SECRET);
   assert.deepEqual(view, { email: 'pro@exemple.fr', services: ['Agenda', 'Sheets'], reconnect: false });
   assert.ok(!JSON.stringify(view).includes('SECRET-REFRESH') && !JSON.stringify(view).includes('refreshTokenEnc'));
-  assert.equal(googleView({ ...config, reconnect: 'true' }).reconnect, true);
+  assert.equal(googleView({ ...config, reconnect: 'true' }, SECRET).reconnect, true);
+  // Clé AUTH_SECRET changée (dossier remplacé, .env perdu) : « À reconnecter » s'affiche tout de suite,
+  // au lieu d'un « Connecté » trompeur dont chaque action échoue.
+  assert.equal(googleView(config, 'b'.repeat(64)).reconnect, true);
+  const { refreshTokenEnc: _dropped, ...withoutToken } = config;
+  assert.equal(googleView(withoutToken, SECRET).reconnect, true);
 
   const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csec' };
   const forConnector = connectorConfig('google', config, env, SECRET);

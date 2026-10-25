@@ -76,7 +76,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Agenda" description="Les dates de mariage suivies dans Aumatly, vos dates bloquées et les événements Google Agenda autorisés.">
-        <Button asChild variant="outline"><Link href="/api/google/start?services=calendar">Connecter Google Agenda</Link></Button>
+        {/* Lien simple, pas <Link> : Next préchargerait la route en production, ouvrant une autorisation Google à chaque affichage. */}
+        <Button asChild variant="outline"><a href="/api/google/start?services=calendar">Connecter Google Agenda</a></Button>
       </PageHeader>
       {calendarError && <p role="alert" className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Au moins un calendrier Google n’a pas pu être lu : {calendarError}</p>}
       {!googleDestinations.length && <p className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Google Agenda n’est pas connecté. Les demandes et dates bloquées dans Aumatly restent visibles ici.</p>}

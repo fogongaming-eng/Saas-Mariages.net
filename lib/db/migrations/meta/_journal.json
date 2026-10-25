@@ -127,6 +127,20 @@
       "when": 1793306655773,
       "tag": "0017_material_roxanne_simpson",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793306655774,
+      "tag": "0018_rattache_emails_boite",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793306655775,
+      "tag": "0019_ferme_api_publique",
+      "breakpoints": true
     }
   ]
 }
