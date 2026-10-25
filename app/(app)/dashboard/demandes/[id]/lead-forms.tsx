@@ -38,7 +38,13 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
           <SubmitButton name="mode" value="reponse" disabled={!aiReady} pendingLabel="Rédaction…"><Sparkles /> Rédiger une réponse</SubmitButton>
           <SubmitButton name="mode" value="relance" variant={followUpDue ? 'gold' : 'outline'} disabled={!aiReady} pendingLabel="Rédaction…"><Repeat /> Rédiger une relance</SubmitButton>
         </div>
-        {!aiReady && <p className="text-muted-foreground text-xs">L’IA sera disponible une fois la clé ANTHROPIC_API_KEY configurée sur le serveur.</p>}
+        {!aiReady && (
+          <p className="text-muted-foreground text-xs">
+            {process.env.NODE_ENV === 'production'
+              ? 'La rédaction par l’IA n’est pas encore activée : partez de l’un de vos modèles ci-dessous.'
+              : 'IA non configurée : renseignez GROQ_API_KEY (gratuit) ou OLLAMA_MODEL dans .env, puis relancez.'}
+          </p>
+        )}
         <Feedback state={state} />
         {state.checks && state.checks.length > 0 && (
           <div className="bg-accent/60 rounded-lg p-3 text-sm">
@@ -59,7 +65,7 @@ export function AiPanel({ leadId, templates, aiReady, followUpDue }: { leadId: n
   );
 }
 
-export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean }) {
+export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, viaGmail = false, quote = null }: { leadId: number; draft: LeadMessage; canSendDirect: boolean; hasEmail: boolean; viaGmail?: boolean; quote?: { id: number; number: string } | null }) {
   const [state, action] = useActionState(sendDraftAction, {});
   useEffect(() => { if (state.mailto) window.location.href = state.mailto; }, [state.mailto]);
   return (
@@ -68,9 +74,16 @@ export function DraftComposer({ leadId, draft, canSendDirect, hasEmail }: { lead
         <input type="hidden" name="leadId" value={leadId} />
         <Input name="subject" defaultValue={draft.subject ?? ''} aria-label="Objet" className="font-medium" />
         <Textarea name="body" defaultValue={draft.body} rows={14} aria-label="Message" className="leading-relaxed" />
+        {quote && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="quoteId" value={quote.id} defaultChecked className="accent-primary size-4" />
+            Joindre le devis {quote.number} (Word)
+            {!canSendDirect && <span className="text-muted-foreground text-xs">— téléchargez-le et joignez-le dans votre messagerie</span>}
+          </label>
+        )}
         <Feedback state={state} />
         <div className="flex flex-wrap gap-2">
-          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> Envoyer</SubmitButton>}
+          {canSendDirect && hasEmail && <SubmitButton name="via" value="aumatly" pendingLabel="Envoi…"><Send /> {viaGmail ? 'Envoyer depuis mon Gmail' : 'Envoyer'}</SubmitButton>}
           <SubmitButton name="via" value="manuel" variant={canSendDirect && hasEmail ? 'outline' : 'default'}><Mail /> {hasEmail ? 'Ouvrir dans ma messagerie' : 'Marquer comme envoyé'}</SubmitButton>
         </div>
       </form>

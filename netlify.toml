@@ -1,0 +1,7 @@
+# Hébergement sur Netlify (offre gratuite, usage commercial autorisé). Le module Next.js de Netlify
+# est détecté automatiquement ; les migrations de la base passent avant chaque construction.
+[build]
+  command = "npm run build:production"
+
+[build.environment]
+  NODE_VERSION = "22"

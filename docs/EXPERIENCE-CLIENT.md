@@ -1,4 +1,8 @@
-# Expérience du prestataire : à refaire avant toute nouvelle fonction
+# Expérience du prestataire
+
+> **État : fait.** Logos des services, accueil guidé en 3 étapes, menu réduit (4 entrées + « Plus »), connexions en un clic, états vides avec une action, listes paginées avec recherche et filtres, mise en page vérifiée sur ordinateur et téléphone, aucun reste « Next.js » dans les textes visibles (test automatique `tests/marque.test.ts`).
+
+## Retour d'origine (19 oct. 2026)
 
 Retour du fondateur après usage réel (19 oct. 2026) : « l'expérience client est catastrophique ». Le produit doit se comprendre seul, comme un vrai outil, sans mode d'emploi.
 

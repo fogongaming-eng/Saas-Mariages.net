@@ -1,7 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
-import { ClipboardPaste, FileUp, Sparkles } from 'lucide-react';
+import { ClipboardPaste, Sparkles } from 'lucide-react';
+import { FileDropzone } from '@/components/file-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,13 +26,13 @@ export function PasteEmailForm() {
   );
 }
 
-export function ManualLeadForm() {
+export function ManualLeadForm({ phone }: { phone?: string }) {
   const [state, action] = useActionState(createLeadAction, {});
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2 sm:col-span-2"><Label htmlFor="coupleName">Couple *</Label><Input id="coupleName" name="coupleName" required placeholder="Léa & Thomas" /></div>
       <div className="space-y-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" /></div>
-      <div className="space-y-2"><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" type="tel" /></div>
+      <div className="space-y-2"><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" type="tel" defaultValue={phone} /></div>
       <div className="space-y-2"><Label htmlFor="weddingDate">Date du mariage</Label><Input id="weddingDate" name="weddingDate" type="date" /></div>
       <div className="space-y-2"><Label htmlFor="location">Lieu</Label><Input id="location" name="location" /></div>
       <div className="space-y-2"><Label htmlFor="guests">Invités</Label><Input id="guests" name="guests" inputMode="numeric" /></div>
@@ -46,12 +47,7 @@ export function CsvImportForm() {
   const [state, action] = useActionState(importCsvAction, {});
   return (
     <form action={action} className="space-y-4">
-      <label className="hover:border-primary flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm">
-        <FileUp className="text-primary size-6" />
-        <span className="font-medium">Choisir un fichier CSV</span>
-        <span className="text-muted-foreground text-xs">Export Excel de vos demandes Mariages.net, enregistré au format CSV.</span>
-        <input type="file" name="file" accept=".csv,text/csv" required className="text-xs" />
-      </label>
+      <FileDropzone name="file" accept=".csv,text/csv" required title="Choisir ou déposer un fichier CSV" hint="Export Excel de vos demandes Mariages.net, enregistré au format CSV." />
       <Feedback state={state} />
       <SubmitButton pendingLabel="Import…"><ClipboardPaste /> Importer</SubmitButton>
     </form>

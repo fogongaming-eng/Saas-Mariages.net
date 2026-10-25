@@ -1,6 +1,6 @@
 # Aumatly — guide de développement
 
-L’application tourne entièrement en local, sans hébergement. On modifie l’interface et la logique ici, et on publie une fois que tout est prêt (voir « Le jour de la publication »).
+L'application tourne entièrement en local. On modifie l'interface et la logique ici, on vérifie, puis on publie (voir [docs/MISE-EN-PRODUCTION.md](docs/MISE-EN-PRODUCTION.md)).
 
 ## Lancer
 
@@ -8,69 +8,82 @@ L’application tourne entièrement en local, sans hébergement. On modifie l’
 npm run demarrer
 ```
 
-Une seule commande : elle vérifie la configuration, applique les migrations, crée le compte de démonstration, puis lance l’application (http://localhost:3000) et le connecteur. Tant qu’elle tourne, elle exécute aussi les tâches de fond qu’un planificateur fera en production :
+Une seule commande : elle crée les secrets manquants dans `.env` (`AUTH_SECRET`, `CRON_SECRET`), affiche ce qui est configuré, applique les migrations, crée le compte de démonstration, puis lance l'application (http://localhost:3000). Tant qu'elle tourne, elle exécute aussi les tâches qu'un planificateur fera en production :
 
-- relève de la boîte Gmail du projet toutes les 2 minutes (si `GMAIL_USER` et `GMAIL_APP_PASSWORD` sont renseignés) ;
-- envoi des relances arrivées à échéance toutes les heures.
+- relève Gmail des comptes Google reliés toutes les 2 minutes (`/api/cron/boite`) ;
+- relances, rapports et ménage des données toutes les heures (`/api/cron/relances`).
 
-Pour entrer sans créer de compte : bouton **Essayer sans compte** sur la page de connexion (compte `demo@aumatly.fr` / `demo-aumatly-2026`, en local uniquement).
+Pour entrer sans créer de compte : **Essayer sans compte** sur la page de connexion (`demo@aumatly.fr` / `demo-aumatly-2026`, en local uniquement).
 
-Les clés facultatives (boîte Gmail, IA Claude) s’ajoutent avec `npm run cles`. Sans elles, tout fonctionne : demandes par « Coller un e-mail » ou import CSV, réponses par modèles, envoi depuis la messagerie du prestataire.
+Repartir d'une base vierge : `rm -rf .data && npm run setup`.
 
-Repartir d’une base vierge : `rm -rf .data && npm run setup`.
+## Vérifier
 
-## Modifier l’interface (UI/UX)
+```bash
+npm test            # tests serveur (Google simulé, appels, devis, IA, export…) et notifications
+npm run typecheck
+npm run build
+```
+
+À chaque envoi sur GitHub, l'intégration continue relance ces vérifications. Toute modification du dossier `android/` compile l'application, lance ses tests et un appel entrant simulé dans un émulateur ; l'application et les captures sont publiées sur la branche `ci/android`.
+
+## Modifier l'interface
 
 | Quoi | Où |
 | --- | --- |
 | Nom, slogan, description | `lib/config.ts` |
-| Couleurs, polices, arrondis (clair et sombre) | `app/globals.css` (variables `--primary`, `--gold`…) et `app/layout.tsx` (polices) |
+| Couleurs, polices, arrondis | `app/globals.css` (variables `--primary`, `--gold`…) et `app/layout.tsx` (polices) |
 | Logo | `components/brand.tsx` et `app/icon.svg` |
-| Boutons, cartes, champs, badges | `components/ui/` |
+| Boutons, cartes, champs, badges, états vides | `components/ui/` |
+| Sélecteurs de fichier | `components/file-picker.tsx` |
 | Site public : accueil, tarifs, pages légales | `app/(marketing)/` |
 | Connexion, inscription, mot de passe | `app/(auth)/` |
-| Espace client (une page par dossier) | `app/(app)/dashboard/` |
+| Accueil guidé (3 étapes) | `app/(app)/dashboard/bienvenue/` |
+| Espace du prestataire (une page par dossier) | `app/(app)/dashboard/` |
 | Menu latéral | `components/app/sidebar.tsx` |
 | Libellés et couleurs des statuts | `components/app/lead-status.ts` |
+| Alerte d'appel entrant sur l'ordinateur | `components/app/incoming-call.tsx` |
 | Forfaits, limites et prix affichés | `lib/plans.ts` |
+
+Les mises en page à deux colonnes passent en une colonne sous 1 280 px ; les colonnes utilisent `minmax(0, 1fr)` pour ne jamais déborder. Les composants placés dans une carte (lignes de devis, formulaire de tarif) s'adaptent à la largeur de la carte (`@container`).
 
 ## Modifier le fonctionnement
 
 | Quoi | Où |
 | --- | --- |
-| Lecture des e-mails de demande (nom, date, lieu…) | `lib/leads/parse-email.ts` — tests dans `tests/parse-email.test.ts` |
-| Réception (webhook ou relève Gmail) : doublons, rattachement des réponses | `lib/leads/ingest.ts`, `lib/mailbox/gmail.ts` |
+| Lecture des e-mails de demande | `lib/leads/parse-email.ts` (tests : `tests/parse-email.test.ts`) |
+| Arrivée d'un e-mail : doublons, réponses rattachées | `lib/leads/ingest.ts` |
 | Demandes, brouillons, envoi, relances | `lib/leads/service.ts` |
-| Consignes données à l’IA | `lib/ai/draft.ts` |
-| Envoi des e-mails (Gmail, Brevo, Resend) | `lib/email.ts` |
-| Liaison Google (OAuth, jeton chiffré, fichiers créés) | `lib/google/`, `app/api/google/` |
-| Actions des formulaires de l’espace client | `app/(app)/dashboard/actions.ts` |
-| Comptes, équipe, invitations | `app/(auth)/actions.ts` |
+| Export CSV | `lib/leads/export.ts`, `app/api/demandes/export` |
+| Consignes données à l'IA, choix du fournisseur | `lib/ai/draft.ts`, `lib/ai/provider.ts` |
+| Rapports hebdomadaires | `lib/reports/service.ts`, `lib/ai/report.ts` |
+| Liaison Google : OAuth, jetons chiffrés, révocation | `lib/google/oauth.ts`, `lib/google/crypto.ts`, `lib/google/revoke.ts`, `app/api/google/` |
+| Gmail : relève, envoi depuis l'adresse du prestataire | `lib/google/gmail-sync.ts`, `lib/google/gmail-send.ts` |
+| Agenda et Sheets | `lib/google/sync.ts`, `lib/google/api.ts` |
+| Devis : catalogue, modèle Word, montants | `lib/quotes/` |
+| Téléphone : appairage, annuaire, fiche, appels | `lib/calls/`, `app/api/appels/` |
+| Notifications (Telegram, Discord, webhooks…) | `lib/connector/` |
+| Ménage planifié des données | `lib/housekeeping.ts` |
+| Envoi des e-mails du service | `lib/email.ts` |
+| Contrôle de la configuration au démarrage | `lib/env-check.ts`, `instrumentation.ts` |
 | Tables de la base | `lib/db/schema.ts`, puis `npm run db:generate` et `npm run db:migrate` |
 
-Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
+## Comptes et sécurité (Better Auth)
 
-## Liaison Google en un clic
+L'authentification repose sur [Better Auth](https://www.better-auth.com) (`lib/auth/auth.ts`, routes `/api/auth/*`) :
 
-Le prestataire clique sur **Connexions → Ajouter → Google**, coche Agenda, Sheets et/ou Docs, choisit son compte chez Google, et c'est fini : aucune valeur à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l'agenda principal.
+- e-mail + mot de passe (les anciens mots de passe bcrypt restent valables), « Continuer avec Google », et Microsoft / Apple / Facebook dès que leurs deux variables sont dans `.env` (`lib/auth/providers.ts`) ;
+- **validation** : confirmation de l'adresse obligatoire dès qu'un service d'envoi est configuré (et toujours en production) ; un compte Google est confirmé d'office et relié au compte e-mail de même adresse ;
+- **protection** : essais limités (connexion 5 par minute, inscription, mot de passe oublié), contrôle d'origine, sessions en base révocables, mots de passe déjà piratés refusés en production, jetons Google chiffrés (AES-256-GCM, clé dérivée de `AUTH_SECRET`), en-têtes HTTP de sécurité, pages personnelles jamais mises en cache, tables fermées à l'API publique de Supabase (RLS) ;
+- l'espace (équipe, profil, modèles) est créé automatiquement à la première connexion (`lib/auth/workspace.ts`).
+- **adresses** (`lib/http/site.ts`) : en ligne, on ne se connecte que depuis `BASE_URL` (et `AUTH_TRUSTED_ORIGINS`) ; en local, `127.0.0.1` renvoie vers `localhost` (une seule adresse, donc un seul jeu de cookies) et le réseau local est accepté pour essayer depuis un téléphone ou l'émulateur Android (`http://10.0.2.2:3000`). La connexion Google, elle, ne fonctionne que sur `localhost` ou l'adresse publique : Google refuse les adresses du réseau local.
 
-**À faire une seule fois par le fondateur (gratuit)** :
+Ne jamais changer `AUTH_SECRET` en production : les jetons Google chiffrés deviendraient illisibles et chaque prestataire devrait relier son compte à nouveau.
 
-1. Console Google Cloud : créer un projet « Aumatly ».
-2. Activer les API Google Calendar, Google Sheets et Google Docs.
-3. Écran de consentement OAuth : type « Externe », nom Aumatly, logo, liens vers la politique de confidentialité et les mentions légales du site.
-4. Créer l'identifiant OAuth de type « Application Web ». Redirections autorisées : `http://localhost:3000/api/google/callback` et, plus tard, `<adresse publique>/api/google/callback`.
-5. Mettre `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, puis relancer `npm run demarrer`.
+## Migrations
 
-**Sécurité** : le jeton durable de chaque prestataire est chiffré en base (AES-256-GCM, clé dérivée de `AUTH_SECRET` : ne jamais la changer en production sans demander aux prestataires de se reconnecter). Il n'est déchiffré qu'au moment d'envoyer un événement au connecteur. L'interface ne reçoit jamais le jeton ni l'identifiant client. Aumatly ne demande pas la lecture de la boîte Gmail. « Supprimer » une connexion retire d'abord l'accès chez Google. Si Google refuse le jeton, la ligne passe en « À reconnecter ».
+`npm run db:migrate` vérifie d'abord l'historique de la base : si elle a reçu des migrations d'une autre version du code, il s'arrête sans rien modifier (`lib/db/migration-check.ts`). Une base par version du code.
 
-**Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
+## Données personnelles
 
-## Le jour de la publication
-
-1. **Hébergement** : Netlify gratuit (usage commercial accepté) ou Vercel (offre gratuite non commerciale). Renseigner les variables de `.env.example`, avec `BASE_URL` = adresse publique.
-2. **Base** : la base Supabase « Nuptia » (Paris) est déjà prête, tables créées et fermées à l’API publique. `npm run cles` enregistre son adresse dans `POSTGRES_URL`.
-3. **Tâches planifiées** : appeler `/api/cron/boite` toutes les 5 minutes et `/api/cron/relances` toutes les heures, avec l’en-tête `Authorization: Bearer <CRON_SECRET>` (planificateur Supabase, GitHub Actions ou cron de l’hébergeur).
-4. **Légal** : compléter les éléments entre crochets des pages Mentions légales, CGV et Confidentialité.
-5. **À vérifier sur un vrai compte** : que Mariages.net accepte une adresse de réception contenant « + », et le format exact de ses e-mails de notification.
-6. **Forfaits payants**, après les premiers clients : `PAID_PLANS_ENABLED=true`, clés Stripe, puis `npm run db:seed` pour créer les produits.
+Ce que fait le code et la politique de confidentialité (`app/(marketing)/confidentialite/page.tsx`) doivent toujours correspondre : toute nouvelle utilisation des données Google doit y être décrite avant d'être mise en ligne.

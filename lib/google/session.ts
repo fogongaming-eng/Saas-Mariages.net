@@ -4,12 +4,13 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { getUser } from '@/lib/db/queries';
 import { teamMembers } from '@/lib/db/schema';
+import { siteUrl } from '@/lib/http/site';
 
 export const OAUTH_COOKIE = 'google_oauth';
 export const RETURN_PATH = '/dashboard/automatisations';
 
 export function appUrl(path: string): URL {
-  return new URL(path, (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '') + '/');
+  return new URL(path, siteUrl() + '/');
 }
 
 /** Utilisateur connecté qui est propriétaire de son équipe (seul rôle autorisé à connecter un compte Google). */

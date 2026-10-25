@@ -7,7 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { businessProfiles, destinations, LEAD_STATUSES, leadMessages, leads, notifications } from '@/lib/db/schema';
+import { businessProfiles, destinations, deviceTokens, LEAD_STATUSES, leadMessages, leads, notifications, priceItems } from '@/lib/db/schema';
+import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
+import { GoogleLogo } from '@/components/google-logo';
+import { firstNameOf } from '@/lib/greeting';
+import { SERVICE_KEYS } from '@/lib/google/services';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { SubmitButton } from '@/components/submit-button';
@@ -58,17 +62,23 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     db.select({ value: count() }).from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
   ]);
+  const [googleRows, [{ value: catalogCount }], [{ value: phoneCount }]] = await Promise.all([
+    db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'))),
+    db.select({ value: count() }).from(priceItems).where(eq(priceItems.teamId, team.id)),
+    db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
+  ]);
   const draftIds = new Set(drafts.map((draft) => draft.leadId));
   const pipelineMax = Math.max(1, ...pipeline.map((row) => row.value));
   const hasProfile = Boolean(profile[0]?.offers || profile[0]?.pricing);
+  const googleLinked = googleRows.some((row) => isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('gmail'));
   const onboarding = [
-    { done: hasProfile, label: 'Décrire vos offres et tarifs', hint: 'L’IA ne cite que ce que vous renseignez.', href: '/dashboard/profil' },
-    { done: destCount > 0, label: 'Brancher un outil (téléphone, Discord, Google…)', hint: 'Être prévenu et remplir agenda et tableurs.', href: '/dashboard/automatisations' },
-    { done: Boolean(team.inboundToken) && total[0].value > 0, label: 'Recevoir vos demandes automatiquement', hint: 'Adresse à ajouter dans Mariages.net.', href: '/dashboard/automatisations' },
+    { done: googleLinked, label: 'Lier votre compte Google', hint: 'Vos demandes arrivent seules, l’agenda se remplit.', href: '/dashboard/automatisations' },
+    { done: hasProfile || catalogCount > 0, label: 'Décrire vos offres et tarifs', hint: 'L’IA et les devis s’appuient dessus.', href: '/dashboard/profil' },
+    { done: phoneCount > 0, label: 'Relier votre téléphone', hint: 'Le nom du couple s’affiche quand il appelle.', href: '/dashboard/automatisations' },
     { done: total[0].value > 0, label: 'Traiter une première demande', hint: 'Générez une réponse en un clic.', href: '/dashboard/notifications' },
   ];
   const showOnboarding = bienvenue === '1' || onboarding.some((step) => !step.done);
-  const firstName = user.name?.split(' ')[0];
+  const firstName = firstNameOf(user.name, team.name);
 
   const todo = [
     ...unanswered.map((lead) => ({ lead, kind: 'reponse' as const })),
@@ -79,14 +89,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     return (
       <div className="mx-auto max-w-xl py-6 text-center sm:py-12">
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-3 text-base">Aumatly prépare vos réponses aux couples. Voyez comment ça marche avec une demande d’exemple : une minute, rien n’est envoyé.</p>
-        <form action={createSampleLeadAction} className="mt-8 flex justify-center">
-          <SubmitButton size="lg" pendingLabel="Préparation…"><Sparkles /> Voir un exemple</SubmitButton>
-        </form>
+        <p className="text-muted-foreground mt-3 text-base">{googleLinked ? 'Votre compte Google est relié : vos prochaines demandes Mariages.net apparaîtront ici toutes seules.' : 'Reliez votre compte Google : vos demandes Mariages.net arrivent ici toutes seules, avec une réponse déjà préparée.'}</p>
+        <div className="mt-8 flex flex-col items-center gap-3">
+          {!googleLinked && <Button asChild size="lg" variant="outline" className="gap-3"><a href={`/api/google/start?${SERVICE_KEYS.map((service) => `services=${service}`).join('&')}&next=${encodeURIComponent('/dashboard')}`}><GoogleLogo /> Lier mon compte Google</a></Button>}
+          <form action={createSampleLeadAction}>
+            <SubmitButton size="lg" variant={googleLinked ? 'default' : 'ghost'} pendingLabel="Préparation…"><Sparkles /> Voir un exemple</SubmitButton>
+          </form>
+        </div>
         <p className="text-muted-foreground mt-6 text-sm">
           Vous avez déjà une demande ? <Link href="/dashboard/demandes/nouvelle" className="text-primary font-medium underline-offset-4 hover:underline">Collez l’e-mail de Mariages.net</Link>
         </p>
-        <p className="text-muted-foreground mt-10 text-xs">Pour de meilleures réponses, décrivez ensuite vos offres et vos tarifs dans <Link href="/dashboard/profil" className="underline underline-offset-4">Mon activité</Link>.</p>
+        {!hasProfile && <p className="text-muted-foreground mt-10 text-xs">Pour de meilleures réponses, décrivez ensuite vos offres et vos tarifs dans <Link href="/dashboard/profil" className="underline underline-offset-4">Mon activité</Link>.</p>}
       </div>
     );
   }
@@ -107,7 +120,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       {showOnboarding && (
         <Card className="bg-grain mb-8">
           <CardHeader><CardTitle className="font-display text-xl">Bien démarrer avec Aumatly</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {onboarding.map((step, index) => (
               <Link key={step.label} href={step.href} className="bg-card hover:border-primary flex items-center gap-3 rounded-xl border p-4 text-sm transition-colors">
                 {step.done ? <CheckCircle2 className="text-success size-5 shrink-0" /> : <Circle className="text-muted-foreground size-5 shrink-0" />}
@@ -118,14 +131,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.received)} hint="30 derniers jours" />
         <Kpi icon={Clock} label="Délai de réponse" value={hoursLabel(stats.avgHours == null ? null : Number(stats.avgHours))} hint="Moyenne, 30 derniers jours" />
         <Kpi icon={Trophy} label="Taux de signature" value={stats.closed ? `${Math.round((stats.won / stats.closed) * 100)} %` : '—'} hint={`${stats.won} signé${stats.won > 1 ? 's' : ''} sur ${stats.closed} clôturé${stats.closed > 1 ? 's' : ''}`} />
         <Kpi icon={Euro} label="Chiffre signé" value={`${stats.revenue.toLocaleString('fr-FR')} €`} hint="Depuis le 1er janvier" />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>À faire maintenant</CardTitle>

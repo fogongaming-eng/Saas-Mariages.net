@@ -55,7 +55,7 @@ export const LAUNCH_PLAN: Plan = {
   name: 'Lancement',
   priceEur: 0,
   description: 'Toutes les fonctions Essentiel, offertes pendant le lancement.',
-  features: ['Demandes illimitées', '300 réponses IA par mois', 'Relances envoyées automatiquement', 'Modèles, agenda et statistiques', '2 utilisateurs'],
+  features: ['Demandes illimitées, reçues depuis Gmail', '300 réponses IA par mois', 'Agenda et tableur Google tenus à jour', 'Devis Word et relances automatiques', 'Nom du couple affiché quand il appelle (Android)', '2 utilisateurs'],
 };
 
 const ACTIVE = ['active', 'trialing', 'past_due'];

@@ -1,4 +1,8 @@
-# Fonction à construire : devis automatique à partir du modèle Word du prestataire
+# Devis automatique à partir du modèle Word du prestataire
+
+> **État : livré.** Catalogue de prix et modèle Word dans **Mon activité** ; bouton « Préparer le devis » sur chaque demande ; montants calculés par le code au centime (`lib/quotes/money.ts`), prix toujours relus dans le catalogue ; modèle d'exemple téléchargeable avec les balises ; devis joint à la réponse et envoyé depuis le Gmail du prestataire. Écarts avec le cahier des charges ci-dessous : fichiers enregistrés dans la base (pas de stockage séparé) ; repérage des balises `{{…}}` seulement (pas de repérage automatique des libellés) ; IA = fournisseur configuré (Groq gratuit, Ollama en local), qui ne choisit que les prestations et les quantités.
+
+## Cahier des charges d'origine
 
 ## But (en une phrase)
 Le prestataire importe UNE fois son propre document Word vide (devis, parfois contrat ou plaquette de tarifs). À chaque nouvelle demande, l'IA remplit une copie de ce document avec les informations du couple et les tarifs du prestataire, le prestataire relit, puis le document part au couple.

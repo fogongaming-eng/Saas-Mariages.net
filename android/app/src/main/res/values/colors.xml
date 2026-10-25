@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#5E2450</color>
+    <color name="brand_soft">#F3E9EF</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="gold">#C99A4B</color>
+    <color name="background">#FAF8F5</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#2A1D24</color>
+    <color name="muted">#7A6A73</color>
+    <color name="border">#ECE7E1</color>
+    <color name="success">#2F8F5B</color>
+    <color name="warning">#B7791F</color>
+    <color name="danger">#C2412F</color>
+    <color name="bubble_couple">#F3EFEA</color>
+    <color name="bubble_vous">#F3E9EF</color>
+    <color name="ic_launcher_background">#5E2450</color>
+</resources>

@@ -1,20 +1,20 @@
 import 'server-only';
 
-import { desc, eq } from 'drizzle-orm';
-import { z } from 'zod/v4';
+import { and, count, desc, eq, gte } from 'drizzle-orm';
+import { z } from '@/lib/zod';
 import { db } from '@/lib/db/drizzle';
 import { businessProfiles, leads, reports, teams, type Report, type Team } from '@/lib/db/schema';
 import { computeMetrics, diagnose, evaluate, normalizeTargets, renderPlainReport, suggestTargets, type ReportLead } from '@/lib/ai/report';
-import { ollamaChatJson } from '@/lib/ai/ollama';
+import { aiJson } from '@/lib/ai/provider';
 import { emitReportEvent } from '@/lib/connector/notify';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 const NarrativeSchema = z.object({ resume: z.string(), priorites: z.array(z.string()).default([]), criteres: z.array(z.string()).default([]) });
 
-/** Commentaire de l'IA (locale, gratuite) : synthèse, priorités et critères supplémentaires proposés. Sans IA : rapport factuel seul. */
+/** Commentaire de l'IA configurée : synthèse, priorités et critères supplémentaires proposés. Sans IA : rapport factuel seul. */
 async function writeNarrative(plainReport: string, notes: string | undefined): Promise<string | null> {
-  const result = await ollamaChatJson({
+  const result = await aiJson({
     system: [
       'Tu es l’analyste d’un prestataire de mariage. À partir du rapport chiffré, rédige en français une synthèse honnête et concrète.',
       'N’invente aucun chiffre : utilise uniquement ceux du rapport.',
@@ -22,7 +22,7 @@ async function writeNarrative(plainReport: string, notes: string | undefined): P
       notes ? `Consignes du prestataire pour l’évaluation :\n${notes.slice(0, 1500)}` : '',
     ].filter(Boolean).join('\n'),
     user: plainReport,
-    timeoutMs: 180000,
+    maxTokens: 700,
   });
   if (!result.ok) return null;
   const parsed = NarrativeSchema.safeParse(result.data);
@@ -71,6 +71,9 @@ export async function generateDueReports(now = new Date()) {
   for (const team of all) {
     const last = await latestReport(team.id);
     if (last && now.getTime() - last.createdAt.getTime() < 6 * DAY) continue;
+    // Pas de rapport vide envoyé chaque semaine : seulement s'il s'est passé quelque chose.
+    const [{ value: active }] = await db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), gte(leads.updatedAt, new Date(now.getTime() - 7 * DAY))));
+    if (active === 0) continue;
     try { await generateReport(team); created++; } catch (error) { console.error('Rapport', team.id, error instanceof Error ? error.message : error); }
   }
   return created;

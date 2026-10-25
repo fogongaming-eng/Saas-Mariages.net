@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aumatly</string>
+    <string name="see_more">Voir plus</string>
+    <string name="close">Fermer</string>
+    <string name="channel_calls">Appels des couples</string>
+    <string name="channel_calls_description">Le nom du couple qui appelle, et un accès direct à sa fiche.</string>
+    <string name="channel_sync">Synchronisation</string>
+</resources>

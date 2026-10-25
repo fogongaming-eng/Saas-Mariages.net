@@ -1,5 +1,6 @@
 'use client';
 
+import { FeedbackButton, type RecentFeedback } from '@/components/app/feedback-button';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -27,8 +28,8 @@ const more = [
   { href: '/dashboard/activite', label: 'Journal', icon: Activity },
 ];
 
-export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false }: {
-  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean;
+export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, localAi = false, feedback = [] }: {
+  teamName: string; userLabel: string; planName: string; newLeads: number; todo: number; usage: { used: number; limit: number }; localAi?: boolean; feedback?: RecentFeedback[];
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -77,6 +78,7 @@ export function Sidebar({ teamName, userLabel, planName, newLeads, todo, usage, 
           </div>
         </nav>
         <div className="space-y-3 border-t p-4">
+          <FeedbackButton recent={feedback} />
           {localAi ? (
             <p className="text-muted-foreground flex items-center gap-2 text-xs"><span className="bg-success size-2 rounded-full" />IA locale gratuite · sans limite</p>
           ) : (

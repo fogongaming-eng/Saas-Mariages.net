@@ -10,18 +10,77 @@ import {
   jsonb,
   uniqueIndex,
   index,
+  bigint,
+  customType,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+
+// Fichiers (modèles Word, devis générés) : octets en base, 5 Mo maximum, jamais servis sans contrôle d'équipe.
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => (Buffer.isBuffer(value) ? value : Buffer.from(value)),
+});
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }),
   email: varchar('email', { length: 255 }).notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  // Adresse confirmée (lien reçu par e-mail, ou compte Google). Géré par Better Auth.
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  // Ancien mot de passe (avant Better Auth) : recopié dans `accounts` par la migration 0004, plus utilisé.
+  passwordHash: text('password_hash'),
   role: varchar('role', { length: 20 }).notNull().default('member'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
+});
+
+// ── Better Auth : sessions, comptes de connexion (mot de passe, Google…), jetons de vérification ──
+export const sessions = pgTable('sessions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('sessions_user_idx').on(t.userId)]);
+
+export const accounts = pgTable('accounts', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // « credential » = e-mail + mot de passe ; sinon le fournisseur (google, microsoft, apple…).
+  providerId: varchar('provider_id', { length: 40 }).notNull(),
+  accountId: text('account_id').notNull(),
+  password: text('password'),
+  // Jetons du fournisseur, chiffrés par Better Auth (encryptOAuthTokens).
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at'),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  scope: text('scope'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('accounts_user_idx').on(t.userId), uniqueIndex('accounts_provider_account_idx').on(t.providerId, t.accountId)]);
+
+export const verifications = pgTable('verifications', {
+  id: serial('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('verifications_identifier_idx').on(t.identifier)]);
+
+// Limitation du nombre d'essais (connexion, inscription, mot de passe oublié), partagée entre serveurs.
+export const rateLimits = pgTable('rate_limits', {
+  id: serial('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
 
 export const teams = pgTable('teams', {
@@ -52,6 +111,21 @@ export const passwordResets = pgTable('password_resets', {
   usedAt: timestamp('used_at'),
 });
 
+/** Ce qu'Aumatly a créé ou relevé chez Google pour une demande (jamais en double). */
+export type LeadGoogle = {
+  eventId?: string; // option d'agenda
+  calendarId?: string;
+  sheetRow?: number | boolean; // ligne du tableur de suivi (true = ajoutée, numéro inconnu)
+  busy?: string[]; // ce que l'agenda du pro contient déjà ce jour-là
+  threadId?: string; // conversation Gmail d'origine (les réponses y sont rangées)
+  messageId?: string; // Message-ID de l'e-mail d'origine (In-Reply-To)
+  replyTo?: string; // adresse de réponse indiquée par l'e-mail d'origine
+  subject?: string; // objet d'origine (pour « Re: »)
+  outThreadId?: string; // conversation Gmail ouverte par la première réponse envoyée depuis Aumatly
+  outMessageId?: string;
+  outSubject?: string;
+};
+
 export const LEAD_STATUSES = ['nouveau', 'repondu', 'rdv', 'devis', 'gagne', 'perdu'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
@@ -63,6 +137,8 @@ export const leads = pgTable(
     coupleName: varchar('couple_name', { length: 160 }).notNull(),
     email: varchar('email', { length: 255 }),
     phone: varchar('phone', { length: 40 }),
+    // Numéro au format international (+33612345678) : sert à reconnaître le couple quand il appelle.
+    phoneE164: varchar('phone_e164', { length: 20 }),
     weddingDate: date('wedding_date'),
     guests: integer('guests'),
     location: varchar('location', { length: 200 }),
@@ -78,11 +154,14 @@ export const leads = pgTable(
     firstResponseAt: timestamp('first_response_at'),
     lastContactAt: timestamp('last_contact_at'),
     notes: text('notes'),
+    // Éléments créés chez Google pour cette demande (pour ne jamais les créer deux fois).
+    google: jsonb('google').$type<LeadGoogle>().notNull().default({}),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (t) => [
     index('leads_team_status_idx').on(t.teamId, t.status),
+    index('leads_team_phone_idx').on(t.teamId, t.phoneE164),
     uniqueIndex('leads_team_external_idx').on(t.teamId, t.externalId),
   ]
 );
@@ -153,6 +232,126 @@ export const reports = pgTable(
   (t) => [index('reports_team_idx').on(t.teamId, t.createdAt)]
 );
 
+// Accès de l'application mobile Aumatly (identification des appels) : un jeton par téléphone, révocable.
+export const deviceTokens = pgTable('device_tokens', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  label: varchar('label', { length: 100 }).notNull(),
+  // Seule l'empreinte SHA-256 est gardée : le jeton n'est montré qu'une fois.
+  tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+  lastUsedAt: timestamp('last_used_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Appairage d'un téléphone : code court (QR ou saisie), valable 10 minutes, utilisable une seule fois.
+export const devicePairings = pgTable('device_pairings', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: varchar('code_hash', { length: 64 }).notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  usedAt: timestamp('used_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Appels signalés par l'application mobile : affichés en direct dans l'espace web et sur la fiche du couple.
+export const callEvents = pgTable(
+  'call_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    deviceId: integer('device_id').references(() => deviceTokens.id, { onDelete: 'set null' }),
+    number: varchar('number', { length: 20 }).notNull(),
+    // sonne = appel entrant, decroche = appel pris, termine = raccroché
+    state: varchar('state', { length: 12 }).$type<'sonne' | 'decroche' | 'termine'>().notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('call_events_team_idx').on(t.teamId, t.createdAt), index('call_events_lead_idx').on(t.leadId)]
+);
+
+// ── Devis ───────────────────────────────────────────────────────────────────────────────────
+// Catalogue du prestataire : la SEULE source des prix d'un devis (jamais l'IA).
+export const priceItems = pgTable('price_items', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 160 }).notNull(),
+  description: text('description'),
+  unit: varchar('unit', { length: 20 }).$type<'forfait' | 'heure' | 'jour' | 'personne' | 'unité'>().notNull().default('forfait'),
+  priceCents: integer('price_cents').notNull(), // prix unitaire HT en centimes
+  vatRate: integer('vat_rate').notNull().default(2000), // TVA en centièmes de % (2000 = 20 %)
+  position: integer('position').notNull().default(0),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('price_items_team_idx').on(t.teamId)]);
+
+// Modèle Word du prestataire (sa mise en page), rempli pour chaque devis.
+export const documentTemplates = pgTable('document_templates', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 120 }).notNull(),
+  filename: varchar('filename', { length: 160 }).notNull(),
+  content: bytea('content').notNull(),
+  fields: jsonb('fields').$type<string[]>().notNull().default([]),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('document_templates_team_idx').on(t.teamId)]);
+
+export type QuoteLine = { itemId: number | null; name: string; description: string | null; unit: string; quantity: number; unitPriceCents: number; vatRate: number };
+export type QuoteTotals = { htCents: number; discountCents: number; netHtCents: number; vatCents: number; ttcCents: number; depositCents: number; byRate: { vatRate: number; baseCents: number; vatCents: number }[] };
+
+export const quotes = pgTable('quotes', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  leadId: integer('lead_id').notNull().references(() => leads.id, { onDelete: 'cascade' }),
+  templateId: integer('template_id').references(() => documentTemplates.id, { onDelete: 'set null' }),
+  number: varchar('number', { length: 32 }).notNull(),
+  lines: jsonb('lines').$type<QuoteLine[]>().notNull(),
+  discountCents: integer('discount_cents').notNull().default(0),
+  depositPercent: integer('deposit_percent').notNull().default(0),
+  validUntil: date('valid_until').notNull(),
+  totals: jsonb('totals').$type<QuoteTotals>().notNull(),
+  filename: varchar('filename', { length: 160 }).notNull(),
+  file: bytea('file').notNull(),
+  status: varchar('status', { length: 12 }).$type<'pret' | 'envoye'>().notNull().default('pret'),
+  sentAt: timestamp('sent_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [index('quotes_lead_idx').on(t.leadId), uniqueIndex('quotes_team_number_idx').on(t.teamId, t.number)]);
+
+// Retours des prestataires (idée, problème) : lus par l'équipe produit, agents compris, pour faire
+// évoluer Aumatly. Jamais de donnée Gmail ici : seulement ce que le prestataire écrit lui-même.
+export const FEEDBACK_KINDS = ['idee', 'probleme'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const FEEDBACK_STATUSES = ['nouveau', 'pris_en_charge', 'livre', 'refuse'] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export const feedback = pgTable('feedback', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: varchar('kind', { length: 20 }).$type<FeedbackKind>().notNull(),
+  message: text('message').notNull(),
+  page: varchar('page', { length: 200 }),
+  status: varchar('status', { length: 20 }).$type<FeedbackStatus>().notNull().default('nouveau'),
+  agentNote: text('agent_note'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => [index('feedback_status_idx').on(t.status, t.createdAt), index('feedback_team_idx').on(t.teamId)]);
+
+// Erreurs serveur regroupées (sans contenu de requête ni donnée personnelle) : signal pour les agents.
+export const errorEvents = pgTable('error_events', {
+  id: serial('id').primaryKey(),
+  fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+  route: varchar('route', { length: 200 }).notNull(),
+  kind: varchar('kind', { length: 40 }).notNull(),
+  message: varchar('message', { length: 300 }).notNull(),
+  count: integer('count').notNull().default(1),
+  firstAt: timestamp('first_at').notNull().defaultNow(),
+  lastAt: timestamp('last_at').notNull().defaultNow(),
+}, (t) => [uniqueIndex('error_events_fingerprint_idx').on(t.fingerprint), index('error_events_last_idx').on(t.lastAt)]);
+
+export type Feedback = typeof feedback.$inferSelect;
+export type ErrorEvent = typeof errorEvents.$inferSelect;
+
 export const templates = pgTable('templates', {
   id: serial('id').primaryKey(),
   teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
@@ -176,6 +375,12 @@ export const businessProfiles = pgTable('business_profiles', {
   replyEmail: varchar('reply_email', { length: 255 }),
   // Critères d'évaluation fixés par le pro : objectifs chiffrés + consignes libres pour l'IA.
   evaluation: jsonb('evaluation').$type<{ targets?: Record<string, number>; notes?: string }>().notNull().default({}),
+  // Devis : validité (jours), acompte demandé (%), préfixe de numérotation.
+  quoteValidityDays: integer('quote_validity_days').notNull().default(30),
+  quoteDepositPercent: integer('quote_deposit_percent').notNull().default(30),
+  quotePrefix: varchar('quote_prefix', { length: 12 }).notNull().default('D'),
+  // Mentions obligatoires imprimées sur les devis : raison sociale, adresse, SIRET, n° de TVA, conditions.
+  quoteMentions: text('quote_mentions'),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
 
@@ -301,6 +506,12 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Report = typeof reports.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;
+export type DeviceToken = typeof deviceTokens.$inferSelect;
+export type CallEvent = typeof callEvents.$inferSelect;
+export type PriceItem = typeof priceItems.$inferSelect;
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+export type Quote = typeof quotes.$inferSelect;
+export type Account = typeof accounts.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type Team = typeof teams.$inferSelect;
 export type NewTeam = typeof teams.$inferInsert;

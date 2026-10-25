@@ -14,7 +14,7 @@ export function InviteForm({ disabled }: { disabled: boolean }) {
   const [state, action] = useActionState<ActionState, FormData>(inviteTeamMember, {});
   return (
     <form action={action} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
         <div className="space-y-1.5"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" required disabled={disabled} placeholder="collaborateur@exemple.fr" /></div>
         <div className="space-y-1.5"><Label htmlFor="role">Rôle</Label><Select id="role" name="role" defaultValue="member" disabled={disabled}><option value="member">Membre</option><option value="owner">Propriétaire</option></Select></div>
       </div>
