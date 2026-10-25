@@ -64,6 +64,7 @@ lib/ai                fournisseurs d'IA, rédaction, rapports
 lib/connector         notifications (Telegram, Discord, webhooks…)
 android/              application Android (Kotlin) et tests sur émulateur
 lib/db                schéma Drizzle, migrations (avec garde-fou), données de démonstration
+lib/http              adresse publique, adresses autorisées pour se connecter
 ```
 
 ## Base et licence

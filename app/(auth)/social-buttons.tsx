@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth/client';
+import { messageFor } from './auth-messages';
 import { LOGIN_PROVIDERS, type LoginProviderId } from '@/lib/auth/providers';
 
 // Logos officiels (règles de marque des fournisseurs : logo en couleurs sur fond clair).
@@ -48,7 +49,7 @@ export function SocialButtons({ providers, callbackURL, mode }: { providers: Log
     });
     if (failure) {
       setPending(null);
-      setError(failure.status === 429 ? 'Trop d’essais. Patientez une minute.' : 'La connexion n’a pas pu démarrer. Réessayez.');
+      setError(messageFor(failure, 'La connexion n’a pas pu démarrer. Réessayez.'));
     }
   }
 

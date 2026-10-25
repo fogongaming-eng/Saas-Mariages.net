@@ -16,8 +16,9 @@ import {
   appendDocEntry, appendSheetRow, busyOnDay, callerLabel, confirmCalendarEvent, createCalendarOption, deleteCalendarEvent, leadSummary,
   looksLikeBooking, refreshAccessToken, updateSheetStatus, type Fetch, type LeadForGoogle,
 } from './api';
+import { siteUrl } from '@/lib/http/site';
 
-const baseUrl = () => (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const baseUrl = () => siteUrl();
 export const leadLink = (leadId: number) => `${baseUrl()}/dashboard/demandes/${leadId}`;
 
 // Jetons d'accès gardés en mémoire jusqu'à 5 min avant leur expiration (jamais en base, jamais affichés).

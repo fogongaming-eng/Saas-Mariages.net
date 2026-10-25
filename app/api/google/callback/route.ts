@@ -9,6 +9,7 @@ import { destinations } from '@/lib/db/schema';
 import { buildGoogleConfig, isOAuthGoogle } from '@/lib/google/destination';
 import { GoogleOAuthError, exchangeCode, googleCredentials, grantedServices, provisionFiles, redirectUri, verifyOAuthCookie } from '@/lib/google/oauth';
 import { OAUTH_COOKIE, RETURN_PATH, appUrl, currentOwner } from '@/lib/google/session';
+import { siteUrl } from '@/lib/http/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   if (!credentials) return back('non_configure');
 
   try {
-    const tokens = await exchangeCode({ code, verifier: saved.verifier, ...credentials, redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000') });
+    const tokens = await exchangeCode({ code, verifier: saved.verifier, ...credentials, redirectUri: redirectUri(siteUrl()) });
     const services = grantedServices(tokens.scope);
     if (!tokens.refreshToken || !tokens.email) return back('erreur');
     if (services.length === 0) return back('aucun_service');

@@ -11,8 +11,9 @@ import { callEvents, deviceTokens, leadMessages, leads, teamMembers, type Lead }
 import { callerLabel } from '@/lib/google/api';
 import { formatPhone, toE164 } from '@/lib/phone';
 import { sameSecret } from '@/lib/security';
+import { siteUrl } from '@/lib/http/site';
 
-const baseUrl = () => (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const baseUrl = () => siteUrl();
 
 export type CallerMatch = {
   leadId: number;

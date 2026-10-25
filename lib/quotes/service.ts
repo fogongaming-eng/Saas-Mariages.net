@@ -5,7 +5,7 @@ import 'server-only';
 // tout avant de générer, puis avant d'envoyer.
 
 import { and, asc, count, desc, eq, gte } from 'drizzle-orm';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { db } from '@/lib/db/drizzle';
 import {
   businessProfiles, documentTemplates, priceItems, quotes,

@@ -2,9 +2,10 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import { siteConfig } from '@/lib/config';
+import { siteUrl } from '@/lib/http/site';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.BASE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(siteUrl()),
   title: { default: `${siteConfig.name} — ${siteConfig.tagline}`, template: `%s · ${siteConfig.name}` },
   description: siteConfig.description,
   openGraph: { type: 'website', locale: 'fr_FR', siteName: siteConfig.name, description: siteConfig.description },

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { redeemPairing } from '@/lib/calls/pairing';
 import { clientIp, overLimit } from '@/lib/security';
 

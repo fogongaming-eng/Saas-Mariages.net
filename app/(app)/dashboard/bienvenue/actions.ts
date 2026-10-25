@@ -2,7 +2,7 @@
 
 import { and, asc, eq } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { db } from '@/lib/db/drizzle';
 import { businessProfiles, leadMessages, templates } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
@@ -20,7 +20,7 @@ export async function welcomeProfileAction(_: { error?: string }, formData: Form
   const { team, role } = await requireTeam();
   if (role === 'owner') {
     const parsed = schema.safeParse(Object.fromEntries(formData));
-    if (!parsed.success) return { error: parsed.error.errors[0].message };
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
     const data = { trade: parsed.data.trade, city: parsed.data.city || null, offers: parsed.data.offers || null };
     await db.insert(businessProfiles).values({ teamId: team.id, ...data })
       .onConflictDoUpdate({ target: businessProfiles.teamId, set: { ...data, updatedAt: new Date() } });

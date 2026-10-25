@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { recordCallEvent, teamFromDeviceToken } from '@/lib/calls/lookup';
 
 export const dynamic = 'force-dynamic';

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { and, count, desc, eq, gte } from 'drizzle-orm';
-import { z } from 'zod/v4';
+import { z } from '@/lib/zod';
 import { db } from '@/lib/db/drizzle';
 import { businessProfiles, leads, reports, teams, type Report, type Team } from '@/lib/db/schema';
 import { computeMetrics, diagnose, evaluate, normalizeTargets, renderPlainReport, suggestTargets, type ReportLead } from '@/lib/ai/report';

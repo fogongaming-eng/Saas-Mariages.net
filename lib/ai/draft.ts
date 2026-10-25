@@ -2,7 +2,7 @@ import 'server-only';
 
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { z } from 'zod/v4';
+import { z } from '@/lib/zod';
 import type { BusinessProfile, Lead, LeadMessage } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { aiJson, aiProvider } from '@/lib/ai/provider';

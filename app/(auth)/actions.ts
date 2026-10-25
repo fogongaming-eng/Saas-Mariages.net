@@ -3,7 +3,7 @@
 // Actions de compte et d'équipe (base nextjs/saas-starter, MIT). Authentification : Better Auth.
 
 import { compare } from 'bcryptjs';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { isAPIError } from 'better-auth/api';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { headers } from 'next/headers';
@@ -18,6 +18,7 @@ import { validatedActionWithUser } from '@/lib/auth/middleware';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { siteConfig } from '@/lib/config';
 import { planForTeam } from '@/lib/plans';
+import { siteUrl } from '@/lib/http/site';
 
 async function logActivity(teamId: number | null | undefined, userId: number, type: ActivityType) {
   if (teamId == null) return;
@@ -169,7 +170,7 @@ export const inviteTeamMember = validatedActionWithUser(inviteSchema, async ({ e
   const [invitation] = await db.insert(invitations).values({ teamId: owner.teamId, email, role, invitedBy: user.id, status: 'pending' }).returning();
   await logActivity(owner.teamId, user.id, ActivityType.INVITE_TEAM_MEMBER);
 
-  const link = `${process.env.BASE_URL || 'http://localhost:3000'}/inscription?inviteId=${invitation.id}`;
+  const link = `${siteUrl()}/inscription?inviteId=${invitation.id}`;
   if (!emailConfigured()) return { success: `Invitation créée. Envoyez ce lien à votre collaborateur : ${link}` };
   await sendEmail({
     to: email,

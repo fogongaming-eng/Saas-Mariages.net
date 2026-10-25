@@ -2,7 +2,7 @@
 
 import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
+import { z } from '@/lib/zod';
 import { db } from '@/lib/db/drizzle';
 import { businessProfiles, documentTemplates, priceItems } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
@@ -32,7 +32,7 @@ export async function savePriceItemAction(_: DevisState, formData: FormData): Pr
     name: formData.get('name'), description: formData.get('description') ?? undefined,
     unit: formData.get('unit'), priceCents, vatRate: Math.round(vat * 100),
   });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const id = Number(formData.get('id'));
   if (Number.isInteger(id) && id > 0) {
     await db.update(priceItems).set(parsed.data).where(and(eq(priceItems.id, id), eq(priceItems.teamId, context.team.id)));
@@ -86,7 +86,7 @@ export async function saveQuoteSettingsAction(_: DevisState, formData: FormData)
   const context = await owner();
   if (!context) return { error: 'Seul un propriétaire de l’espace peut modifier ces réglages.' };
   const parsed = settingsSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   await db.insert(businessProfiles).values({ teamId: context.team.id, ...parsed.data })
     .onConflictDoUpdate({ target: businessProfiles.teamId, set: { ...parsed.data, updatedAt: new Date() } });
   revalidatePath(PROFILE);
@@ -121,7 +121,7 @@ export async function createQuoteAction(_: DevisState & { quoteId?: number }, fo
   let payload: unknown;
   try { payload = JSON.parse(String(formData.get('payload') ?? '{}')); } catch { return { error: 'Devis illisible, réessayez.' }; }
   const parsed = quoteInputSchema.safeParse(payload);
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   try {
     const quote = await createQuote(team, lead, parsed.data);
     revalidatePath(`/dashboard/demandes/${lead.id}`);

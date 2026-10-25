@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth/client';
-import { messageFor } from './auth-form';
+import { messageFor } from './auth-messages';
 
 export function ForgotPasswordForm() {
   const [pending, setPending] = useState(false);
@@ -22,8 +22,9 @@ export function ForgotPasswordForm() {
     setError(null);
     const { error: failure } = await authClient.requestPasswordReset({ email, redirectTo: '/nouveau-mot-de-passe' });
     setPending(false);
-    // Même message que le compte existe ou non : on ne révèle pas quelles adresses sont inscrites.
-    if (failure && failure.status === 429) return setError(messageFor(failure, ''));
+    // Le serveur répond de la même façon que le compte existe ou non : une erreur ici est donc une vraie panne
+    // (adresse refusée, service injoignable) et ne doit pas être masquée par un faux « e-mail envoyé ».
+    if (failure) return setError(messageFor(failure, 'La demande n’a pas pu être envoyée. Réessayez.'));
     setDone(true);
   }
 

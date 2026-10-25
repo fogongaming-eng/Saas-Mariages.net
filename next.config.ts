@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite', 'imapflow', 'mailparser', 'nodemailer'],
   poweredByHeader: false,
   devIndicators: false,
+  // Développement seulement : essais depuis un téléphone ou l'émulateur Android du réseau local.
+  // Toute autre origine est refusée par le serveur de développement.
+  allowedDevOrigins: ['127.0.0.1', '10.*.*.*', '192.168.*.*', ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*.*`), '*.local'],
   // Envois de fichiers par formulaire (modèle Word, import CSV) : 1 Mo par défaut, trop juste pour
   // un modèle avec logo. 4 Mo reste sous la limite des fonctions Vercel (4,5 Mo).
   experimental: { serverActions: { bodySizeLimit: '4mb' } },

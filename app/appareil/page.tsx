@@ -4,6 +4,7 @@ import { Download, Smartphone } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { normalizeCode } from '@/lib/calls/pairing-code';
+import { siteUrl } from '@/lib/http/site';
 
 export const metadata: Metadata = { title: 'Relier votre téléphone', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
   const clean = normalizeCode(code ?? '');
   const valid = clean.length === 8;
   const pretty = valid ? `${clean.slice(0, 4)}-${clean.slice(4)}` : null;
-  const server = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const server = siteUrl();
   const deepLink = valid ? `aumatly://appairer?serveur=${encodeURIComponent(server)}&code=${pretty}` : null;
 
   return (

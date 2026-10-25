@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OAUTH_COOKIE, RETURN_PATH, appUrl, currentOwner } from '@/lib/google/session';
 import { buildAuthUrl, createPkce, googleCredentials, newNonce, parseServices, redirectUri, safeReturnPath, signOAuthCookie } from '@/lib/google/oauth';
+import { siteUrl } from '@/lib/http/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   const cookie = await signOAuthCookie({ uid: owner.user.id, tid: owner.team.id, services, nonce, verifier, ...(next ? { next } : {}) });
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,
-    redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),
+    redirectUri: redirectUri(siteUrl()),
     services, state: nonce, challenge,
     loginHint: owner.user.email,
   }));

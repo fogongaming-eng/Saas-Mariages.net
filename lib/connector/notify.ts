@@ -11,6 +11,7 @@ import { botConfig } from './bots';
 import { accessTokenFor, googleDestinations } from '@/lib/google/sync';
 import { googleServicesOf } from '@/lib/google/destination';
 import { appendDocEntry } from '@/lib/google/api';
+import { siteUrl } from '@/lib/http/site';
 
 export type ConnectorEventType = 'lead.created' | 'message.received' | 'draft.ready' | 'reply.sent' | 'followup.due';
 export type ReportEventType = 'report.ready';
@@ -45,7 +46,7 @@ export function connectorConfigured(): boolean {
 }
 
 function baseUrl(): string {
-  return (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return siteUrl();
 }
 
 export type ConnectorResult = { id: number; kind: string; ok: boolean; error?: string };

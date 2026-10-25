@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { redirect } from 'next/navigation';
 import { Team } from '@/lib/db/schema';
 import { getTeamByStripeCustomerId, getUser, updateTeamSubscription } from '@/lib/db/queries';
+import { siteUrl } from '@/lib/http/site';
 
 // Repris de nextjs/saas-starter (MIT). Adapté : euros, français, essai offert une seule fois,
 // nom du forfait toujours résolu, application utilisable sans clé Stripe (paiement désactivé).
@@ -18,7 +19,7 @@ export function getStripe(): Stripe {
   return globalForStripe.__stripe;
 }
 
-const baseUrl = () => process.env.BASE_URL || 'http://localhost:3000';
+const baseUrl = () => siteUrl();
 export const TRIAL_DAYS = 14;
 
 export async function createCheckoutSession({ team, priceId }: { team: Team | null; priceId: string }) {

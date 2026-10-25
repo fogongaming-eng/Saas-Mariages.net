@@ -76,6 +76,7 @@ L'authentification repose sur [Better Auth](https://www.better-auth.com) (`lib/a
 - **validation** : confirmation de l'adresse obligatoire dès qu'un service d'envoi est configuré (et toujours en production) ; un compte Google est confirmé d'office et relié au compte e-mail de même adresse ;
 - **protection** : essais limités (connexion 5 par minute, inscription, mot de passe oublié), contrôle d'origine, sessions en base révocables, mots de passe déjà piratés refusés en production, jetons Google chiffrés (AES-256-GCM, clé dérivée de `AUTH_SECRET`), en-têtes HTTP de sécurité, pages personnelles jamais mises en cache, tables fermées à l'API publique de Supabase (RLS) ;
 - l'espace (équipe, profil, modèles) est créé automatiquement à la première connexion (`lib/auth/workspace.ts`).
+- **adresses** (`lib/http/site.ts`) : en ligne, on ne se connecte que depuis `BASE_URL` (et `AUTH_TRUSTED_ORIGINS`) ; en local, `127.0.0.1` renvoie vers `localhost` (une seule adresse, donc un seul jeu de cookies) et le réseau local est accepté pour essayer depuis un téléphone ou l'émulateur Android (`http://10.0.2.2:3000`). La connexion Google, elle, ne fonctionne que sur `localhost` ou l'adresse publique : Google refuse les adresses du réseau local.
 
 Ne jamais changer `AUTH_SECRET` en production : les jetons Google chiffrés deviendraient illisibles et chaque prestataire devrait relier son compte à nouveau.
 

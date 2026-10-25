@@ -10,26 +10,11 @@ import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth/client';
 import type { LoginProviderId } from '@/lib/auth/providers';
 import { SocialButtons } from './social-buttons';
+import { messageFor } from './auth-messages';
 
 /** Retour après connexion : seulement vers l'espace client (jamais vers un autre site). */
 export function safeNext(value: string | null): string {
   return value && /^\/dashboard(\/[\w\-/?=&%.]*)?$/.test(value) && !value.startsWith('//') ? value : '/dashboard';
-}
-
-const MESSAGES: Record<string, string> = {
-  INVALID_EMAIL_OR_PASSWORD: 'E-mail ou mot de passe incorrect.',
-  USER_ALREADY_EXISTS: 'Un compte existe déjà avec cette adresse. Connectez-vous ou réinitialisez votre mot de passe.',
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Un compte existe déjà avec cette adresse. Connectez-vous ou réinitialisez votre mot de passe.',
-  PASSWORD_TOO_SHORT: 'Le mot de passe doit contenir au moins 10 caractères.',
-  PASSWORD_TOO_LONG: 'Le mot de passe est trop long (100 caractères maximum).',
-  PASSWORD_COMPROMISED: 'Ce mot de passe figure dans une fuite de données connue. Choisissez-en un autre.',
-  INVALID_EMAIL: 'Adresse e-mail invalide.',
-};
-
-export function messageFor(error: { code?: string; status?: number; message?: string } | null | undefined, fallback: string) {
-  if (!error) return null;
-  if (error.status === 429) return 'Trop d’essais en peu de temps. Patientez quelques minutes, puis réessayez.';
-  return (error.code && MESSAGES[error.code]) || fallback;
 }
 
 export function AuthForm({ mode, providers }: { mode: 'connexion' | 'inscription'; providers: LoginProviderId[] }) {

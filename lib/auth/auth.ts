@@ -16,11 +16,12 @@ import { db } from '@/lib/db/drizzle';
 import { accounts, rateLimits, sessions, users, verifications } from '@/lib/db/schema';
 import { emailConfigured, sendEmail } from '@/lib/email';
 import { siteConfig } from '@/lib/config';
+import { isTrustedOrigin, secureCookies, siteUrl } from '@/lib/http/site';
 import { enabledProviders } from './providers';
 import { ensureWorkspace } from './workspace';
 import { recordSignIn } from './activity';
 
-const baseURL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const baseURL = siteUrl();
 const isProduction = process.env.NODE_ENV === 'production';
 
 /**
@@ -57,7 +58,12 @@ export const auth = betterAuth({
   appName: siteConfig.name,
   baseURL,
   secret: process.env.AUTH_SECRET,
-  trustedOrigins: [baseURL],
+  // Adresse publique, plus ce poste et le réseau local en développement (essais depuis un téléphone) :
+  // sans cela, ouvrir http://127.0.0.1:3000 ou l'adresse du Mac sur le réseau refusait toute connexion (403).
+  trustedOrigins: async (request) => {
+    const origin = request?.headers.get('origin');
+    return origin && isTrustedOrigin(origin) ? [baseURL, new URL(origin).origin] : [baseURL];
+  },
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: { user: users, session: sessions, account: accounts, verification: verifications, rateLimit: rateLimits },
@@ -133,7 +139,7 @@ export const auth = betterAuth({
   },
 
   advanced: {
-    useSecureCookies: isProduction,
+    useSecureCookies: secureCookies(),
     cookiePrefix: 'aumatly',
     database: { generateId: 'serial' }, // identifiants numériques : compatibles avec les tables existantes
     ipAddress: { ipAddressHeaders: ['x-forwarded-for', 'x-real-ip'] },
