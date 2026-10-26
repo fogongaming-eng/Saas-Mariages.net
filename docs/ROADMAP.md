@@ -243,3 +243,9 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   avec Google ne redemande plus les services déjà accordés (identité seule, choix du compte, aucun jeton durable) :
   l’écran « application non validée » n’apparaît plus qu’en reliant Gmail ou un autre service, jusqu’à la validation
   de l’application par Google.
+- 2026-10-26 — Tri Gmail du fondateur suivi dans Temporal (historique complet, ~2 900 e-mails) : un lot sur six
+  échouait puis repassait au nouvel essai, sans cause lisible. Un échec dit désormais son étape et sa raison (contrainte
+  refusée par la base, connexion coupée…) dans Connexions, le journal du worker et Temporal. Les appels Gmail et le
+  jeton sont réessayés après une coupure réseau ou un refus passager (429, 5xx), jamais après une autorisation retirée ;
+  un libellé déjà créé est repris (409). Page « E-mails triés » en erreur sur le moteur PostgreSQL : une date passée
+  dans une expression SQL libre était refusée par postgres.js ; corrigé dans le pilote, vérifié sur un vrai serveur.
