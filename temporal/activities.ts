@@ -9,7 +9,8 @@ import type { MailboxSyncResult } from './shared';
 
 export async function syncMailboxActivity(teamId: number, destinationId: number): Promise<MailboxSyncResult> {
   const stats = await syncMailbox(db as never, teamId, destinationId, liveSyncDeps());
-  if (stats.status === 'erreur') throw new Error('Synchronisation Gmail en échec : nouvel essai programmé.');
+  // La raison (étape, contrainte refusée, connexion coupée…) figure dans le journal du worker et dans Temporal.
+  if (stats.status === 'erreur') throw new Error(`Synchronisation Gmail en échec (${stats.error ?? 'raison inconnue'}) : nouvel essai programmé.`);
   return { status: stats.status, read: stats.read, leads: stats.leads, initialScanPending: stats.initialScanPending };
 }
 

@@ -19,6 +19,10 @@ export async function GET(request: NextRequest) {
     if (!(await temporalClient())) {
       const synced = await syncAllMailboxes();
       result.tri = synced.map((s) => s.stats);
+      // Passage direct (sans Temporal) : un échec reste visible dans le journal, avec son étape et sa raison.
+      for (const { destinationId, stats } of synced) {
+        if (stats.error) console.warn(`Tri Gmail direct (boîte ${destinationId}) : ${stats.error}`);
+      }
       const leads = synced.reduce((total, s) => total + s.stats.leads, 0);
       if (leads) result.created = leads;
     }

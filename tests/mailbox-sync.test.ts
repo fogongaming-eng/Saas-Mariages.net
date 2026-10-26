@@ -152,6 +152,40 @@ test('reprise après échec de libellé : retente le libellé sans recréer la d
   assert.deepEqual(Object.keys(gmail.applied), ['m1']);
 });
 
+test('un échec dit à quelle étape et pour quelle raison (base, réseau, Gmail), sans la requête ni ses valeurs', async () => {
+  const { db, teamA, destId } = await setup();
+  const label = await syncMailbox(db, teamA, destId, deps(fakeGmail([MESSAGES[2]!], { failLabelOnce: true })));
+  assert.equal(label.status, 'erreur');
+  assert.equal(label.error, 'Pose du libellé : échec temporaire du libellé');
+  let [sync] = await db.select().from(schema.mailboxSyncs);
+  assert.equal(sync!.lastError, label.error, 'la même cause est affichée dans Connexions');
+
+  // Erreur de la base telle que Drizzle la remonte : la requête et ses valeurs restent hors du message.
+  const second = await setup();
+  const refused = Object.assign(new Error('Failed query: insert into "leads" ("couple_name") values ($1)\nparams: Léa & Tom'), {
+    cause: Object.assign(new Error('duplicate key value violates unique constraint "leads_team_external_idx"'), { code: '23505' }),
+  });
+  const base = await syncMailbox(second.db, second.teamA, second.destId, {
+    ...deps(fakeGmail([MESSAGES[2]!])),
+    handlers: { ingest: async () => { throw refused; } },
+  });
+  assert.equal(base.error, 'Création de la demande : duplicate key value violates unique constraint "leads_team_external_idx" (23505)');
+
+  // Connexion coupée pendant la lecture d'un e-mail (fetch de Node : la raison est dans « cause »).
+  const third = await setup();
+  const gmail = fakeGmail([MESSAGES[2]!]);
+  const cut = (async (input: string | URL, init?: RequestInit) => {
+    if (/\/messages\/m1$/.test(new URL(String(input)).pathname)) {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
+    }
+    return gmail(input, init);
+  }) as typeof fetch;
+  const network = await syncMailbox(third.db, third.teamA, third.destId, deps(cut));
+  assert.equal(network.error, 'Lecture d’un e-mail : other side closed (UND_ERR_SOCKET)');
+  [sync] = await third.db.select().from(schema.mailboxSyncs);
+  assert.equal(sync!.lastError, network.error);
+});
+
 test('historique complet : parcourt toutes les pages, traite les plus anciens d’abord et reprend un lot échoué', async () => {
   const { db, teamA, destId } = await setup('all');
   const messages = Array.from({ length: 130 }, (_, index) => {

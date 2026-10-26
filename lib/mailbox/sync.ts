@@ -39,7 +39,35 @@ export type SyncStats = {
   leads: number;
   skipped: number;
   initialScanPending: boolean;
+  /** En cas d'échec : l'étape et la raison, telles qu'affichées dans Connexions. */
+  error?: string;
 };
+
+/** Étapes d'une synchronisation : un échec dit où il s'est produit. */
+const STEPS = {
+  jeton: 'Jeton Google',
+  libelles: 'Libellés Gmail',
+  liste: 'Liste des e-mails',
+  historique: 'Nouveaux e-mails',
+  message: 'Lecture d’un e-mail',
+  tri: 'Tri d’un e-mail',
+  demande: 'Création de la demande',
+  enregistrement: 'Enregistrement du tri',
+  libelle: 'Pose du libellé',
+} as const;
+type SyncStep = keyof typeof STEPS;
+
+/**
+ * Raison lisible d'une erreur. Drizzle et le fetch de Node rangent la vraie raison dans `cause` (contrainte refusée
+ * par la base, connexion coupée…) : on la garde, avec son code, sans la requête ni ses valeurs.
+ */
+export function errorCause(error: unknown): string {
+  if (!(error instanceof Error)) return 'erreur inconnue';
+  const cause = (error as { cause?: unknown }).cause;
+  const source = cause instanceof Error ? cause : error;
+  const code = (source as { code?: unknown }).code;
+  return typeof code === 'string' && code && !source.message.includes(code) ? `${source.message} (${code})` : source.message;
+}
 
 /** Destinations Google d'une équipe qui ont accordé Gmail. */
 export async function gmailDestinations(db: Db, teamId?: number) {
@@ -104,11 +132,12 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
   // pendant la synchronisation (nouveau jeton) n'est jamais écrasée par la configuration lue au départ.
   const whereDestination = and(eq(destinations.id, destinationId), eq(destinations.teamId, teamId));
   const fail = async (status: 'a_reconnecter' | 'erreur', message: string) => {
-    await db.update(mailboxSyncs).set({ status, lastError: message.slice(0, 200), lastSyncAt: now() }).where(eq(mailboxSyncs.id, sync.id));
+    const error = message.slice(0, 200);
+    await db.update(mailboxSyncs).set({ status, lastError: error, lastSyncAt: now() }).where(eq(mailboxSyncs.id, sync.id));
     if (status === 'a_reconnecter') {
       await db.update(destinations).set({ config: sql`${destinations.config} || '{"reconnect":"true"}'::jsonb` }).where(whereDestination);
     }
-    return { ...stats, status };
+    return { ...stats, status, error };
   };
 
   // Identifiants Google absents côté serveur (.env incomplet) : ce n'est pas au prestataire de reconnecter son compte.
@@ -118,8 +147,10 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
 
   let scanQueueRows: { id: number; gmailId: string }[] = [];
   let historyId = sync.historyId;
+  let step: SyncStep = 'jeton';
   try {
     const client = gmailClient(await accessTokenFor({ refreshToken, ...deps.credentials }, deps.fetch), deps.fetch);
+    step = 'libelles';
     const labels = await ensureLabels(client, sync.labels ?? {});
     // Gmail a répondu avec ce jeton : la boîte est de nouveau lisible, le badge « À reconnecter » disparaît.
     if (config.reconnect === 'true') {
@@ -127,6 +158,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     }
 
     if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'listing') {
+      step = 'liste';
       historyId ??= (await client.profile()).historyId;
       const page = await client.listPage('in:inbox', 100, sync.initialPageToken ?? undefined);
       if (page.ids.length) {
@@ -151,6 +183,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
       }
     }
 
+    step = 'historique';
     if (sync.initialScanMode === 'all' && sync.initialScanPhase === 'processing') {
       scanQueueRows = await db.select({ id: mailboxScanItems.id, gmailId: mailboxScanItems.gmailId })
         .from(mailboxScanItems)
@@ -201,6 +234,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
         if (!processed.labeled) {
           const labelId = labels[processed.category];
           if (labelId) {
+            step = 'libelle';
             await client.addLabels(id, [labelId]);
             await db.update(mailItems).set({ labeled: true }).where(and(
               eq(mailItems.id, processed.itemId),
@@ -213,11 +247,14 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
         stats.skipped++;
         continue;
       }
+      step = 'message';
       const message = await client.get(id);
       stats.read++;
+      step = 'tri';
       const decision = await triageEmail(message, known, classify, leadSenders);
       let leadId: number | null = null;
       if (decision.category === 'demande' || decision.category === 'couple') {
+        step = 'demande';
         leadId = (await deps.handlers.ingest(teamId, message, decision.category)).leadId;
         if (leadId && decision.category === 'demande') {
           const coupleEmail = parseLeadEmail(message).email?.toLowerCase();
@@ -226,6 +263,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
         }
       }
       // Le message est d'abord enregistré (verrou d'idempotence), puis libellé dans Gmail.
+      step = 'enregistrement';
       const inserted = await db.insert(mailItems).values({
         teamId, destinationId, gmailId: id, threadId: message.threadId, sender: message.from?.slice(0, 255) ?? null, subject: message.subject?.slice(0, 255) ?? null,
         receivedAt: message.date, category: decision.category, decidedBy: decision.decidedBy, reason: decision.reason.slice(0, 200), leadId,
@@ -233,6 +271,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
       if (inserted.length === 0) { stats.skipped++; continue; }
       const labelId = labels[decision.category];
       if (labelId) {
+        step = 'libelle';
         await client.addLabels(id, [labelId]);
         await db.update(mailItems).set({ labeled: true }).where(and(
           eq(mailItems.id, inserted[0]!.id),
@@ -242,6 +281,7 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
       stats.sorted[decision.category] = (stats.sorted[decision.category] ?? 0) + 1;
     }
 
+    step = 'enregistrement';
     if (scanQueueRows.length) {
       await db.delete(mailboxScanItems).where(and(
         eq(mailboxScanItems.teamId, teamId),
@@ -266,6 +306,6 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
     };
   } catch (error) {
     if (error instanceof GmailAuthError) return fail('a_reconnecter', error.message);
-    return fail('erreur', error instanceof Error ? error.message : 'erreur inconnue');
+    return fail('erreur', `${STEPS[step]} : ${errorCause(error)}`);
   }
 }
