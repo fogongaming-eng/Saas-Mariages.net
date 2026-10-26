@@ -15,10 +15,19 @@ export const LOCAL_DATABASE_DIR = process.env.PGLITE_DIR || './.data/pglite';
 
 const globalForDb = globalThis as unknown as { __db?: Database };
 
+/** Base PostgreSQL (moteur d'Aumatly ou base externe) par postgres.js. */
+export function postgresDatabase(url: string): Database {
+  const client = postgres(url, { prepare: false });
+  const database = drizzlePostgres(client, { schema });
+  // Drizzle laisse passer les dates telles quelles (il convertit lui-même celles de ses colonnes) : une date JavaScript
+  // placée dans une expression SQL libre ferait échouer la requête. Elle part au format ISO, avec son fuseau.
+  const isoDate = (value: unknown) => (value instanceof Date ? value.toISOString() : value);
+  for (const type of [1082, 1114, 1184]) client.options.serializers[type] = isoDate; // date, timestamp, timestamptz
+  return database;
+}
+
 function createDatabase(): Database {
-  if (process.env.POSTGRES_URL) {
-    return drizzlePostgres(postgres(process.env.POSTGRES_URL, { prepare: false }), { schema });
-  }
+  if (process.env.POSTGRES_URL) return postgresDatabase(process.env.POSTGRES_URL);
   // Même API de requêtes que postgres-js : on l'expose sous le même type.
   return drizzlePglite(LOCAL_DATABASE_DIR, { schema }) as unknown as Database;
 }

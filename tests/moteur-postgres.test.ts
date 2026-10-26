@@ -10,8 +10,11 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
+import { count, gte, sql as sql_ } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { postgresDatabase } from '../lib/db/drizzle';
+import { mailItems } from '../lib/db/schema';
 import { importReprise } from '../lib/db/reprise';
 import { FILE } from './fixtures/reprise';
 import {
@@ -105,6 +108,16 @@ test('vrai serveur : créé, joignable, arrêté puis relancé sur les mêmes do
       select (select count(*)::int from leads) as leads, (select count(*)::int from auth_accounts) as accounts`;
     assert.deepEqual({ leads, accounts }, { leads: 1, accounts: 3 });
     await sql.end();
+    // Base telle que l'application l'ouvre : une date JavaScript dans une expression SQL libre (page « E-mails triés »)
+    // passe par postgres.js sans erreur, et désigne le même instant.
+    const app = postgresDatabase(second.url);
+    const since = new Date('2026-10-13T00:00:00.000Z');
+    const [{ value }] = await app.select({ value: count() }).from(mailItems)
+      .where(gte(sql_`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`, since));
+    assert.equal(value, 0);
+    const [{ day }] = await app.execute<{ day: string }>(sql_`select to_char(${since} at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as day`);
+    assert.equal(day, '2026-10-13 00:00');
+    await app.$client.end();
     // Déjà lancé : réutilisé tel quel, sans redémarrage.
     const third = await startEngine({ env });
     assert.equal(third.reused, true);
