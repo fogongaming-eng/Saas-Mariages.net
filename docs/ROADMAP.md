@@ -238,3 +238,8 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   console ouverte au bon endroit ; aucune donnée fictive dans le vrai produit (compte de démonstration seulement avec
   SEED_DEMO=1, jamais repris) ; arrêt net si une ancienne fenêtre occupe le port 3000 ; Temporal « en attente » et
   non « en panne » pendant le démarrage.
+- 2026-10-26 — Vérifié sur le Mac du fondateur : moteur PostgreSQL, worker Temporal et Google reliés ; connexion avec
+  son vrai compte Google puis liaison Gmail, Agenda, Sheets et Docs réussies, tri Gmail lancé. La simple connexion
+  avec Google ne redemande plus les services déjà accordés (identité seule, choix du compte, aucun jeton durable) :
+  l’écran « application non validée » n’apparaît plus qu’en reliant Gmail ou un autre service, jusqu’à la validation
+  de l’application par Google.

@@ -26,8 +26,6 @@ test('chiffrement : aller-retour, altération et mauvaise clé refusées', () =>
 
 test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, aucun secret', () => {
   const { challenge } = createPkce();
-  const identityUrl = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: [], state: 'etat', challenge }));
-  assert.deepEqual(identityUrl.searchParams.get('scope')!.split(' '), ['openid', 'email']);
   const url = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: ['calendar', 'sheets'], state: 'etat', challenge }));
   assert.equal(url.origin + url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
   assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:3000/api/google/callback');
@@ -45,6 +43,20 @@ test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, 
     clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000'), services: ['gmail'], state: 'etat', challenge,
   }));
   assert.ok(gmailUrl.searchParams.get('scope')!.split(' ').includes(GOOGLE_SERVICES.gmail.scope));
+});
+
+test('connexion avec Google : l’identité seule, sans redemander les services déjà accordés', () => {
+  // Les services déjà accordés (Gmail, Agenda…) ne sont pas redemandés à chaque connexion : sinon Google affiche
+  // l'écran « application non validée » à chaque fois. Gmail passe ensuite par /api/google/start.
+  const { challenge } = createPkce();
+  const url = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: [], state: 'etat', challenge }));
+  assert.deepEqual(url.searchParams.get('scope')!.split(' '), ['openid', 'email']);
+  assert.equal(url.searchParams.get('include_granted_scopes'), null);
+  assert.equal(url.searchParams.get('access_type'), null, 'aucun jeton durable pour une simple connexion');
+  assert.equal(url.searchParams.get('prompt'), 'select_account', 'chacun choisit son propre compte Google');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(url.searchParams.get('code_challenge'), challenge);
+  assert.equal(url.searchParams.get('state'), 'etat');
 });
 
 test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {

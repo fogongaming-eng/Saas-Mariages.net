@@ -48,7 +48,7 @@ export function newNonce(): string {
 
 export function buildAuthUrl(p: { clientId: string; redirectUri: string; services: GoogleService[]; state: string; challenge: string }): string {
   const url = new URL(AUTH_URL);
-  url.search = new URLSearchParams({
+  const params = new URLSearchParams({
     client_id: p.clientId,
     redirect_uri: p.redirectUri,
     response_type: 'code',
@@ -56,10 +56,17 @@ export function buildAuthUrl(p: { clientId: string; redirectUri: string; service
     state: p.state,
     code_challenge: p.challenge,
     code_challenge_method: 'S256',
-    access_type: 'offline',
-    prompt: 'consent', // sans cela Google ne renvoie le jeton durable qu'à la première autorisation
-    include_granted_scopes: 'true', // ajouter un service plus tard sans tout refaire
-  }).toString();
+  });
+  if (p.services.length === 0) {
+    // Simple connexion : l'identité seule. Redemander les services déjà accordés (Gmail, Agenda…) ferait afficher
+    // par Google l'écran « application non validée » à chaque connexion. Chacun choisit son propre compte.
+    params.set('prompt', 'select_account');
+  } else {
+    params.set('access_type', 'offline');
+    params.set('prompt', 'consent'); // sans cela Google ne renvoie le jeton durable qu'à la première autorisation
+    params.set('include_granted_scopes', 'true'); // ajouter un service plus tard sans tout refaire
+  }
+  url.search = params.toString();
   return url.toString();
 }
 
