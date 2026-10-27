@@ -45,3 +45,21 @@ postgres_data/
 evals/resultats/
 test-results/
 playwright-report/
+
+# Artefacts locaux
+/.next-dev/
+.obsidian/
+*.log
+dev.err
+worker-out.txt
+worker-err.txt
+.cline-task.md
+
+# Artefacts locaux
+/.next-dev/
+.obsidian/
+*.log
+dev.err
+worker-out.txt
+worker-err.txt
+.cline-task.md

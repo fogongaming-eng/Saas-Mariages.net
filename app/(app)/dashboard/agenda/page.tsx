@@ -12,6 +12,7 @@ import { getAgendaData, GoogleCalendarError, calendarMonth } from '@/lib/calenda
 import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
+import { detectDateConflicts } from '@/lib/agenda-conflicts';
 
 export const metadata: Metadata = { title: 'Agenda' };
 export const dynamic = 'force-dynamic';
@@ -29,10 +30,17 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const nextMonth = new Date(Date.UTC(year!, month!, 1));
   const endDay = new Date(nextMonth.getTime() - 86400000).toISOString().slice(0, 10);
   const startDay = start.toISOString().slice(0, 10);
-  const [local, destinationsForTeam] = await Promise.all([
-    getAgendaData(team.id, startDay, endDay),
-    db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'))),
-  ]);
+  let local: Awaited<ReturnType<typeof getAgendaData>> = { bookings: [], blocked: [] };
+  let destinationsForTeam: any[] = [];
+  let fetchError: string | null = null;
+  try {
+    [local, destinationsForTeam] = await Promise.all([
+      getAgendaData(team.id, startDay, endDay),
+      db.select().from(destinations).where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'))),
+    ]);
+  } catch (error) {
+    fetchError = error instanceof Error ? error.message : 'La lecture de l’agenda a échoué.';
+  }
   const googleDestination = destinationsForTeam.find((row) => row.enabled && isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('calendar'));
   let googleEvents: Awaited<ReturnType<typeof calendarMonth>> = [];
   let calendarError: string | null = null;
@@ -44,6 +52,16 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     }
   }
 
+  if (fetchError) {
+    return (
+      <>
+        <PageHeader title="Agenda - Vue d'ensemble des dates" description="Calendrier complet : dates de mariage suivies, dates bloquées et événements Google Agenda synchronisés dans Aumatly." />
+        <p role="alert" className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{fetchError}</p>
+      </>
+    );
+  }
+
+  const conflictDates = new Set(detectDateConflicts(local.bookings).map((conflict) => conflict.date));
   const itemsByDay = new Map<string, AgendaItem[]>();
   const add = (day: string, item: AgendaItem) => itemsByDay.set(day, [...(itemsByDay.get(day) ?? []), item]);
   const linkedGoogleIds = new Set(local.bookings.map((lead) => lead.googleCalendarEventId).filter(Boolean));
@@ -72,8 +90,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Agenda" description="Les dates de mariage suivies dans Aumatly, vos dates bloquées et les événements Google Agenda autorisés.">
-        <Button asChild variant="outline"><Link href="/api/google/start?services=calendar">Connecter Google Agenda</Link></Button>
+      <PageHeader title="Agenda - Gestion du calendrier" description="Calendrier synchronisé : dates de mariage suivies, événements Google Agenda et dates bloquées dans Aumatly.">
+        <span className="text-sm text-muted-foreground">{googleDestination ? `Synchronisé avec ${googleDestination.config?.email ?? 'votre compte Google'}` : 'Google Agenda non connecté'}</span>
       </PageHeader>
       {calendarError && <p role="alert" className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{calendarError} <Link href="/dashboard/automatisations" className="underline">Vérifier la connexion</Link>.</p>}
       {!googleDestination && <p className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">Google Agenda n’est pas connecté. Les demandes et dates bloquées dans Aumatly restent visibles ici.</p>}
@@ -91,7 +109,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
             {cells.map(({ day, key, inMonth }) => {
               const events = itemsByDay.get(key) ?? [];
               return (
-                <div key={key} className={cn('min-h-24 min-w-0 bg-card p-1 sm:min-h-32 sm:p-2', !inMonth && 'bg-muted/30 text-muted-foreground')}>
+                <div key={key} className={cn('min-h-24 min-w-0 bg-card p-1 sm:min-h-32 sm:p-2', !inMonth && 'bg-muted/30 text-muted-foreground', conflictDates.has(key) && 'bg-orange-500/15 ring-2 ring-orange-500/60')}>
                   <p className="mb-1 text-right text-xs tabular-nums">{day.getUTCDate()}</p>
                   <ul className="space-y-1">
                     {events.slice(0, 2).map((event, index) => (

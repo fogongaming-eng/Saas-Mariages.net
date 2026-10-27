@@ -75,6 +75,7 @@ export const leads = pgTable(
     externalId: varchar('external_id', { length: 255 }),
     status: varchar('status', { length: 20 }).$type<LeadStatus>().notNull().default('nouveau'),
     signedAmount: integer('signed_amount'),
+    depositReceived: boolean('deposit_received').notNull().default(false),
     dateConflict: boolean('date_conflict').notNull().default(false),
     followUpCount: integer('follow_up_count').notNull().default(0),
     nextFollowUpAt: timestamp('next_follow_up_at'),
@@ -212,6 +213,8 @@ export const priceItems = pgTable(
   (t) => [index('price_items_team_active_idx').on(t.teamId, t.active)]
 );
 
+export type QuoteStatus = 'BROUILLON' | 'ENVOYÉ' | 'VU' | 'SIGNÉ';
+export const QUOTE_STATUSES = ['BROUILLON', 'ENVOYÉ', 'VU', 'SIGNÉ'] as const;
 export type QuoteLine = {
   priceItemId: number;
   name: string;
@@ -234,6 +237,7 @@ export const quotes = pgTable(
     taxCents: integer('tax_cents').notNull(),
     totalCents: integer('total_cents').notNull(),
     validUntil: date('valid_until').notNull(),
+    status: varchar('status', { length: 20 }).$type<QuoteStatus>().notNull().default('BROUILLON'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('quotes_team_lead_idx').on(t.teamId, t.leadId), index('quotes_team_created_idx').on(t.teamId, t.createdAt)]
@@ -680,3 +684,33 @@ export enum ActivityType {
   FOLLOW_UP_SENT = 'FOLLOW_UP_SENT',
   LEAD_WON = 'LEAD_WON',
 }
+export const workTasks = pgTable(
+  'work_tasks',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    parentId: integer('parent_id'),
+    title: varchar('title', { length: 200 }).notNull(),
+    description: text('description'),
+    status: varchar('status', { length: 12 }).$type<'a_faire' | 'en_cours' | 'terminee'>().notNull().default('a_faire'),
+    dueDate: date('due_date'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('work_tasks_team_parent_idx').on(t.teamId, t.parentId), index('work_tasks_team_status_idx').on(t.teamId, t.status)],
+);
+
+export const workTaskDependencies = pgTable(
+  'work_task_dependencies',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => workTasks.id, { onDelete: 'cascade' }),
+    dependsOnTaskId: integer('depends_on_task_id').notNull().references(() => workTasks.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('work_task_dependencies_unique_idx').on(t.teamId, t.taskId, t.dependsOnTaskId)],
+);
+
+export type WorkTaskStatus = 'a_faire' | 'en_cours' | 'terminee';
+

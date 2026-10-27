@@ -1,0 +1,15 @@
+﻿version: "3.8"
+services:
+  temporal:
+    image: temporalio/auto-setup:latest
+    container_name: aumatly-temporal
+    ports:
+      - "7233:7233"
+      - "8233:8080"
+    environment:
+      - DB=sqlite
+      - SQLITE_DB_FILENAME=/tmp/temporal.db
+    volumes:
+      - temporal-data:/tmp
+volumes:
+  temporal-data:

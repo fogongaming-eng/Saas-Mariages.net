@@ -1,0 +1,2 @@
+ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "deposit_received" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "status" varchar(20) DEFAULT 'BROUILLON' NOT NULL;

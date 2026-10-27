@@ -1,0 +1,214 @@
+﻿/* ==========================================================================
+ * Tokens — Dark Tactile Chromatic (v2)
+ * Source: Aumatly-Brain/01_Architecture/Design_System.md
+ * Scope: opt-in via .tactile (ne remplace pas le theme shadcn light par defaut).
+ * ========================================================================== */
+
+:root {
+  /* --- Surfaces L0-L4 --- */
+  --tactile-l0: #050505;
+  --tactile-l1: #0f0f0f;
+  --tactile-l2: #171717;
+  --tactile-l3: rgba(23, 23, 23, 0.72);
+  --tactile-l4: #2a2a2a;
+
+  /* --- Gris de base --- */
+  --tactile-graphite: #191919;
+  --tactile-sep: #292929;
+  --tactile-slate: #383838;
+  --tactile-muted: #777777;
+  --tactile-muted-2: #858585;
+  --tactile-dim: #b9b9b9;
+  --tactile-soft: #eaeaea;
+  --tactile-soft-2: #f0f0f0;
+  --tactile-soft-3: #f5f5f5;
+  --tactile-white: #ffffff;
+
+  /* --- 12 accents chromatiques --- */
+  --tactile-blue: #438bff;
+  --tactile-cyan: #50e4f2;
+  --tactile-violet: #875bff;
+  --tactile-pink: #ff62b8;
+  --tactile-magenta: #e83dce;
+  --tactile-red: #ff4f58;
+  --tactile-orange: #ff9a48;
+  --tactile-yellow: #ffe16b;
+  --tactile-green: #65e6a0;
+  --tactile-teal: #39cdbb;
+  --tactile-indigo: #484bd9;
+  --tactile-iris: #e9e7f2;
+
+  /* --- Elevations E0-E3 --- */
+  --tactile-e0: none;
+  --tactile-e1: 0 2px 8px rgba(0, 0, 0, 0.20);
+  --tactile-e2: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --tactile-e3: 0 16px 48px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.24);
+
+  /* --- Flou --- */
+  --tactile-blur-backdrop: 12px;
+  --tactile-blur-surface: 6px;
+  --tactile-blur-glow: 32px;
+  --tactile-blur-shadow: 24px;
+
+  /* --- Rayons --- */
+  --tactile-radius-sm: 12px;
+  --tactile-radius-md: 16px;
+  --tactile-radius-lg: 24px;
+
+  /* --- Mouvement --- */
+  --tactile-dur-micro: 140ms;
+  --tactile-dur-surface: 200ms;
+  --tactile-dur-popover: 220ms;
+  --tactile-dur-modal: 280ms;
+  --tactile-dur-chroma: 400ms;
+  --tactile-ease-appear: cubic-bezier(0.22, 1, 0.36, 1);
+  --tactile-ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tactile-ease-simple: ease-in-out;
+}
+
+/* Application du theme tactile sur un conteneur (opt-in) */
+.tactile {
+  background: var(--tactile-l0);
+  color: var(--tactile-soft);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* --- Theme Tailwind v4 : genere les utilitaires bg-tactile-*, text-tactile-*, etc. --- */
+@theme inline {
+  --color-tactile-l0: var(--tactile-l0);
+  --color-tactile-l1: var(--tactile-l1);
+  --color-tactile-l2: var(--tactile-l2);
+  --color-tactile-l3: var(--tactile-l3);
+  --color-tactile-l4: var(--tactile-l4);
+  --color-tactile-graphite: var(--tactile-graphite);
+  --color-tactile-sep: var(--tactile-sep);
+  --color-tactile-slate: var(--tactile-slate);
+  --color-tactile-muted: var(--tactile-muted);
+  --color-tactile-dim: var(--tactile-dim);
+  --color-tactile-soft: var(--tactile-soft);
+  --color-tactile-white: var(--tactile-white);
+  --color-tactile-blue: var(--tactile-blue);
+  --color-tactile-cyan: var(--tactile-cyan);
+  --color-tactile-violet: var(--tactile-violet);
+  --color-tactile-pink: var(--tactile-pink);
+  --color-tactile-magenta: var(--tactile-magenta);
+  --color-tactile-red: var(--tactile-red);
+  --color-tactile-orange: var(--tactile-orange);
+  --color-tactile-yellow: var(--tactile-yellow);
+  --color-tactile-green: var(--tactile-green);
+  --color-tactile-teal: var(--tactile-teal);
+  --color-tactile-indigo: var(--tactile-indigo);
+  --color-tactile-iris: var(--tactile-iris);
+
+  --shadow-tactile-e0: var(--tactile-e0);
+  --shadow-tactile-e1: var(--tactile-e1);
+  --shadow-tactile-e2: var(--tactile-e2);
+  --shadow-tactile-e3: var(--tactile-e3);
+
+  --blur-tactile-backdrop: var(--tactile-blur-backdrop);
+  --blur-tactile-surface: var(--tactile-blur-surface);
+  --blur-tactile-glow: var(--tactile-blur-glow);
+
+  --radius-tactile-sm: var(--tactile-radius-sm);
+  --radius-tactile-md: var(--tactile-radius-md);
+  --radius-tactile-lg: var(--tactile-radius-lg);
+}
+
+/* --- Contrats de composants (classes reutilisables) --- */
+@layer components {
+  .tactile-card {
+    background: var(--tactile-l2);
+    border: 1px solid var(--tactile-sep);
+    border-radius: var(--tactile-radius-lg);
+    box-shadow: var(--tactile-e1);
+    transition: transform var(--tactile-dur-surface) var(--tactile-ease-move),
+                box-shadow var(--tactile-dur-surface) var(--tactile-ease-move),
+                border-color var(--tactile-dur-micro) var(--tactile-ease-simple);
+  }
+  .tactile-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--tactile-e2);
+    border-color: var(--tactile-slate);
+  }
+  .tactile-card:focus-visible {
+    outline: 1px solid var(--tactile-soft);
+    outline-offset: 5px;
+  }
+
+  .tactile-button {
+    border-radius: var(--tactile-radius-sm);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: transform var(--tactile-dur-micro) var(--tactile-ease-move),
+                background var(--tactile-dur-micro) var(--tactile-ease-simple),
+                box-shadow var(--tactile-dur-micro) var(--tactile-ease-simple);
+  }
+  .tactile-button:active { transform: scale(0.985); }
+
+  .tactile-button-primary {
+    background: var(--tactile-soft);
+    color: var(--tactile-l0);
+    box-shadow: var(--tactile-e1);
+  }
+  .tactile-button-primary:hover {
+    background: var(--tactile-white);
+    box-shadow: var(--tactile-e2);
+  }
+
+  .tactile-button-quiet {
+    background: transparent;
+    color: var(--tactile-dim);
+    border: 1px solid var(--tactile-sep);
+  }
+  .tactile-button-quiet:hover {
+    color: var(--tactile-soft);
+    border-color: var(--tactile-slate);
+  }
+
+  .tactile-button-destructive {
+    background: var(--tactile-red);
+    color: var(--tactile-white);
+  }
+
+  .tactile-popover {
+    background: var(--tactile-l3);
+    backdrop-filter: blur(var(--tactile-blur-backdrop));
+    -webkit-backdrop-filter: blur(var(--tactile-blur-backdrop));
+    border: 1px solid var(--tactile-sep);
+    border-radius: var(--tactile-radius-md);
+    box-shadow: var(--tactile-e3);
+  }
+
+  .tactile-glow {
+    position: relative;
+  }
+  .tactile-glow::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: radial-gradient(60% 60% at 50% 0%, color-mix(in srgb, var(--tactile-accent, var(--tactile-blue)) 35%, transparent), transparent 70%);
+    filter: blur(var(--tactile-blur-glow));
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-card,
+  .tactile-button { transition: none; }
+}
+
+.tactile-stage {
+  background-color: #050505;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 8px 8px;
+  background-position: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tactile-folder { transition: none; }
+}
+

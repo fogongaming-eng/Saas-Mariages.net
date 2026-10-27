@@ -14,7 +14,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
 import { CHANNELS } from '@/lib/messaging/channels';
-import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildCandidate, type DiscordGuildChannel } from '@/lib/messaging/discord';
+import { DISCORD_EVENT_OPTIONS, type DiscordEventRoutes, type DiscordGuildCandidate, type DiscordGuildChannel } from '@/lib/messaging/discord-shared';
 import {
   addDestinationAction, configureDiscordRoutesAction, createTelegramLinkAction, inspectDiscordGuildAction, removeDestinationAction, telegramLinkStatusAction, testDestinationAction, toggleDestinationAction,
   type TelegramLinkState,
@@ -93,6 +93,7 @@ const GOOGLE_HINTS: Record<GoogleService, string> = {
   calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
   sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
   docs: 'Un compte rendu par demande, dans un document créé pour vous.',
+  drive: 'Vos dossiers et pièces jointes synchronisés avec Google Drive.',
 };
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {

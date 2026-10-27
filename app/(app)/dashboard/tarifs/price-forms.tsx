@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { Button } from '@/components/ui/button';
+import { TactileButton } from '@/components/ui/tactile-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SubmitButton } from '@/components/submit-button';
@@ -17,7 +17,7 @@ export function PriceForm({ item, canEdit }: {
 }) {
   const [state, action] = useActionState(savePriceItemAction, {});
   return (
-    <form action={action} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-6">
+    <form action={action} className="grid gap-3 rounded-lg border border-[var(--tactile-sep)] bg-[var(--tactile-l2)] p-4 sm:grid-cols-2 lg:grid-cols-6">
       {item && <input type="hidden" name="id" value={item.id} />}
       <div className="space-y-1.5 sm:col-span-2"><Label htmlFor={`name-${item?.id ?? 'new'}`}>Prestation</Label><Input id={`name-${item?.id ?? 'new'}`} name="name" defaultValue={item?.name} required maxLength={160} disabled={!canEdit} /></div>
       <div className="space-y-1.5 sm:col-span-2"><Label htmlFor={`description-${item?.id ?? 'new'}`}>Description</Label><Input id={`description-${item?.id ?? 'new'}`} name="description" defaultValue={item?.description ?? ''} maxLength={500} disabled={!canEdit} /></div>
@@ -36,7 +36,7 @@ export function PriceForm({ item, canEdit }: {
 export function ImportPricesButton({ canEdit }: { canEdit: boolean }) {
   const [state, action] = useActionState(importPriceSheetAction, {});
   return <form action={action} className="flex flex-wrap items-center gap-3">
-    <Button type="submit" variant="outline" disabled={!canEdit}>Importer depuis Google Sheets</Button>
+    <TactileButton type="submit" variant="secondary" disabled={!canEdit}>Importer depuis Google Sheets</TactileButton>
     <Notice state={state} />
   </form>;
 }

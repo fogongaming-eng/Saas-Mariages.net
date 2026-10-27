@@ -1,6 +1,7 @@
 import { compare, hash } from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
 import { NewUser } from '@/lib/db/schema';
 import { cookieSecure } from '@/lib/http/site';
 
@@ -57,5 +58,26 @@ export async function setSession(user: NewUser) {
     httpOnly: true,
     secure: cookieSecure(),
     sameSite: 'lax',
+  });
+}
+
+/**
+ * Pose le cookie de session HTTP-only directement sur une réponse Next.js (Route Handler).
+ * À utiliser dans les API routes qui retournent NextResponse.redirect(), car l'API
+ * `cookies()` de next/headers ne s'applique pas sur un objet NextResponse déjà construit.
+ */
+export async function setSessionOnResponse(response: NextResponse, user: NewUser) {
+  const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const session: SessionData = {
+    user: { id: user.id! },
+    expires: expiresInOneDay.toISOString(),
+  };
+  const encryptedSession = await signToken(session);
+  response.cookies.set('session', encryptedSession, {
+    expires: expiresInOneDay,
+    httpOnly: true,
+    secure: cookieSecure(),
+    sameSite: 'lax',
+    path: '/',
   });
 }
