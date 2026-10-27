@@ -42,7 +42,7 @@
     "docx": "^9.14.0",
     "dotenv": "^16.5.0",
     "drizzle-kit": "^0.31.1",
-    "drizzle-orm": "^0.43.1",
+    "drizzle-orm": "^0.45.4",
     "framer-motion": "^14.7.1",
     "imapflow": "^2.5.6",
     "jose": "^6.0.11",
