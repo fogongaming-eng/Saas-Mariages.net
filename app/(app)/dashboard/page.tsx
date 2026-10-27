@@ -26,7 +26,7 @@ const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR
 
 export default async function DashboardPage() {
   const { user, team } = await requireTeam();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
   const [allLeads, draftRows] = await Promise.all([
     db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)),

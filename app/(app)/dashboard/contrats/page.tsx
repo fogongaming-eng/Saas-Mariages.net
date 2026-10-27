@@ -40,7 +40,7 @@ export default async function ContractsPage() {
     if (!latestQuoteByLead.has(quote.leadId)) latestQuoteByLead.set(quote.leadId, quote);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const rows = leadRows.map((lead) => {
     const quote = latestQuoteByLead.get(lead.id) ?? null;
     const totalCents = quote?.totalCents ?? lead.signedAmount ?? (lead.budget ? lead.budget * 100 : 0);
