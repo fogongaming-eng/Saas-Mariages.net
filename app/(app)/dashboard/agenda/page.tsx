@@ -19,7 +19,7 @@ type SearchParams = { mois?: string; vue?: string; date?: string };
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { team } = await requireTeam();
   const params = await searchParams;
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const requestedMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.mois ?? '') ? params.mois! : todayKey.slice(0, 7);
   const view: AgendaView = params.vue === 'semaine' || params.vue === 'jour' ? params.vue : 'mois';
   const initialDate = isDateKey(params.date) && params.date.slice(0, 7) === requestedMonth ? params.date : todayKey.slice(0, 7) === requestedMonth ? todayKey : `${requestedMonth}-01`;
