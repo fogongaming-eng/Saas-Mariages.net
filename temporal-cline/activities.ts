@@ -97,7 +97,7 @@ N'écris aucun blabla en dehors de ces balises.`
     }
 
     if (modified === 0) {
-      throw new Error(`Ollama n'a retourné aucun fichier au format <<<FILE:...>>>`);
+      throw ApplicationFailure.nonRetryable(`Aucun fichier au format FILE (done_reason=${data.done_reason}, prompt=${data.prompt_eval_count} tokens, sortie=${data.eval_count} tokens). Debut de la reponse : ${aiOutput.slice(0, 400)}`);
     }
   } finally {
     clearInterval(hb);
