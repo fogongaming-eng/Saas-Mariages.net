@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, MapPin } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { AlertTriangle, ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { addDays, addMonths, fromKey, localTodayKey, mondayOf, monthGrid } from '@/lib/agenda-dates';
 import { cn } from '@/lib/utils';
@@ -28,16 +26,22 @@ type Props = {
   showGoogle: boolean;
 };
 
+/*
+ * Palette : les mêmes couleurs que components/ui/card.tsx (fond #131316, bordure #242429, texte #f5f5f5,
+ * texte discret #a1a1aa). Elles sont écrites directement ici, car les variables de globals.css décrivent
+ * un thème clair que le site n'affiche pas.
+ */
 const VIEWS: { id: AgendaView; label: string; shortcut: string }[] = [
   { id: 'mois', label: 'Mois', shortcut: 'M' },
   { id: 'semaine', label: 'Semaine', shortcut: 'W' },
   { id: 'jour', label: 'Jour', shortcut: 'D' },
 ];
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
 const KIND_STYLE: Record<AgendaItem['kind'], string> = {
-  mariage: 'bg-primary/10 text-primary',
-  reserve: 'bg-warning/15 text-warning',
-  google: 'bg-muted text-foreground',
+  mariage: 'bg-[#438BFF]/15 text-[#9DC0FF]',
+  reserve: 'bg-amber-500/15 text-amber-300',
+  google: 'bg-white/10 text-[#e4e4e7]',
 };
 const KIND_LABEL: Record<AgendaItem['kind'], string> = {
   mariage: 'Demande Aumatly',
@@ -45,6 +49,12 @@ const KIND_LABEL: Record<AgendaItem['kind'], string> = {
   google: 'Google Agenda',
 };
 const CONFLICT = 'bg-orange-500/15 ring-2 ring-inset ring-orange-500/60';
+
+const BTN =
+  'inline-flex h-8 items-center justify-center rounded-md border border-[#2e2e35] px-3 text-sm text-[#f5f5f5] transition-colors hover:bg-[#1f1f24] focus-visible:outline-2 focus-visible:outline-[#438BFF]';
+const BTN_ICON =
+  'inline-flex size-8 items-center justify-center rounded-md border border-[#2e2e35] text-[#f5f5f5] transition-colors hover:bg-[#1f1f24] focus-visible:outline-2 focus-visible:outline-[#438BFF]';
+const BTN_ACTIVE = 'border-[#f5f5f5] bg-[#f5f5f5] text-[#131316] hover:bg-[#f5f5f5]';
 
 const fmt = (key: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' }).format(fromKey(key));
@@ -100,7 +110,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
   const [today, setToday] = useState<string | null>(null);
   const conflicts = useMemo(() => new Set(conflictDates), [conflictDates]);
 
-  // "Aujourd'hui" calculé côté navigateur après le premier rendu : évite l'écart d'hydratation et le décalage UTC.
+  // "Aujourd’hui" calculé côté navigateur après le premier rendu : évite l’écart d’hydratation et le décalage UTC.
   useEffect(() => {
     setToday(localTodayKey());
   }, []);
@@ -161,40 +171,39 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" title="Raccourci : T" onClick={() => go(today ?? localTodayKey(), view)}>
+          <button type="button" className={BTN} title="Raccourci : T" onClick={() => go(today ?? localTodayKey(), view)}>
             Aujourd’hui
-          </Button>
-          <Button type="button" size="icon" variant="outline" aria-label="Précédent" onClick={() => step(-1)}>
-            <ChevronLeft />
-          </Button>
-          <Button type="button" size="icon" variant="outline" aria-label="Suivant" onClick={() => step(1)}>
-            <ChevronRight />
-          </Button>
-          <h2 className="ml-1 text-lg font-semibold capitalize">{title}</h2>
+          </button>
+          <button type="button" className={BTN_ICON} aria-label="Précédent" onClick={() => step(-1)}>
+            <ChevronLeft className="size-4" />
+          </button>
+          <button type="button" className={BTN_ICON} aria-label="Suivant" onClick={() => step(1)}>
+            <ChevronRight className="size-4" />
+          </button>
+          <h2 className="ml-1 text-lg font-semibold capitalize text-[#f5f5f5]">{title}</h2>
         </div>
         <div role="group" aria-label="Changer de vue" className="flex gap-1">
           {VIEWS.map((option) => (
-            <Button
+            <button
               key={option.id}
               type="button"
-              size="sm"
-              variant={view === option.id ? 'default' : 'outline'}
               aria-pressed={view === option.id}
               title={`Raccourci : ${option.shortcut}`}
               onClick={() => go(cursor, option.id)}
+              className={cn(BTN, view === option.id && BTN_ACTIVE)}
             >
               {option.label}
-            </Button>
+            </button>
           ))}
         </div>
       </CardHeader>
       <CardContent>
         {view === 'mois' && (
-          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border">
+          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-[#242429] bg-[#242429]">
             {WEEKDAYS.map((day) => (
-              <div key={day} className="bg-muted px-1 py-2 text-center text-xs font-medium sm:px-2">
+              <div key={day} className="bg-[#1a1a1f] px-1 py-2 text-center text-xs font-medium text-[#a1a1aa] sm:px-2">
                 {day}
               </div>
             ))}
@@ -202,13 +211,23 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
               const events = itemsOf(key);
               const inMonth = key.slice(0, 7) === monthKey;
               return (
-                <div key={key} className={cn('min-h-24 min-w-0 bg-card p-1 sm:min-h-32 sm:p-2', !inMonth && 'bg-muted/30 text-muted-foreground', conflicts.has(key) && CONFLICT)}>
+                <div
+                  key={key}
+                  className={cn(
+                    'min-h-24 min-w-0 p-1 sm:min-h-32 sm:p-2',
+                    inMonth ? 'bg-[#131316] text-[#f5f5f5]' : 'bg-[#0e0e11] text-[#6b6b73]',
+                    conflicts.has(key) && CONFLICT,
+                  )}
+                >
                   <div className="mb-1 flex justify-end">
                     <button
                       type="button"
                       onClick={() => go(key, 'jour')}
                       aria-label={`Voir le ${fmt(key, { weekday: 'long', day: 'numeric', month: 'long' })}`}
-                      className={cn('size-6 rounded-full text-xs tabular-nums hover:bg-muted', today === key && 'bg-primary text-primary-foreground hover:bg-primary')}
+                      className={cn(
+                        'size-6 rounded-full text-xs tabular-nums transition-colors hover:bg-[#2a2a30]',
+                        today === key && 'bg-[#f5f5f5] font-semibold text-[#131316] hover:bg-[#f5f5f5]',
+                      )}
                     >
                       {dayNumber(key)}
                     </button>
@@ -221,7 +240,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                     ))}
                     {events.length > 2 && (
                       <li>
-                        <button type="button" onClick={() => go(key, 'jour')} className="text-muted-foreground px-1 text-[10px] hover:underline">
+                        <button type="button" onClick={() => go(key, 'jour')} className="px-1 text-[10px] text-[#a1a1aa] hover:underline">
                           +{events.length - 2} autres
                         </button>
                       </li>
@@ -234,14 +253,19 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
         )}
 
         {view === 'semaine' && (
-          <div className="grid gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-7">
+          <div className="grid gap-px overflow-hidden rounded-lg border border-[#242429] bg-[#242429] md:grid-cols-7">
             {weekDays.map((key) => {
               const events = itemsOf(key);
               return (
-                <section key={key} className={cn('min-h-32 min-w-0 bg-card p-2', conflicts.has(key) && CONFLICT)}>
+                <section key={key} className={cn('min-h-32 min-w-0 bg-[#131316] p-2 text-[#f5f5f5]', conflicts.has(key) && CONFLICT)}>
                   <button type="button" onClick={() => go(key, 'jour')} className="flex w-full items-baseline gap-1.5 text-left">
-                    <span className="text-muted-foreground text-xs">{fmt(key, { weekday: 'short' })}</span>
-                    <span className={cn('rounded-full px-1.5 text-sm font-semibold tabular-nums', today === key && 'bg-primary text-primary-foreground')}>
+                    <span className="text-xs text-[#a1a1aa]">{fmt(key, { weekday: 'short' })}</span>
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 text-sm font-semibold tabular-nums',
+                        today === key && 'bg-[#f5f5f5] text-[#131316]',
+                      )}
+                    >
                       {dayNumber(key)}
                     </span>
                   </button>
@@ -254,7 +278,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground mt-2 text-xs">Rien de prévu</p>
+                    <p className="mt-2 text-xs text-[#a1a1aa]">Rien de prévu</p>
                   )}
                 </section>
               );
@@ -265,7 +289,10 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
         {view === 'jour' && (
           <div className="space-y-3">
             {conflicts.has(cursor) && (
-              <p role="alert" className="flex items-center gap-2 rounded-lg border border-orange-500/60 bg-orange-500/15 px-3 py-2 text-sm">
+              <p
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-orange-500/60 bg-orange-500/15 px-3 py-2 text-sm text-orange-200"
+              >
                 <AlertTriangle className="size-4 shrink-0" />
                 Conflit détecté sur cette date.
               </p>
@@ -279,23 +306,21 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Rien de prévu ce jour.</p>
+              <p className="rounded-lg border border-dashed border-[#2e2e35] px-4 py-10 text-center text-sm text-[#a1a1aa]">
+                Rien de prévu ce jour.
+              </p>
             )}
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap gap-3 text-xs">
-          <Badge variant="secondary">
-            <CalendarDays /> Demande Aumatly
-          </Badge>
-          <Badge variant="warning">Date bloquée</Badge>
-          {showGoogle && (
-            <Badge variant="muted">
-              <ExternalLink /> Google Agenda
-            </Badge>
-          )}
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <span className={cn('rounded px-2 py-1', KIND_STYLE.mariage)}>{KIND_LABEL.mariage}</span>
+          <span className={cn('rounded px-2 py-1', KIND_STYLE.reserve)}>{KIND_LABEL.reserve}</span>
+          {showGoogle && <span className={cn('rounded px-2 py-1', KIND_STYLE.google)}>{KIND_LABEL.google}</span>}
         </div>
-        <p className="text-muted-foreground mt-3 hidden text-xs sm:block">Raccourcis : T aujourd’hui, M mois, W semaine, D jour, flèches gauche et droite pour naviguer.</p>
+        <p className="mt-3 hidden text-xs text-[#a1a1aa] sm:block">
+          Raccourcis : T aujourd’hui, M mois, W semaine, D jour, flèches gauche et droite pour naviguer.
+        </p>
       </CardContent>
     </Card>
   );
