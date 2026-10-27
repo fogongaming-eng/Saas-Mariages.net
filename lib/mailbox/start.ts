@@ -1,14 +1,29 @@
-import { Client, Connection } from '@temporalio/client';
-import { resolve } from 'node:path';
+import 'server-only';
 
-async function main() {
-  const client = new Client({ connection: await Connection.connect({ address: 'localhost:7233' }) });
-  const workflowId = `agenda-fix-${Date.now()}`;
-  await client.workflow.start('agendaFixWorkflow', {
-    taskQueue: 'cline',
-    workflowId,
-    args: [{ repoPath: process.cwd(), promptFile: resolve('temporal/prompts/agenda-fix.md') }],
-  });
-  console.log(`Workflow lancé : http://localhost:8233/namespaces/default/workflows/${workflowId}`);
+import { temporalClient } from '@/lib/workflows/client';
+import { TASK_QUEUE, mailboxWorkflowId } from '@/temporal/shared';
+import { temporalIsRequired } from '@/temporal/connection';
+import { syncAllMailboxes } from './run';
+
+/**
+ * Dès que Gmail est connecté : tri immédiat, puis toutes les 2 minutes.
+ * Avec Temporal : un workflow durable par boîte (un seul, même si on clique deux fois). Sans : tri tout de suite,
+ * puis la tâche de fond de `npm run demarrer` (ou le planificateur en ligne) appelle /api/cron/boite.
+ */
+export async function startMailboxSorting(teamId: number, destinationId: number, runLater: (task: () => Promise<unknown>) => void) {
+  const client = await temporalClient();
+  if (client) {
+    try {
+      await client.workflow.signalWithStart('mailboxWorkflow', {
+        taskQueue: TASK_QUEUE, workflowId: mailboxWorkflowId(destinationId), args: [teamId, destinationId],
+        signal: 'synchroniserMaintenant', signalArgs: [],
+      });
+      return 'temporal' as const;
+    } catch (error) {
+      console.error('Temporal : démarrage du tri impossible, repli direct', error instanceof Error ? error.message : error);
+      if (temporalIsRequired()) throw error;
+    }
+  }
+  runLater(() => syncAllMailboxes(teamId));
+  return 'direct' as const;
 }
-main().catch((e) => { console.error(e); process.exit(1); });
