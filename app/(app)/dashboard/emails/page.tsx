@@ -4,7 +4,6 @@ import { and, count, desc, eq, gte, ilike, or, sql, type SQL } from 'drizzle-orm
 import { ArrowRight, Inbox, Mail, Search } from 'lucide-react';
 import { MailboxRefreshButton } from '@/components/app/mailbox-refresh-button';
 import { PageHeader } from '@/components/app/page-header';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -13,6 +12,7 @@ import { leads, MAIL_CATEGORIES, mailItems, mailboxSyncs, type MailCategory } fr
 import { LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
+import { EmailsTable } from '@/components/app/emails-table';
 
 export const metadata: Metadata = { title: 'E-mails triés' };
 export const dynamic = 'force-dynamic';
@@ -26,9 +26,6 @@ const CATEGORY_LABELS: Record<MailCategory, string> = {
   autre: 'Autres',
 };
 const formatDay = (date: Date) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date);
-const formatDateTime = (date: Date | null) => date
-  ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-  : 'Date inconnue';
 
 export default async function EmailsPage({ searchParams }: {
   searchParams: Promise<{ categorie?: string; q?: string; page?: string }>;
@@ -111,7 +108,6 @@ export default async function EmailsPage({ searchParams }: {
     const suffix = search.toString();
     return `/dashboard/emails${suffix ? `?${suffix}` : ''}`;
   };
-  const sourceLabel = (value: string) => value === 'regle' ? 'Règle' : value === 'ia' ? 'IA' : 'À vérifier';
 
   return (
     <>
@@ -217,43 +213,7 @@ export default async function EmailsPage({ searchParams }: {
             : 'Modifiez la recherche ou choisissez une autre catégorie.'}
         </EmptyState>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
-                <tr>
-                  <th className="px-4 py-3 font-medium sm:px-5">E-mail</th>
-                  <th className="hidden px-3 py-3 font-medium sm:table-cell">Catégorie</th>
-                  <th className="hidden px-3 py-3 font-medium md:table-cell">Tri par</th>
-                  <th className="hidden px-3 py-3 font-medium lg:table-cell">Libellé Gmail</th>
-                  <th className="px-4 py-3 text-right font-medium sm:px-5">Reçu</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((email) => (
-                  <tr key={email.id} className="hover:bg-muted/30">
-                    <td className="max-w-0 px-4 py-3.5 sm:px-5">
-                      <p className="truncate font-medium">{email.subject || '(sans objet)'}</p>
-                      <p className="text-muted-foreground mt-1 truncate text-xs">{email.sender || 'Expéditeur inconnu'}{email.leadId && email.coupleName ? <> · <Link href={`/dashboard/demandes/${email.leadId}`} className="relative z-10 text-primary hover:underline">Demande de {email.coupleName}</Link></> : null}</p>
-                      {email.reason && <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{email.reason}</p>}
-                      <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
-                        <Badge variant="muted">{CATEGORY_LABELS[email.category]}</Badge>
-                        <Badge variant="outline">{sourceLabel(email.decidedBy)}</Badge>
-                        {!email.labeled && <Badge variant="warning">Libellé à réessayer</Badge>}
-                      </div>
-                    </td>
-                    <td className="hidden px-3 py-3.5 sm:table-cell"><Badge variant={email.category === 'demande' ? 'success' : 'muted'}>{CATEGORY_LABELS[email.category]}</Badge></td>
-                    <td className="text-muted-foreground hidden px-3 py-3.5 md:table-cell">{sourceLabel(email.decidedBy)}</td>
-                    <td className="hidden px-3 py-3.5 lg:table-cell">
-                      {email.labeled ? <span className="text-success text-xs">Posé dans Gmail</span> : <Badge variant="warning">À réessayer</Badge>}
-                    </td>
-                    <td className="text-muted-foreground whitespace-nowrap px-4 py-3.5 text-right text-xs sm:px-5">{formatDateTime(email.receivedAt ?? email.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <EmailsTable rows={rows} />
       )}
 
       {pages > 1 && (

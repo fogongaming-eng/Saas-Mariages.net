@@ -293,3 +293,43 @@ test('sans Gmail coché, aucune lecture de la boîte', async () => {
   assert.equal(stats.status, 'non_connecte');
   assert.equal(gmail.counts.get, 0);
 });
+
+test('deux synchronisations simultanées de la même boîte : une seule lit Gmail, l’autre se retire sans erreur', async () => {
+  const { db, teamA, destId } = await setup();
+  const gmail = fakeGmail(MESSAGES);
+  // Le premier passage reste bloqué sur la lecture des messages : le second arrive pendant ce temps.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const slow = (async (input: string | URL, init?: RequestInit) => {
+    if (/\/messages\/m\d$/.test(new URL(String(input)).pathname)) await gate;
+    return gmail(input, init);
+  }) as typeof fetch;
+  const created: { teamId: number; id: string }[] = [];
+  const first = syncMailbox(db, teamA, destId, deps(slow, created));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const second = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(second.busy, true, 'le second passage voit qu’un tri est déjà en cours');
+  assert.equal(second.status, 'operationnelle', 'ce n’est pas une panne');
+  assert.equal(second.read, 0);
+  release();
+  const done = await first;
+  assert.equal(done.status, 'operationnelle');
+  assert.equal(gmail.counts.get, 3, 'chaque message n’est lu qu’une fois');
+  assert.deepEqual(created, [{ teamId: teamA, id: 'm1' }], 'une seule demande créée');
+  // Le verrou est rendu : le passage suivant travaille normalement.
+  const third = await syncMailbox(db, teamA, destId, deps(gmail, created));
+  assert.equal(third.busy, undefined);
+  assert.equal(third.status, 'operationnelle');
+});
+
+test('un verrou abandonné (processus arrêté en plein tri) expire et ne bloque pas la boîte', async () => {
+  const { db, teamA, destId } = await setup();
+  await syncMailbox(db, teamA, destId, deps(fakeGmail(MESSAGES)));
+  await db.update(schema.mailboxSyncs).set({ lockedUntil: new Date(Date.now() - 1000), lockToken: 'ancien-processus' });
+  const gmail = fakeGmail(MESSAGES);
+  const stats = await syncMailbox(db, teamA, destId, deps(gmail));
+  assert.equal(stats.busy, undefined);
+  assert.equal(stats.status, 'operationnelle');
+  const [sync] = await db.select().from(schema.mailboxSyncs);
+  assert.equal(sync!.lockedUntil, null, 'le verrou est rendu à la fin du passage');
+});

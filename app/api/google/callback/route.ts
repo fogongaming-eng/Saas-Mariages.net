@@ -19,11 +19,8 @@ export const dynamic = 'force-dynamic';
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 async function finishGoogleSignIn(request: NextRequest, cookie: string) {
-  const back = (code: string, signedIn = false) => {
-    const url = signedIn
-      ? appUrl(`/dashboard/automatisations?google=${code}`)
-      : appUrl(`/connexion?googleAuth=${code}`);
-    const response = NextResponse.redirect(url);
+  const back = (code: string) => {
+    const response = NextResponse.redirect(appUrl(`/connexion?googleAuth=${code}`));
     response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
     return response;
   };
@@ -41,23 +38,49 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
     const identity = await fetchGoogleIdentity(tokens.accessToken);
     if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
     const account = await authenticateGoogleIdentity(identity);
-    // Remplace la session d'un autre compte ouverte dans ce navigateur (changement de compte Google).
-    await openSession(account.user);
 
-    if (saved.services.includes('gmail')) {
-      if (account.role !== 'owner') return back('gmail_reserve_proprietaire', true);
-      const history = saved.gmailHistory === 'all' ? '&gmailHistory=all' : '';
-      const response = NextResponse.redirect(appUrl(`/api/google/start?services=gmail${history}`));
-      response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
-      return response;
+    // Un seul consentement Google à la connexion : les services retenus sont ceux que Google a réellement accordés
+    // (la personne peut en décocher sur l'écran de Google) parmi ceux demandés — ou déjà reliés à ce compte, pour
+    // qu'une simple reconnexion sans cocher Gmail n'arrête pas le tri d'une boîte déjà suivie.
+    const existing = account.role === 'owner'
+      ? (await db.select().from(destinations).where(and(eq(destinations.teamId, account.team.id), eq(destinations.kind, 'google'))))
+        .find((row) => isOAuthGoogle(row.kind, row.config) && row.config.email === identity.email)
+      : undefined;
+    const wanted = new Set([...saved.services, ...(existing ? googleServicesOf(existing.config) : [])]);
+    const services = grantedServices(tokens.scope).filter((service) => wanted.has(service));
+    let destination = '/dashboard';
+    // Un membre de l'équipe se connecte simplement ; s'il a coché Gmail, on lui dit que la liaison revient au titulaire.
+    if (saved.services.includes('gmail') && account.role !== 'owner') destination = '/dashboard/automatisations?google=gmail_reserve_proprietaire';
+    if (services.length > 0 && account.role === 'owner' && tokens.refreshToken) {
+      const [{ value }] = existing ? [{ value: 0 }] : await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, account.team.id));
+      if (value >= 8) {
+        destination = `${RETURN_PATH}?google=limite`;
+      } else {
+        // Tableur et document Aumatly créés (ou retrouvés) tout de suite : Sheets et Docs sont utilisables sans autre clic.
+        const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
+        const gmailHistory = saved.services.includes('gmail') ? saved.gmailHistory : existing?.config.gmailHistory === 'all' ? 'all' : 'recent';
+        const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services, gmailHistory, ...files });
+        let destinationId = existing?.id;
+        if (existing) await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, account.team.id)));
+        else destinationId = (await db.insert(destinations).values({ teamId: account.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
+        // Gmail accordé : le tri démarre tout de suite, sans autre clic.
+        if (services.includes('gmail') && destinationId) await startMailboxSorting(account.team.id, destinationId, (task) => after(task));
+        revalidatePath(RETURN_PATH);
+        if (files.errors.length) destination = `${RETURN_PATH}?google=partiel`;
+      }
     }
-    return back('identite', true);
+
+    // Remplace la session d'un autre compte ouverte dans ce navigateur (changement de compte Google), y compris
+    // celle de Better Auth. Next applique ces témoins à la redirection renvoyée ci-dessous.
+    await openSession(account.user);
+    const response = NextResponse.redirect(appUrl(destination));
+    response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
+    return response;
   } catch (error) {
+    // Jamais de corps de réponse ni de jeton dans les journaux : seulement le code d'erreur.
     const code = error instanceof GoogleOAuthError || error instanceof GoogleSignInAccountError ? error.code : 'erreur inattendue';
     console.error('Connexion Google', code);
-    if (error instanceof GoogleSignInAccountError) {
-      return back(error.code === 'account_disabled' ? 'compte_desactive' : 'email_conflict');
-    }
+    if (error instanceof GoogleSignInAccountError) return back(error.code === 'account_disabled' ? 'compte_desactive' : 'email_conflict');
     return back('erreur');
   }
 }

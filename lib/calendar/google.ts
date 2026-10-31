@@ -69,25 +69,45 @@ export async function calendarMonth(teamId: number, start: Date, end: Date, dest
     htmlLink: event.htmlLink ?? null,
     day: event.start?.date ?? event.start?.dateTime?.slice(0, 10) ?? null,
     allDay: Boolean(event.start?.date),
+    // Heure locale de l'événement telle que Google l'écrit (fuseau du calendrier), sans conversion.
+    startTime: event.start?.dateTime?.slice(11, 16) ?? null,
+    endTime: event.end?.dateTime && event.end.dateTime.slice(0, 10) === event.start?.dateTime?.slice(0, 10)
+      ? event.end.dateTime.slice(11, 16)
+      : null,
   })).filter((event) => event.day);
+}
+
+/** Fuseau des créneaux créés depuis Aumatly : celui des prestataires (France). */
+export const AGENDA_TIME_ZONE = 'Europe/Paris';
+
+type EventInput = { summary: string; day: string; location?: string; description?: string; startTime?: string | null; endTime?: string | null };
+
+function eventTimes(event: EventInput) {
+  if (event.startTime && event.endTime) {
+    return {
+      start: { dateTime: `${event.day}T${event.startTime}:00`, timeZone: AGENDA_TIME_ZONE },
+      end: { dateTime: `${event.day}T${event.endTime}:00`, timeZone: AGENDA_TIME_ZONE },
+    };
+  }
+  const [year, month, day] = event.day.split('-').map(Number);
+  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10);
+  return { start: { date: event.day }, end: { date: nextDay } };
 }
 
 export async function createCalendarEvent(
   teamId: number,
   destinationId: number,
   requestKey: string,
-  event: { summary: string; day: string; location?: string },
+  event: EventInput,
 ) {
   const { accessToken, config } = await googleAccessForDestination(teamId, destinationId, 'calendar');
   const id = `aumatl${createHash('sha256').update(`${teamId}:${destinationId}:${requestKey}`).digest('hex').slice(0, 48)}`;
-  const [year, month, day] = event.day.split('-').map(Number);
-  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10);
   const body = {
     id,
     summary: event.summary,
     ...(event.location ? { location: event.location } : {}),
-    start: { date: event.day },
-    end: { date: nextDay },
+    ...(event.description ? { description: event.description } : {}),
+    ...eventTimes(event),
   };
   try {
     return await calendarRequest(accessToken, config.calendarId || 'primary', '', { method: 'POST', body: JSON.stringify(body) });
@@ -101,18 +121,16 @@ export async function updateCalendarEvent(
   teamId: number,
   destinationId: number,
   eventId: string,
-  event: { summary: string; day: string; location?: string },
+  event: EventInput,
 ) {
   const { accessToken, config } = await googleAccessForDestination(teamId, destinationId, 'calendar');
-  const [year, month, day] = event.day.split('-').map(Number);
-  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + 1)).toISOString().slice(0, 10);
+  // PATCH : les invités, la description et les autres champs posés dans Google sont conservés.
   return calendarRequest(accessToken, config.calendarId || 'primary', `/${encodeURIComponent(eventId)}`, {
     method: 'PATCH',
     body: JSON.stringify({
       summary: event.summary,
       ...(event.location ? { location: event.location } : {}),
-      start: { date: event.day },
-      end: { date: nextDay },
+      ...eventTimes(event),
     }),
   });
 }

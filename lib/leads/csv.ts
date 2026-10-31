@@ -9,7 +9,8 @@ export type CsvLead = {
 };
 
 const COLUMNS: Record<keyof CsvLead, RegExp> = {
-  coupleName: /^(nom|nom du couple|client|contact|pr[ée]nom|mari[ée]s?|name)$/i,
+  // Début du nom de colonne : « Nom des mariés », « Couple », « Client »… mais jamais « Nombre d'invités » ni « Contact e-mail ».
+  coupleName: /^(?:nom(?!bre)|pr[ée]noms?|client|couple|mari[ée]e?s?|name)\b|^contact$/i,
   email: /e-?mail|courriel/i,
   phone: /t[ée]l|phone|portable|mobile/i,
   weddingDate: /date/i,

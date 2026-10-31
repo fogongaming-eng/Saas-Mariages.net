@@ -3,7 +3,8 @@
  * Idempotent : chaque message est enregistré une seule fois (team_id + identifiant Gmail) ; rejouer une
  * synchronisation interrompue ne crée ni demande en double ni libellé en double.
  */
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import { destinations, leads, mailItems, mailboxScanItems, mailboxSyncs, teams, type MailCategory } from '@/lib/db/schema';
 import { decryptSecret } from '@/lib/google/crypto';
@@ -41,7 +42,15 @@ export type SyncStats = {
   initialScanPending: boolean;
   /** En cas d'échec : l'étape et la raison, telles qu'affichées dans Connexions. */
   error?: string;
+  /** Un autre passage trie déjà cette boîte : celui-ci s'est retiré sans rien lire (ce n'est pas une panne). */
+  busy?: true;
 };
+
+/**
+ * Durée maximale d'un passage. Au-delà, le verrou est considéré comme abandonné (processus arrêté en plein tri)
+ * et un autre passage peut reprendre la boîte.
+ */
+const LEASE_MS = 15 * 60_000;
 
 /** Étapes d'une synchronisation : un échec dit où il s'est produit. */
 const STEPS = {
@@ -112,6 +121,32 @@ export async function syncMailbox(db: Db, teamId: number, destinationId: number,
   }
   if (!sync) throw new Error('Impossible de préparer le suivi Gmail de cette équipe.');
 
+  // Une seule synchronisation à la fois par boîte : Temporal, la relève programmée, la tâche de fond et le bouton
+  // « Analyser » peuvent se croiser. Le second passage se retire au lieu de relire et de retrier les mêmes messages.
+  const lockToken = randomUUID();
+  const [lease] = await db.update(mailboxSyncs)
+    .set({ lockedUntil: new Date(Date.now() + LEASE_MS), lockToken })
+    .where(and(
+      eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.teamId, teamId),
+      or(isNull(mailboxSyncs.lockedUntil), lt(mailboxSyncs.lockedUntil, new Date())),
+    ))
+    .returning({ id: mailboxSyncs.id });
+  if (!lease) return { ...stats, busy: true };
+  try {
+    return await syncLocked(db, teamId, destinationId, deps, config, sync, stats, initialScanMode, now);
+  } finally {
+    await db.update(mailboxSyncs).set({ lockedUntil: null, lockToken: null })
+      .where(and(eq(mailboxSyncs.id, sync.id), eq(mailboxSyncs.lockToken, lockToken)))
+      .catch((error: unknown) => console.error('Verrou du tri Gmail non rendu (il expirera seul)', errorCause(error)));
+  }
+}
+
+type MailboxSync = typeof mailboxSyncs.$inferSelect;
+
+async function syncLocked(
+  db: Db, teamId: number, destinationId: number, deps: SyncDeps, config: Record<string, string>,
+  sync: MailboxSync, stats: SyncStats, initialScanMode: 'recent' | 'all', now: () => Date,
+): Promise<SyncStats> {
   if (sync.initialScanMode !== initialScanMode) {
     await db.delete(mailboxScanItems).where(and(
       eq(mailboxScanItems.destinationId, destinationId),

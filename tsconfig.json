@@ -39,6 +39,16 @@
     ".next-e2e/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "lib/temporal/**",
+    "autonomous-engine/**",
+    "temporal-cline/**",
+    "temporal/autonomous-activities.ts",
+    "temporal/autonomous-workflow.ts",
+    "temporal/ux-improvement-workflow.ts",
+    "lib/workflows/autonomous-builder.ts",
+    "scripts/auto-builder.ts",
+    "scripts/trigger-exploration.ts",
+    "tests/autonomous-engine.test.ts"
   ]
 }

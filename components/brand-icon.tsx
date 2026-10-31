@@ -26,7 +26,7 @@ const FALLBACKS: Record<string, { color: string; icon: LucideIcon }> = {
 export function BrandIcon({ kind, className, plain = false }: { kind: string; className?: string; plain?: boolean }) {
   const glyph = GLYPHS[kind];
   const fallback = FALLBACKS[kind];
-  const color = glyph?.color ?? fallback?.color ?? '#64748b';
+  const color = glyph?.color ?? fallback?.color ?? 'var(--mu)';
   const Fallback = fallback?.icon;
   if (plain) {
     return (

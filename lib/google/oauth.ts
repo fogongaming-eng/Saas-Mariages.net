@@ -111,7 +111,9 @@ export async function verifyGoogleSignInCookie(token: string, secret?: string): 
     if (typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
     if (gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
     const parsedServices = parseServices(services.map(String));
-    if (parsedServices.length !== services.length || parsedServices.some((service) => service !== 'gmail')) return null;
+    // Accept any combination of the 5 supported Google services (not just gmail)
+    const validServices: GoogleService[] = ['gmail', 'calendar', 'sheets', 'docs', 'drive'];
+    if (parsedServices.length !== services.length || parsedServices.some((service) => !validServices.includes(service))) return null;
     return { nonce, verifier, services: parsedServices, gmailHistory };
   } catch {
     return null;

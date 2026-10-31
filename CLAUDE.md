@@ -56,15 +56,15 @@ arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par pr
 4. Le déterministe avant l'IA : une règle qu'on peut coder ne se demande pas au modèle.
 5. Pas d'abstraction avant la 3e répétition.
 6. Interface : simple, rassurante, jamais surchargée ; vrais logos des services ; états vides explicites.
-7. Style graphique (choisi par le fondateur le 21 oct. 2026) : le style neutre de shadcn/ui — fonds blancs,
-  gris neutres, une seule police sans empattement, vert émeraude pour « Connecté ». Références à reproduire
-   à l'identique : `components/ui/integrations.tsx` (cadre `bg-muted p-1` autour d'une carte, une ligne par
-   élément avec logo, nom, action à droite) et `components/app/help-menu.tsx` (menu déroulant sobre).
-   Ne pas réintroduire l'ancienne identité (prune, champagne, police à empattement).
-   Les primitives `components/ui/button.tsx`, `badge.tsx` et `dropdown-menu.tsx` sont les versions fournies par le
-   fondateur (animations comprises), avec trois ajouts seulement : icônes alignées dans les boutons, variantes
-   d'état du badge (success, warning, muted) et badge rendu en `<span>`. Toute page vérifiée sur ordinateur
-   (1366 px) et sur téléphone (390 px) sans débordement horizontal.
+7. Style graphique : la charte sombre du fondateur (« Dark tactile minimalism », `_inputs/Charte UI.pdf`,
+   reprise dans `Aumatly-Brain/01_Architecture/Design_System.md`), qui remplace depuis le 26 oct. 2026 le style
+   neutre clair du 21 oct. : noir profond #050505, surfaces graphite #101010 à #191919, séparations #292929, texte
+   blanc doux #F0F0F0, une seule couleur d'accent (bleu #438BFF) pour le focus ; vert, orange et rouge réservés aux
+   états. Les couleurs passent par les variables de `app/globals.css` (bloc `.dark`, toujours actif) ; pas de
+   couleur écrite en dur dans les nouvelles pages. Les primitives `components/ui/button.tsx`, `badge.tsx` et
+   `dropdown-menu.tsx` restent les versions fournies par le fondateur (animations comprises), avec trois ajouts
+   seulement : icônes alignées dans les boutons, variantes d'état du badge (success, warning, muted) et badge rendu
+   en `<span>`. Toute page vérifiée sur ordinateur (1366 px) et sur téléphone (390 px) sans débordement horizontal.
 
 
 

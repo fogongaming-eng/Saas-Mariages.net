@@ -9,7 +9,6 @@ import { handleNewLead } from '@/lib/leads/service';
 import { triageClassifier } from '@/lib/ai/triage-llm';
 import { gmailDestinations, syncMailbox, type SyncDeps, type SyncStats } from './sync';
 
-/** Branchements réels : création des demandes, brouillon, IA tracée, identifiants Google du serveur. */
 export function liveSyncDeps(): SyncDeps {
   return {
     credentials: googleCredentials(),
@@ -29,12 +28,30 @@ export function liveSyncDeps(): SyncDeps {
   };
 }
 
-/** Trie les boîtes Gmail connectées (d'une équipe, ou de toutes). Une boîte en erreur n'arrête pas les autres. */
-export async function syncAllMailboxes(teamId?: number): Promise<{ destinationId: number; stats: SyncStats }[]> {
-  const out: { destinationId: number; stats: SyncStats }[] = [];
+export async function syncAllMailboxes(teamId: number | undefined = undefined) {
+  const out = [];
   const deps = liveSyncDeps();
-  for (const destination of await gmailDestinations(db as never, teamId)) {
-    out.push({ destinationId: destination.id, stats: await syncMailbox(db as never, destination.teamId, destination.id, deps) });
+  for (const destination of await gmailDestinations(db, teamId)) {
+    out.push({ destinationId: destination.id, stats: await syncMailbox(db, destination.teamId, destination.id, deps) });
   }
   return out;
+}
+
+export async function runRefreshScan(teamId: number, deps: any = undefined) {
+  const usedDeps = deps || liveSyncDeps();
+  const results = [];
+  for (const destination of await gmailDestinations(db, teamId)) {
+    results.push({ destinationId: destination.id, stats: await syncMailbox(db, destination.teamId, destination.id, usedDeps) });
+  }
+  const errors = [];
+  let read = 0;
+  let leads = 0;
+  for (const result of results) {
+    read += result.stats.read || 0;
+    leads += result.stats.leads || 0;
+    if (result.stats.status === 'erreur' || result.stats.status === 'a_reconnecter') {
+      errors.push('Boite ' + result.destinationId + ' : ' + result.stats.status);
+    }
+  }
+  return { destinations: results.length, errors: errors, read: read, leads: leads };
 }

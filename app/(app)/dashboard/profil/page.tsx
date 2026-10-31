@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ProfilePage() {
   const { team, role } = await requireTeam();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const [profile, dates, instructions] = await Promise.all([
     db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
     db.select().from(blockedDates).where(and(eq(blockedDates.teamId, team.id), gte(blockedDates.day, today))).orderBy(asc(blockedDates.day)),

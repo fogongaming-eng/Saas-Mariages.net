@@ -93,6 +93,7 @@ const GOOGLE_HINTS: Record<GoogleService, string> = {
   calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
   sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
   docs: 'Un compte rendu par demande, dans un document créé pour vous.',
+  drive: 'Vos dossiers et pièces jointes synchronisés avec Google Drive.',
 };
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {

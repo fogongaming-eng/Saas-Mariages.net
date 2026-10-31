@@ -37,3 +37,13 @@ test('forfaits payants : ouverts seulement si l’abonnement est actif', async (
   assert.equal(planForTeam(null), PLANS.decouverte);
   delete process.env.PAID_PLANS_ENABLED;
 });
+
+test('import : la colonne du nom n’est jamais « Nombre d’invités » ni l’e-mail du contact', () => {
+  const csv = 'Nombre d’invités;Contact e-mail;Nom des mariés;Date\n120;lea@exemple.fr;Léa & Thomas;14/06/2027';
+  const [row] = parseLeadsCsv(csv);
+  assert.equal(row!.coupleName, 'Léa & Thomas');
+  assert.equal(row!.email, 'lea@exemple.fr');
+  assert.equal(row!.guests, 120);
+  const [couple] = parseLeadsCsv('Couple,E-mail\nInès et Hugo,ines@exemple.fr');
+  assert.equal(couple!.coupleName, 'Inès et Hugo');
+});

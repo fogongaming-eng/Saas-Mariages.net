@@ -4,9 +4,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Style graphique d'Aumatly (choisi par le fondateur, 21 oct. 2026) : le style neutre de shadcn/ui —
- * fonds blancs, gris neutres, texte presque noir, une seule police sans empattement, vert émeraude pour
- * « Connecté ». Référence visuelle : components/ui/integrations.tsx.
+ * Style graphique d'Aumatly : la charte sombre du fondateur (« Dark tactile minimalism », _inputs/Charte UI.pdf),
+ * appliquée partout (la classe « dark » est posée sur <html> dans app/layout.tsx). Le thème clair ci-dessous reste
+ * celui de shadcn/ui, utilisé seulement si la classe « dark » est retirée.
  */
 :root {
   --background: oklch(1 0 0);
@@ -35,29 +35,32 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --success: oklch(0.696 0.17 162.48);
-  --warning: oklch(0.828 0.189 84.429);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --sidebar: oklch(0.205 0 0);
+  /* Charte « Dark tactile minimalism » (_inputs/Charte UI.pdf) : noir profond, graphite, gris de séparation,
+     blanc doux ; une seule couleur d'accent (bleu) pour le focus ; vert, orange et rouge réservés aux états. */
+  --background: #050505;
+  --foreground: #f0f0f0;
+  --card: #101010;
+  --card-foreground: #f0f0f0;
+  --popover: #171717;
+  --popover-foreground: #f0f0f0;
+  --primary: #f0f0f0;
+  --primary-foreground: #0a0a0a;
+  --secondary: #191919;
+  --secondary-foreground: #f0f0f0;
+  --muted: #191919;
+  --muted-foreground: #8f8f8f;
+  --accent: #292929;
+  --accent-foreground: #f0f0f0;
+  --success: #65e6a0;
+  --warning: #ff9a48;
+  --destructive: #ff4f58;
+  --destructive-foreground: #0a0a0a;
+  --border: #292929;
+  --input: #383838;
+  --ring: #438bff;
+  --sidebar: #090909;
+  --radius: 0.75rem;
 }
-
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   /* Une seule police : les titres utilisent la même que le texte. */

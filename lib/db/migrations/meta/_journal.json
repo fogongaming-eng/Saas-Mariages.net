@@ -141,6 +141,34 @@
       "when": 1793306655775,
       "tag": "0019_ferme_api_publique",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1793306660769,
+      "tag": "0020_corps_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1793306661769,
+      "tag": "0021_acompte_statut_devis",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793306662769,
+      "tag": "0022_index_drive",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1793441487712,
+      "tag": "0023_verrou_tri_gmail",
+      "breakpoints": true
     }
   ]
 }

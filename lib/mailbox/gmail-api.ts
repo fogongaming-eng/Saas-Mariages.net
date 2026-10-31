@@ -93,6 +93,9 @@ export type GmailMessage = {
   /** En-têtes utiles au tri déterministe (listes de diffusion, envois automatiques). */
   listUnsubscribe: boolean;
   bulk: boolean;
+  listId: string | null;
+  /** `Auto-Submitted` présent et différent de « no » : réponse automatique, notification système. */
+  autoSubmitted: boolean;
   labelIds: string[];
 };
 
@@ -126,6 +129,8 @@ export function parseGmailMessage(raw: { id: string; threadId?: string; labelIds
     html: raw.payload ? findPart(raw.payload, 'text/html') : null,
     listUnsubscribe: headers.has('list-unsubscribe'),
     bulk: ['bulk', 'list', 'junk'].includes(precedence) || headers.has('list-id'),
+    listId: headers.get('list-id') ?? null,
+    autoSubmitted: headers.has('auto-submitted') && (headers.get('auto-submitted') ?? '').trim().toLowerCase() !== 'no',
     labelIds: raw.labelIds ?? [],
   };
 }

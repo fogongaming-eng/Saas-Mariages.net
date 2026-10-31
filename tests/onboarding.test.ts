@@ -29,7 +29,9 @@ test('agenda : liaison Google en un clic si elle est disponible, sinon dates à 
   assert.equal(setupSteps({ ...empty, googleAvailable: true, googleConnected: true }).find((s) => s.id === 'agenda')!.done, true);
 });
 
-test('essai : un exemple tant qu’il n’y a aucune demande', () => {
-  assert.equal(setupSteps(empty).find((s) => s.id === 'essai')!.cta, 'Voir un exemple');
+test('essai : sans demande, on en ajoute une vraie (aucune demande d’exemple)', () => {
+  const step = setupSteps(empty).find((s) => s.id === 'essai')!;
+  assert.equal(step.cta, 'Ajouter une demande');
+  assert.equal(step.href, '/dashboard/demandes/nouvelle');
   assert.equal(setupSteps({ ...empty, hasLeads: true }).find((s) => s.id === 'essai')!.href, '/dashboard/demandes');
 });

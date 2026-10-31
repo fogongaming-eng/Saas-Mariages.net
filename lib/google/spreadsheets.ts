@@ -9,7 +9,7 @@ export class GoogleSheetsError extends Error {
   constructor(message: string) { super(message); }
 }
 
-async function sheetsRequest<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+export async function sheetsRequest<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${path}`, {
     ...init,
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', ...(init?.headers ?? {}) },

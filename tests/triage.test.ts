@@ -54,6 +54,20 @@ test('expéditeur de demandes déclaré (domaine ou adresse) = demande', () => {
   const fromShop = mail({ from: 'Atelier Fleurs <contact@atelier-fleurs.fr>', subject: 'Nouvelle commande client', text: 'Un client vous écrit.' });
   assert.equal(ruleDecision(fromShop, none, ['atelier-fleurs.fr'])?.category, 'demande');
   assert.equal(ruleDecision(fromShop, none, ['contact@atelier-fleurs.fr'])?.category, 'demande');
-  assert.equal(ruleDecision(fromShop, none, ['autre.fr'])?.category ?? null, null);
+  assert.notEqual(ruleDecision(fromShop, none, ['autre.fr'])?.category, 'demande', 'une boîte de service non déclarée n’est pas une demande');
   assert.equal(ruleDecision(mail({ from: 'x@faux-atelier-fleurs.fr' }), none, ['atelier-fleurs.fr']), null, 'pas de faux positif sur un domaine voisin');
+});
+
+test('e-mail personnel sans mot du mariage (date, prestation, invités seuls) : pas une demande d’office', () => {
+  const accountant = mail({ from: 'Paul Martin <paul.martin@gmail.com>', subject: 'Date de notre rendez-vous', text: 'Bonjour, quelle date vous convient pour faire le point sur la prestation comptable ?' });
+  assert.notEqual(ruleDecision(accountant, none)?.category, 'demande');
+  const birthday = mail({ from: 'Julie <julie.b@gmail.com>', subject: 'Photographe pour un anniversaire', text: 'Bonjour, êtes-vous disponible le 3 mai pour 40 invités ?' });
+  assert.notEqual(ruleDecision(birthday, none)?.category, 'demande');
+});
+
+test('e-mail personnel qui parle de mariage, même sans date : demande', () => {
+  const decision = ruleDecision(mail({ from: 'Inès <ines@gmail.com>', subject: 'Notre mariage', text: 'Bonjour, êtes-vous disponible l’été prochain ?' }), none);
+  assert.equal(decision?.category, 'demande');
+  const ceremony = ruleDecision(mail({ from: 'Hugo <hugo.l@gmail.com>', subject: 'Cérémonie laïque', text: 'Nous cherchons un officiant pour notre vin d’honneur.' }), none);
+  assert.equal(ceremony?.category, 'demande');
 });

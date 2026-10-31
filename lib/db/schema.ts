@@ -114,6 +114,7 @@ export const leads = pgTable(
     externalId: varchar('external_id', { length: 255 }),
     status: varchar('status', { length: 20 }).$type<LeadStatus>().notNull().default('nouveau'),
     signedAmount: integer('signed_amount'),
+    depositReceived: boolean('deposit_received').notNull().default(false),
     dateConflict: boolean('date_conflict').notNull().default(false),
     followUpCount: integer('follow_up_count').notNull().default(0),
     nextFollowUpAt: timestamp('next_follow_up_at'),
@@ -251,6 +252,8 @@ export const priceItems = pgTable(
   (t) => [index('price_items_team_active_idx').on(t.teamId, t.active)]
 );
 
+export type QuoteStatus = 'BROUILLON' | 'ENVOYÉ' | 'VU' | 'SIGNÉ';
+export const QUOTE_STATUSES = ['BROUILLON', 'ENVOYÉ', 'VU', 'SIGNÉ'] as const;
 export type QuoteLine = {
   priceItemId: number;
   name: string;
@@ -273,6 +276,7 @@ export const quotes = pgTable(
     taxCents: integer('tax_cents').notNull(),
     totalCents: integer('total_cents').notNull(),
     validUntil: date('valid_until').notNull(),
+    status: varchar('status', { length: 20 }).$type<QuoteStatus>().notNull().default('BROUILLON'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('quotes_team_lead_idx').on(t.teamId, t.leadId), index('quotes_team_created_idx').on(t.teamId, t.createdAt)]
@@ -548,6 +552,8 @@ export const mailItems = pgTable(
     threadId: varchar('thread_id', { length: 64 }),
     sender: varchar('sender', { length: 255 }),
     subject: varchar('subject', { length: 255 }),
+    body: text('body'),
+    attachments: jsonb('attachments').$type<string[]>().notNull().default([]),
     receivedAt: timestamp('received_at'),
     category: varchar('category', { length: 20 }).$type<MailCategory>().notNull(),
     /** Qui a décidé : une règle du code, ou l'IA quand aucune règle ne suffisait. */
@@ -578,6 +584,9 @@ export const mailboxSyncs = pgTable(
     initialPage: integer('initial_page').notNull().default(0),
     /** Libellés Gmail créés par Aumatly : catégorie → identifiant du libellé. */
     labels: jsonb('labels').$type<Partial<Record<MailCategory, string>>>().notNull().default({}),
+    /** Verrou de la boîte : un seul tri à la fois (Temporal, relève programmée, tâche de fond, bouton). */
+    lockedUntil: timestamp('locked_until'),
+    lockToken: varchar('lock_token', { length: 36 }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('mailbox_syncs_destination_idx').on(t.destinationId), index('mailbox_syncs_team_idx').on(t.teamId)]
@@ -754,3 +763,72 @@ export enum ActivityType {
   FOLLOW_UP_SENT = 'FOLLOW_UP_SENT',
   LEAD_WON = 'LEAD_WON',
 }
+
+
+// ---------- Index Drive ----------
+// Google Drive garde le contenu ; ces tables gardent l'index (recherche, liens, stats, tri IA).
+export const driveItems = pgTable('drive_items', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  googleId: text('google_id').notNull(),
+  parentGoogleId: text('parent_google_id'),
+  name: text('name').notNull(),
+  // folder | doc | sheet | pdf | image | other
+  kind: varchar('kind', { length: 16 }).notNull().default('other'),
+  mimeType: text('mime_type'),
+  webViewLink: text('web_view_link'),
+  contentText: text('content_text'),
+  aiSummary: text('ai_summary'),
+  aiTags: jsonb('ai_tags').$type<string[]>().notNull().default([]),
+  trashed: boolean('trashed').notNull().default(false),
+  modifiedAt: timestamp('modified_at'),
+  syncedAt: timestamp('synced_at').notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('drive_items_team_google_uq').on(t.teamId, t.googleId),
+  index('drive_items_team_parent_idx').on(t.teamId, t.parentGoogleId),
+]);
+
+// Liens entre elements : base du graphe et des backlinks.
+export const driveLinks = pgTable('drive_links', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  sourceId: integer('source_id').notNull().references(() => driveItems.id, { onDelete: 'cascade' }),
+  targetId: integer('target_id').notNull().references(() => driveItems.id, { onDelete: 'cascade' }),
+  // wikilink | parent | ai_related
+  kind: varchar('kind', { length: 16 }).notNull().default('wikilink'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('drive_links_uq').on(t.sourceId, t.targetId, t.kind),
+  index('drive_links_team_target_idx').on(t.teamId, t.targetId),
+]);
+
+// Curseur de synchronisation (changes.list) par equipe.
+export const driveSyncState = pgTable('drive_sync_state', {
+  teamId: integer('team_id').primaryKey().references(() => teams.id, { onDelete: 'cascade' }),
+  pageToken: text('page_token'),
+  rootFolderGoogleId: text('root_folder_google_id'),
+  lastSyncAt: timestamp('last_sync_at'),
+  lastError: text('last_error'),
+});
+
+// Propositions de tri IA : rien n'est deplace avant validation.
+export const driveSuggestions = pgTable('drive_suggestions', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  itemId: integer('item_id').notNull().references(() => driveItems.id, { onDelete: 'cascade' }),
+  targetFolderGoogleId: text('target_folder_google_id'),
+  targetFolderName: text('target_folder_name'),
+  reason: text('reason'),
+  // 0 a 100
+  confidence: integer('confidence'),
+  // pending | accepted | rejected
+  status: varchar('status', { length: 12 }).notNull().default('pending'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  decidedAt: timestamp('decided_at'),
+}, (t) => [
+  index('drive_suggestions_team_status_idx').on(t.teamId, t.status),
+]);
+
+export type DriveItem = typeof driveItems.$inferSelect;
+export type NewDriveItem = typeof driveItems.$inferInsert;
+export type DriveSuggestion = typeof driveSuggestions.$inferSelect;

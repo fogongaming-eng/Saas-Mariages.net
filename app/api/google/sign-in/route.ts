@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
   const credentials = googleCredentials();
   if (!credentials) return NextResponse.redirect(appUrl('/connexion?googleAuth=non_configure'));
 
-  const services = parseServices(request.nextUrl.searchParams.getAll('services')).filter((service) => service === 'gmail');
+  // Services demandés par le formulaire de connexion ; Gmail seulement si sa case a été cochée.
+  const services = parseServices(request.nextUrl.searchParams.getAll('services'));
   const gmailHistory = services.includes('gmail') && request.nextUrl.searchParams.get('gmailHistory') === 'all' ? 'all' : 'recent';
   const { verifier, challenge } = createPkce();
   const nonce = newNonce();
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),
-    services: [],
+    services,
     state: nonce,
     challenge,
   }));

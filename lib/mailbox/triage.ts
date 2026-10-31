@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { MAIL_CATEGORIES, type MailCategory } from '@/lib/db/schema';
 import { parseLeadEmail } from '@/lib/leads/parse-email';
 
+import { isBlacklisted } from './blacklist';
+import { personVerdict } from './person';
+
 export type TriageEmail = {
   from: string | null;
   replyTo: string | null;
@@ -16,6 +19,8 @@ export type TriageEmail = {
   html: string | null;
   listUnsubscribe: boolean;
   bulk: boolean;
+  listId?: string | null;
+  autoSubmitted?: boolean;
 };
 
 export type TriageDecision = { category: MailCategory; decidedBy: 'regle' | 'ia' | 'defaut'; reason: string };
@@ -25,8 +30,11 @@ export { LABELS } from './triage-labels';
 const PLATFORM = /mariages\.net|bodas\.net|weddingwire|zankyou/i;
 const PLATFORM_REQUEST = /demande|message|contact|devis|nouveau|nouvelle|disponibilit/i;
 const ADMIN = /\b(facture|re[çc]u de paiement|paiement|virement|pr[ée]l[èe]vement|[ée]ch[ée]ance|urssaf|imp[ôo]ts?|relev[ée] de compte|avis d['’]imposition|commande n[°o])\b/i;
-const NO_REPLY = /\b(no-?reply|ne-pas-repondre|newsletter|news|marketing|notifications?)@/i;
 const WEDDING = /\bmariage|mari[ée]e?s?\b|\bnoces?\b/i;
+// Mots propres au mariage. Les mots généraux (date, disponibilité, prestation, invités, photographe…) ne suffisent pas
+// seuls : un rendez-vous ou un anniversaire en contient aussi. Sans mot du mariage, l'IA tranche.
+const WEDDING_KEYWORDS = /\bmariages?\b|\bmari[ée]e?s\b|\bnoces?\b|\bc[ée]r[ée]monie\b|vin d['’]honneur|\bnous (?:nous )?marions\b|\bse marier\b/i;
+const WEDDING_SENDERS = /mariages\.net|bodas\.net|weddingwire|zankyou/i;
 const DATE_OR_GUESTS = /\b\d{1,2}(?:er)?\s+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)\s+20\d{2}\b|\b\d{1,2}\/\d{1,2}\/20\d{2}\b|\b\d{2,3}\s+(?:invit[ée]s|personnes|convives)\b|invit[ée]s\s*:\s*\d+/i;
 
 const emailOf = (value: string | null) => value?.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
@@ -43,6 +51,10 @@ export function matchesSender(sender: string | null, declared: string[]): boolea
 }
 
 export function ruleDecision(email: TriageEmail, knownCouples: Set<string>, leadSenders: string[] = []): TriageDecision | null {
+  // Liste noire absolue : jamais une demande de mariage.
+  if (isBlacklisted(email)) {
+    return { category: 'administratif', decidedBy: 'regle', reason: 'Notification automatique d’une plateforme (liste noire)' };
+  }
   const head = `${email.from ?? ''} ${email.subject ?? ''}`;
   const body = (email.text ?? '').slice(0, 3000);
   if (PLATFORM.test(head) && PLATFORM_REQUEST.test(`${email.subject ?? ''} ${body.slice(0, 500)}`)) {
@@ -54,8 +66,14 @@ export function ruleDecision(email: TriageEmail, knownCouples: Set<string>, lead
   const sender = emailOf(email.replyTo) ?? emailOf(email.from);
   if (sender && knownCouples.has(sender)) return { category: 'couple', decidedBy: 'regle', reason: 'Expéditeur déjà suivi dans vos demandes' };
   if (ADMIN.test(`${email.subject ?? ''} ${body.slice(0, 800)}`)) return { category: 'administratif', decidedBy: 'regle', reason: 'Facture, paiement ou administration' };
-  if (email.bulk || email.listUnsubscribe || NO_REPLY.test(email.from ?? '')) {
-    return { category: 'publicite', decidedBy: 'regle', reason: 'Envoi automatique ou lettre d’information' };
+  // Filtre « personne » : un robot, une marque, une boîte de service ou une liste de diffusion n'est jamais une demande.
+  // Placé avant les mots-clés « mariage » : une lettre d'information qui parle de dates ou de formules reste de la publicité.
+  const who = personVerdict(email);
+  if (!who.person) return { category: 'publicite', decidedBy: 'regle', reason: who.reason };
+  // Demandes de mariage : expéditeurs clés ou mots-clés explicites. Jamais en publicité.
+  const senderText = `${email.from ?? ''} ${email.replyTo ?? ''}`;
+  if (WEDDING_SENDERS.test(senderText) || WEDDING_KEYWORDS.test(`${email.subject ?? ''} ${body}`)) {
+    return { category: 'demande', decidedBy: 'regle', reason: 'Demande de mariage détectée' };
   }
   // Demande directe d'un couple (formulaire du site, e-mail spontané) : il parle de mariage et donne une date ou un nombre d'invités.
   if (WEDDING.test(`${email.subject ?? ''} ${body}`)) {

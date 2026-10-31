@@ -31,10 +31,15 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Connexion, inscription, mot de passe | `app/(auth)/` |
 | Espace client (une page par dossier) | `app/(app)/dashboard/` |
 | Statistiques, filtres et liste des e-mails Gmail triés | `app/(app)/dashboard/emails/page.tsx` |
-| Agenda mensuel et événements Google | `app/(app)/dashboard/agenda/`, `lib/calendar/google.ts` |
+| Agenda (mois, semaine, jour ; conflits de dates ; création et modification dans Google) | `app/(app)/dashboard/agenda/`, `components/app/agenda-calendar.tsx`, `lib/calendar/google.ts` |
 | Devis Word et tarifs Google Sheets | `lib/quotes/`, `app/(app)/dashboard/tarifs/` |
 | Export CSV de l’espace | `app/api/export/route.ts`, `lib/export/csv.ts` |
-| Menu latéral | `components/app/sidebar.tsx` |
+| Menu latéral (pôles de la charte, compteurs réels) et barre du haut (recherche, état Google, montant signé) | `components/app/sidebar.tsx`, `app/(app)/dashboard/layout.tsx` |
+| Charte sombre : couleurs de toute l'application | `app/globals.css` (bloc `.dark`, toujours actif), `app/refonte-v3.css` (accueil), `app/tokens.css` et `components/ui/tactile-*` (objets « tactiles ») |
+| Accueil : chiffres, pipeline, « À faire maintenant », brouillon prêt | `app/(app)/dashboard/page.tsx`, `components/app/lead-kanban.tsx`, `components/app/send-reply-dialog.tsx` |
+| Fichiers Drive : explorateur, recherche, renommer, supprimer, propositions de rangement par l'IA | `app/(app)/dashboard/fichiers/`, `components/app/drive-explorer.tsx`, `lib/drive/`, tables `drive_items`, `drive_links`, `drive_suggestions`, `drive_sync_state` |
+| Documents Google (rédaction par l'IA tracée) et Tableur | `app/(app)/dashboard/documents/`, `app/(app)/dashboard/tableur/`, `lib/google/documents.ts`, `lib/google/sheets.ts` |
+| Couples (annuaire, import CSV/Excel) et Contrats et paiements | `app/(app)/dashboard/couples/`, `app/(app)/dashboard/contrats/` |
 | Présentation des intégrations (style de référence des blocs de réglages) | `components/ui/integrations.tsx` ; liste et liaisons : `app/(app)/dashboard/automatisations/destinations-panel.tsx` |
 | Mise en place guidée (bulles) : textes et ordre des étapes | `lib/onboarding.ts` ; affichage : `components/app/setup-guide.tsx` |
 | Libellés et couleurs des statuts | `components/app/lead-status.ts` |
@@ -240,9 +245,12 @@ Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
 
 ## Tri Gmail (après connexion Google)
 
-1. Le prestataire coche « Gmail (tri des e-mails) » en connectant Google (portée `gmail.modify` : lire et poser
-   des libellés ; elle permet aussi techniquement de rédiger/envoyer et modifier les libellés système, mais le
-   code Aumatly actuel n'appelle pas ces opérations).
+1. « Continuer avec Google » demande en une fois Gmail, Agenda, Drive, Docs et Sheets (décision du fondateur,
+   26 oct. 2026) ; l'écran de Google présente chaque autorisation et seuls les services réellement accordés sont
+   enregistrés (`grantedServices`). Depuis Connexions, chaque service reste à cocher un par un. Portée
+   `gmail.modify` : le tri lit et pose des libellés ; le seul envoi possible est la réponse au couple que le
+   prestataire relit puis envoie lui-même (« Relire & envoyer », `sendReplyToLead`), depuis la boîte qui a reçu
+   le message et dans le même fil. Aucun archivage, aucune suppression.
 2. Au retour de Google, le tri démarre aussitôt : workflow Temporal `mailboxWorkflow` (toutes les 2 minutes), ou,
    sans Temporal, tri direct puis `/api/cron/boite`.
    Par défaut, le premier tri se limite aux 100 messages de l’Inbox des 14 derniers jours. Le prestataire peut
@@ -256,6 +264,10 @@ Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
    `Aumatly/Demandes`, `Aumatly/Couples`, `Aumatly/Administratif`, `Aumatly/Publicités`, `Aumatly/Autres`.
 5. Idempotence : table `mail_items` (team_id + identifiant Gmail) ; reprise par `historyId`. Si la lecture réussit
    mais que l'ajout d'un libellé échoue, le prochain passage reprend ce libellé sans recréer la demande.
+6. Un seul passage à la fois par boîte : verrou `mailbox_syncs.locked_until` (15 minutes, rendu à la fin du
+   passage, repris s'il a été abandonné). Temporal, la relève de « npm run demarrer », la tâche de fond du serveur
+   (`instrumentation.ts`, toutes les 60 secondes quand Temporal est injoignable) et le bouton « Actualiser » peuvent
+   donc se croiser : le second passage se retire (`busy`), sans doublon ni erreur affichée.
 
 Limite Google : `gmail.modify` est une autorisation « restreinte ». En mode Test, jusqu'à 100 testeurs ajoutés à la
 main et des jetons qui expirent au bout de 7 jours. Pour ouvrir au public : vérification Google et évaluation de
@@ -360,3 +372,21 @@ l'espace sur ordinateur (1366 px) et téléphone (390 px) : aucune erreur dans l
 4. **Légal** : compléter les éléments entre crochets des pages Mentions légales, CGV et Confidentialité.
 5. **À vérifier sur un vrai compte** : que Mariages.net accepte une adresse de réception contenant « + », et le format exact de ses e-mails de notification.
 6. **Forfaits payants**, après les premiers clients : `PAID_PLANS_ENABLED=true`, clés Stripe, puis `npm run db:seed` pour créer les produits.
+
+## Atelier autonome du PC du fondateur (outils de développement)
+
+Ces dossiers viennent du travail fait sur le PC du fondateur (25-28 oct. 2026). Ce sont des **outils de
+développement**, pas des fonctions d'Aumatly : ils réécrivent des fichiers du dépôt avec une IA (Groq ou Ollama),
+lancent `npm run build` et font des commits git. Ils ne sont **jamais démarrés automatiquement** (ni par
+`npm run demarrer`, ni par le worker Temporal d'Aumatly), sont exclus de `npm run typecheck` et contiennent des
+chemins propres au PC (`C:/Users/axelc/...`).
+
+| Outil | Dossier |
+| --- | --- |
+| Refonte de nuit (UI page par page) | `lib/temporal/overnight-*`, `lib/temporal/refonte-*` |
+| Constructeur autonome (coche la feuille de route après validation) | `temporal/autonomous-*.ts`, `lib/workflows/autonomous-builder.ts`, `scripts/auto-builder.ts` |
+| Moteur d'exploration UX et coffre Obsidian | `autonomous-engine/`, `scripts/trigger-exploration.ts`, `Aumatly-Brain/` |
+| Worker Cline | `temporal-cline/` |
+
+Avant de les relancer : relire leurs modifications avant tout commit, comme celles d'un développeur.
+

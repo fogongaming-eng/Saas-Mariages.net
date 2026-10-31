@@ -1,152 +1,219 @@
 import Link from 'next/link';
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
-import { ArrowRight, Clock, Euro, Inbox, Plus, Repeat, Sparkles, Trophy } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { PageHeader } from '@/components/app/page-header';
-import { STATUS_META } from '@/components/app/lead-status';
+import { and, count, desc, eq } from 'drizzle-orm';
+import { ArrowRight, Inbox, Plug, Tags } from 'lucide-react';
+
 import { db } from '@/lib/db/drizzle';
-import { LEAD_STATUSES, leadMessages, leads, notifications } from '@/lib/db/schema';
+import { detectDateConflicts } from '@/lib/agenda-conflicts';
+import { leads, leadMessages, notifications } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
-import { SubmitButton } from '@/components/submit-button';
-import { createSampleLeadAction } from './actions';
+import { Button } from '@/components/ui/button';
+import { SendReplyDialog } from '@/components/app/send-reply-dialog';
+import { LeadKanban } from '@/components/app/lead-kanban';
+
+import styles from './dashboard.module.css';
 
 export const dynamic = 'force-dynamic';
 
-function hoursLabel(hours: number | null) {
-  if (hours == null) return '—';
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
-  if (hours < 48) return `${Math.round(hours)} h`;
-  return `${Math.round(hours / 24)} j`;
+const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+function delayLabel(minutes: number | null) {
+  if (minutes == null) return '—';
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min`;
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h`;
+  return `${Math.round(minutes / 1440)} j`;
 }
 
-function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: string; value: string; hint: string }) {
-  return (
-    <Card className="gap-0 py-5">
-      <CardContent className="px-5">
-        <div className="text-muted-foreground flex items-center gap-2 text-sm"><Icon className="text-muted-foreground size-4" />{label}</div>
-        <p className="font-display mt-3 text-3xl font-semibold">{value}</p>
-        <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
-      </CardContent>
-    </Card>
-  );
-}
+type Task = { color: string; text: string; href: string };
 
-export default async function OverviewPage() {
+export default async function DashboardPage() {
   const { user, team } = await requireTeam();
-  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const now = new Date();
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const yearStart = new Date(Date.UTC(Number(today.slice(0, 4)), 0, 1));
+  const since30 = Date.now() - 30 * 86_400_000;
 
-  const [stats] = await db.select({
-    received: sql<number>`count(*) filter (where ${leads.createdAt} >= ${since.toISOString()}::timestamptz)::int`,
-    avgHours: sql<number | null>`avg(extract(epoch from (${leads.firstResponseAt} - ${leads.createdAt})) / 3600) filter (where ${leads.firstResponseAt} is not null and ${leads.createdAt} >= ${since.toISOString()}::timestamptz)`,
-    won: sql<number>`count(*) filter (where ${leads.status} = 'gagne')::int`,
-    closed: sql<number>`count(*) filter (where ${leads.status} in ('gagne', 'perdu'))::int`,
-    revenue: sql<number>`coalesce(sum(${leads.signedAmount}) filter (where ${leads.status} = 'gagne' and ${leads.updatedAt} >= date_trunc('year', now())), 0)::int`,
-  }).from(leads).where(eq(leads.teamId, team.id));
-
-  const [unanswered, dueFollowUps, drafts, pipeline, total, [{ value: openCount }]] = await Promise.all([
-    db.select().from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))).orderBy(asc(leads.createdAt)).limit(6),
-    db.select().from(leads).where(and(eq(leads.teamId, team.id), isNotNull(leads.nextFollowUpAt), lte(leads.nextFollowUpAt, now), inArray(leads.status, ['repondu', 'devis']))).orderBy(asc(leads.nextFollowUpAt)).limit(6),
-    db.selectDistinct({ leadId: leadMessages.leadId }).from(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft'))),
-    db.select({ status: leads.status, value: count() }).from(leads).where(and(eq(leads.teamId, team.id), gte(leads.createdAt, new Date(Date.now() - 365 * 24 * 60 * 60 * 1000)))).groupBy(leads.status),
-    db.select({ value: count() }).from(leads).where(eq(leads.teamId, team.id)),
+  const [allLeads, draftRows, [{ value: openCount }]] = await Promise.all([
+    db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)),
+    db.select({ body: leadMessages.body, coupleName: leads.coupleName, leadId: leadMessages.leadId })
+      .from(leadMessages)
+      .innerJoin(leads, and(eq(leads.id, leadMessages.leadId), eq(leads.teamId, team.id)))
+      .where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft')))
+      .orderBy(desc(leadMessages.createdAt)),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
   ]);
-  const draftIds = new Set(drafts.map((draft) => draft.leadId));
-  const pipelineMax = Math.max(1, ...pipeline.map((row) => row.value));
-  const firstName = user.name?.split(' ')[0];
 
-  const todo = [
-    ...unanswered.map((lead) => ({ lead, kind: 'reponse' as const })),
-    ...dueFollowUps.map((lead) => ({ lead, kind: 'relance' as const })),
-  ];
+  const firstName = user.name?.trim().split(/\s+/)[0] || null;
 
-  if (total[0].value === 0) {
+  // Espace neuf : pas de chiffres vides ni de demande d'exemple, seulement les vraies premières étapes.
+  if (allLeads.length === 0) {
     return (
-      <div className="mx-auto max-w-xl py-6 text-center sm:py-12">
-        <h1 className="font-display text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-3 text-base">Aumatly prépare vos réponses aux couples. Voyez comment ça marche avec une demande d’exemple : une minute, rien n’est envoyé.</p>
-        <form action={createSampleLeadAction} className="mt-8 flex justify-center">
-          <SubmitButton size="lg" pendingLabel="Préparation…"><Sparkles /> Voir un exemple</SubmitButton>
-        </form>
-        <p className="text-muted-foreground mt-6 text-sm">
-          Vous avez déjà une demande ? <Link href="/dashboard/demandes/nouvelle" className="text-primary font-medium underline-offset-4 hover:underline">Collez l’e-mail de Mariages.net</Link>
-        </p>
-        <p className="text-muted-foreground mt-10 text-xs">Pour de meilleures réponses, décrivez ensuite vos offres et vos tarifs dans <Link href="/dashboard/profil" className="underline underline-offset-4">Mon activité</Link>.</p>
+      <div className="mx-auto max-w-2xl py-6 sm:py-12">
+        <h1 className="text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
+        <p className="text-muted-foreground mt-3 text-base">Aumatly reçoit vos demandes Mariages.net, prépare les réponses et vous laisse valider chaque envoi. Trois étapes pour démarrer :</p>
+        <ol className="mt-8 space-y-3">
+          {[
+            { icon: Plug, title: 'Connecter Google', text: 'Gmail trie vos e-mails et récupère les demandes ; Agenda, Drive, Docs et Sheets deviennent utilisables ici.', href: '/dashboard/automatisations', cta: 'Ouvrir Connexions' },
+            { icon: Tags, title: 'Renseigner vos tarifs', text: 'Les prix des devis viennent de votre catalogue, jamais de l’IA.', href: '/dashboard/tarifs', cta: 'Ajouter mes tarifs' },
+            { icon: Inbox, title: 'Ajouter une demande', text: 'Collez un e-mail de Mariages.net ou d’un couple : la réponse se prépare aussitôt.', href: '/dashboard/demandes/nouvelle', cta: 'Ajouter une demande' },
+          ].map((step, index) => (
+            <li key={step.href} className="bg-card flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center">
+              <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{step.title}</p>
+                <p className="text-muted-foreground mt-1 text-sm">{step.text}</p>
+              </div>
+              <Button asChild variant={index === 0 ? 'default' : 'outline'}><Link href={step.href}>{step.cta} <ArrowRight /></Link></Button>
+            </li>
+          ))}
+        </ol>
       </div>
     );
   }
 
+  const newDemands = allLeads.filter((lead) => lead.status === 'nouveau');
+  const closed = allLeads.filter((lead) => lead.status === 'gagne' || lead.status === 'perdu');
+  const wonCount = allLeads.filter((lead) => lead.status === 'gagne').length;
+  const signedThisYear = allLeads
+    .filter((lead) => lead.status === 'gagne' && new Date(lead.updatedAt) >= yearStart)
+    .reduce((sum, lead) => sum + (lead.signedAmount ?? 0), 0);
+  const responses = allLeads
+    .filter((lead) => lead.firstResponseAt && new Date(lead.createdAt).getTime() >= since30)
+    .map((lead) => (new Date(lead.firstResponseAt!).getTime() - new Date(lead.createdAt).getTime()) / 60_000);
+  const avgResponse = responses.length ? responses.reduce((sum, value) => sum + value, 0) / responses.length : null;
+  const upcomingWeddings = allLeads.filter((lead) => lead.weddingDate && lead.weddingDate >= today && lead.status !== 'perdu').length;
+  const quoting = allLeads.filter((lead) => lead.status === 'devis').length;
+
+  // « À faire maintenant » : uniquement des actions réelles, chacune mène à la demande concernée.
+  const drafted = new Set(draftRows.map((row) => row.leadId));
+  const tasks: Task[] = [];
+  for (const lead of newDemands.slice(0, 4)) {
+    tasks.push({ color: 'var(--pk)', text: drafted.has(lead.id) ? `Relire la réponse prête pour ${lead.coupleName}` : `Répondre à ${lead.coupleName}`, href: `/dashboard/demandes/${lead.id}` });
+  }
+  for (const conflict of detectDateConflicts(allLeads).slice(0, 3)) {
+    tasks.push({ color: 'var(--or)', text: `Date du ${formatWeddingDate(conflict.date)} demandée par ${conflict.couples.join(' et ')}`, href: '/dashboard/agenda' });
+  }
+  const now = new Date();
+  for (const lead of allLeads.filter((item) => item.nextFollowUpAt && new Date(item.nextFollowUpAt) <= now && (item.status === 'repondu' || item.status === 'devis')).slice(0, 3)) {
+    tasks.push({ color: 'var(--bl)', text: `Relance n°${lead.followUpCount + 1} à envoyer à ${lead.coupleName}`, href: `/dashboard/demandes/${lead.id}` });
+  }
+
+  const draft = draftRows[0];
+  const dateLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date());
+
   return (
-    <>
-      <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} description="Voici ce qui attend une réponse aujourd’hui.">
-        <Button asChild><Link href="/dashboard/demandes/nouvelle"><Plus /> Ajouter une demande</Link></Button>
-      </PageHeader>
+    <div>
+      <div className="refonte-top">
+        <div>
+          <p className="text-muted-foreground m-0 first-letter:uppercase">{dateLabel}</p>
+          <h2>
+            {firstName ? `Bonjour ${firstName}, ` : ''}
+            {newDemands.length
+              ? `${newDemands.length} couple${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
+              : 'aucun couple n’attend de réponse.'}
+          </h2>
+        </div>
+        <div className="refonte-row">
+          <Link href="/dashboard/demandes/nouvelle" className="refonte-btn prim">+ Nouvelle demande</Link>
+        </div>
+      </div>
 
       {openCount > 0 && (
-        <Link href="/dashboard/notifications" className="bg-primary text-primary-foreground mb-8 flex items-center justify-between gap-4 rounded-lg px-6 py-5 shadow-sm transition-opacity hover:opacity-95">
-          <span><span className="font-display block text-xl font-semibold">{openCount} {openCount > 1 ? 'demandes attendent' : 'demande attend'} votre réponse</span><span className="text-sm opacity-80">Générez une réponse avec l’IA, répondez ou reportez, en un clic.</span></span>
+        <Link href="/dashboard/notifications" className="bg-primary text-primary-foreground mb-6 flex items-center justify-between gap-4 rounded-2xl px-6 py-4 transition-opacity hover:opacity-95">
+          <span>
+            <span className="block text-lg font-semibold">{openCount} {openCount > 1 ? 'demandes attendent' : 'demande attend'} votre réponse</span>
+            <span className="text-sm opacity-80">Générez la réponse, répondez ou reportez, en un clic.</span>
+          </span>
           <span className="flex shrink-0 items-center gap-2 text-sm font-medium">Ouvrir <ArrowRight className="size-4" /></span>
         </Link>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.received)} hint="30 derniers jours" />
-        <Kpi icon={Clock} label="Délai de réponse" value={hoursLabel(stats.avgHours == null ? null : Number(stats.avgHours))} hint="Moyenne, 30 derniers jours" />
-        <Kpi icon={Trophy} label="Taux de signature" value={stats.closed ? `${Math.round((stats.won / stats.closed) * 100)} %` : '—'} hint={`${stats.won} signé${stats.won > 1 ? 's' : ''} sur ${stats.closed} clôturé${stats.closed > 1 ? 's' : ''}`} />
-        <Kpi icon={Euro} label="Chiffre signé" value={`${stats.revenue.toLocaleString('fr-FR')} €`} hint="Depuis le 1er janvier" />
+      <div className={`refonte-kpis ${styles.kpis}`}>
+        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
+          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--bl)' }} />
+          <small>Nouvelles demandes</small>
+          <strong>{newDemands.length}</strong>
+        </div>
+        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
+          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--vi)' }} />
+          <small>Délai de réponse (30 jours)</small>
+          <strong>{delayLabel(avgResponse)}</strong>
+        </div>
+        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
+          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--pk)' }} />
+          <small>Taux de signature</small>
+          <strong>{closed.length ? `${Math.round((wonCount / closed.length) * 100)} %` : '—'}</strong>
+        </div>
+        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
+          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--or)' }} />
+          <small>Chiffre signé depuis le 1er janvier</small>
+          <strong>{money.format(signedThisYear)}</strong>
+        </div>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card className="min-w-0">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>À faire maintenant</CardTitle>
-            <Link href="/dashboard/demandes" className="text-primary text-sm font-medium hover:underline">Toutes les demandes</Link>
-          </CardHeader>
-          <CardContent className="px-3">
-            {todo.length === 0 ? (
-              <p className="text-muted-foreground px-3 py-8 text-center text-sm">Tout est à jour. Les nouvelles demandes apparaîtront ici.</p>
-            ) : (
-              <ul className="divide-y">
-                {todo.map(({ lead, kind }) => (
-                  <li key={`${kind}-${lead.id}`}>
-                    <Link href={`/dashboard/demandes/${lead.id}`} className="hover:bg-muted/60 flex items-center gap-3 rounded-lg px-3 py-3">
-                      <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${kind === 'relance' ? 'bg-warning/15 text-warning' : 'bg-secondary text-primary'}`}>
-                        {kind === 'relance' ? <Repeat className="size-4" /> : <Inbox className="size-4" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{lead.coupleName}</p>
-                        <p className="text-muted-foreground truncate text-xs">{kind === 'relance' ? `Relance n°${lead.followUpCount + 1} à envoyer` : 'Attend votre réponse'}{lead.weddingDate ? ` · ${formatWeddingDate(lead.weddingDate)}` : ''}</p>
-                      </div>
-                      {draftIds.has(lead.id) && <Badge variant="secondary"><Sparkles /> Brouillon prêt</Badge>}
-                      {lead.dateConflict && <Badge variant="destructive">Date prise</Badge>}
-                      <ArrowRight className="text-muted-foreground size-4" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      <div className="refonte-cols" style={{ marginBottom: 32 }}>
+        <div className="refonte-card min-w-0">
+          <h3>Pipeline</h3>
+          <LeadKanban leads={allLeads.map(({ id, coupleName, status, weddingDate, location, guests }) => ({ id, coupleName, status, weddingDate, location, guests }))} />
+        </div>
 
-        <Card>
-          <CardHeader><CardTitle>Vos demandes sur 12 mois</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {LEAD_STATUSES.map((status) => {
-              const value = pipeline.find((row) => row.status === status)?.value ?? 0;
-              return (
-                <div key={status}>
-                  <div className="mb-1 flex justify-between text-sm"><span>{STATUS_META[status].label}</span><span className="font-medium tabular-nums">{value}</span></div>
-                  <div className="bg-muted h-2 overflow-hidden rounded-full"><div className={status === 'gagne' ? 'bg-success h-full rounded-full' : status === 'perdu' ? 'bg-muted-foreground/40 h-full rounded-full' : 'bg-primary h-full rounded-full'} style={{ width: `${(value / pipelineMax) * 100}%` }} /></div>
+        <div className="refonte-card min-w-0">
+          <h3>À faire maintenant</h3>
+          {tasks.length === 0 ? (
+            <div className="refonte-task"><span className="refonte-dot" style={{ background: 'var(--gr)' }} /><span>Rien d’urgent : les nouvelles demandes apparaîtront ici.</span></div>
+          ) : tasks.map((task) => (
+            <Link href={task.href} className="refonte-task hover:text-foreground" key={`${task.href}-${task.text}`}>
+              <span className="refonte-dot" style={{ background: task.color }} />
+              <span className="min-w-0 flex-1">{task.text}</span>
+              <ArrowRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+            </Link>
+          ))}
+
+          <div className="refonte-ai">
+            {draft ? (
+              <>
+                <b>Brouillon IA prêt</b> · « {draft.body.slice(0, 90).replace(/\s+/g, ' ')}… »
+                <span className="text-muted-foreground mt-1 block text-xs">Pour {draft.coupleName}</span>
+                <div className="refonte-row" style={{ marginTop: 8 }}>
+                  <SendReplyDialog leadId={draft.leadId} coupleName={draft.coupleName} draftText={draft.body} />
+                  <Link href={`/dashboard/demandes/${draft.leadId}`} className="refonte-btn" style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }}>Modifier</Link>
                 </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+              </>
+            ) : (
+              <><b>Aucun brouillon en attente</b> · ouvrez une demande pour préparer la réponse avec l’IA.</>
+            )}
+          </div>
+        </div>
       </div>
-    </>
+
+      <div className={`refonte-fold ${styles.folder}`}>
+        <Link href="/dashboard/demandes" className="refonte-folder" style={{ '--art': 'linear-gradient(130deg,#172033,#53657c 30%,#d8b7b8 48%,#26374e 70%)' } as React.CSSProperties}>
+          <i className="s a" /><i className="s b" /><i className="s" />
+          <div className="c" />
+          <em>Demandes</em>
+          <small>{newDemands.length} à traiter</small>
+          <u>+</u>
+        </Link>
+        <Link href="/dashboard/couples" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#e9d6f5,#875BFF55 50%,#f6e8ee)' } as React.CSSProperties}>
+          <i className="s a" /><i className="s b" /><i className="s" />
+          <div className="c" />
+          <em>Couples</em>
+          <small>{allLeads.length} dossier{allLeads.length > 1 ? 's' : ''}</small>
+          <u>+</u>
+        </Link>
+        <Link href="/dashboard/agenda" className="refonte-folder dk" style={{ '--art': 'linear-gradient(130deg,#182b26,#2d4639 22%,#d6b8bc 36%,#a13d45 46%,#314765 62%,#17171c)' } as React.CSSProperties}>
+          <i className="s a" /><i className="s b" /><i className="s" />
+          <div className="c" />
+          <em>Agenda</em>
+          <small>{upcomingWeddings} mariage{upcomingWeddings > 1 ? 's' : ''} à venir</small>
+        </Link>
+        <Link href="/dashboard/tarifs" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#d9f3ee,#39CDBB66 50%,#fff3d6)' } as React.CSSProperties}>
+          <i className="s a" /><i className="s b" /><i className="s" />
+          <div className="c" />
+          <em>Devis</em>
+          <small>{quoting} demande{quoting > 1 ? 's' : ''} au stade devis</small>
+          <u>+</u>
+        </Link>
+      </div>
+    </div>
   );
 }

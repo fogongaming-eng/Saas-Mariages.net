@@ -31,6 +31,7 @@ test('pages publiques : accueil, tarifs, légal, 404', async ({ page }) => {
 
 test('connexion Google : Gmail est une autorisation distincte et l’historique complet reste opt-in', async ({ page }) => {
   await page.goto('/connexion');
+  await expect(page.getByText(/Gmail n’est demandé que si vous cochez la case/)).toBeVisible();
   const gmail = page.getByRole('checkbox', { name: /Analyser la boîte Gmail de ce compte/ });
   const fullHistory = page.getByRole('checkbox', { name: /Analyser toute l’Inbox existante/ });
   await expect(page.getByText(/Google accorde une permission étendue/)).toBeVisible();
@@ -47,7 +48,9 @@ test('connexion Google : Gmail est une autorisation distincte et l’historique 
   const request = page.waitForRequest((candidate) => candidate.url().includes('/api/google/sign-in'));
   await page.getByRole('button', { name: /Continuer avec Google/ }).click();
   const authRequest = new URL((await request).url());
-  expect(authRequest.searchParams.getAll('services')).toEqual(['gmail']);
+  // Agenda, Sheets, Docs et Drive sont demandés à la connexion (applications utilisables tout de suite) ; Gmail
+  // seulement parce que sa case a été cochée.
+  expect([...authRequest.searchParams.getAll('services')].sort()).toEqual(['calendar', 'docs', 'drive', 'gmail', 'sheets']);
   expect(authRequest.searchParams.get('gmailHistory')).toBe('all');
 });
 
@@ -61,11 +64,15 @@ test('formulaire de contact : refuse un message vide, accepte un vrai message', 
 });
 
 test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ page }) => {
+  // 24 pages compilées à la première visite par le serveur de développement : plus long que le délai par défaut.
+  test.setTimeout(360_000);
   await login(page);
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
     '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur',
+    // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
+    '/dashboard/couples', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
   ]) {
     await checkPage(page, path);
   }
@@ -149,9 +156,13 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
   await expect(page.getByText('sans limite')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Voir un exemple' }).click();
+  // Aucune demande d'exemple : la première demande est une vraie saisie.
+  await expect(page.getByRole('link', { name: /Ajouter une demande/ }).first()).toBeVisible();
+  await page.goto('/dashboard/demandes/nouvelle');
+  await page.getByLabel('Couple *').fill('Léa et Tom');
+  await page.getByRole('button', { name: 'Créer la demande' }).click();
   await page.waitForURL(/\/dashboard\/demandes\/\d+/);
-  await expect(page.getByRole('heading', { name: 'Camille et Julien (exemple)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Léa et Tom' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rédiger la réponse' })).toBeVisible();
 
   await checkPage(page, '/dashboard/automatisations');

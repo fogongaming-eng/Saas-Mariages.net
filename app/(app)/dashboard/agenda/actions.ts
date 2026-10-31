@@ -1,41 +1,32 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { NewAgendaEvent } from '@/components/app/agenda-calendar';
+import { db } from '@/lib/db/drizzle';
+import { blockedDates, leads } from '@/lib/db/schema';
 import { getLeadForTeam } from '@/lib/leads/service';
 import { createCalendarEvent, createLeadCalendarEvent, deleteCalendarEvent, GoogleCalendarError, updateCalendarEvent } from '@/lib/calendar/google';
-import { GoogleConnectionError } from '@/lib/google/connection';
+import { GoogleConnectionError, googleDestinationsForTeam } from '@/lib/google/connection';
 import { requireTeam } from '@/lib/team';
 
 export type CalendarActionState = { error?: string; success?: string; url?: string };
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide.');
+const formTime = z.preprocess((value) => (value === '' || value === undefined ? null : value), time.nullable());
+const hoursInOrder = (event: { startTime: string | null; endTime: string | null }) =>
+  (event.startTime === null) === (event.endTime === null) && (!event.startTime || event.endTime! > event.startTime);
+const HOURS_MESSAGE = 'Indiquez une heure de début et une heure de fin après celle-ci, ou aucune pour toute la journée.';
 
 const googleEventSchema = z.object({
   destinationId: z.coerce.number().int().positive(),
   summary: z.string().trim().min(1, 'Indiquez un titre.').max(200),
   day: z.iso.date('Date invalide.'),
   location: z.string().trim().max(200).optional().default(''),
-});
-
-export async function createGoogleCalendarEventAction(_: CalendarActionState, formData: FormData): Promise<CalendarActionState> {
-  const { team } = await requireTeam();
-  const parsed = googleEventSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Événement invalide.' };
-  const requestKey = z.string().uuid().safeParse(formData.get('requestKey'));
-  if (!requestKey.success) return { error: 'Clé de création invalide. Actualisez l’agenda et réessayez.' };
-  try {
-    const result = await createCalendarEvent(team.id, parsed.data.destinationId, requestKey.data, {
-      summary: parsed.data.summary,
-      day: parsed.data.day,
-      ...(parsed.data.location ? { location: parsed.data.location } : {}),
-    });
-    revalidatePath('/dashboard/agenda');
-    return { success: 'Événement créé dans Google Agenda.', url: typeof result === 'object' && result && 'htmlLink' in result ? String(result.htmlLink) : undefined };
-  } catch (error) {
-    if (error instanceof GoogleCalendarError || error instanceof GoogleConnectionError) return { error: error.message };
-    console.error('Création d’événement Google Agenda', error instanceof Error ? error.message : 'erreur inattendue');
-    return { error: 'Google Agenda n’a pas confirmé la création. Réessayez.' };
-  }
-}
+  startTime: formTime,
+  endTime: formTime,
+}).refine(hoursInOrder, { message: HOURS_MESSAGE });
 
 export async function updateGoogleCalendarEventAction(_: CalendarActionState, formData: FormData): Promise<CalendarActionState> {
   const { team } = await requireTeam();
@@ -47,6 +38,8 @@ export async function updateGoogleCalendarEventAction(_: CalendarActionState, fo
     await updateCalendarEvent(team.id, parsed.data.destinationId, eventId, {
       summary: parsed.data.summary,
       day: parsed.data.day,
+      startTime: parsed.data.startTime,
+      endTime: parsed.data.endTime,
       ...(parsed.data.location ? { location: parsed.data.location } : {}),
     });
     revalidatePath('/dashboard/agenda');
@@ -92,4 +85,55 @@ export async function addLeadToCalendarAction(_: CalendarActionState, formData: 
     console.error('Création d’événement Google Agenda', error instanceof Error ? error.message : 'erreur inattendue');
     return { error: 'Impossible de créer l’événement Google Agenda. Réessayez ou contactez le support.' };
   }
+}
+
+const agendaEventSchema = z.object({
+  title: z.string().trim().min(1, 'Donnez un titre à l’événement.').max(200),
+  kind: z.enum(['rdv', 'mariage', 'reserve']),
+  date: z.iso.date('Date invalide.'),
+  startTime: time.nullable(),
+  endTime: time.nullable(),
+  location: z.string().trim().max(200),
+  notes: z.string().trim().max(2000),
+  requestKey: z.string().uuid('Clé de création invalide. Actualisez l’agenda et réessayez.'),
+  destinationId: z.number().int().positive().nullable(),
+}).refine(hoursInOrder, { message: HOURS_MESSAGE });
+
+/**
+ * Création depuis le calendrier : une date bloquée est enregistrée dans Aumatly ; un rendez-vous ou un mariage est
+ * écrit dans le Google Agenda choisi. Rien n’est simulé : sans compte Google Agenda, la création est refusée.
+ */
+export async function createAgendaEventAction(input: NewAgendaEvent): Promise<{ ok: boolean; error?: string }> {
+  const { team } = await requireTeam();
+  const parsed = agendaEventSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Événement invalide.' };
+  const event = parsed.data;
+
+  if (event.kind === 'reserve') {
+    await db.insert(blockedDates).values({ teamId: team.id, day: event.date, note: event.title.slice(0, 120) }).onConflictDoNothing();
+    await db.update(leads).set({ dateConflict: true }).where(and(eq(leads.teamId, team.id), eq(leads.weddingDate, event.date)));
+    revalidatePath('/dashboard/agenda');
+    revalidatePath('/dashboard/profil');
+    return { ok: true };
+  }
+
+  const calendars = await googleDestinationsForTeam(team.id, 'calendar');
+  const destination = calendars.find((row) => row.id === event.destinationId) ?? (event.destinationId === null ? calendars[0] : undefined);
+  if (!destination) return { ok: false, error: 'Connectez Google Agenda pour enregistrer un rendez-vous ou un mariage.' };
+  try {
+    await createCalendarEvent(team.id, destination.id, event.requestKey, {
+      summary: event.kind === 'mariage' ? `Mariage — ${event.title}`.slice(0, 200) : event.title,
+      day: event.date,
+      startTime: event.startTime,
+      endTime: event.endTime,
+      ...(event.location ? { location: event.location } : {}),
+      ...(event.notes ? { description: event.notes } : {}),
+    });
+  } catch (error) {
+    if (error instanceof GoogleCalendarError || error instanceof GoogleConnectionError) return { ok: false, error: error.message };
+    console.error('Création d’événement depuis l’agenda', error instanceof Error ? error.message : 'erreur inattendue');
+    return { ok: false, error: 'Google Agenda n’a pas confirmé la création. Réessayez.' };
+  }
+  revalidatePath('/dashboard/agenda');
+  return { ok: true };
 }

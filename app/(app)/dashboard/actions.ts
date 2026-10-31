@@ -7,10 +7,10 @@ import { signalLead } from '@/lib/workflows/lead';
 import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
+import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates, type LeadStatus } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { saveInstruction } from '@/lib/messaging/telegram';
 import { aiConfigured } from '@/lib/ai/draft';
@@ -19,7 +19,7 @@ import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
 import { parseLeadsCsv } from '@/lib/leads/csv';
 import { renderTemplate } from '@/lib/leads/render';
 import {
-  createAiDraft, createLead, getLeadForTeam, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
+  createAiDraft, createLead, getLeadForTeam, getLeadMessages, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus as persistLeadStatus,
 } from '@/lib/leads/service';
 
 export type FormState = { error?: string; success?: string; checks?: string[]; quota?: boolean; mailto?: string };
@@ -52,24 +52,6 @@ export async function createLeadAction(_: FormState, formData: FormData): Promis
   const lead = await createLead(team, parsed.data, { source: 'manuel', userId: user.id });
   if (!lead) return { error: 'La demande n’a pas pu être créée.' };
   scheduleAutoDraft(team, lead);
-  redirect(`/dashboard/demandes/${lead.id}`);
-}
-
-// Demande fictive pour découvrir l'outil en une minute : clairement marquée « exemple », supprimable.
-export async function createSampleLeadAction() {
-  const { team, user } = await requireTeam();
-  const day = new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const lead = await createLead(team, {
-    coupleName: 'Camille et Julien (exemple)',
-    email: null,
-    phone: null,
-    weddingDate: day,
-    guests: 90,
-    location: 'Lyon',
-    budget: 2500,
-    message: 'Bonjour, nous nous marions l’an prochain et cherchons un prestataire disponible à cette date. Pouvez-vous nous envoyer vos offres et vos tarifs ? Merci d’avance, Camille et Julien.',
-  }, { source: 'exemple', externalId: `exemple-${Date.now()}`, userId: user.id });
-  if (!lead) redirect('/dashboard/demandes/nouvelle');
   redirect(`/dashboard/demandes/${lead.id}`);
 }
 
@@ -198,7 +180,7 @@ export async function updateStatusAction(_: FormState, formData: FormData): Prom
   const status = String(formData.get('status'));
   if (!(LEAD_STATUSES as readonly string[]).includes(status)) return { error: 'Statut inconnu.' };
   const amount = optionalInt.parse(String(formData.get('signedAmount') ?? ''));
-  await updateLeadStatus(team, lead, status as typeof LEAD_STATUSES[number], amount, user.id);
+  await persistLeadStatus(team, lead, status as typeof LEAD_STATUSES[number], amount, user.id);
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   revalidatePath('/dashboard');
   return { success: 'Statut mis à jour.' };
@@ -335,5 +317,64 @@ export async function removeInstructionAction(formData: FormData) {
   if (role === 'owner' && Number.isInteger(id)) {
     await db.update(aiInstructions).set({ active: false }).where(and(eq(aiInstructions.id, id), eq(aiInstructions.teamId, team.id)));
   }
-  revalidatePath('/dashboard/profil');
+}
+
+export async function updateLeadStatus(leadId: string, newStatus: string) {
+  const { team, user } = await requireTeam();
+  const lead = await getLeadForTeam(team.id, Number(leadId));
+  if (!lead) return { ok: false as const, error: 'Demande introuvable.' };
+  if (!(LEAD_STATUSES as readonly string[]).includes(newStatus)) return { ok: false as const, error: 'Statut inconnu.' };
+  await persistLeadStatus(team, lead, newStatus as LeadStatus, null, user.id);
+  revalidatePath('/dashboard');
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  revalidatePath('/dashboard/couples');
+  revalidatePath(`/dashboard/couples/${lead.id}`);
+  return { ok: true as const };
+}
+
+/**
+ * « Relire & envoyer » depuis l'accueil : même chemin que l'envoi d'un brouillon relu (`sendDraftAction`). La réponse part
+ * par la messagerie d'Aumatly (réponse attendue à l'adresse du prestataire), ou s'ouvre dans sa messagerie s'il n'y en a
+ * pas : rien n'est envoyé depuis la boîte Gmail du prestataire.
+ */
+export async function sendReplyToLead(leadId: string, replyText: string): Promise<{ ok: true; success: string; mailto?: string } | { ok: false; error: string }> {
+  const { team, user } = await requireTeam();
+  const lead = await getLeadForTeam(team.id, Number(leadId));
+  if (!lead) return { ok: false, error: 'Demande introuvable.' };
+  const text = String(replyText ?? '').trim();
+  if (!text) return { ok: false, error: 'Le message est vide.' };
+  if (text.length > 20_000) return { ok: false, error: 'Le message est trop long.' };
+
+  // Double clic ou nouvel essai après un envoi réussi : le même texte n’est jamais envoyé deux fois au couple.
+  const [recent] = await db.select({ id: leadMessages.id }).from(leadMessages).where(and(
+    eq(leadMessages.teamId, team.id), eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'sent'),
+    eq(leadMessages.body, text), gte(leadMessages.createdAt, new Date(Date.now() - 15 * 60_000)),
+  )).orderBy(desc(leadMessages.createdAt)).limit(1);
+  if (recent) return { ok: true, success: 'Cette réponse est déjà partie.' };
+
+  const messages = await getLeadMessages(team.id, lead.id);
+  const draft = messages.find((message) => message.kind === 'draft');
+  const received = [...messages].reverse().find((message) => message.kind === 'received');
+  const subject = draft?.subject
+    ?? (received?.subject ? (received.subject.toLowerCase().startsWith('re:') ? received.subject : `Re: ${received.subject}`) : `Votre demande — ${team.name}`);
+  // Le texte est-il le brouillon de l'IA tel quel ? Sinon c'est un message du prestataire.
+  const message = { subject, body: text, isFollowUp: Boolean(draft?.isFollowUp), aiGenerated: Boolean(draft?.aiGenerated && draft.body.trim() === text) };
+  const refresh = () => {
+    revalidatePath('/dashboard');
+    revalidatePath(`/dashboard/demandes/${lead.id}`);
+    revalidatePath('/dashboard/couples');
+    revalidatePath(`/dashboard/couples/${lead.id}`);
+  };
+
+  if (!emailConfigured() || !lead.email) {
+    // Envoi depuis la messagerie du prestataire : le lien prépare l'e-mail, l'envoi est enregistré.
+    await recordSentMessage(team, lead, message, user.id);
+    refresh();
+    if (!lead.email) return { ok: true, success: 'Réponse enregistrée comme envoyée (cette demande n’a pas d’adresse e-mail).' };
+    const mailto = `mailto:${encodeURIComponent(lead.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    return { ok: true, success: 'Réponse enregistrée : votre messagerie s’ouvre pour l’envoyer.', mailto };
+  }
+  const sent = await sendLeadEmail(team, lead, message, user.id);
+  refresh();
+  return sent.ok ? { ok: true, success: 'Réponse envoyée au couple. La relance est programmée.' } : { ok: false, error: sent.error };
 }

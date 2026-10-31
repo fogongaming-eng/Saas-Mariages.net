@@ -4,6 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
+/** Toujours accordés avec la connexion : les applications Google sont utilisables tout de suite. Gmail reste à cocher. */
+const APPS = ['calendar', 'sheets', 'docs', 'drive'] as const;
+
 export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
   const [gmail, setGmail] = useState(false);
   const [fullHistory, setFullHistory] = useState(false);
@@ -11,6 +14,7 @@ export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
   return (
     <div className="mt-8 space-y-4">
       <form action="/api/google/sign-in" method="get" className="space-y-4">
+        {APPS.map((service) => <input key={service} type="hidden" name="services" value={service} />)}
         <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
           <input
             className="mt-0.5 size-4 accent-primary"
@@ -52,6 +56,10 @@ export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
           Continuer avec Google
         </Button>
       </form>
+      <p className="text-muted-foreground text-xs leading-relaxed">
+        Google vous demandera aussi l’accès à Agenda, Drive, Docs et Sheets, pour que ces applications soient utilisables
+        dans Aumatly dès la connexion. Gmail n’est demandé que si vous cochez la case ci-dessus.
+      </p>
       {showTerms && (
         <p className="text-muted-foreground text-xs leading-relaxed">
           En créant un espace, vous acceptez les <Link href="/cgv" className="underline">conditions de vente</Link> et la{' '}

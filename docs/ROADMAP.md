@@ -255,3 +255,15 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   `npm run demarrer`, rétention 7 jours + 4 semaines, copie hors machine (`AUMATLY_SAUVEGARDE_COPIE`), état dans le
   bilan des connexions. `npm run restauration -- <fichier>` remet une sauvegarde (Aumatly arrêté) en gardant
   l’ancienne base. Testé sur un vrai serveur (aller-retour identique, mauvaise clé, fichier altéré, ligne refusée).
+- 2026-10-31 — Travail du PC du fondateur (25-28 oct.) repris dans le vrai produit, sans rien perdre des deux
+  côtés : la fusion repart du vrai point de départ du PC (une partie de ses fichiers datait d’avant Better Auth,
+  l’agenda multi-comptes et Paperclip, qui sont donc gardés). Arrivent : charte sombre partout, Fichiers Drive
+  (index, recherche, renommer, supprimer, rangement proposé par l’IA tracée), Documents et Tableur Google, Couples
+  (import CSV/Excel plafonné et sans doublon), Contrats et paiements, agenda mois/semaine/jour avec conflits de
+  dates, lecture des e-mails triés, réponse au couple depuis Gmail après relecture. Rendus réels : création
+  d’événement écrite dans Google Agenda (ou date bloquée), compteurs et chiffres du menu et de l’accueil tirés de la
+  base, montants des contrats (centimes/euros) et acompte saisi par le prestataire, rapports sans statut jamais
+  posé. Retirés : demande d’exemple, faux dossiers et fausse connexion des écrans abandonnés, pages en double
+  (redirigées). Tri Gmail : un seul passage à la fois par boîte (verrou en base), indispensable avec la tâche de
+  fond du serveur venue du PC ; la cause des échecs intermittents du 26 oct. reste à confirmer sur le Mac.
+  Migrations 0020 à 0023.

@@ -35,7 +35,7 @@ test('envoi sans validation : seulement par e-mail, option activée, rien à vé
 });
 
 test('attente du couple : jusqu’à la relance prévue, sinon sans limite', () => {
-  assert.equal(followUpWait({ ...base, followUpInMs: 3 * 86_400_000 }), '259200000 milliseconds');
+  assert.equal(followUpWait({ ...base, followUpInMs: 3 * 86_400_000 }), 259_200_000);
   assert.equal(followUpWait({ ...base, followUpInMs: null }), null);
-  assert.equal(followUpWait({ ...base, followUpInMs: -10 }), '1000 milliseconds');
+  assert.equal(followUpWait({ ...base, followUpInMs: -10 }), 1000);
 });

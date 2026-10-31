@@ -44,9 +44,10 @@ export function canAutoSend(s: LeadSnapshot, draft: DraftResult, mode: 'reponse'
 }
 
 /** Après un envoi : combien de temps attendre une réponse du couple avant la relance suivante. */
-export function followUpWait(s: LeadSnapshot): string | null {
+/** Délai avant la relance, en millisecondes (forme numérique acceptée par Temporal). */
+export function followUpWait(s: LeadSnapshot): number | null {
   if (s.closed || s.followUpInMs === null) return null; // pas de relance prévue : on attend le couple sans limite
-  return `${Math.max(1000, s.followUpInMs)} milliseconds`;
+  return Math.max(1000, s.followUpInMs);
 }
 
 export type LeadEvent =
