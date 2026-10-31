@@ -10,16 +10,18 @@ import { redirect } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates } from '@/lib/db/schema';
+import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates, type LeadStatus } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { saveInstruction } from '@/lib/messaging/telegram';
 import { aiConfigured } from '@/lib/ai/draft';
 import { emailConfigured } from '@/lib/email';
+import { googleAccessForTeam } from '@/lib/google/connection';
+import { sendGmailMessage } from '@/lib/mailbox/gmail-api';
 import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
 import { parseLeadsCsv } from '@/lib/leads/csv';
 import { renderTemplate } from '@/lib/leads/render';
 import {
-  createAiDraft, createLead, getLeadForTeam, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus,
+  createAiDraft, createLead, getLeadForTeam, getLeadMessages, handleNewLead, isDateBlocked, recordReceivedMessage, recordSentMessage, sendLeadEmail, updateLeadStatus as persistLeadStatus,
 } from '@/lib/leads/service';
 
 export type FormState = { error?: string; success?: string; checks?: string[]; quota?: boolean; mailto?: string };
@@ -48,7 +50,7 @@ function scheduleAutoDraft(team: Awaited<ReturnType<typeof requireTeam>>['team']
 export async function createLeadAction(_: FormState, formData: FormData): Promise<FormState> {
   const { team, user } = await requireTeam();
   const parsed = leadSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const lead = await createLead(team, parsed.data, { source: 'manuel', userId: user.id });
   if (!lead) return { error: 'La demande n’a pas pu être créée.' };
   scheduleAutoDraft(team, lead);
@@ -146,7 +148,7 @@ export async function sendDraftAction(_: FormState, formData: FormData): Promise
   const { team, lead, user } = await leadFromForm(formData);
   if (!lead) return { error: 'Demande introuvable.' };
   const parsed = draftSchema.safeParse({ subject: formData.get('subject'), body: formData.get('body') });
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const [draft] = await db.select().from(leadMessages).where(and(eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'draft'))).limit(1);
   const message = { ...parsed.data, isFollowUp: draft?.isFollowUp ?? false, aiGenerated: draft?.aiGenerated ?? false };
 
@@ -198,7 +200,7 @@ export async function updateStatusAction(_: FormState, formData: FormData): Prom
   const status = String(formData.get('status'));
   if (!(LEAD_STATUSES as readonly string[]).includes(status)) return { error: 'Statut inconnu.' };
   const amount = optionalInt.parse(String(formData.get('signedAmount') ?? ''));
-  await updateLeadStatus(team, lead, status as typeof LEAD_STATUSES[number], amount, user.id);
+  await persistLeadStatus(team, lead, status as typeof LEAD_STATUSES[number], amount, user.id);
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   revalidatePath('/dashboard');
   return { success: 'Statut mis à jour.' };
@@ -208,7 +210,7 @@ export async function updateLeadAction(_: FormState, formData: FormData): Promis
   const { team, lead } = await leadFromForm(formData);
   if (!lead) return { error: 'Demande introuvable.' };
   const parsed = leadSchema.omit({ message: true }).extend({ notes: optionalText(5000) }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const dateConflict = await isDateBlocked(team.id, parsed.data.weddingDate);
   await db.update(leads).set({ ...parsed.data, dateConflict, updatedAt: new Date() }).where(eq(leads.id, lead.id));
   revalidatePath(`/dashboard/demandes/${lead.id}`);
@@ -231,7 +233,7 @@ const templateSchema = z.object({
 export async function saveTemplateAction(_: FormState, formData: FormData): Promise<FormState> {
   const { team } = await requireTeam();
   const parsed = templateSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const id = Number(formData.get('id'));
   if (id) await db.update(templates).set(parsed.data).where(and(eq(templates.id, id), eq(templates.teamId, team.id)));
   else await db.insert(templates).values({ ...parsed.data, teamId: team.id });
@@ -262,7 +264,7 @@ export async function saveProfileAction(_: FormState, formData: FormData): Promi
   const { team, role } = await requireTeam();
   if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier le profil.' };
   const parsed = profileSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.errors[0].message };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { teamName, ...profile } = parsed.data;
   await db.update(teams).set({ name: teamName, updatedAt: new Date() }).where(eq(teams.id, team.id));
   await db.insert(businessProfiles).values({ teamId: team.id, ...profile, updatedAt: new Date() })
@@ -315,7 +317,7 @@ export async function saveLeadSendersAction(_: FormState, formData: FormData): P
   const { team, role } = await requireTeam();
   if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier ce réglage.' };
   const parsed = leadSendersSchema.safeParse(String(formData.get('senders') ?? ''));
-  if (!parsed.success) return { error: parsed.error.errors[0]?.message ?? 'Liste invalide.' };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Liste invalide.' };
   await db.update(teams).set({ leadSenders: [...new Set(parsed.data)], updatedAt: new Date() }).where(eq(teams.id, team.id));
   revalidatePath('/dashboard/automatisations');
   return { success: parsed.data.length ? 'Enregistré : leurs e-mails seront classés en demandes au prochain tri.' : 'Liste vidée.' };
@@ -335,5 +337,81 @@ export async function removeInstructionAction(formData: FormData) {
   if (role === 'owner' && Number.isInteger(id)) {
     await db.update(aiInstructions).set({ active: false }).where(and(eq(aiInstructions.id, id), eq(aiInstructions.teamId, team.id)));
   }
-  revalidatePath('/dashboard/profil');
+}
+
+export async function updateLeadStatus(leadId: string, newStatus: string) {
+  const { team, user } = await requireTeam();
+  const lead = await getLeadForTeam(team.id, Number(leadId));
+  if (!lead) return { ok: false as const, error: 'Demande introuvable.' };
+  if (!(LEAD_STATUSES as readonly string[]).includes(newStatus)) return { ok: false as const, error: 'Statut inconnu.' };
+  await persistLeadStatus(team, lead, newStatus as LeadStatus, null, user.id);
+  revalidatePath('/dashboard');
+  revalidatePath(`/dashboard/demandes/${lead.id}`);
+  revalidatePath('/dashboard/couples');
+  revalidatePath(`/dashboard/couples/${lead.id}`);
+  return { ok: true as const };
+}
+
+export async function sendReplyToLead(leadId: string, replyText: string) {
+  const { team, user } = await requireTeam();
+  const lead = await getLeadForTeam(team.id, Number(leadId));
+  if (!lead) return { ok: false as const, error: 'Demande introuvable.' };
+  if (!lead.email) return { ok: false as const, error: 'Cette demande n’a pas d’adresse e-mail.' };
+  const text = String(replyText ?? '').trim();
+  if (!text) return { ok: false as const, error: 'Le message est vide.' };
+
+  const messages = await getLeadMessages(team.id, lead.id);
+  const received = [...messages].reverse().find((message) => message.kind === 'received');
+  let threadId: string | null = null;
+  let originalMessageId: string | null = null;
+  let originalSubject: string | null = received?.subject ?? null;
+  let references: string | null = null;
+
+  if (received?.externalId && !received.externalId.includes('|')) {
+    try {
+      const { accessToken } = await googleAccessForTeam(team.id, 'gmail');
+      const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(received.externalId)}?format=full`, {
+        headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as { threadId?: string; payload?: { headers?: { name: string; value: string }[] } };
+        threadId = data.threadId ?? null;
+        const headers = data.payload?.headers ?? [];
+        originalMessageId = headers.find((header) => header.name.toLowerCase() === 'message-id')?.value ?? null;
+        const foundReferences = headers.find((header) => header.name.toLowerCase() === 'references')?.value ?? null;
+        const foundSubject = headers.find((header) => header.name.toLowerCase() === 'subject')?.value ?? null;
+        if (foundSubject) originalSubject = foundSubject;
+        references = foundReferences;
+      }
+    } catch {
+      // On continue sans fil : l'envoi reste possible, seulement hors conversation.
+    }
+  }
+
+  try {
+    const { accessToken } = await googleAccessForTeam(team.id, 'gmail');
+    const subject = originalSubject ? (originalSubject.toLowerCase().startsWith('re:') ? originalSubject : `Re: ${originalSubject}`) : `Suite à votre demande — ${team.name}`;
+    const inReplyTo = originalMessageId;
+    const refs = references && originalMessageId ? `${references} ${originalMessageId}` : originalMessageId;
+    const result = await sendGmailMessage({
+      accessToken,
+      to: lead.email,
+      subject,
+      body: text,
+      threadId,
+      inReplyTo,
+      references: refs,
+    });
+    if (!result.ok) return { ok: false as const, error: result.error };
+
+    await recordSentMessage(team, lead, { subject, body: text, isFollowUp: false, aiGenerated: true }, user.id);
+    revalidatePath('/dashboard');
+    revalidatePath(`/dashboard/demandes/${lead.id}`);
+    revalidatePath('/dashboard/couples');
+    revalidatePath(`/dashboard/couples/${lead.id}`);
+    return { ok: true as const, success: 'E-mail envoyé via Gmail. La relance est programmée.' };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : 'Envoi Gmail impossible.' };
+  }
 }

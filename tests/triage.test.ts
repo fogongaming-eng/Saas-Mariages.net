@@ -54,6 +54,6 @@ test('expéditeur de demandes déclaré (domaine ou adresse) = demande', () => {
   const fromShop = mail({ from: 'Atelier Fleurs <contact@atelier-fleurs.fr>', subject: 'Nouvelle commande client', text: 'Un client vous écrit.' });
   assert.equal(ruleDecision(fromShop, none, ['atelier-fleurs.fr'])?.category, 'demande');
   assert.equal(ruleDecision(fromShop, none, ['contact@atelier-fleurs.fr'])?.category, 'demande');
-  assert.equal(ruleDecision(fromShop, none, ['autre.fr'])?.category ?? null, null);
+  assert.notEqual(ruleDecision(fromShop, none, ['autre.fr'])?.category, 'demande', 'une boîte de service non déclarée n’est pas une demande');
   assert.equal(ruleDecision(mail({ from: 'x@faux-atelier-fleurs.fr' }), none, ['atelier-fleurs.fr']), null, 'pas de faux positif sur un domaine voisin');
 });

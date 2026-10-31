@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/db/drizzle';
-import { leads, MAIL_CATEGORIES, mailItems, mailboxSyncs, type MailCategory } from '@/lib/db/schema';
+import { destinations, leads, MAIL_CATEGORIES, mailItems, type MailCategory } from '@/lib/db/schema';
 import { LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
+import { isOAuthGoogle } from '@/lib/google/destination';
 import { cn } from '@/lib/utils';
+import { EmailsTable } from '@/components/app/emails-table';
 
 export const metadata: Metadata = { title: 'E-mails triés' };
 export const dynamic = 'force-dynamic';
@@ -32,7 +34,7 @@ const formatDateTime = (date: Date | null) => date
 export default async function EmailsPage({ searchParams }: {
   searchParams: Promise<{ categorie?: string; q?: string; page?: string }>;
 }) {
-  const { team } = await requireTeam();
+  const { user, team } = await requireTeam();
   const params = await searchParams;
   const category = (MAIL_CATEGORIES as readonly string[]).includes(params.categorie ?? '')
     ? params.categorie as MailCategory
@@ -48,42 +50,90 @@ export default async function EmailsPage({ searchParams }: {
   const receivedAt = sql<Date>`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`;
   const receivedDay = sql<string>`to_char(date_trunc('day', ${receivedAt}), 'YYYY-MM-DD')`;
 
-  const [categories, [{ value: total }], [{ value: matching }], rows, daily, decisions, [{ value: needsReview }], [connection]] = await Promise.all([
-    db.select({ category: mailItems.category, value: count() })
-      .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
-    db.select({ value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)),
-    db.select({ value: count() }).from(mailItems).where(and(...filters)),
-    db.select({
-      id: mailItems.id,
-      sender: mailItems.sender,
-      subject: mailItems.subject,
-      receivedAt: mailItems.receivedAt,
-      createdAt: mailItems.createdAt,
-      category: mailItems.category,
-      decidedBy: mailItems.decidedBy,
-      reason: mailItems.reason,
-      labeled: mailItems.labeled,
-      leadId: leads.id,
-      coupleName: leads.coupleName,
-    })
-      .from(mailItems)
-      .leftJoin(leads, and(eq(leads.id, mailItems.leadId), eq(leads.teamId, team.id)))
-      .where(and(...filters))
-      .orderBy(desc(receivedAt), desc(mailItems.id))
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE),
-    db.select({ day: receivedDay, value: count() })
-      .from(mailItems)
-      .where(and(eq(mailItems.teamId, team.id), gte(receivedAt, firstDay)))
-      .groupBy(receivedDay)
-      .orderBy(receivedDay),
-    db.select({ decision: mailItems.decidedBy, value: count() })
-      .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.decidedBy),
-    db.select({ value: count() }).from(mailItems)
-      .where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
-    db.select({ status: mailboxSyncs.status, email: mailboxSyncs.email })
-      .from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)).limit(1),
-  ]);
+  let categories: any[] = [];
+  let total = 0;
+  let matching = 0;
+  let rows: any[] = [];
+  let daily: any[] = [];
+  let decisions: any[] = [];
+  let needsReview = 0;
+  let loadError: unknown = null;
+  try {
+    const result = await Promise.all([
+      db.select({ category: mailItems.category, value: count() })
+        .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
+      db.select({ value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)),
+      db.select({ value: count() }).from(mailItems).where(and(...filters)),
+      db.select({
+        id: mailItems.id,
+        sender: mailItems.sender,
+        subject: mailItems.subject,
+        receivedAt: mailItems.receivedAt,
+        createdAt: mailItems.createdAt,
+        category: mailItems.category,
+        decidedBy: mailItems.decidedBy,
+        reason: mailItems.reason,
+        labeled: mailItems.labeled,
+        leadId: leads.id,
+        coupleName: leads.coupleName,
+      })
+        .from(mailItems)
+        .leftJoin(leads, and(eq(leads.id, mailItems.leadId), eq(leads.teamId, team.id)))
+        .where(and(...filters))
+        .orderBy(desc(receivedAt), desc(mailItems.id))
+        .limit(PAGE_SIZE)
+        .offset((page - 1) * PAGE_SIZE),
+      db.select({ day: receivedDay, value: count() })
+        .from(mailItems)
+        .where(and(eq(mailItems.teamId, team.id), gte(receivedAt, firstDay)))
+        .groupBy(receivedDay)
+        .orderBy(receivedDay),
+      db.select({ decision: mailItems.decidedBy, value: count() })
+        .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.decidedBy),
+      db.select({ value: count() }).from(mailItems)
+        .where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
+    ]);
+    categories = result[0];
+    total = result[1][0]?.value ?? 0;
+    matching = result[2][0]?.value ?? 0;
+    rows = result[3];
+    daily = result[4];
+    decisions = result[5];
+    needsReview = result[6][0]?.value ?? 0;
+  } catch (error) {
+    loadError = error;
+  }
+
+  if (loadError) {
+    return (
+      <>
+        <PageHeader title="E-mails triés" description="Boîte e-mail triée automatiquement par Aumatly." />
+        <EmptyState icon={Inbox} title="Boîte e-mail indisponible">
+          Impossible de charger les e-mails pour le moment. Vérifiez la connexion à la base de données ou réessayez plus tard.
+        </EmptyState>
+      </>
+    );
+  }
+
+  let googleConnected = false;
+  try {
+    const googleRows = await db
+      .select({ config: destinations.config, enabled: destinations.enabled })
+      .from(destinations)
+      .where(
+        and(
+          eq(destinations.teamId, team.id),
+          eq(destinations.kind, 'google'),
+          eq(destinations.enabled, true),
+        ),
+      );
+    googleConnected = googleRows.some((row) => {
+      const config = (row.config ?? {}) as { refreshTokenEnc?: string | null };
+      return isOAuthGoogle('google', row.config as any) && Boolean(config.refreshTokenEnc);
+    });
+  } catch {
+    // Le statut Google reste inconnu en cas d'erreur de lecture.
+  }
 
   const countFor = (value: MailCategory) => categories.find((row) => row.category === value)?.value ?? 0;
   const dailyCounts = new Map(daily.map((row) => [row.day, row.value]));
@@ -122,9 +172,7 @@ export default async function EmailsPage({ searchParams }: {
         <h2 id="mail-summary-title" className="mb-3 text-sm font-medium">Répartition de votre boîte · {total} e-mails</h2>
         {total === 0 ? (
           <EmptyState icon={Inbox} title="Aucun e-mail trié pour l’instant">
-            {connection
-              ? `Le compte ${connection.email} est connecté. Les e-mails apparaîtront ici dès leur premier tri.`
-              : <>Connectez Gmail pour commencer le tri, ou consultez <Link href="/dashboard/automatisations" className="underline">les connexions</Link>.</>}
+            Les e-mails apparaîtront ici dès leur premier tri. Aucune reconnexion n’est demandée : la synchronisation utilise la connexion Google active du compte.
           </EmptyState>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -215,43 +263,7 @@ export default async function EmailsPage({ searchParams }: {
             : 'Modifiez la recherche ou choisissez une autre catégorie.'}
         </EmptyState>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
-                <tr>
-                  <th className="px-4 py-3 font-medium sm:px-5">E-mail</th>
-                  <th className="hidden px-3 py-3 font-medium sm:table-cell">Catégorie</th>
-                  <th className="hidden px-3 py-3 font-medium md:table-cell">Tri par</th>
-                  <th className="hidden px-3 py-3 font-medium lg:table-cell">Libellé Gmail</th>
-                  <th className="px-4 py-3 text-right font-medium sm:px-5">Reçu</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((email) => (
-                  <tr key={email.id} className="hover:bg-muted/30">
-                    <td className="max-w-0 px-4 py-3.5 sm:px-5">
-                      <p className="truncate font-medium">{email.subject || '(sans objet)'}</p>
-                      <p className="text-muted-foreground mt-1 truncate text-xs">{email.sender || 'Expéditeur inconnu'}{email.leadId && email.coupleName ? <> · <Link href={`/dashboard/demandes/${email.leadId}`} className="relative z-10 text-primary hover:underline">Demande de {email.coupleName}</Link></> : null}</p>
-                      {email.reason && <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{email.reason}</p>}
-                      <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
-                        <Badge variant="muted">{CATEGORY_LABELS[email.category]}</Badge>
-                        <Badge variant="outline">{sourceLabel(email.decidedBy)}</Badge>
-                        {!email.labeled && <Badge variant="warning">Libellé à réessayer</Badge>}
-                      </div>
-                    </td>
-                    <td className="hidden px-3 py-3.5 sm:table-cell"><Badge variant={email.category === 'demande' ? 'success' : 'muted'}>{CATEGORY_LABELS[email.category]}</Badge></td>
-                    <td className="text-muted-foreground hidden px-3 py-3.5 md:table-cell">{sourceLabel(email.decidedBy)}</td>
-                    <td className="hidden px-3 py-3.5 lg:table-cell">
-                      {email.labeled ? <span className="text-success text-xs">Posé dans Gmail</span> : <Badge variant="warning">À réessayer</Badge>}
-                    </td>
-                    <td className="text-muted-foreground whitespace-nowrap px-4 py-3.5 text-right text-xs sm:px-5">{formatDateTime(email.receivedAt ?? email.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <EmailsTable rows={rows as any} />
       )}
 
       {pages > 1 && (

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { desc, eq } from 'drizzle-orm';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { db } from '@/lib/db/drizzle';
-import { activityLogs, ActivityType, users } from '@/lib/db/schema';
+import { activityLogs, ActivityType, leads, mailItems, users } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 
 export const metadata: Metadata = { title: 'Journal' };
@@ -18,12 +18,59 @@ const LABELS: Record<ActivityType, string> = {
 
 export default async function ActivityPage() {
   const { team } = await requireTeam();
-  const rows = await db.select({ id: activityLogs.id, action: activityLogs.action, timestamp: activityLogs.timestamp, name: users.name, email: users.email })
-    .from(activityLogs).leftJoin(users, eq(activityLogs.userId, users.id)).where(eq(activityLogs.teamId, team.id)).orderBy(desc(activityLogs.timestamp)).limit(100);
+  const [rows, mailRows, conflictLeads] = await Promise.all([
+    db.select({ id: activityLogs.id, action: activityLogs.action, timestamp: activityLogs.timestamp, name: users.name, email: users.email })
+      .from(activityLogs).leftJoin(users, eq(activityLogs.userId, users.id)).where(eq(activityLogs.teamId, team.id)).orderBy(desc(activityLogs.timestamp)).limit(100),
+    db.select().from(mailItems).where(eq(mailItems.teamId, team.id)).orderBy(desc(mailItems.receivedAt)).limit(50),
+    db.select().from(leads).where(eq(leads.teamId, team.id)),
+  ]);
+  const conflicting = conflictLeads.filter((lead) => lead.dateConflict);
   const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' });
   return (
     <>
       <PageHeader title="Journal" description="Les 100 derniers événements de votre espace." />
+      <Card className="mb-6">
+        <CardHeader><CardTitle>E-mails analysés et classés</CardTitle><CardDescription>L’IA classe chaque e-mail avec son motif.</CardDescription></CardHeader>
+        <CardContent className="px-0">
+          <ul className="divide-y">
+            {mailRows.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun e-mail analysé.</li>}
+            {mailRows.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
+                <span><span className="font-medium">{item.category}</span>{item.reason ? <span className="text-muted-foreground"> · {item.reason}</span> : null}</span>
+                <span className="text-muted-foreground text-xs">{item.decidedBy ?? 'IA'}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      <Card className="mb-6">
+        <CardHeader><CardTitle>Brouillons rédigés et envoyés</CardTitle><CardDescription>Les réponses préparées par l’IA puis validées.</CardDescription></CardHeader>
+        <CardContent className="px-0">
+          <ul className="divide-y">
+            {rows.filter((row) => row.action === 'REPLY_SENT' || row.action === 'FOLLOW_UP_SENT').length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun brouillon envoyé.</li>}
+            {rows.filter((row) => row.action === 'REPLY_SENT' || row.action === 'FOLLOW_UP_SENT').map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
+                <span className="font-medium">{LABELS[row.action as ActivityType] ?? row.action}</span>
+                <span className="text-muted-foreground text-xs">{format.format(row.timestamp)}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      <Card className="mb-6">
+        <CardHeader><CardTitle>Conflits de dates détectés</CardTitle><CardDescription>Dates de mariage déjà réservées ou en conflit.</CardDescription></CardHeader>
+        <CardContent className="px-0">
+          <ul className="divide-y">
+            {conflicting.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun conflit détecté.</li>}
+            {conflicting.map((lead) => (
+              <li key={lead.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
+                <span className="font-medium">{lead.coupleName}</span>
+                <span className="text-muted-foreground text-xs">{lead.weddingDate ?? '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
       <Card className="py-2"><CardContent className="px-0">
         <ul className="divide-y">
           {rows.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun événement.</li>}

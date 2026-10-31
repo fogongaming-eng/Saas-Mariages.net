@@ -55,8 +55,8 @@ test('PKCE : le défi est l’empreinte SHA-256 du code secret', async () => {
 });
 
 test('services : seuls les services connus sont gardés', () => {
-  // Gmail (tri) fait partie des services depuis le 21 oct. 2026 ; « drive » n'en fait pas partie.
-  assert.deepEqual(parseServices(['sheets', 'drive', 'calendar', 'sheets']), ['calendar', 'sheets']);
+  // Gmail (tri) et Drive font désormais partie des services Google unifiés.
+  assert.deepEqual(parseServices(['sheets', 'drive', 'calendar', 'sheets']), ['calendar', 'sheets', 'drive']);
   assert.deepEqual(parseServices(['gmail']), ['gmail']);
   assert.deepEqual(parseServices(['calendar docs']), ['calendar', 'docs']);
   assert.deepEqual(parseServices([]), []);

@@ -45,6 +45,9 @@ export type GmailMessage = {
   /** En-têtes utiles au tri déterministe (listes de diffusion, envois automatiques). */
   listUnsubscribe: boolean;
   bulk: boolean;
+  listId: string | null;
+  /** `Auto-Submitted` présent et différent de « no » : réponse automatique, notification système. */
+  autoSubmitted: boolean;
   labelIds: string[];
 };
 
@@ -78,6 +81,8 @@ export function parseGmailMessage(raw: { id: string; threadId?: string; labelIds
     html: raw.payload ? findPart(raw.payload, 'text/html') : null,
     listUnsubscribe: headers.has('list-unsubscribe'),
     bulk: ['bulk', 'list', 'junk'].includes(precedence) || headers.has('list-id'),
+    listId: headers.get('list-id') ?? null,
+    autoSubmitted: headers.has('auto-submitted') && (headers.get('auto-submitted') ?? '').trim().toLowerCase() !== 'no',
     labelIds: raw.labelIds ?? [],
   };
 }
@@ -157,3 +162,50 @@ export function gmailClient(accessToken: string, fetchFn: Fetch = fetch) {
 }
 
 export type GmailClient = ReturnType<typeof gmailClient>;
+
+
+export type SendGmailArgs = {
+  accessToken: string;
+  to: string;
+  subject: string;
+  body: string;
+  threadId?: string | null;
+  inReplyTo?: string | null;
+  references?: string | null;
+  fetchFn?: Fetch;
+};
+
+export async function sendGmailMessage(args: SendGmailArgs): Promise<{ ok: true; id: string | null; threadId: string | null } | { ok: false; error: string }> {
+  const fetchFn = args.fetchFn ?? fetch;
+  try {
+    const headers = [
+      `To: ${args.to}`,
+      `Subject: ${args.subject.replace(/[\r\n]/g, ' ').slice(0, 255)}`,
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: 8bit',
+    ];
+    if (args.inReplyTo) headers.push(`In-Reply-To: ${args.inReplyTo}`);
+    if (args.references) headers.push(`References: ${args.references}`);
+    const raw = Buffer.from(`${headers.join('\r\n')}\r\n\r\n${args.body}`, 'utf8')
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    const payload: Record<string, unknown> = { raw };
+    if (args.threadId) payload.threadId = args.threadId;
+    const response = await fetchFn('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${args.accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const data = (await response.json().catch(() => ({}))) as { id?: string; threadId?: string; error?: { message?: string } };
+    if (!response.ok || !data.id) {
+      return { ok: false, error: data.error?.message ?? `Gmail ${response.status}` };
+    }
+    return { ok: true, id: data.id, threadId: data.threadId ?? args.threadId ?? null };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'gmail_unreachable' };
+  }
+}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookieSecure } from '@/lib/http/site';
 import { appUrl, GOOGLE_SIGN_IN_COOKIE } from '@/lib/google/session';
 import {
-  buildAuthUrl, createPkce, googleCredentials, newNonce, parseServices, redirectUri, signGoogleSignInCookie,
+  buildAuthUrl, createPkce, googleCredentials, newNonce, parseServices, redirectUri, signGoogleSignInCookie, SERVICE_KEYS,
 } from '@/lib/google/oauth';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
   const credentials = googleCredentials();
   if (!credentials) return NextResponse.redirect(appUrl('/connexion?googleAuth=non_configure'));
 
-  const services = parseServices(request.nextUrl.searchParams.getAll('services')).filter((service) => service === 'gmail');
+  const requested = request.nextUrl.searchParams.getAll('services');
+  const services = requested.length ? parseServices(requested) : [...SERVICE_KEYS];
   const gmailHistory = services.includes('gmail') && request.nextUrl.searchParams.get('gmailHistory') === 'all' ? 'all' : 'recent';
   const { verifier, challenge } = createPkce();
   const nonce = newNonce();
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(buildAuthUrl({
     clientId: credentials.clientId,
     redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000'),
-    services: [],
+    services,
     state: nonce,
     challenge,
   }));

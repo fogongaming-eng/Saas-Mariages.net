@@ -9,7 +9,7 @@ export type CsvLead = {
 };
 
 const COLUMNS: Record<keyof CsvLead, RegExp> = {
-  coupleName: /^(nom|nom du couple|client|contact|pr[ée]nom|mari[ée]s?|name)$/i,
+  coupleName: /nom|mari[ée]|client|contact|name|couple/i,
   email: /e-?mail|courriel/i,
   phone: /t[ée]l|phone|portable|mobile/i,
   weddingDate: /date/i,

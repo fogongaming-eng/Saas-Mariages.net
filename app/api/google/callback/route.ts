@@ -3,7 +3,7 @@ import { and, count, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse, after } from 'next/server';
 import { startMailboxSorting } from '@/lib/mailbox/start';
-import { setSession } from '@/lib/auth/session';
+import { setSessionOnResponse } from '@/lib/auth/session';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { buildGoogleConfig, googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
@@ -19,49 +19,84 @@ export const dynamic = 'force-dynamic';
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 async function finishGoogleSignIn(request: NextRequest, cookie: string) {
-  const back = (code: string, signedIn = false) => {
-    const url = signedIn
-      ? appUrl(`/dashboard/automatisations?google=${code}`)
-      : appUrl(`/connexion?googleAuth=${code}`);
-    const response = NextResponse.redirect(url);
+  const params = request.nextUrl.searchParams;
+  if (params.get('error')) {
+    const code = params.get('error') === 'access_denied' ? 'annule' : 'erreur';
+    const response = NextResponse.redirect(appUrl('/connexion?googleAuth=' + code));
     response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
     return response;
-  };
-  const params = request.nextUrl.searchParams;
-  if (params.get('error')) return back(params.get('error') === 'access_denied' ? 'annule' : 'erreur');
+  }
   const code = params.get('code');
   const state = params.get('state');
   const saved = await verifyGoogleSignInCookie(cookie);
-  if (!code || !state || !saved || !sameText(state, saved.nonce)) return back('erreur');
+  if (!code || !state || !saved || !sameText(state, saved.nonce)) {
+    const response = NextResponse.redirect(appUrl('/connexion?googleAuth=erreur'));
+    response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
+    return response;
+  }
   const credentials = googleCredentials();
-  if (!credentials) return back('non_configure');
+  if (!credentials) {
+    const response = NextResponse.redirect(appUrl('/connexion?googleAuth=non_configure'));
+    response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
+    return response;
+  }
 
   try {
     const tokens = await exchangeCode({ code, verifier: saved.verifier, ...credentials, redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000') });
     const identity = await fetchGoogleIdentity(tokens.accessToken);
-    if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
-    const account = await authenticateGoogleIdentity(identity);
-    await setSession(account.user);
-
-    if (saved.services.includes('gmail')) {
-      if (account.role !== 'owner') return back('gmail_reserve_proprietaire', true);
-      const history = saved.gmailHistory === 'all' ? '&gmailHistory=all' : '';
-      const response = NextResponse.redirect(appUrl(`/api/google/start?services=gmail${history}`));
+    if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) {
+      const response = NextResponse.redirect(appUrl('/connexion?googleAuth=erreur'));
       response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
       return response;
     }
-    return back('identite', true);
-  } catch (error) {
-    const code = error instanceof GoogleOAuthError || error instanceof GoogleSignInAccountError ? error.code : 'erreur inattendue';
-    console.error('Connexion Google', code);
-    if (error instanceof GoogleSignInAccountError) {
-      return back(error.code === 'account_disabled' ? 'compte_desactive' : 'email_conflict');
+    const account = await authenticateGoogleIdentity(identity);
+
+    const response = NextResponse.redirect(appUrl('/dashboard'));
+    response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
+    await setSessionOnResponse(response, account.user);
+
+    if (!tokens.refreshToken) return response;
+    const granted = grantedServices(tokens.scope);
+    // Force TOUS les services Google (mail, agenda, drive, sheets, docs) pour les propriÃ©taires
+    // C'est le comportement par dÃ©faut : tous les services sont connectÃ©s automatiquement
+    const allServices: string[] = ['gmail', 'calendar', 'sheets', 'docs', 'drive'];
+    const servicesToConnect: any = account.role === 'owner' ? allServices : granted.filter((s) => allServices.includes(s as any));
+    if (saved.services.length > 0 && servicesToConnect.length > 0 && account.role === 'owner') {
+      const existing = (await db.select().from(destinations).where(and(eq(destinations.teamId, account.team.id), eq(destinations.kind, 'google'))))
+        .find((row) => isOAuthGoogle(row.kind, row.config) && row.config.email === identity.email);
+      if (!existing) {
+        const [{ value }] = await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, account.team.id));
+        if (value >= 8) { const response = NextResponse.redirect(appUrl('/dashboard/destinations?erreur=limite')); response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' }); return response; }
+      }
+      // PrÃ©parer l'historique Gmail selon les services sÃ©lectionnÃ©s
+      const hasGmail = servicesToConnect.includes('gmail');
+      const gmailHistory = hasGmail
+        ? (saved?.gmailHistory ?? 'recent')
+        : (existing?.config?.gmailHistory === 'all' ? 'all' : 'recent');
+      // Construire la config avec TOUS les services demandÃ©s
+      const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services: servicesToConnect, gmailHistory, ...{} });
+      let destinationId = existing?.id;
+      if (existing) {
+        await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, account.team.id)));
+        // Si Gmail vient d'Ãªtre ajoutÃ© ou rÃ©activÃ©, dÃ©marrer le tri
+        if (hasGmail && destinationId) await startMailboxSorting(account.team.id, destinationId, (task) => after(task));
+      } else {
+        destinationId = (await db.insert(destinations).values({ teamId: account.team.id, kind: 'google', label: `Google â€” ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
+        // Si Gmail inclus, dÃ©marrer le tri immÃ©diatement
+        if (hasGmail && destinationId) await startMailboxSorting(account.team.id, destinationId, (task) => after(task));
+      }
+      revalidatePath(RETURN_PATH);
     }
-    return back('erreur');
+    return response;
+  } catch (error) {
+    console.error('CRASH GOOGLE CALLBACK D\u00c9TAILL\u00c9 :', error);
+    const response = NextResponse.redirect(appUrl('/connexion?googleAuth=erreur'));
+    response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
+    return response;
   }
 }
 
-/** Retour de Google : vérifie l'état, échange le code, crée la destination (jeton chiffré) puis revient à Connexions. */
+/** Retour de Google : vÃ©rifie l'Ã©tat, Ã©change le code, crÃ©e la destination (jeton chiffrÃ©) puis revient Ã  Connexions. */
 export async function GET(request: NextRequest) {
   const back = (code: string) => {
     const response = NextResponse.redirect(appUrl(`${RETURN_PATH}?google=${code}`));
@@ -79,7 +114,7 @@ export async function GET(request: NextRequest) {
   const code = params.get('code');
   const state = params.get('state');
   const saved = await verifyOAuthCookie(request.cookies.get(OAUTH_COOKIE)?.value ?? '');
-  // Anti-falsification : l'état doit correspondre au cookie, à la session et à l'équipe de départ.
+  // Anti-falsification : l'Ã©tat doit correspondre au cookie, Ã  la session et Ã  l'Ã©quipe de dÃ©part.
   if (!code || !state || !saved || !sameText(state, saved.nonce) || saved.uid !== owner.user.id || saved.tid !== owner.team.id) return back('erreur');
   const credentials = googleCredentials();
   if (!credentials) return back('non_configure');
@@ -106,13 +141,13 @@ export async function GET(request: NextRequest) {
     const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services, gmailHistory, ...files });
     let destinationId = existing?.id;
     if (existing) await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, owner.team.id)));
-    else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
-    // Gmail accordé : le tri démarre tout de suite, sans autre clic.
+    else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google â€” ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
+    // Gmail accordÃ© : le tri dÃ©marre tout de suite, sans autre clic.
     if (services.includes('gmail') && destinationId) await startMailboxSorting(owner.team.id, destinationId, (task) => after(task));
     revalidatePath(RETURN_PATH);
     return back(files.errors.length ? 'partiel' : services.includes('gmail') ? 'tri' : 'ok');
   } catch (error) {
-    // Jamais de corps de réponse ni de jeton dans les journaux : seulement le code d'erreur.
+    // Jamais de corps de rÃ©ponse ni de jeton dans les journaux : seulement le code d'erreur.
     console.error('Liaison Google', error instanceof GoogleOAuthError ? error.code : 'erreur inattendue');
     return back('erreur');
   }

@@ -1,57 +1,26 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
-export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
-  const [gmail, setGmail] = useState(false);
-  const [fullHistory, setFullHistory] = useState(false);
+const SERVICES = ['gmail', 'calendar', 'sheets', 'docs', 'drive'] as const;
 
+export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
   return (
     <div className="mt-8 space-y-4">
       <form action="/api/google/sign-in" method="get" className="space-y-4">
-        <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
-          <input
-            className="mt-0.5 size-4 accent-primary"
-            type="checkbox"
-            name="services"
-            value="gmail"
-            checked={gmail}
-            onChange={(event) => {
-              setGmail(event.target.checked);
-              if (!event.target.checked) setFullHistory(false);
-            }}
-          />
-          <span>
-            <span className="block font-medium">Analyser la boîte Gmail de ce compte</span>
-            <span className="text-muted-foreground mt-1 block leading-relaxed">
-              Google accorde une permission étendue (lecture, modification des libellés, rédaction et envoi). Aumatly ne lit et ne pose que ses libellés ; le code n’envoie, n’archive ni ne supprime d’e-mail.
-            </span>
-          </span>
-        </label>
-        <label className={`flex items-start gap-3 rounded-md border p-3 text-sm ${gmail ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
-          <input
-            className="mt-0.5 size-4 accent-primary"
-            type="checkbox"
-            name="gmailHistory"
-            value="all"
-            checked={fullHistory}
-            onChange={(event) => setFullHistory(event.target.checked)}
-            disabled={!gmail}
-          />
-          <span>
-            <span className="block font-medium">Analyser toute l’Inbox existante</span>
-            <span className="text-muted-foreground mt-1 block leading-relaxed">
-              Sinon, seul un premier lot récent sera analysé. Spam et Corbeille sont exclus.
-            </span>
-          </span>
-        </label>
+        {SERVICES.map((service) => (
+          <input key={service} type="hidden" name="services" value={service} />
+        ))}
+        <input type="hidden" name="gmailHistory" value="recent" />
         <Button className="w-full" size="lg" variant="outline" type="submit">
           <GoogleMark />
           Continuer avec Google
         </Button>
       </form>
+      <p className="text-muted-foreground text-xs">
+        En continuant, vous autorisez Aumatly à accéder à Gmail, Google Drive, Google Sheets, Google Docs et Google Agenda.
+      </p>
       {showTerms && (
         <p className="text-muted-foreground text-xs leading-relaxed">
           En créant un espace, vous acceptez les <Link href="/cgv" className="underline">conditions de vente</Link> et la{' '}

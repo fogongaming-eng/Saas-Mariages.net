@@ -22,30 +22,95 @@ export default async function PricesPage() {
     db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
     db.select().from(destinations).where(eq(destinations.teamId, team.id)),
   ]);
-  const sheets = googleRows.find((row) => row.enabled && isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('sheets'));
-  const sheetUrl = sheets?.config.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheets.config.spreadsheetId)}/edit` : null;
+  const sheets = googleRows.find((row) => row.enabled && isOAuthGoogle(row.kind, row.config));
 
   return (
     <>
-      <PageHeader title="Catalogue des tarifs" description="Les prix des devis viennent de ce catalogue, jamais de l’IA. Vérifiez chaque proposition avant de la transmettre." />
-      <Card className="mb-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Catalogue Google Sheets</CardTitle><CardDescription>Le tableur Aumatly contient les onglets « Tarifs » et « Devis ». Modifiez les tarifs dans l’onglet Tarifs, puis importez-les ici. Chaque devis prêt est ajouté à l’onglet Devis.</CardDescription></CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
-          {sheetUrl ? (
-            <>
-              <Button asChild variant="outline"><a href={sheetUrl} target="_blank" rel="noreferrer">Ouvrir le tableur <ExternalLink /></a></Button>
-              <ImportPricesButton canEdit={role === 'owner'} />
-            </>
-          ) : (
-            <><Badge variant="warning">Google Sheets non connecté</Badge><Button asChild><Link href="/api/google/start?services=sheets">Connecter Google Sheets</Link></Button></>
-          )}
+      <h1 className="text-2xl font-bold text-white tracking-tight">
+        Catalogue & Devis
+      </h1>
+      <p className="text-muted-foreground mt-1" style={{ color: "var(--a1a1aa)", fontSize: 13 }}>
+        Les prix des devis viennent de ce catalogue, jamais de l'IA. VÃ©rifiez chaque proposition avant de la transmettre.
+      </p>
+
+      {/* Surface Catalogue L1 */}
+      <Card className="mt-6 bg-[#0c0c0e] border [#1f1f23] rounded-2xl p-6" style={{ borderColor: "#1f1f23" }}>
+        <CardHeader className="mb-4">
+          <h3 className="font-medium" style={{ color: "var(--f5)", fontWeight: 500 }}>
+            Google Sheets
+          </h3>
+        </CardHeader>
+        <CardContent>
+          {sheets?.config && sheets.enabled && isOAuthGoogle('google', sheets.config)
+            ? (
+              <Badge variant="success" style={{ color: "var(--gr)", fontSize: 12 }}>
+                â— SynchronisÃ© avec Google Sheets
+              </Badge>
+            )
+            : (
+              <p className="text-muted-foreground text-sm" style={{ color: "var(--777777)", marginBottom: 12 }}>
+                Non connectÃ©. Importez vos tarifs depuis Google Sheets ou ajoutez-les manuellement.
+              </p>
+            )
+          }
+          {sheets?.config && sheets.enabled && isOAuthGoogle('google', sheets.config)
+            ? (
+              <Button asChild variant="outline" style={{ marginTop: 8 }}>
+                <a href={sheets.config.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheets.config.spreadsheetId)}/edit` : "#"} target="_blank" rel="noreferrer">
+                  Ouvrir le tableur <ExternalLink />
+                </a>
+              </Button>
+            )
+            : (
+              <Button asChild style={{ background: "var(--s1)", color: "#fff", borderRadius: 10, padding: "10px 16px", fontSize: 12, border: "0", marginTop: 8 }}>
+                Connecter Google Sheets
+              </Button>
+            )}
         </CardContent>
       </Card>
-      <section className="space-y-3" aria-label="Prestations et tarifs">
-        <h2 className="text-lg font-semibold">Prestations</h2>
-        {items.filter((item) => item.active).map((item) => <PriceForm key={item.id} item={item} canEdit={role === 'owner'} />)}
-        {items.every((item) => !item.active) && <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-8 text-center text-sm">Ajoutez les prix de vos prestations. Ils ne seront jamais calculés par l’IA.</p>}
-        {role === 'owner' && <PriceForm canEdit />}
+
+      {/* Cartes des Prestations L2 */}
+      <section className="mt-6 space-y-4" aria-label="Prestations et tarifs">
+        {items.filter((item) => item.active).map((item) => (
+          <div
+            key={item.id}
+            className="bg-[#131316] border [#242429] rounded-lg p-5 transition-colors hover:border-[var(--vi)]"
+            style={{ borderColor: "#242429", background: "#131316", color: "var(--f5)" }}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center" style={{ background: "var(--s2)", color: "var(--gr)" }}>
+                {item.name?.substring(0, 2)?.toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium line-clamp-2" style={{ fontWeight: 500 }}>
+                  {item.name}
+                </p>
+                <p className="text-opacity-60 text-sm line-clamp-1" style={{ color: "var(--777777)" }}>
+                  {item.description}
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <div className="text-sm">
+                <span className="text-orange-400 font-medium" style={{ color: "#FF62B8" }}>HT</span>
+                <span className="ml-2 opacity-70" style={{ color: "var(--777777)" }}>
+                  {(item as any).unitPrice ?? (item as any).price ?? 0}â‚¬
+                </span>
+              </div>
+              <Badge variant="outline" style={{ background: "var(--s1)", color: "var(--f5)", borderColor: "var(--mu)" }}>
+                TTC {((item as any).totalPrice ?? ((item.priceCents * (1 + (item.vatRate ?? 20) / 100)) / 100).toFixed(2))}â‚¬ {((item as any).taxRate ?? item.vatRate)}%
+              </Badge>
+            </div>
+          </div>
+        ))}
+        {items.every((item) => !item.active) && (
+          <p className="text-muted-foreground text-sm rounded-lg border border-dashed px-4 py-4 text-center" style={{ color: "var(--777777)", borderColor: "var(--s2)" }}>
+            Ajoutez les prix de vos prestations. Ils ne seront jamais calculÃ©s par l'IA.
+          </p>
+        )}
+        {role === 'owner' && (
+          <PriceForm canEdit />
+        )}
       </section>
     </>
   );
