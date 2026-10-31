@@ -663,6 +663,50 @@ export const contactMessages = pgTable(
 
 export type ContactMessage = typeof contactMessages.$inferSelect;
 
+// ── Équipe produit (agents Paperclip) : retours des prestataires et erreurs serveur ─────────────
+
+export const FEEDBACK_KINDS = ['idee', 'probleme'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const FEEDBACK_STATUSES = ['nouveau', 'pris_en_charge', 'livre', 'refuse'] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+/** « Une idée ? Un souci ? » écrit dans l'application ; l'équipe produit y répond par un statut et une note. */
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: varchar('kind', { length: 20 }).$type<FeedbackKind>().notNull(),
+    message: text('message').notNull(),
+    page: varchar('page', { length: 200 }),
+    status: varchar('status', { length: 20 }).$type<FeedbackStatus>().notNull().default('nouveau'),
+    agentNote: text('agent_note'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('feedback_status_idx').on(t.status, t.createdAt), index('feedback_team_idx').on(t.teamId, t.createdAt)]
+);
+
+/** Erreurs serveur regroupées par empreinte, sans contenu de requête ni donnée personnelle. */
+export const errorEvents = pgTable(
+  'error_events',
+  {
+    id: serial('id').primaryKey(),
+    fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+    route: varchar('route', { length: 200 }).notNull(),
+    kind: varchar('kind', { length: 40 }).notNull(),
+    message: varchar('message', { length: 300 }).notNull(),
+    count: integer('count').notNull().default(1),
+    firstAt: timestamp('first_at').notNull().defaultNow(),
+    lastAt: timestamp('last_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('error_events_fingerprint_idx').on(t.fingerprint), index('error_events_last_idx').on(t.lastAt)]
+);
+
+export type Feedback = typeof feedback.$inferSelect;
+export type ErrorEvent = typeof errorEvents.$inferSelect;
+
 export type Agent = typeof agents.$inferSelect;
 export type RuntimeProfile = typeof runtimeProfiles.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;

@@ -116,6 +116,27 @@ variables soient configurées et que `/api/health` réponde.
 
 Après une modification : `npm test`, `npm run typecheck`, puis `npm run build` avant de publier.
 
+### Équipe d'agents (Décisionnaire et développeurs)
+
+L'équipe d'agents qui fait évoluer Aumatly (Décisionnaire, Directrice technique, Dev web, Dev Android, Intégrations
+Google, QA, Sécurité, Produit, Support, Croissance) est décrite dans `paperclip/aumatly/` et s'installe dans Paperclip
+avec `npm run agents:paperclip` (`--apercu`, `--brancher` pour une société déjà importée). Elle travaille sur
+`plan-de-controle` et lit l'usage réel du produit par `GET /api/agents/signaux` avec `AGENTS_API_TOKEN`. Tout est
+expliqué dans `docs/AGENTS-PAPERCLIP.md`.
+
+| Quoi | Où |
+| --- | --- |
+| Agents, compétences, routines, première tâche | `paperclip/aumatly/`, import par `scripts/paperclip-import.mjs` |
+| Signaux lus par les agents (agrégats, toutes équipes) | `productSignals` dans `lib/admin/service.ts`, route `app/api/agents/signaux/route.ts` |
+| Jeton des agents (comparaison en temps constant) | `lib/agents/auth.ts` |
+| « Une idée ? Un souci ? » (envoi, limite, suite donnée) | `lib/feedback.ts`, `components/app/feedback-dialog.tsx`, menu d'aide |
+| Réponse à un retour (agents ou fondateur) | `answerFeedback` dans `lib/admin/service.ts`, route `app/api/agents/retours/[id]/route.ts` |
+| Erreurs serveur regroupées et nettoyées | `lib/error-log.ts`, `onRequestError` dans `instrumentation.ts` |
+
+Les signaux sont la seconde porte de l'exception `team_id` de l'espace fondateur : même module, lecture seule,
+agrégats uniquement, et un jeton que seul le fondateur détient. Tests : `tests/agents.test.ts`,
+`tests/paperclip-package.test.ts`, parcours « retours » dans `e2e/parcours.spec.ts`.
+
 ## Plan de contrôle de l'IA
 
 Les règles dures sont dans `CONSTITUTION.md`. Toute rédaction IA passe par `lib/control/` :

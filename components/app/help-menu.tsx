@@ -1,9 +1,11 @@
 'use client';
 
 /** Menu « Besoin d\'aide ? » (composant fourni par le fondateur, traduit et branché). */
-import { useSyncExternalStore } from 'react';
-import { BookIcon, InfoIcon, LifeBuoyIcon, MessageCircleMoreIcon } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+import { BookIcon, InfoIcon, LifeBuoyIcon, MessageCircleMoreIcon, MessageSquarePlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FeedbackDialog } from '@/components/app/feedback-dialog';
+import type { RecentFeedback } from '@/lib/feedback';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,10 +19,14 @@ const noop = () => () => {};
 export function HelpMenu({
   supportEmail,
   align = 'end',
+  recentFeedback,
 }: {
   supportEmail: string;
   align?: 'start' | 'center' | 'end';
+  /** Derniers retours du prestataire : présent, il ouvre « Une idée ? Un souci ? ». */
+  recentFeedback?: RecentFeedback[];
 }) {
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const mail = (subject: string) =>
     `mailto:${supportEmail}?subject=${encodeURIComponent(subject)}`;
   // Le menu n'existe qu'une fois la page chargée : les identifiants générés par Radix différaient parfois entre
@@ -38,6 +44,7 @@ export function HelpMenu({
   );
   if (!mounted) return trigger;
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent
@@ -75,7 +82,18 @@ export function HelpMenu({
             Nous contacter
           </a>
         </DropdownMenuItem>
+        {recentFeedback && (
+          <DropdownMenuItem
+            onSelect={() => setFeedbackOpen(true)}
+            className="flex items-center gap-3 py-3 rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <MessageSquarePlusIcon aria-hidden="true" className="opacity-60" size={16} />
+            Une idée ? Un souci ?
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {recentFeedback && <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} recent={recentFeedback} />}
+    </>
   );
 }

@@ -45,6 +45,7 @@ export default defineConfig({
       DISCORD_CLIENT_ID: 'e2e-client-id',
       DISCORD_CLIENT_SECRET: 'e2e-client-secret',
       DISCORD_BOT_TOKEN: 'e2e-bot-token',
+      AGENTS_API_TOKEN: 'e2e-agents-token-with-more-than-thirty-two-characters',
     },
   },
 });

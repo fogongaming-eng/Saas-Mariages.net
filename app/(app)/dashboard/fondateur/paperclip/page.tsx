@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { randomUUID } from 'node:crypto';
-import { ExternalLink, Network, Workflow } from 'lucide-react';
+import { ExternalLink, KeyRound, Network, Workflow } from 'lucide-react';
 import { PaperclipTaskForm } from '@/components/app/paperclip-task-form';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -8,9 +8,37 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdmin } from '@/lib/admin/guard';
 import { listPaperclipAgents, listPaperclipIssues, paperclipConfig, PaperclipError, verifyPaperclip } from '@/lib/paperclip/client';
+import { agentsToken } from '@/lib/agents/auth';
 
 export const metadata: Metadata = { title: 'Paperclip' };
 export const dynamic = 'force-dynamic';
+
+
+/** Ce que l'équipe d'agents lit d'Aumatly : uniquement des agrégats, avec le jeton que seul le fondateur détient. */
+function SignalsCard() {
+  const ready = Boolean(agentsToken());
+  const base = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return (
+    <Card className="mb-4 min-w-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><KeyRound className="size-4" /> Signaux réels pour l’équipe d’agents</CardTitle>
+        <CardDescription>Le Décisionnaire et l’équipe produit décident à partir de l’usage réel : demandes, délais de réponse, comptes Google à reconnecter, erreurs du tri, retours des prestataires. Agrégats seulement : aucun nom de couple, aucun contenu Gmail.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={ready ? 'success' : 'warning'}>{ready ? 'Jeton configuré' : 'Jeton absent'}</Badge>
+          <code className="bg-muted min-w-0 rounded px-1.5 py-0.5 text-xs break-all">GET {base}/api/agents/signaux</code>
+        </div>
+        {ready ? (
+          <p className="text-muted-foreground">Dans Paperclip → Aumatly → projet « Produit Aumatly » → variables : <code className="bg-muted rounded px-1">AUMATLY_URL</code> = {base} et le secret <code className="bg-muted rounded px-1">AUMATLY_AGENTS_TOKEN</code> = la valeur de <code className="bg-muted rounded px-1">AGENTS_API_TOKEN</code>.</p>
+        ) : (
+          <p className="text-muted-foreground">Ajoutez <code className="bg-muted rounded px-1">AGENTS_API_TOKEN</code> (32 caractères au moins, par exemple <code className="bg-muted rounded px-1">openssl rand -hex 32</code>) dans le fichier .env d’Aumatly, redémarrez, puis donnez la même valeur à Paperclip. Sans lui, l’accès reste fermé et les agents le signalent au lieu d’inventer des chiffres.</p>
+        )}
+        <p className="text-muted-foreground">Installer ou réinstaller l’équipe d’agents dans Paperclip : <code className="bg-muted rounded px-1">npm run agents:paperclip</code> (voir docs/AGENTS-PAPERCLIP.md).</p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default async function PaperclipPage() {
   await requireAdmin();
@@ -19,6 +47,7 @@ export default async function PaperclipPage() {
     return (
       <>
         <PageHeader title="Paperclip" description="Plan de contrôle des agents de développement." />
+        <SignalsCard />
         <Card>
           <CardHeader><CardTitle>Connexion requise</CardTitle><CardDescription>Aucune tâche ni aucun agent ne sera annoncé avant une vérification réelle de Paperclip.</CardDescription></CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -44,6 +73,7 @@ export default async function PaperclipPage() {
   return (
     <>
       <PageHeader title="Paperclip" description="Agents et tâches lus depuis l’API Paperclip configurée." />
+      <SignalsCard />
       {error ? <p role="alert" className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{error}</p> : (
         <div className="mb-4 flex flex-wrap items-center gap-2"><Badge variant="success">API vérifiée</Badge><span className="text-sm">{company?.name}</span><Button asChild size="sm" variant="outline"><a href={config.baseUrl} target="_blank" rel="noreferrer"><ExternalLink /> Ouvrir Paperclip</a></Button></div>
       )}

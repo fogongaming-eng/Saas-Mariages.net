@@ -12,13 +12,14 @@ import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
 import { loadSetupSteps } from '@/lib/onboarding-data';
 import { isAdminEmail } from '@/lib/admin/service';
+import { feedbackForTeam } from '@/lib/feedback';
 
 const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, team, plan } = await requireTeam();
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], [{ value: signed }], googleRows, usage, setupSteps] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], [{ value: signed }], googleRows, usage, setupSteps, feedback] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
@@ -27,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
     getUsage(team.id),
     loadSetupSteps(team.id),
+    feedbackForTeam(db, team.id, 5),
   ]);
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
@@ -42,6 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         localAi={Boolean(ollamaConfig())}
         supportEmail={siteConfig.supportEmail}
         isAdmin={isAdminEmail(user.email)}
+        feedback={feedback}
       />
       <div className="lg:pl-64">
         <header className="bg-background/80 sticky top-0 z-20 hidden h-14 items-center gap-4 border-b px-6 backdrop-blur sm:flex lg:px-8">

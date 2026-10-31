@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "connecteur": "node connector/index.mjs",
     "demarrer": "node scripts/demarrer.mjs",
+    "agents:paperclip": "node scripts/paperclip-import.mjs",
     "cles": "node scripts/configurer-cles.mjs",
     "profil": "tsx scripts/profil.ts",
     "evals": "tsx --conditions=react-server evals/run.ts",

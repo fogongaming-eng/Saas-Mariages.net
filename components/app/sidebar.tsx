@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { HelpMenu } from '@/components/app/help-menu';
 import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
+import type { RecentFeedback } from '@/lib/feedback';
 
 type Counter = 'newLeads' | 'mailsToReview' | 'todo';
 type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; counter?: Counter };
@@ -74,9 +75,11 @@ export type SidebarProps = {
   localAi?: boolean;
   supportEmail: string;
   isAdmin?: boolean;
+  /** Derniers retours envoyés à l'équipe produit, avec la suite donnée. */
+  feedback?: RecentFeedback[];
 };
 
-export function Sidebar({ teamName, userLabel, planName, counters, usage, localAi = false, supportEmail, isAdmin = false }: SidebarProps) {
+export function Sidebar({ teamName, userLabel, planName, counters, usage, localAi = false, supportEmail, isAdmin = false, feedback }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -119,7 +122,7 @@ export function Sidebar({ teamName, userLabel, planName, counters, usage, localA
       <div className="bg-background/90 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur lg:hidden">
         <Brand href="/dashboard" />
         <div className="flex items-center gap-1">
-          <HelpMenu supportEmail={supportEmail} />
+          <HelpMenu supportEmail={supportEmail} recentFeedback={feedback} />
           <Button variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open}>
             {open ? <X /> : <Menu />}
           </Button>
@@ -169,7 +172,7 @@ export function Sidebar({ teamName, userLabel, planName, counters, usage, localA
           <div className="flex items-center gap-2">
             <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{initials(userLabel)}</span>
             <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
-            <HelpMenu supportEmail={supportEmail} align="start" />
+            <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
             <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
           </div>
         </div>

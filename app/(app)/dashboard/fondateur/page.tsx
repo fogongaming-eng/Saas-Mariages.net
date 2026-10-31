@@ -1,18 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, CreditCard, Euro, Inbox, Mail, ShieldAlert, Store } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, Euro, Inbox, Mail, MessageSquarePlus, ShieldAlert, Store } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { db } from '@/lib/db/drizzle';
 import { requireAdmin } from '@/lib/admin/guard';
-import { listContactMessages, listTeams, platformStats, signupsPerDay } from '@/lib/admin/service';
+import { listContactMessages, listFeedback, listTeams, platformStats, signupsPerDay } from '@/lib/admin/service';
 import { isPaying } from '@/lib/payments/billing';
 import { stripeConfigured } from '@/lib/payments/stripe';
 import { aiConfigured } from '@/lib/ai/draft';
 import { ollamaConfig } from '@/lib/ai/ollama';
-import { markMessageRead } from './actions';
+import { answerFeedbackAction, markMessageRead } from './actions';
 import { STATE_LABEL, runDoctor } from '@/lib/integrations/doctor';
 
 export const metadata: Metadata = { title: 'Espace fondateur' };
@@ -21,6 +21,12 @@ export const dynamic = 'force-dynamic';
 const dateFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' });
 const dateTimeFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' });
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const FEEDBACK_STATUS = {
+  nouveau: { label: 'Reçu', variant: 'warning' },
+  pris_en_charge: { label: 'En cours', variant: 'muted' },
+  livre: { label: 'Disponible', variant: 'success' },
+  refuse: { label: 'Pas retenu', variant: 'muted' },
+} as const;
 const euros = (cents: number) => `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: string; value: string; hint: string }) {
@@ -49,8 +55,8 @@ function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: 
 
 export default async function FounderPage() {
   await requireAdmin();
-  const [stats, series, teamRows, messages, checks] = await Promise.all([
-    platformStats(db), signupsPerDay(db, 14), listTeams(db), listContactMessages(db, 50),
+  const [stats, series, teamRows, messages, retours, checks] = await Promise.all([
+    platformStats(db), signupsPerDay(db, 14), listTeams(db), listContactMessages(db, 50), listFeedback(db, 50),
     // Agent de connexion en lecture seule : vrais appels aux services, aucune modification.
     runDoctor({ env: { ...process.env }, repair: false }),
   ]);
@@ -187,7 +193,47 @@ export default async function FounderPage() {
         </CardContent>
       </Card>
 
-      <p className="text-muted-foreground mt-6 text-xs"><ShieldAlert className="mr-1.5 inline size-3.5 align-[-2px]" />Lecture seule : cet espace ne modifie jamais les données d’un prestataire. Le détail de chaque exécution d’agent est tracé dans agent_runs et agent_steps.</p>
+
+      <Card className="mt-6 min-w-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><MessageSquarePlus className="size-4" /> Retours des prestataires</CardTitle>
+          <CardDescription>« Une idée ? Un souci ? » dans l’application. L’équipe d’agents les lit aussi (/api/agents/signaux) et y répond ; le prestataire voit le statut et la note.</CardDescription>
+        </CardHeader>
+        <CardContent className="px-0">
+          {retours.length === 0 ? (
+            <p className="text-muted-foreground px-6 py-6 text-sm">Aucun retour pour l’instant.</p>
+          ) : (
+            <ul className="divide-y">
+              {retours.map((retour) => (
+                <li key={retour.id} className="px-6 py-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-sm font-medium">{retour.teamName}</p>
+                    <Badge variant="muted">{retour.kind === 'idee' ? 'Idée' : 'Problème'}</Badge>
+                    <span className="text-muted-foreground text-xs">{dateTimeFmt.format(retour.createdAt)}{retour.page ? ` · ${retour.page}` : ''}</span>
+                    <Badge variant={FEEDBACK_STATUS[retour.status].variant} className="ml-auto">{FEEDBACK_STATUS[retour.status].label}</Badge>
+                  </div>
+                  <p className="text-muted-foreground mt-2 text-sm break-words whitespace-pre-line">{retour.message}</p>
+                  {retour.agentNote && <p className="mt-1 text-xs break-words">Réponse : {retour.agentNote}</p>}
+                  <form action={answerFeedbackAction} className="mt-3 flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="id" value={retour.id} />
+                    <label className="sr-only" htmlFor={`statut-${retour.id}`}>Suite donnée</label>
+                    <select id={`statut-${retour.id}`} name="status" defaultValue={retour.status === 'nouveau' ? 'pris_en_charge' : retour.status} className="border-input bg-card h-9 rounded-xl border px-3 text-sm">
+                      <option value="pris_en_charge">En cours</option>
+                      <option value="livre">Disponible</option>
+                      <option value="refuse">Pas retenu</option>
+                    </select>
+                    <label className="sr-only" htmlFor={`note-${retour.id}`}>Note pour le prestataire</label>
+                    <input id={`note-${retour.id}`} name="note" maxLength={1000} defaultValue={retour.agentNote ?? ''} placeholder="Note lue par le prestataire" className="border-input bg-card h-9 min-w-0 flex-1 basis-48 rounded-xl border px-3 text-sm" />
+                    <Button type="submit" size="sm" variant="outline">Répondre</Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <p className="text-muted-foreground mt-6 text-xs"><ShieldAlert className="mr-1.5 inline size-3.5 align-[-2px]" />Cet espace ne modifie jamais les données d’un prestataire : il marque seulement un message comme lu et répond à un retour. Le détail de chaque exécution d’agent est tracé dans agent_runs et agent_steps.</p>
     </>
   );
 }

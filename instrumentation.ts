@@ -15,3 +15,18 @@ export async function register() {
     startBackgroundDaemon();
   }
 }
+
+/**
+ * Erreurs serveur (pages, actions, routes) : regroupées dans `error_events`, sans contenu de requête, pour que l'équipe
+ * produit les voie dans /api/agents/signaux et les corrige. Même forme imposée que `register`.
+ */
+export async function onRequestError(
+  error: unknown,
+  request: { path: string; method: string },
+  context: { routerKind: string; routePath: string; routeType: string },
+) {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const [{ recordServerError }, { db }] = await Promise.all([import('./lib/error-log'), import('./lib/db/drizzle')]);
+    await recordServerError(db, { route: context.routePath || request.path, kind: context.routeType || 'request', error });
+  }
+}

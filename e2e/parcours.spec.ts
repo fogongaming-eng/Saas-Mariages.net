@@ -226,3 +226,49 @@ test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi 
   const download = await downloadStarted;
   expect(download.suggestedFilename()).toMatch(/^devis-\d+-\d+\.docx$/);
 });
+
+test('retours : le prestataire écrit, l’équipe d’agents lit les signaux avec son jeton, répond, et la réponse s’affiche', async ({ page, request }, info) => {
+  const token = process.env.E2E_AGENTS_TOKEN ?? 'e2e-agents-token-with-more-than-thirty-two-characters';
+  expect((await request.get('/api/agents/signaux')).status(), 'sans jeton : fermé').toBe(401);
+  expect((await request.get('/api/agents/signaux', { headers: { authorization: 'Bearer mauvais-jeton' } })).status()).toBe(401);
+
+  await login(page);
+  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
+  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
+  // Repère unique sans longue suite de chiffres : les signaux masquent les numéros (téléphone, carte) des messages.
+  const marker = `${info.project.name} ${Math.random().toString(36).slice(2, 8)}`;
+  const message = `Pouvoir exporter le devis en PDF (${marker})`;
+  const note = `Disponible : bouton « PDF » sur la fiche du devis (${marker}).`;
+  await page.getByRole('button', { name: 'Ouvrir l’aide' }).filter({ visible: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Une idée ? Un souci ?' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Une idée ? Un souci ?' });
+  await dialog.getByLabel('Votre message').fill(message);
+  await dialog.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(dialog.getByRole('status')).toContainText('bien arrivé');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'la fenêtre ne déborde pas').toBeLessThanOrEqual(1);
+
+  const signals = await request.get('/api/agents/signaux', { headers: { authorization: `Bearer ${token}` } });
+  expect(signals.status()).toBe(200);
+  const body = await signals.json();
+  const raw = JSON.stringify(body);
+  expect(raw, 'aucun nom de couple dans les signaux').not.toContain('Léa & Thomas');
+  expect(raw, 'aucune adresse dans les signaux').not.toContain('demo@aumatly.fr');
+  const retour = body.retours.derniers.find((item: { message: string }) => item.message === message);
+  expect(retour, 'le retour est lu par l’équipe').toBeTruthy();
+
+  const refused = await request.patch(`/api/agents/retours/${retour.id}`, { headers: { authorization: `Bearer ${token}` }, data: { status: 'livre' } });
+  expect(refused.status(), 'livré sans note : refusé').toBe(400);
+  const answered = await request.patch(`/api/agents/retours/${retour.id}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { status: 'livre', note },
+  });
+  expect(answered.status()).toBe(200);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Ouvrir l’aide' }).filter({ visible: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Une idée ? Un souci ?' }).click();
+  const item = dialog.getByRole('listitem').filter({ hasText: message });
+  await expect(item.getByText(note)).toBeVisible();
+  await expect(item.getByText('Disponible', { exact: true })).toBeVisible();
+});

@@ -270,3 +270,12 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Migrations 0020 à 0023. Tests de bout en bout lancés sur la version de production (construite puis servie,
   `E2E_MODE=dev` pour le serveur de développement) ; la police Inter est livrée avec l’application, la
   construction ne dépend plus de Google Fonts.
+- 2026-10-31 — Équipe d'agents Paperclip dans la version réelle : le Décisionnaire et son équipe (technique, Dev web,
+  Dev Android, Intégrations Google, QA, Sécurité, Produit, Support, Croissance), restés sur `v2-auth-google-appels`,
+  sont repris dans `paperclip/aumatly/`, alignés sur `CONSTITUTION.md` et `CLAUDE.md` (aucune simulation, Gmail
+  seulement après la case cochée, aucun envoi depuis la boîte du prestataire), branchés sur `plan-de-controle` et sur
+  Claude Opus 5.5 / Sonnet 5.5 ; import prudent (`npm run agents:paperclip`, agents et routines en pause) et
+  `--brancher` pour la société déjà importée. Boucle réelle avec le produit : « Une idée ? Un souci ? » dans le menu
+  d'aide (migration 0024), signaux agrégés `GET /api/agents/signaux` (jeton `AGENTS_API_TOKEN`, aucun nom de couple ni
+  contenu Gmail), réponse des agents ou du fondateur visible par le prestataire, erreurs serveur regroupées et
+  nettoyées (`onRequestError`). L'application Android d'identification d'appel reste à reprendre de la même branche.
