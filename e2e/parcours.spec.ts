@@ -109,8 +109,11 @@ test('une adresse hors ADMIN_EMAILS ne voit pas l’espace fondateur', async ({ 
   await page.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
   await page.getByRole('button', { name: /créer mon espace/i }).click();
   await page.waitForURL(/\/dashboard/);
-  const response = await page.goto('/dashboard/fondateur');
-  expect(response?.status()).toBe(404);
+  await page.goto('/dashboard/fondateur');
+  // L'espace diffuse ses pages derrière un écran de chargement : le code HTTP part avant la vérification, mais c'est
+  // bien la page introuvable qui s'affiche, sans aucun chiffre de la plateforme.
+  await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
+  await expect(page.getByText('Messages du site')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Espace fondateur' })).toHaveCount(0);
 });
 
