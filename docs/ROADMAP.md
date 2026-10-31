@@ -249,3 +249,9 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   jeton sont réessayés après une coupure réseau ou un refus passager (429, 5xx), jamais après une autorisation retirée ;
   un libellé déjà créé est repris (409). Page « E-mails triés » en erreur sur le moteur PostgreSQL : une date passée
   dans une expression SQL libre était refusée par postgres.js ; corrigé dans le pilote, vérifié sur un vrai serveur.
+- 2026-10-26 — Sauvegardes de la base (`lib/db/sauvegarde.ts`) : export cohérent de toutes les tables (COPY, une
+  transaction en lecture seule), chiffré AES-256-GCM (clé locale 600, affichée seulement à la demande dans le
+  Terminal), aussitôt restauré dans une base jetable et relu à l’octet près ; quotidien et automatique avec
+  `npm run demarrer`, rétention 7 jours + 4 semaines, copie hors machine (`AUMATLY_SAUVEGARDE_COPIE`), état dans le
+  bilan des connexions. `npm run restauration -- <fichier>` remet une sauvegarde (Aumatly arrêté) en gardant
+  l’ancienne base. Testé sur un vrai serveur (aller-retour identique, mauvaise clé, fichier altéré, ligne refusée).

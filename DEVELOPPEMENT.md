@@ -355,7 +355,7 @@ l'espace sur ordinateur (1366 px) et téléphone (390 px) : aucune erreur dans l
 ## Le jour de la publication
 
 1. **Hébergement** : Netlify gratuit (usage commercial accepté) ou Vercel (offre gratuite non commerciale). Renseigner les variables de `.env.example`, avec `BASE_URL` = adresse publique.
-2. **Base** : le moteur PostgreSQL d’Aumatly, sur le serveur (`npm run demarrer`). Supabase n’est plus utilisé ; ses données ont été reprises (`npm run reprise`). Voir `docs/infra/moteur-postgres.md`.
+2. **Base** : le moteur PostgreSQL d’Aumatly, sur le serveur (`npm run demarrer`). Supabase n’est plus utilisé ; ses données ont été reprises (`npm run reprise`). Sauvegardes chiffrées et vérifiées chaque jour (`npm run sauvegarde`, `npm run restauration`), copie hors machine avec `AUMATLY_SAUVEGARDE_COPIE`, clé à ranger hors du serveur (`npm run sauvegarde -- --montrer-la-cle`). Voir `docs/infra/moteur-postgres.md`.
 3. **Tâches planifiées** : appeler `/api/cron/boite` toutes les 5 minutes et `/api/cron/relances` toutes les heures, avec l’en-tête `Authorization: Bearer <CRON_SECRET>` (cron du serveur ou GitHub Actions).
 4. **Légal** : compléter les éléments entre crochets des pages Mentions légales, CGV et Confidentialité.
 5. **À vérifier sur un vrai compte** : que Mariages.net accepte une adresse de réception contenant « + », et le format exact de ses e-mails de notification.

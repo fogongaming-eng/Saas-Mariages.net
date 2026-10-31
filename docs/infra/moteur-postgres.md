@@ -65,16 +65,40 @@ réimplémenter.
 - Retour arrière : Nuptia n’est ni modifié ni effacé. Rien n’y écrit plus ; ne pas faire tourner deux instances
   d’Aumatly sur deux bases à la fois.
 
-## 5. Suite (lot 5 et durcissement)
+## 5. Sauvegardes (fait le 26 oct. 2026)
 
-1. **Sauvegardes** : export logique quotidien chiffré (les binaires embarqués n’ont pas `pg_dump` : export par
-   `COPY` ou client PostgreSQL de la VM), copie hors machine, test de restauration mensuel et après chaque changement
-   majeur. Priorité suivante : une base sans sauvegarde testée n’est pas une base de production.
-2. **Serveur** (VM Oracle gratuite, ARM 4 cœurs / 24 Go) : même moteur, service `systemd`, Caddy en HTTPS sur 80/443
-   seulement ; PostgreSQL, Temporal et les interfaces d’administration jamais exposés ; accès SSH par clés.
-3. **Surveillance** : disque, mémoire, santé PostgreSQL, âge de la dernière sauvegarde, workflows Temporal bloqués.
+Les binaires embarqués n’ont pas `pg_dump` : Aumatly fait son propre export logique (`lib/db/sauvegarde.ts`).
 
-## 6. À ne pas faire
+- **Contenu** : toutes les tables du schéma public, lues dans une seule transaction en lecture seule (instantané
+  cohérent), en COPY texte trié par clé primaire, dans l’ordre des clés étrangères ; empreinte SHA-256 par table.
+- **Chiffrement** : gzip puis AES-256-GCM. La clé (32 octets) est dans `~/.aumatly/sauvegarde.cle` (droits 600),
+  jamais dans un journal ; `npm run sauvegarde -- --montrer-la-cle` l’affiche dans le Terminal pour la ranger dans un
+  gestionnaire de mots de passe. Sans elle, une sauvegarde est illisible ; toute altération est détectée.
+- **Vérification** : chaque sauvegarde est aussitôt restaurée dans une base jetable (`aumatly_verification`), relue
+  table par table à l’octet près, puis la base jetable est supprimée. Une sauvegarde n’est « vérifiée » qu’à ce prix
+  (test de restauration à chaque sauvegarde, pas seulement chaque mois).
+- **Fréquence et rétention** : `npm run demarrer` en fait une au démarrage puis toutes les 6 h si la dernière vérifiée
+  a plus de 20 h ; on garde la plus récente de chacun des 7 derniers jours et de chacune des 4 semaines précédentes.
+- **Hors machine** : `AUMATLY_SAUVEGARDE_COPIE=<dossier>` (iCloud Drive, disque externe…) reçoit une copie de chaque
+  sauvegarde, avec la même rétention. Les fichiers étant chiffrés, un dossier synchronisé ne révèle rien.
+- **Restauration** : `npm run restauration` liste les sauvegardes ; `npm run restauration -- <fichier>` (Aumatly
+  arrêté) restaure dans une base neuve, vérifie, puis l’échange avec la base actuelle, gardée sous le nom
+  `aumatly_avant_<date>`. Rien n’est échangé si la vérification échoue. Sur un autre ordinateur : copier la clé dans
+  `~/.aumatly/sauvegarde.cle` (ou `AUMATLY_SAUVEGARDE_CLE`), lancer une fois `npm run demarrer`, l’arrêter, restaurer.
+- **Suivi** : journal `~/.aumatly/sauvegardes/journal.json`, lu par le bilan des connexions (« Sauvegardes » : en
+  erreur au-delà de 26 h sans sauvegarde vérifiée).
+- Testé sur un vrai serveur : aller-retour identique (textes avec tabulations, retours à la ligne et accents, JSON,
+  dates, valeurs nulles), mauvaise clé, fichier altéré et ligne refusée par la base (aucune donnée gardée), échange de
+  base avec refus tant qu’Aumatly tourne.
+
+## 6. Suite (durcissement)
+
+1. **Serveur** (VM Oracle gratuite, ARM 4 cœurs / 24 Go) : même moteur, service `systemd`, Caddy en HTTPS sur 80/443
+   seulement ; PostgreSQL, Temporal et les interfaces d’administration jamais exposés ; accès SSH par clés ; copie des
+   sauvegardes hors de la VM.
+2. **Surveillance** : disque, mémoire, santé PostgreSQL, âge de la dernière sauvegarde, workflows Temporal bloqués.
+
+## 7. À ne pas faire
 
 - Recréer à la main une API REST, un service d’authentification, du temps réel ou un tableau de bord.
 - Exposer PostgreSQL, `acces.json` ou `.env` (jamais dans Git, jamais dans un prompt ni un journal).

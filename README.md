@@ -38,6 +38,7 @@ Vérifications : `npm test` (lecture des e-mails, import CSV, modèles, forfaits
 | Fonction | Variables | Sans configuration |
 | --- | --- | --- |
 | Base de données | `POSTGRES_URL` (écrit par `npm run demarrer` : moteur PostgreSQL d’Aumatly) | Base PGlite de secours |
+| Sauvegardes | Automatiques chaque jour, chiffrées et vérifiées ; `AUMATLY_SAUVEGARDE_COPIE` pour une copie hors machine ; `npm run restauration` | Sauvegardes locales seulement |
 | Brouillons IA | Ollama (`OLLAMA_MODEL`) ou vLLM (`VLLM_MODEL`), prioritaires ; Claude payant requiert `ANTHROPIC_PAID_ENABLED=true`, une clé et les deux tarifs actuels | Brouillon déterministe et modèles utilisables |
 | Envoi d’e-mails | `RESEND_API_KEY`, `EMAIL_FROM` | Envoi depuis la messagerie du pro (lien `mailto:`) ; pas de relance automatique ni de mot de passe oublié |
 | Réception des demandes | `INBOUND_EMAIL_DOMAIN`, `INBOUND_WEBHOOK_SECRET` | « Coller un e-mail » et import CSV |

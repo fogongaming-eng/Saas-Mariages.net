@@ -4,7 +4,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAi, checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkPaperclip, checkSecrets, checkTelegram, checkTemporal, runDoctor } from '../lib/integrations/doctor';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkAi, checkBackups, checkBaseUrl, checkDatabase, checkDiscord, checkGoogle, checkPaperclip, checkSecrets, checkTelegram, checkTemporal, runDoctor } from '../lib/integrations/doctor';
 import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '../temporal/connection';
 
 type Route = (url: string, init?: RequestInit) => { status?: number; body: unknown } | undefined;
@@ -211,7 +214,7 @@ test('Discord : jeton d’une autre application = erreur', async () => {
 
 test('bilan complet sans réseau : chaque connexion a un état, aucune exception', async () => {
   const results = await runDoctor({ env: { AUTH_SECRET: 'a'.repeat(40), CRON_SECRET: 'b'.repeat(40), CONNECTOR_SECRET: 'c'.repeat(40) }, fetch: fakeFetch() });
-  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'ia', 'google', 'telegram', 'discord', 'temporal', 'paperclip', 'robot']);
+  assert.deepEqual(results.map((r) => r.id), ['secrets', 'adresse', 'base', 'sauvegardes', 'ia', 'google', 'telegram', 'discord', 'temporal', 'paperclip', 'robot']);
   assert.ok(results.every((r) => r.state && r.detail));
 });
 
@@ -220,4 +223,28 @@ test('Temporal pas encore lancé pendant « npm run demarrer » : en attente, pa
   assert.equal(check.state, 'en_attente');
   const later = await checkTemporal({ env: { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly' }, pingTemporal: async () => { throw new Error('connect ECONNREFUSED 127.0.0.1:7233'); } });
   assert.equal(later.state, 'action_manuelle');
+});
+
+test('sauvegardes : vérifiée depuis moins d’un jour = opérationnelle ; trop ancienne ou en échec = erreur', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bilan-sauvegardes-'));
+  const env = { POSTGRES_URL: 'postgresql://aumatly:x@127.0.0.1:5433/aumatly', AUMATLY_SAUVEGARDES_DIR: dir };
+  const now = new Date('2026-10-26T12:00:00.000Z');
+  const journal = (entries: object[]) => writeFileSync(join(dir, 'journal.json'), JSON.stringify(entries));
+  const entry = { file: 'f', bytes: 1, tables: 37, rows: 120, verified: true, copied: false };
+  try {
+    assert.equal(checkBackups({ env }, now).state, 'en_attente', 'première sauvegarde à venir');
+    journal([{ ...entry, createdAt: '2026-10-26T09:00:00.000Z' }]);
+    const recent = checkBackups({ env }, now);
+    assert.equal(recent.state, 'operationnelle');
+    assert.match(recent.detail, /il y a 3 h.*37 tables.*120 lignes/);
+    assert.match(recent.detail, /aucune copie hors de cet ordinateur/);
+    journal([{ ...entry, createdAt: '2026-10-25T08:00:00.000Z' }, { ...entry, createdAt: '2026-10-26T08:00:00.000Z', verified: false, error: 'disque plein' }]);
+    const late = checkBackups({ env }, now);
+    assert.equal(late.state, 'erreur');
+    assert.match(late.detail, /il y a 28 h.*disque plein/);
+    assert.match(late.todo!, /npm run sauvegarde/);
+    assert.equal(checkBackups({ env: { POSTGRES_URL: 'postgresql://u:p@db.exemple.fr:5432/aumatly' } }, now).state, 'facultative', 'base externe : sauvegardée par son hébergeur');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

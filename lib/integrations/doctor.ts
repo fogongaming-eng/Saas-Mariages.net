@@ -10,6 +10,7 @@ import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { vllmConfig, vllmAvailable } from '@/lib/ai/vllm';
 import { anthropicPaidEnabled, anthropicPaidSetupIssue } from '@/lib/ai/anthropic-policy';
+import { backupPaths, lastVerified, readJournal } from '@/lib/db/sauvegarde-journal';
 
 export type ConnectionState =
   | 'requise' // rien n'est configuré
@@ -106,6 +107,40 @@ export async function checkDatabase(ctx: DoctorContext): Promise<Check> {
         : 'Vérifiez POSTGRES_URL dans .env, ou retirez-le pour utiliser le moteur PostgreSQL d’Aumatly.',
     };
   }
+}
+
+// ── Sauvegardes ─────────────────────────────────────────────────────────────────────────────
+
+/** Âge et état de la dernière sauvegarde vérifiée (journal écrit par « npm run sauvegarde »). */
+export function checkBackups(ctx: DoctorContext, now = new Date()): Check {
+  const label = 'Sauvegardes';
+  const url = ctx.env.POSTGRES_URL;
+  let host = '';
+  try { host = url ? new URL(url).hostname : ''; } catch { host = ''; }
+  if (!url || !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host)) {
+    return { id: 'sauvegardes', label, state: 'facultative', detail: url ? 'Base externe : ses sauvegardes relèvent de son hébergeur.' : 'Base locale de secours : rien à sauvegarder ici.' };
+  }
+  const entries = readJournal(backupPaths(ctx.env).dir);
+  const last = lastVerified(entries);
+  const latest = entries.at(-1);
+  if (!last) {
+    return {
+      id: 'sauvegardes', label, state: latest?.error ? 'erreur' : 'en_attente',
+      detail: latest?.error ? `Aucune sauvegarde vérifiée ; dernier essai : ${latest.error}` : 'Aucune sauvegarde pour l’instant : « npm run demarrer » en fait une chaque jour, la première juste après son démarrage.',
+      todo: 'Pour en faire une tout de suite : « npm run sauvegarde ».',
+    };
+  }
+  const hours = Math.round((now.getTime() - new Date(last.createdAt).getTime()) / 3_600_000);
+  const age = hours < 1 ? 'il y a moins d’une heure' : `il y a ${hours} h`;
+  const copy = last.copied ? 'copie hors de cet ordinateur faite' : 'aucune copie hors de cet ordinateur (AUMATLY_SAUVEGARDE_COPIE)';
+  if (hours > 26) {
+    return {
+      id: 'sauvegardes', label, state: 'erreur',
+      detail: `Dernière sauvegarde vérifiée ${age}${latest?.error ? ` ; dernier essai : ${latest.error}` : ''}.`,
+      todo: 'Lancez « npm run sauvegarde » : il dit la raison et en refait une.',
+    };
+  }
+  return { id: 'sauvegardes', label, state: 'operationnelle', detail: `Dernière sauvegarde vérifiée ${age} (${last.tables} tables, ${last.rows} lignes) ; ${copy}.` };
 }
 
 // ── IA ──────────────────────────────────────────────────────────────────────────────────────
@@ -418,7 +453,7 @@ export async function checkRobotBrowser(): Promise<Check> {
 // ── Bilan ───────────────────────────────────────────────────────────────────────────────────
 
 export async function runDoctor(ctx: DoctorContext, extra: ((ctx: DoctorContext) => Promise<Check> | Check)[] = []): Promise<Check[]> {
-  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkAi, checkGoogle, checkTelegram, checkDiscord, checkTemporal, checkPaperclip, checkRobotBrowser, ...extra];
+  const ordered = [checkSecrets, checkBaseUrl, checkDatabase, checkBackups, checkAi, checkGoogle, checkTelegram, checkDiscord, checkTemporal, checkPaperclip, checkRobotBrowser, ...extra];
   const results: Check[] = [];
   // L'un après l'autre : certaines réparations (secrets) servent aux vérifications suivantes.
   for (const check of ordered) {

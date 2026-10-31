@@ -9,6 +9,8 @@
     "db:migrate": "tsx lib/db/migrate.ts",
     "db:seed": "tsx lib/db/seed.ts",
     "reprise": "tsx scripts/reprise.ts",
+    "sauvegarde": "tsx scripts/sauvegarde.ts",
+    "restauration": "tsx scripts/restauration.ts",
     "db:studio": "drizzle-kit studio",
     "test": "tsx --test tests/*.test.ts && tsx --conditions=react-server --test tests/quote-service.server.ts tests/paperclip.server.ts tests/upgrade.server.ts && node --test connector/test/*.test.mjs",
     "typecheck": "tsc --noEmit",

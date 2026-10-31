@@ -264,6 +264,11 @@ appReady().then((ready) => {
   if (!ready) { log(`! L’application ne répond pas encore sur ${APP} : voir les lignes [app] ci-dessus.`); return; }
   log(`\n✓ Aumatly est prêt : ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
   openBrowser(APP);
+  // Sauvegarde chiffrée du jour, vérifiée par une restauration de contrôle (seulement si la dernière a plus de 20 h).
+  if (engine) {
+    const backup = () => run('sauvegarde', process.execPath, [TSX, 'scripts/sauvegarde.ts', '--si-necessaire']);
+    backup(); setInterval(backup, 6 * 60 * 60_000);
+  }
   if (!process.env.CRON_SECRET) return;
   // Tri des boîtes Gmail connectées (si Temporal ne tourne pas) et boîte du projet : toutes les 2 minutes.
   let sorting = false;
