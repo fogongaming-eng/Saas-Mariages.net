@@ -118,10 +118,10 @@ export default async function DashboardPage() {
       </div>
 
       {openCount > 0 && (
-        <Link href="/dashboard/notifications" className="bg-primary text-primary-foreground mb-6 flex items-center justify-between gap-4 rounded-2xl px-6 py-4 transition-opacity hover:opacity-95">
+        <Link href="/dashboard/notifications" className="bg-card hover:bg-muted/60 mb-6 flex items-center justify-between gap-4 rounded-2xl border px-6 py-4 transition-colors">
           <span>
-            <span className="block text-lg font-semibold">{openCount} {openCount > 1 ? 'demandes attendent' : 'demande attend'} votre réponse</span>
-            <span className="text-sm opacity-80">Générez la réponse, répondez ou reportez, en un clic.</span>
+            <span className="block text-lg font-semibold">{openCount} élément{openCount > 1 ? 's' : ''} à traiter</span>
+            <span className="text-muted-foreground text-sm">Réponses à préparer, relances et rappels : générez, répondez ou reportez en un clic.</span>
           </span>
           <span className="flex shrink-0 items-center gap-2 text-sm font-medium">Ouvrir <ArrowRight className="size-4" /></span>
         </Link>

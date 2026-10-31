@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { Download, Eye, FileText, Mail } from 'lucide-react';
+import { Download, Eye, FileText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,7 +54,6 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
           <Button asChild variant="outline"><a href={`/api/quotes/${state.quoteId}/pdf`} target="_blank" rel="noreferrer"><Eye /> Aperçu</a></Button>
           <Button asChild variant="outline"><a href={`/api/quotes/${state.quoteId}/pdf?download=1`}><Download /> Télécharger PDF</a></Button>
           <Button asChild variant="outline"><a href={`/api/quotes/${state.quoteId}/download`}><Download /> Télécharger Word</a></Button>
-          <Button asChild variant="outline"><a href={`/dashboard/emails?quote=${state.quoteId}`}><Mail /> ✉️ Joindre au brouillon d'e-mail</a></Button>
         </>}
       </div>
       <p className="text-muted-foreground text-xs">Aumatly remplit le document avec les informations de cette demande et les prix choisis dans votre catalogue. Relisez-le avant de le transmettre : aucun message ne part automatiquement.</p>
@@ -62,13 +61,15 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
   );
 }
 
+const QUOTE_STATUS: Record<string, string> = { BROUILLON: 'À relire', ENVOYÉ: 'Envoyé', VU: 'Vu', SIGNÉ: 'Signé' };
+
 export function QuoteHistory({ quotes, teamId }: { quotes: { id: number; createdAt: Date; totalCents: number; validUntil: string; status?: string }[]; teamId: number }) {
   if (!quotes.length) return null;
   return (
     <ul className="divide-y rounded-lg border">
       {quotes.map((quote) => (
         <li key={quote.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
-          <span>DEV-{teamId}-{quote.id} · {(quote.totalCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} TTC <Badge variant="muted">{quote.status ?? 'BROUILLON'}</Badge></span>
+          <span>DEV-{teamId}-{quote.id} · {(quote.totalCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} TTC <Badge variant={quote.status === 'SIGNÉ' ? 'success' : 'muted'}>{QUOTE_STATUS[quote.status ?? 'BROUILLON'] ?? quote.status}</Badge></span>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline"><a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer"><Eye /> Aperçu</a></Button>
             <Button asChild size="sm" variant="outline"><a href={`/api/quotes/${quote.id}/pdf?download=1`}><Download /> PDF</a></Button>

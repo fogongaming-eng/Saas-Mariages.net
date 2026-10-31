@@ -221,7 +221,7 @@ test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi 
   await page.getByRole('button', { name: 'Préparer le devis Word' }).click();
   await expect(page.getByRole('status').getByText(/Devis prêt à relire/)).toBeVisible();
   const downloadStarted = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Télécharger le devis' }).click();
+  await page.getByRole('link', { name: 'Télécharger Word' }).click();
   const download = await downloadStarted;
   expect(download.suggestedFilename()).toMatch(/^devis-\d+-\d+\.docx$/);
 });

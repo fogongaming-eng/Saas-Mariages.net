@@ -6,6 +6,7 @@
  * en une pastille, qui se rouvre d'elle-même quand une étape vient d'être faite.
  */
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, FileText, Inbox, Sparkles, X } from 'lucide-react';
 import { BrandMark } from '@/components/brand';
@@ -88,6 +89,20 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
   const [showList, setShowList] = useState(false);
   const [firstVisit, setFirstVisit] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const [narrow, setNarrow] = useState(false);
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  useEffect(() => {
+    const query = window.matchMedia?.('(max-width: 639px)');
+    if (!query) return;
+    const sync = () => setNarrow(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  // Sur téléphone, le guide déplié couvrirait les boutons des formulaires : hors de l'accueil, il reste en pastille
+  // tant que la personne ne l'ouvre pas sur cette page.
+  const tucked = narrow && pathname !== '/dashboard' && openedOn !== pathname;
 
   const doneCount = steps.filter((s) => s.done).length;
   const remaining = useMemo(() => steps.filter((s) => !s.done && !(memory?.skipped ?? []).includes(s.id)), [steps, memory?.skipped]);
@@ -115,7 +130,7 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
     });
   }, [key]);
 
-  const open = memory !== null && !memory.minimized && !memory.finished;
+  const open = memory !== null && !memory.minimized && !memory.finished && !tucked;
 
   // Les bulles arrivent l'une après l'autre (instantanément si l'utilisateur a réduit les animations).
   useEffect(() => {
@@ -138,12 +153,12 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
 
   const minimize = () => update({ minimized: true, seenDone: doneCount });
 
-  if (memory.minimized) {
+  if (memory.minimized || tucked) {
     if (!current) return null;
     return (
       <button
         type="button"
-        onClick={() => update({ minimized: false })}
+        onClick={() => { setOpenedOn(pathname); if (memory.minimized) update({ minimized: false }); }}
         className="bg-primary text-primary-foreground animate-in fade-in zoom-in-95 fixed right-4 bottom-4 z-40 flex items-center gap-2.5 rounded-full py-2 pr-4 pl-2 text-sm font-medium shadow-lg transition-transform hover:scale-[1.02] motion-reduce:animate-none sm:right-6 sm:bottom-6"
         aria-label={`Reprendre la mise en place, ${doneCount} étapes sur ${steps.length} faites`}
       >
