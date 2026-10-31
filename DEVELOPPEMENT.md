@@ -165,7 +165,7 @@ mécontent. Rien n'est envoyé et votre base n'est pas touchée.
 
 ## Liaison Google en un clic
 
-Sur **Connexion** ou **Inscription**, le prestataire peut choisir **Continuer avec Google** ; une première autorisation `openid`/`email` vérifie l’identité et crée ou retrouve le compte Aumatly. Si **Analyser la boîte Gmail de ce compte** est coché, Aumatly demande ensuite l’autorisation Gmail séparément. L’historique complet est une seconde option, décochée par défaut. Sans ces choix, Aumatly ne lit aucune boîte. Lors de la seconde autorisation, Aumatly vérifie le même identifiant Google stable avant de stocker un jeton. L’e-mail/mot de passe reste disponible.
+Sur **Connexion** ou **Inscription**, le prestataire peut choisir **Continuer avec Google** ; le même écran Google vérifie l’identité (crée ou retrouve le compte Aumatly) et demande Agenda, Drive, Docs et Sheets. Gmail n’y figure que si **Analyser la boîte Gmail de ce compte** est coché ; l’historique complet est une seconde option, décochée par défaut. Sans ces choix, Aumatly ne lit aucune boîte. L’e-mail/mot de passe reste disponible.
 
 Depuis **Connexions → Ajouter → Google**, le prestataire peut aussi choisir Agenda, Sheets et/ou Docs, puis autoriser les services chez Google ; aucune valeur n’est à copier. Aumatly crée lui-même le tableur « Aumatly — Demandes » et le document « Aumatly — Comptes rendus », et utilise l’agenda principal.
 
@@ -245,12 +245,13 @@ Fichiers : `lib/integrations/doctor.ts`, `scripts/connexions.ts`.
 
 ## Tri Gmail (après connexion Google)
 
-1. « Continuer avec Google » demande en une fois Gmail, Agenda, Drive, Docs et Sheets (décision du fondateur,
-   26 oct. 2026) ; l'écran de Google présente chaque autorisation et seuls les services réellement accordés sont
-   enregistrés (`grantedServices`). Depuis Connexions, chaque service reste à cocher un par un. Portée
-   `gmail.modify` : le tri lit et pose des libellés ; le seul envoi possible est la réponse au couple que le
-   prestataire relit puis envoie lui-même (« Relire & envoyer », `sendReplyToLead`), depuis la boîte qui a reçu
-   le message et dans le même fil. Aucun archivage, aucune suppression.
+1. « Continuer avec Google » demande en un seul écran Google l'identité, Agenda, Drive, Docs et Sheets ; Gmail
+   seulement si « Analyser la boîte Gmail de ce compte » est cochée (règle de `CLAUDE.md` : aucune lecture de la
+   boîte sans cette case). Seuls les services réellement accordés sont enregistrés (`grantedServices`) et un
+   compte qui revient garde ceux déjà liés. Depuis Connexions, chaque service reste à cocher un par un. Portée
+   `gmail.modify` : le tri lit et pose des libellés ; il n'envoie, n'archive et ne supprime rien. La réponse au
+   couple, relue par le prestataire (« Relire & envoyer », `sendReplyToLead`), part par la messagerie d'Aumatly,
+   ou s'ouvre toute prête dans la messagerie du prestataire quand Aumatly n'en a pas.
 2. Au retour de Google, le tri démarre aussitôt : workflow Temporal `mailboxWorkflow` (toutes les 2 minutes), ou,
    sans Temporal, tri direct puis `/api/cron/boite`.
    Par défaut, le premier tri se limite aux 100 messages de l’Inbox des 14 derniers jours. Le prestataire peut
@@ -363,6 +364,9 @@ npm run e2e
 ```
 Lance l'application sur une base jetable (`.data/e2e`), parcourt les pages publiques et toutes les pages de
 l'espace sur ordinateur (1366 px) et téléphone (390 px) : aucune erreur dans la console, aucun débordement.
+Par défaut, la version de production est construite (dans `.next-e2e`, sans toucher à `.next`) puis servie,
+comme en ligne. Pour corriger une page en boucle : `E2E_MODE=dev npm run e2e` (serveur de développement,
+plus gourmand en mémoire : prévoir 8 Go libres).
 
 ## Le jour de la publication
 

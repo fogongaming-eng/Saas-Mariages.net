@@ -15,8 +15,18 @@ for (const script of ['lib/db/migrate.ts', 'lib/db/seed.ts']) {
   if (setup.status !== 0) process.exit(setup.status ?? 1);
 }
 
-// Même moteur que « npm run demarrer » sur le Mac (Turbopack) : beaucoup moins de mémoire que webpack en développement.
-const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--turbopack', '-p', process.env.E2E_PORT || '3217'], {
+const next = 'node_modules/next/dist/bin/next';
+const port = process.env.E2E_PORT || '3217';
+// Par défaut, on teste la version de production (construite puis servie), comme en ligne : elle révèle les
+// erreurs de construction et consomme peu de mémoire. E2E_MODE=dev reprend le serveur de développement
+// (Turbopack, comme « npm run demarrer »), plus rapide à relancer pendant qu'on corrige une page.
+const production = process.env.E2E_MODE !== 'dev';
+if (production) {
+  const build = spawnSync(process.execPath, [next, 'build'], { stdio: 'inherit', env: process.env });
+  if (build.status !== 0) process.exit(build.status ?? 1);
+}
+
+const server = spawn(process.execPath, production ? [next, 'start', '-p', port] : [next, 'dev', '--turbopack', '-p', port], {
   stdio: 'inherit',
   env: process.env,
 });

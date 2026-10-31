@@ -260,10 +260,13 @@ Règle : une tranche à la fois, dans cet ordre. Chaque tranche terminée ajoute
   l’agenda multi-comptes et Paperclip, qui sont donc gardés). Arrivent : charte sombre partout, Fichiers Drive
   (index, recherche, renommer, supprimer, rangement proposé par l’IA tracée), Documents et Tableur Google, Couples
   (import CSV/Excel plafonné et sans doublon), Contrats et paiements, agenda mois/semaine/jour avec conflits de
-  dates, lecture des e-mails triés, réponse au couple depuis Gmail après relecture. Rendus réels : création
+  dates, lecture des e-mails triés, réponse au couple après relecture (partie par la messagerie d’Aumatly, ou
+préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, que le tri ne fait qu’étiqueter). Rendus réels : création
   d’événement écrite dans Google Agenda (ou date bloquée), compteurs et chiffres du menu et de l’accueil tirés de la
   base, montants des contrats (centimes/euros) et acompte saisi par le prestataire, rapports sans statut jamais
   posé. Retirés : demande d’exemple, faux dossiers et fausse connexion des écrans abandonnés, pages en double
   (redirigées). Tri Gmail : un seul passage à la fois par boîte (verrou en base), indispensable avec la tâche de
   fond du serveur venue du PC ; la cause des échecs intermittents du 26 oct. reste à confirmer sur le Mac.
-  Migrations 0020 à 0023.
+  Migrations 0020 à 0023. Tests de bout en bout lancés sur la version de production (construite puis servie,
+  `E2E_MODE=dev` pour le serveur de développement) ; la police Inter est livrée avec l’application, la
+  construction ne dépend plus de Google Fonts.

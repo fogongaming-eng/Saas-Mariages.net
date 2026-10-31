@@ -2,7 +2,7 @@ import './globals.css';
 import './tokens.css';
 import './refonte-v3.css';
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { SWRConfig } from 'swr';
 import { getTeamForUser, getUser } from '@/lib/db/queries';
 import { siteConfig } from '@/lib/config';
@@ -18,7 +18,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#050505', colorScheme: 'dark' };
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+// Inter (licence OFL, `app/fonts/Inter-OFL.txt`) est livrée avec l'application : la construction ne dépend plus
+// de Google Fonts, qui peut être injoignable depuis un serveur ou une machine de test.
+const inter = localFont({
+  src: './fonts/inter-latin-variable.woff2',
+  weight: '100 900',
+  style: 'normal',
+  variable: '--font-inter',
+  display: 'swap',
+});
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

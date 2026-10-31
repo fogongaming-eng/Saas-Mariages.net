@@ -27,7 +27,8 @@ export default defineConfig({
   webServer: {
     command: 'node scripts/e2e-server.mjs',
     url: `http://localhost:${PORT}`,
-    timeout: 240_000,
+    // La version de production est construite avant de servir (E2E_MODE=dev : serveur de développement).
+    timeout: process.env.E2E_MODE === 'dev' ? 240_000 : 900_000,
     reuseExistingServer: false,
     env: {
       PGLITE_DIR: DB,
