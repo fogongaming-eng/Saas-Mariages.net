@@ -161,7 +161,7 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
 
   // Aucune demande d'exemple : la première demande est une vraie saisie.
   await expect(page.getByRole('link', { name: /Ajouter une demande/ }).first()).toBeVisible();
-  await page.goto('/dashboard/demandes/nouvelle');
+  await page.goto('/dashboard/demandes/nouvelle?mode=manuel');
   await page.getByLabel('Couple *').fill('Léa et Tom');
   await page.getByRole('button', { name: 'Créer la demande' }).click();
   await page.waitForURL(/\/dashboard\/demandes\/\d+/);
