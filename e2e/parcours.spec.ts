@@ -219,7 +219,8 @@ test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi 
   const priceRow = page.locator('label').filter({ hasText: priceName });
   await priceRow.locator('input[name="itemId"]').check();
   await page.getByRole('button', { name: 'Préparer le devis Word' }).click();
-  await expect(page.getByRole('status').getByText(/Devis prêt à relire/)).toBeVisible();
+  // Première génération : le serveur de développement compile la route et le modèle Word.
+  await expect(page.getByRole('status').getByText(/Devis prêt à relire/)).toBeVisible({ timeout: 30_000 });
   const downloadStarted = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Télécharger Word' }).click();
   const download = await downloadStarted;

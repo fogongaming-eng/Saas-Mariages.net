@@ -20,8 +20,20 @@ export async function temporalClient(): Promise<Client | null> {
   }
   if (g.__temporal && Date.now() - (g.__temporalAt ?? 0) < 30_000) return g.__temporal;
 
+  // Toutes les 30 secondes au plus : la connexion existante est revérifiée et réutilisée. Une nouvelle connexion
+  // n'est ouverte que si l'ancienne ne répond plus (elle est alors fermée) : pas de connexions qui s'accumulent.
+  const previous = g.__temporal;
   g.__temporalAt = Date.now();
   g.__temporal = (async () => {
+    const existing = await previous?.catch(() => null);
+    if (existing) {
+      try {
+        await existing.workflow.count();
+        return existing;
+      } catch {
+        await existing.connection.close().catch(() => undefined);
+      }
+    }
     let connection: import('@temporalio/client').Connection | undefined;
     try {
       const { Client, Connection } = await import('@temporalio/client');
