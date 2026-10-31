@@ -10,6 +10,8 @@
 // Paperclip doit tourner sur ce poste (http://localhost:3100) ou à l'adresse PAPERCLIP_API_URL.
 // PAPERCLIP_API_KEY n'est utile que pour un Paperclip en mode authentifié.
 
+// Réglages Paperclip du .env d'Aumatly (PAPERCLIP_API_URL, PAPERCLIP_API_KEY, PAPERCLIP_COMPANY_ID), s'il existe.
+import 'dotenv/config';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
