@@ -335,3 +335,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   passage : un enregistrement depuis Aumatly pouvait supprimer les onglets au-delà des 20 ouverts ; un délai de datation
   de Drive pouvait faire croire à une modification faite ailleurs ; le connecteur local ajoutait des doublons de demandes
   dans le tableur (USER_ENTERED, formules interprétées).
+- 2026-11-01 — Haut de page, menu et abonnement (demande du fondateur) : « Google connecté » et « 0 € signés » retirés du
+  haut de page ; à leur place, la pastille **Abonnement** (la future place d'Omi, endormie tant qu'on ne la touche pas)
+  montre l'offre en cours, ses limites et où en est le mois (réponses IA, demandes reçues, utilisateurs), puis mène aux
+  offres. Le menu perd son encadré d'équipe en haut ; en bas, comme dans les assistants d'IA : la photo du compte Google
+  (lue dans Drive, déjà accordé : aucune autorisation de plus), le nom, l'offre en petit dessous et « Profiter de
+  l'offre ». La page Abonnement liste désormais les offres même pendant le lancement. Google n'apparaît plus en haut que
+  lorsqu'il demande une action (reconnecter, compléter la liaison).

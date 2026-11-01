@@ -100,6 +100,29 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   await expect(page.getByText('Aucun e-mail trié pour l’instant')).toBeVisible();
 });
 
+test('abonnement : la pastille du haut montre l’offre et ses limites, le profil du menu propose l’offre', async ({ page }, info) => {
+  await login(page);
+  await page.goto('/dashboard');
+  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
+  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
+  // Plus de « Google connecté » ni de montant signé en haut de page.
+  await expect(page.getByText(/€ signés/)).toHaveCount(0);
+  await expect(page.getByText(/^Google connecté/)).toHaveCount(0);
+  if (info.project.name === 'ordinateur') {
+    await page.getByRole('button', { name: /Abonnement : offre/ }).click();
+    await expect(page.getByRole('list', { name: 'Limites de l’offre' })).toBeVisible();
+    await expect(page.getByText(/Réponses rédigées par l’IA/)).toBeVisible();
+    await page.getByRole('link', { name: /Voir les offres/ }).click();
+    await expect(page).toHaveURL(/\/dashboard\/abonnement$/);
+    await expect(page.getByRole('heading', { name: 'Les offres' })).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
+  }
+  const profile = page.getByLabel('Votre profil');
+  await expect(profile.getByText(/^Offre /)).toBeVisible();
+  await expect(profile.getByRole('link', { name: /Profiter de l’offre/ })).toHaveAttribute('href', '/dashboard/abonnement');
+});
+
 test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard/export');

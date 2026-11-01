@@ -41,12 +41,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           )}
         </CardContent>
       </Card>
-      {paidPlansEnabled ? <>
-        <h2 className="mb-5 text-2xl font-semibold">Changer de forfait</h2>
-        <PricingTable />
-      </> : (
-        <p className="bg-secondary/60 rounded-lg p-5 text-sm">Aumatly est gratuit pendant le lancement : toutes les fonctions sont incluses. Des forfaits payants arriveront plus tard ; vous serez prévenu à l’avance et rien ne sera prélevé sans votre accord.</p>
-      )}
+      <h2 className="mb-5 text-2xl font-semibold">{paidPlansEnabled ? 'Changer de forfait' : 'Les offres'}</h2>
+      <PricingTable inApp />
     </>
   );
 }

@@ -11,7 +11,7 @@ import { paidPlansEnabled } from '@/lib/config';
 import { cn } from '@/lib/utils';
 
 /** Pendant le lancement : une seule offre gratuite, et les futurs tarifs annoncés sans paiement possible. */
-async function LaunchPricing() {
+async function LaunchPricing({ inApp }: { inApp: boolean }) {
   const user = await getUser();
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
@@ -23,7 +23,9 @@ async function LaunchPricing() {
         <ul className="mt-7 grid gap-3 text-sm sm:grid-cols-2">
           {LAUNCH_PLAN.features.map((feature) => <li key={feature} className="flex gap-2.5"><Check className="text-success mt-0.5 size-4 shrink-0" />{feature}</li>)}
         </ul>
-        <Button asChild size="lg" className="mt-8"><Link href={user ? '/dashboard' : '/inscription'}>{user ? 'Accéder à mon espace' : 'Créer mon espace gratuitement'} <ArrowRight /></Link></Button>
+        {inApp
+          ? <p className="text-success mt-8 flex items-center gap-2 text-sm font-medium"><Check className="size-4" /> Vous en profitez déjà : rien à payer, rien à faire.</p>
+          : <Button asChild size="lg" className="mt-8"><Link href={user ? '/dashboard' : '/inscription'}>{user ? 'Accéder à mon espace' : 'Créer mon espace gratuitement'} <ArrowRight /></Link></Button>}
       </div>
       <div className="rounded-lg border border-dashed p-7">
         <p className="font-medium">Après le lancement</p>
@@ -41,8 +43,9 @@ async function LaunchPricing() {
   );
 }
 
-export async function PricingTable() {
-  if (!paidPlansEnabled) return <LaunchPricing />;
+/** Les offres. `inApp` : affichées dans l'espace du prestataire (page Abonnement), sans bouton d'inscription. */
+export async function PricingTable({ inApp = false }: { inApp?: boolean } = {}) {
+  if (!paidPlansEnabled) return <LaunchPricing inApp={inApp} />;
   const [prices, user] = await Promise.all([getStripePrices(), getUser()]);
   const priceFor = (plan: Plan) => prices.find((price) => price.productName.toLowerCase() === plan.name.toLowerCase() && price.interval === 'month');
 

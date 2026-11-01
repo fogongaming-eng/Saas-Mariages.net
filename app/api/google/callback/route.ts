@@ -9,6 +9,7 @@ import { destinations } from '@/lib/db/schema';
 import { syncDriveIndex } from '@/lib/drive/index-service';
 import { buildGoogleConfig, googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { googleLinkResponse } from '@/lib/google/link';
+import { fetchGoogleProfile, saveGoogleProfile } from '@/lib/google/profile';
 import {
   GoogleOAuthError, SERVICE_KEYS, exchangeCode, fetchGoogleIdentity, googleCredentials, grantedServices, provisionFiles, redirectUri,
   verifyGoogleSignInCookie, verifyOAuthCookie,
@@ -19,6 +20,14 @@ import { GOOGLE_SIGN_IN_COOKIE, OAUTH_COOKIE, RETURN_PATH, appUrl, currentOwner 
 export const dynamic = 'force-dynamic';
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+/** Nom et photo du compte Google, retenus après la réponse (jamais bloquant, jamais d'erreur affichée). */
+function rememberProfile(userId: number, accessToken: string) {
+  after(async () => {
+    const profile = await fetchGoogleProfile(accessToken);
+    if (profile) await saveGoogleProfile(userId, profile).catch(() => undefined);
+  });
+}
 
 /**
  * Retour de « Continuer avec Google » (identité seule). Le titulaire d'un espace qui n'a pas encore de liaison Google
@@ -49,6 +58,8 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
     // Remplace la session d'un autre compte ouvert dans ce navigateur (changement de compte Google), y compris celle
     // de Better Auth. Next applique ces témoins à la redirection renvoyée ci-dessous.
     await openSession(account.user);
+    // Drive déjà accordé à Aumatly : la photo du compte Google remplace les initiales en bas du menu.
+    if (grantedServices(tokens.scope).includes('drive')) rememberProfile(account.user.id, tokens.accessToken);
 
     let response: NextResponse | null = null;
     if (account.role === 'owner') {
@@ -122,10 +133,12 @@ export async function GET(request: NextRequest) {
     else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
     // Gmail accordé : le tri démarre tout de suite, sans autre clic.
     if (services.includes('gmail') && destinationId) await startMailboxSorting(owner.team.id, destinationId, (task) => after(task));
-    // Drive accordé : l'index des fichiers se remplit en arrière-plan, la page Fichiers est prête à l'ouverture.
+    // Drive accordé : l'index des fichiers se remplit en arrière-plan, la page Fichiers est prête à l'ouverture, et la
+    // photo du compte Google remplace les initiales en bas du menu.
     if (services.includes('drive')) {
       const teamId = owner.team.id;
       after(() => syncDriveIndex(teamId, { full: true }).then(() => undefined, () => console.error('Index Drive', 'première synchronisation impossible')));
+      rememberProfile(owner.user.id, tokens.accessToken);
     }
     revalidatePath(RETURN_PATH);
     return back(files.errors.length ? 'partiel' : services.includes('gmail') ? 'tri' : 'ok');

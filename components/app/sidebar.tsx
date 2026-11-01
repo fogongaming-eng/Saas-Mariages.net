@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Crown, LogOut, Menu, X } from 'lucide-react';
+import { Crown, LogOut, Menu, Sparkles, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { HelpMenu } from '@/components/app/help-menu';
 import { NAVIGATION, SETTINGS, sectionOf, type Counter, type NavItem } from '@/components/app/navigation';
@@ -26,7 +27,11 @@ export { NAVIGATION, SETTINGS };
 export type SidebarProps = {
   teamName: string;
   userLabel: string;
+  /** Photo du compte Google relié (sinon les initiales). */
+  userImage?: string | null;
   planName: string;
+  /** Une offre plus complète existe : bouton « Profiter de l'offre ». */
+  upgrade?: boolean;
   counters: Record<Counter, number>;
   supportEmail: string;
   isAdmin?: boolean;
@@ -35,7 +40,7 @@ export type SidebarProps = {
 };
 
 /** Menu de l'espace : six entrées claires, puis Paramètres. Les pages sœurs sont des onglets en haut des pages. */
-export function Sidebar({ teamName, userLabel, planName, counters, supportEmail, isAdmin = false, feedback }: SidebarProps) {
+export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -85,10 +90,6 @@ export function Sidebar({ teamName, userLabel, planName, counters, supportEmail,
         )}
       >
         <div className="flex h-16 shrink-0 items-center px-5"><Brand href="/dashboard" /></div>
-        <div className="mx-3 mb-4 rounded-xl border bg-card px-3 py-2.5">
-          <p className="truncate text-sm font-medium">{teamName}</p>
-          <p className="text-muted-foreground text-xs">Forfait {planName}</p>
-        </div>
         <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Navigation de l’espace">
           <div className="space-y-1">{NAVIGATION.map((item) => link(item, current === item))}</div>
           <div className="mt-auto space-y-1 border-t pt-3">
@@ -96,11 +97,25 @@ export function Sidebar({ teamName, userLabel, planName, counters, supportEmail,
             {isAdmin && link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown }, pathname.startsWith('/dashboard/fondateur'))}
           </div>
         </nav>
-        <div className="flex shrink-0 items-center gap-2 border-t p-4">
-          <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{initials(userLabel)}</span>
-          <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
-          <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
-          <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
+        {/* Profil, comme dans les assistants d'IA : photo Google, nom, offre en petit, et l'offre à saisir juste dessous. */}
+        <div className="shrink-0 space-y-3 border-t p-3" aria-label="Votre profil">
+          <div className="flex items-center gap-2.5 pl-1" title={teamName}>
+            <Avatar className="size-9">
+              {userImage && <AvatarImage src={userImage} alt="" referrerPolicy="no-referrer" />}
+              <AvatarFallback className="bg-muted text-foreground text-xs font-semibold">{initials(userLabel)}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-sm font-medium">{userLabel}</p>
+              <p className="text-muted-foreground truncate text-xs">Offre {planName}</p>
+            </div>
+            <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
+            <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
+          </div>
+          {upgrade && (
+            <Button asChild size="sm" variant="outline" className="w-full">
+              <Link href="/dashboard/abonnement"><Sparkles className="text-primary" /> Profiter de l’offre</Link>
+            </Button>
+          )}
         </div>
       </aside>
       {/* Le voile laisse libre la barre du haut : sa croix referme le menu ; il passe devant la pastille « Mise en place ». */}
