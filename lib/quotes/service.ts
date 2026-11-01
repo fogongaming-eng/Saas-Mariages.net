@@ -6,6 +6,7 @@ import { businessProfiles, leads, priceItems, quotes, teams, type QuoteLine } fr
 import { updateLeadStatus } from '@/lib/leads/service';
 import { appendQuoteToSheet } from '@/lib/google/spreadsheets';
 import { googleAccessForTeam, GoogleConnectionError } from '@/lib/google/connection';
+import { pullPrices } from '@/lib/google/price-sync';
 import { calculateQuote } from './calculation';
 
 export class QuoteError extends Error {}
@@ -26,6 +27,8 @@ export async function createQuote(args: {
     .where(and(eq(leads.id, args.leadId), eq(leads.teamId, args.teamId))).limit(1);
   if (!lead) throw new QuoteError('Demande introuvable dans cet espace.');
   const requestedIds = args.items.map((item) => item.priceItemId);
+  // Les prix viennent de l'onglet Tarifs quand il est relié : relu juste avant (au plus une fois par minute, 4 s au plus).
+  await Promise.race([pullPrices(args.teamId, { maxAgeMs: 60_000 }), new Promise((resolve) => setTimeout(resolve, 4000))]);
   const catalog = await db.select().from(priceItems).where(and(
     eq(priceItems.teamId, args.teamId),
     eq(priceItems.active, true),

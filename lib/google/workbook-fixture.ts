@@ -24,5 +24,22 @@ export const E2E_WORKBOOK: GoogleSpreadsheet = {
       }],
     },
     { properties: { sheetId: 7, title: 'Notes', index: 1, gridProperties: { rowCount: 200, columnCount: 10 } }, data: [{ rowData: [{ values: [{ userEnteredValue: { stringValue: 'Rappeler le traiteur' } }] }] }] },
+    // Onglet rempli automatiquement par Aumatly (comme « E-mails » dans le tableur Aumatly) : en lecture seule dans l'éditeur.
+    {
+      properties: { sheetId: 9, title: 'E-mails', index: 2, gridProperties: { rowCount: 50, columnCount: 9, frozenRowCount: 1 } },
+      data: [{ rowData: [
+        { values: ['Reçu le', 'Expéditeur', 'Objet', 'Catégorie'].map((label) => ({ userEnteredValue: { stringValue: label }, userEnteredFormat: { textFormat: { bold: true } } })) },
+        { values: [{ userEnteredValue: { numberValue: 46327.5 }, userEnteredFormat: { numberFormat: { type: 'DATE_TIME', pattern: 'dd/mm/yyyy hh:mm' } } }, { userEnteredValue: { stringValue: 'Léa Martin <lea@exemple.fr>' } }, { userEnteredValue: { stringValue: 'Demande pour le 12 juin' } }, { userEnteredValue: { stringValue: 'Demande' } }] },
+      ] }],
+    },
   ],
 };
+
+/** Onglets du tableur d'essai remplis par Aumatly (lecture seule dans l'éditeur, jamais écrits par lui). */
+export const E2E_MANAGED_SHEET_IDS = [9];
+/** Onglets du tableur d'essai tels que Google les décrirait avant un enregistrement. */
+export const E2E_EXISTING_SHEETS = [
+  { sheetId: 0, rowCount: 1000, columnCount: 26 },
+  { sheetId: 7, rowCount: 200, columnCount: 10 },
+  { sheetId: 9, rowCount: 50, columnCount: 9 },
+];

@@ -320,3 +320,18 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   test de non-régression. Les statistiques s'animent au survol et s'expliquent au clic (ce que veut dire chaque catégorie,
   le tri par règles, par l'IA, ce qui est à vérifier, le détail d'un jour), avec un lien vers les e-mails concernés ; la
   rangée de catégories au-dessus de la liste est retirée (le filtre passe par les statistiques).
+- 2026-11-01 — Tableur tenu à jour tout seul (demande du fondateur : « un bouton nouveau tableur ; Importer depuis Google
+  Sheets ne sert à rien ; toutes les données des mails dans le tableur automatiquement ») : la page Tableur liste en
+  direct les tableurs du Drive (les siens et ceux partagés, recherche, date et auteur de la dernière modification) et
+  crée un tableur vide en un clic (« Nouveau tableur », rangé dans le dossier Aumatly du Drive, ouvert aussitôt). Le
+  tableur Aumatly a deux onglets remplis par Aumatly à chaque changement : « Demandes » (toutes les fiches, liens vers
+  Aumatly) et « E-mails » (chaque e-mail trié : catégorie, règle ou IA, libellé Gmail, demande liée, lien vers l'e-mail
+  dans le bon compte Gmail). Une seule mise à jour Google par passage, seulement si les données ont changé, jamais pendant
+  qu'on modifie le tableur ; valeurs brutes (un objet « =… » reste du texte) ; l'ancien onglet Demandes est d'abord copié
+  à part ; onglets protégés par un avertissement dans Google et en lecture seule dans Aumatly. Le catalogue des Tarifs
+  suit l'onglet Tarifs sans import : relu à l'ouverture, avant chaque devis et après un enregistrement du tableur, et
+  chaque modification faite dans Aumatly est écrite sur la même ligne du tableur (une ligne illisible ne retire jamais sa
+  prestation). Le tableur ouvert se recharge seul quand il change ailleurs (jamais par-dessus une saisie). Corrigé au
+  passage : un enregistrement depuis Aumatly pouvait supprimer les onglets au-delà des 20 ouverts ; un délai de datation
+  de Drive pouvait faire croire à une modification faite ailleurs ; le connecteur local ajoutait des doublons de demandes
+  dans le tableur (USER_ENTERED, formules interprétées).

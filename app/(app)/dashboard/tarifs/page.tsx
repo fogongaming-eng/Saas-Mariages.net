@@ -1,53 +1,71 @@
 import type { Metadata } from 'next';
 import { asc, eq } from 'drizzle-orm';
 import Link from 'next/link';
-import { FileSpreadsheet } from 'lucide-react';
+import { AlertTriangle, Check, FileSpreadsheet } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { db } from '@/lib/db/drizzle';
-import { destinations, priceItems } from '@/lib/db/schema';
-import { isOAuthGoogle } from '@/lib/google/destination';
-import { googleServicesOf } from '@/lib/google/destination';
+import { priceItems } from '@/lib/db/schema';
+import { googleSheetsForTeam } from '@/lib/google/sheets';
+import { pullPrices } from '@/lib/google/price-sync';
 import { requireTeam } from '@/lib/team';
 import { ensureGoogleFiles } from '@/lib/google/provision';
-import { ImportPricesButton, PriceForm } from './price-forms';
+import { PriceForm } from './price-forms';
 
 export const metadata: Metadata = { title: 'Tarifs et devis' };
 export const dynamic = 'force-dynamic';
+
+const time = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(iso));
 
 export default async function PricesPage() {
   const { team, role } = await requireTeam();
   // Compte relié avant la création automatique du tableur Aumatly : il est créé maintenant, sans nouvelle liaison.
   await ensureGoogleFiles(team.id);
-  const [items, googleRows] = await Promise.all([
+  // L'onglet Tarifs du tableur fait foi : il est relu à chaque ouverture, rien n'est à importer à la main.
+  const sync = await pullPrices(team.id);
+  const [items, [sheet]] = await Promise.all([
     db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
-    db.select().from(destinations).where(eq(destinations.teamId, team.id)),
+    googleSheetsForTeam(team.id),
   ]);
-  const sheets = googleRows.find((row) => row.enabled && isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes('sheets'));
-  const sheetUrl = sheets?.config.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheets.config.spreadsheetId)}/edit` : null;
 
   return (
     <>
       <PageHeader title="Tarifs et devis" description="Les prix des devis viennent de ce catalogue, jamais de l’IA. Vérifiez chaque proposition avant de la transmettre." />
       <Card className="mb-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Catalogue Google Sheets</CardTitle><CardDescription>Le tableur Aumatly contient les onglets « Tarifs » et « Devis ». Modifiez les tarifs dans l’onglet Tarifs, puis importez-les ici. Chaque devis prêt est ajouté à l’onglet Devis.</CardDescription></CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
-          {sheetUrl ? (
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Catalogue relié à Google Sheets</CardTitle>
+          <CardDescription>
+            Vos tarifs vivent dans l’onglet « Tarifs » de votre tableur Aumatly. Modifiez-les ici ou dans le tableur : les deux restent identiques, sans rien importer. Chaque devis prêt est ajouté à l’onglet « Devis ».
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {sheet ? (
             <>
-              {/* Ouvert dans Aumatly, avec la palette d'outils ; Google Sheets reste à un clic depuis le tableur. */}
-              <Button asChild variant="outline"><Link href={`/dashboard/tableur?id=${encodeURIComponent(sheets!.config.spreadsheetId!)}`}>Ouvrir le tableur</Link></Button>
-              <ImportPricesButton canEdit={role === 'owner'} />
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Ouvert dans Aumatly, avec la palette d'outils ; Google Sheets reste à un clic depuis le tableur. */}
+                <Button asChild variant="outline"><Link href={`/dashboard/tableur?id=${encodeURIComponent(sheet.spreadsheetId)}`}>Ouvrir le tableur</Link></Button>
+                {sync.status === 'synced' && <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Check className="text-success size-4" aria-hidden /> Synchronisé avec l’onglet Tarifs à {time(sync.at)}</p>}
+              </div>
+              {sync.status === 'error' && (
+                <p role="alert" className="text-warning flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Onglet Tarifs illisible pour le moment : {sync.message} Le catalogue ci-dessous est celui enregistré dans Aumatly.</p>
+              )}
+              {sync.status === 'synced' && sync.problems.length > 0 && (
+                <div role="alert" className="bg-warning/10 space-y-1 rounded-lg px-3 py-2 text-sm">
+                  <p className="font-medium">Lignes à corriger dans l’onglet Tarifs : tant qu’elles restent illisibles, Aumatly garde les valeurs précédentes.</p>
+                  <ul className="list-disc space-y-0.5 pl-5">{sync.problems.slice(0, 8).map((problem) => <li key={problem}>{problem}</li>)}</ul>
+                </div>
+              )}
             </>
           ) : (
-            <><Badge variant="warning">Google Sheets non relié</Badge><Button asChild><a href="/api/google/start">Connecter Google</a></Button></>
+            <div className="flex flex-wrap items-center gap-3"><Badge variant="warning">Google Sheets non relié</Badge><Button asChild><a href="/api/google/start">Connecter Google</a></Button></div>
           )}
         </CardContent>
       </Card>
       <section className="space-y-3" aria-label="Prestations et tarifs">
         <h2 className="text-lg font-semibold">Prestations</h2>
-        {items.filter((item) => item.active).map((item) => <PriceForm key={item.id} item={item} canEdit={role === 'owner'} />)}
+        {items.filter((item) => item.active).map((item) => <PriceForm key={`${item.id}:${item.priceCents}:${item.name}:${item.vatRate}:${item.unit}:${item.description ?? ''}`} item={item} canEdit={role === 'owner'} />)}
         {items.every((item) => !item.active) && <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-8 text-center text-sm">Ajoutez les prix de vos prestations. Ils ne seront jamais calculés par l’IA.</p>}
         {role === 'owner' && <PriceForm canEdit />}
       </section>

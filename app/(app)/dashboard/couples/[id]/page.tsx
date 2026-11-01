@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { AlertTriangle, ArrowLeft, CalendarClock, FileText, Sparkles } from 'lucide-react';
@@ -13,6 +14,7 @@ import { nextDraftMode } from '@/lib/leads/render';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
+import { pullPrices } from '@/lib/google/price-sync';
 import { cn } from '@/lib/utils';
 import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from '../../demandes/[id]/lead-forms';
 import { QuoteForm, QuoteHistory } from '../../demandes/[id]/quote-form';
@@ -29,6 +31,8 @@ export default async function CouplePage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(id)) redirect('/dashboard/couples?erreur=introuvable');
   const lead = await getLeadForTeam(team.id, id);
   if (!lead) redirect('/dashboard/couples?erreur=introuvable');
+  // Tarifs relus dans le tableur Google après l'affichage : le prochain devis part des prix à jour.
+  after(() => pullPrices(team.id, { maxAgeMs: 120_000 }));
 
   const [messages, teamTemplates, catalog, quoteHistory] = await Promise.all([
     getLeadMessages(team.id, lead.id),

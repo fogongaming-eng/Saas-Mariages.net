@@ -95,7 +95,9 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   }
   await page.goto('/dashboard/emails');
   await expect(page.getByRole('heading', { name: 'E-mails triés' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Filtrer les e-mails par catégorie' })).toBeVisible();
+  // Les catégories du bas sont retirées : le filtre passe par les statistiques, qui s'expliquent au clic.
+  await expect(page.getByRole('navigation', { name: 'Filtrer les e-mails par catégorie' })).toHaveCount(0);
+  await expect(page.getByText('Aucun e-mail trié pour l’instant')).toBeVisible();
 });
 
 test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
@@ -218,6 +220,8 @@ test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi 
   if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   const priceName = `Prestation e2e ${info.project.name}`;
   await page.goto('/dashboard/tarifs');
+  // Plus d'import à la main : le catalogue suit l'onglet Tarifs du tableur Google tout seul.
+  await expect(page.getByRole('button', { name: /Importer depuis Google Sheets/ })).toHaveCount(0);
   const addPriceForm = page.getByRole('button', { name: 'Ajouter au catalogue' }).locator('xpath=ancestor::form');
   await addPriceForm.getByLabel('Prestation').fill(priceName);
   await addPriceForm.getByLabel('Prix HT (€)').fill('1250');
@@ -405,4 +409,14 @@ test('tableur : ouvert dans Aumatly avec sa palette d’outils, rien n’est éc
   await expect(page.getByRole('status').filter({ hasText: /Enregistré dans Google Sheets à \d{2}:\d{2}/ })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2_500);
   expect(saves, 'pas d’enregistrement en double').toHaveLength(1);
+
+  // Onglet rempli automatiquement par Aumatly (comme « E-mails ») : signalé, et en lecture seule dans l'éditeur.
+  await expect(page.getByText(/« E-mails » est rempli automatiquement par Aumatly/)).toBeVisible();
+  await sheet.getByText('E-mails', { exact: true }).first().click();
+  await page.mouse.click(area.x + area.width * 0.6, Math.min(area.y + area.height * 0.6, viewport.height - 80));
+  await page.keyboard.type('Modification interdite');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'il ne se modifie pas ici' })).toBeVisible();
+  await page.waitForTimeout(3_000);
+  expect(saves, 'onglet en lecture seule : rien n’est enregistré').toHaveLength(1);
 });

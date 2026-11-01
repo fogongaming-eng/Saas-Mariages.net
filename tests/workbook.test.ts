@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VALUE_TYPE, WORKBOOK_LIMITS, WorkbookPayloadSchema, columnLetter, cssToGoogleColor, googleColorToHex, googleToUniver,
+  VALUE_TYPE, WORKBOOK_LIMITS, WorkbookPayloadSchema, changedSince, columnLetter, cssToGoogleColor, googleColorToHex, googleToUniver,
   numberFormatType, payloadFromSnapshot, styleFromGoogle, styleToGoogle, valueToGoogle, workbookRequests,
   type GoogleSpreadsheet, type UniverWorkbook,
 } from '../lib/google/workbook';
@@ -176,7 +176,8 @@ test('enregistrement préparé depuis le classeur affiché : styles partagés, f
 });
 
 test('requêtes Google : onglet mis à jour, onglet ajouté, onglet supprimé, contenu réécrit dans la zone, tailles et fusions', () => {
-  const payload = payloadFromSnapshot(snapshot(), {}, 'feuille-de-test-1234', null);
+  // L'onglet 99 était ouvert dans Aumatly puis supprimé : il est supprimé dans Google.
+  const payload = payloadFromSnapshot(snapshot(), {}, 'feuille-de-test-1234', null, [0, 99]);
   let next = 500;
   const { requests, sheets } = workbookRequests(payload, [
     { sheetId: 0, rowCount: 1000, columnCount: 26 },
@@ -214,6 +215,42 @@ test('onglet dupliqué dans Aumatly : la copie devient un nouvel onglet, l’ori
   assert.equal(requests.filter((request) => 'addSheet' in request).length, 1);
   assert.deepEqual(sheets.map((sheet) => sheet.sheetId), [0, 700]);
   assert.equal(requests.filter((request) => 'deleteSheet' in request).length, 0);
+});
+
+test('suppressions : seul un onglet ouvert dans Aumatly peut être supprimé, jamais un onglet resté hors de l’éditeur', () => {
+  let next = 800;
+  // 21e onglet (non chargé) ou ajouté dans Google pendant l'édition : absent du classeur affiché, mais il reste.
+  const { requests } = workbookRequests(payloadFromSnapshot(snapshot(), {}, 'feuille-de-test-1234', null, [0]), [
+    { sheetId: 0, rowCount: 1000, columnCount: 26 },
+    { sheetId: 4242, rowCount: 100, columnCount: 10 },
+  ], () => next++);
+  assert.equal(requests.filter((request) => 'deleteSheet' in request).length, 0);
+  assert.equal(WorkbookPayloadSchema.parse({ spreadsheetId: 'feuille-de-test-1234', revision: null, sheets: payloadFromSnapshot(snapshot(), {}, 'feuille-de-test-1234', null).sheets }).knownSheetIds.length, 0, 'ancien format : rien à supprimer');
+});
+
+test('onglets remplis par Aumatly : jamais réécrits ni supprimés depuis l’éditeur, une copie devient un onglet à part', () => {
+  const data = snapshot();
+  data.sheetOrder = ['g0', 'copie'];
+  data.sheets.copie = { ...data.sheets.g0!, id: 'copie', name: 'Tarifs (copie)' };
+  let next = 900;
+  const { requests, sheets } = workbookRequests(payloadFromSnapshot(data, {}, 'feuille-de-test-1234', null, [0, 99]), [
+    { sheetId: 0, rowCount: 1000, columnCount: 26 },
+    { sheetId: 99, rowCount: 100, columnCount: 10 },
+  ], () => next++, { protectedSheetIds: [0, 99] });
+  const touched = requests.flatMap((request) => {
+    const body = Object.values(request)[0] as { range?: { sheetId?: number }; properties?: { sheetId?: number }; sheetId?: number };
+    return [body.range?.sheetId, body.properties?.sheetId, body.sheetId].filter((id) => id !== undefined);
+  });
+  assert.ok(!touched.includes(0) && !touched.includes(99), 'aucune requête sur les onglets protégés');
+  assert.deepEqual(sheets.map((sheet) => sheet.sheetId), [900], 'la copie est enregistrée comme nouvel onglet');
+});
+
+test('repère de version : une modification ailleurs est vue, pas le délai de datation de Drive', () => {
+  assert.equal(changedSince('2026-11-01T10:05:00.000Z', '2026-11-01T10:00:00.000Z'), true);
+  assert.equal(changedSince('2026-11-01T10:00:00.400Z', '2026-11-01T10:00:00.000Z'), false, 'même seconde : notre propre enregistrement');
+  assert.equal(changedSince('2026-11-01T09:59:58.000Z', '2026-11-01T10:00:00.000Z'), false, 'Drive en retard sur notre écriture');
+  assert.equal(changedSince(null, '2026-11-01T10:00:00.000Z'), false);
+  assert.equal(changedSince('2026-11-01T10:05:00.000Z', null), false);
 });
 
 test('contrôles : identifiant de tableur, au moins un onglet, taille bornée', () => {

@@ -80,6 +80,7 @@ export function connectorConfig(kind: string, config: Config, env: Record<string
   const refreshToken = config.refreshTokenEnc ? decryptSecret(config.refreshTokenEnc, secret) : null;
   if (!credentials || !refreshToken) return { config: {}, broken: true };
   const out: Config = { clientId: credentials.clientId, clientSecret: credentials.clientSecret, refreshToken };
-  for (const key of ['calendarId', 'spreadsheetId', 'documentId'] as const) if (config[key]) out[key] = config[key];
+  // Le tableur Aumatly est tenu à jour par le serveur (onglets Demandes et E-mails) : le connecteur n'y ajoute plus de ligne.
+  for (const key of ['calendarId', 'documentId'] as const) if (config[key]) out[key] = config[key];
   return { config: out, broken: false };
 }

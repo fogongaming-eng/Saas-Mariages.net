@@ -5,6 +5,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { oauthSigningKey } from './crypto';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from './services';
+import { DATA_TABS, LEAD_HEADERS, MAIL_HEADERS } from './data-tabs';
 
 export { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService };
 
@@ -229,8 +230,8 @@ export async function revokeToken(token: string, fetchImpl: Fetch = fetch): Prom
 
 // ── Fichiers créés au nom du prestataire (le prestataire n'a rien à copier) ────────────────────
 
-export const SHEET_TAB = 'Demandes';
-export const SHEET_HEADERS = ['Reçue le', 'Couple', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget', 'Source', 'Lien', 'Message'];
+// Onglets remplis par Aumatly : leurs en-têtes sont ceux de la mise à jour automatique (lib/google/data-tabs.ts).
+const DATA_SHEET_HEADERS: Record<string, readonly string[]> = { [DATA_TABS.leads]: LEAD_HEADERS, [DATA_TABS.mails]: MAIL_HEADERS };
 export const QUOTE_SHEET_HEADERS = {
   Tarifs: ['Prestation', 'Description', 'Prix HT (€)', 'Unité', 'TVA (%)'],
   Devis: ['N° devis', 'Créé le', 'Couple', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'],
@@ -266,16 +267,15 @@ export async function provisionFiles(
     else {
       const response = await postJson('https://sheets.googleapis.com/v4/spreadsheets', accessToken, {
         properties: { title: 'Aumatly — Entreprise' },
-        sheets: [SHEET_TAB, ...Object.keys(QUOTE_SHEET_HEADERS)].map((title) => ({ properties: { title } })),
+        sheets: [...Object.keys(DATA_SHEET_HEADERS), ...Object.keys(QUOTE_SHEET_HEADERS)].map((title) => ({ properties: { title } })),
       }, fetchImpl);
       const created = response?.ok ? ((await response.json().catch(() => null)) as { spreadsheetId?: unknown } | null) : null;
       if (typeof created?.spreadsheetId === 'string') {
         const spreadsheetId = created.spreadsheetId;
         out.spreadsheetId = spreadsheetId;
         const headerWrites = await Promise.all([
-          postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${SHEET_TAB}!A1`)}?valueInputOption=RAW`, accessToken, { values: [SHEET_HEADERS] }, fetchImpl, 'PUT'),
-          ...Object.entries(QUOTE_SHEET_HEADERS).map(([tab, headers]: [string, readonly string[]]) =>
-            postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A1`)}?valueInputOption=RAW`, accessToken, { values: [headers] }, fetchImpl, 'PUT')),
+          ...Object.entries({ ...DATA_SHEET_HEADERS, ...QUOTE_SHEET_HEADERS }).map(([tab, headers]: [string, readonly string[]]) =>
+            postJson(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1`)}?valueInputOption=RAW`, accessToken, { values: [headers] }, fetchImpl, 'PUT')),
         ]);
         if (headerWrites.some((written) => !written?.ok)) {
           out.errors.push('En-têtes Sheets (tarifs et devis)');

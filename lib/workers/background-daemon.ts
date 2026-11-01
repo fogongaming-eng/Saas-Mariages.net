@@ -3,6 +3,7 @@ import 'server-only';
 import { syncAllMailboxes } from '@/lib/mailbox/run';
 import { db } from '@/lib/db/drizzle';
 import { purgeUnknownCalls } from '@/lib/calls/service';
+import { syncAllDataTabs } from '@/lib/google/data-sync';
 import { temporalClient } from '@/lib/workflows/client';
 
 type DaemonState = {
@@ -37,6 +38,9 @@ async function heartbeat() {
         if (stats.error) console.warn(`Tri Gmail de fond (boîte ${destinationId}) : ${stats.error}`);
       }
     }
+    // Onglets « Demandes » et « E-mails » du tableur Aumatly : remis à jour quand les données ont changé (avec ou sans
+    // Temporal, qui ne s'occupe que du tri Gmail).
+    await syncAllDataTabs();
     // Ménage horaire : un numéro d'appel qui ne correspond à aucune demande n'est pas gardé plus de 24 heures.
     if (!state.lastPurgeAt || Date.now() - state.lastPurgeAt > 3_600_000) {
       state.lastPurgeAt = Date.now();

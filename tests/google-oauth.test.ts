@@ -179,7 +179,8 @@ test('destination : le jeton est chiffré en base, absent de la vue, restitué s
   const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csec' };
   const forConnector = connectorConfig('google', config, env, SECRET);
   assert.equal(forConnector.broken, false);
-  assert.deepEqual(forConnector.config, { clientId: 'cid', clientSecret: 'csec', refreshToken: '1//SECRET-REFRESH', calendarId: 'primary', spreadsheetId: 'S1' });
+  // Le tableur Aumatly est tenu à jour par le serveur : le connecteur n'y ajoute plus de ligne (pas de doublon).
+  assert.deepEqual(forConnector.config, { clientId: 'cid', clientSecret: 'csec', refreshToken: '1//SECRET-REFRESH', calendarId: 'primary' });
   assert.equal(connectorConfig('google', config, env, 'b'.repeat(64)).broken, true, 'clé changée : à reconnecter');
   assert.equal(connectorConfig('google', config, {}, SECRET).broken, true, 'identifiants Google du serveur absents');
   const legacy = { clientId: 'a', clientSecret: 'b', refreshToken: 'c', calendarId: 'primary' };

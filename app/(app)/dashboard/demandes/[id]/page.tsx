@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { after } from 'next/server';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { AlertTriangle, ArrowLeft, CalendarClock, FileText, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +16,7 @@ import { emailConfigured } from '@/lib/email';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { getLeadForTeam, getLeadMessages } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
+import { pullPrices } from '@/lib/google/price-sync';
 import { cn } from '@/lib/utils';
 import { deleteLeadAction } from '../../actions';
 import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from './lead-forms';
@@ -30,6 +32,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { team, plan } = await requireTeam();
   const lead = await getLeadForTeam(team.id, Number((await params).id));
   if (!lead) notFound();
+  // Tarifs relus dans le tableur Google après l'affichage : le prochain devis part des prix à jour.
+  after(() => pullPrices(team.id, { maxAgeMs: 120_000 }));
   const [messages, teamTemplates, catalog, quoteHistory] = await Promise.all([
     getLeadMessages(team.id, lead.id),
     db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name)),

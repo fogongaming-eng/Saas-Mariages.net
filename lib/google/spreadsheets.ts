@@ -19,26 +19,34 @@ export async function sheetsRequest<T>(accessToken: string, path: string, init?:
   return await response.json() as T;
 }
 
-export async function ensureQuoteSheets(accessToken: string, spreadsheetId: string) {
+/** Onglets « Tarifs » et « Devis » créés s'ils manquent (avec leurs en-têtes) ; renvoie l'identifiant de chaque onglet. */
+export async function ensureQuoteSheets(accessToken: string, spreadsheetId: string): Promise<Map<string, number>> {
   const id = encodeURIComponent(spreadsheetId);
-  const meta = await sheetsRequest<{ sheets?: { properties?: { title?: string } }[] }>(
-    accessToken, `${id}?fields=sheets.properties.title`,
+  const meta = await sheetsRequest<{ sheets?: { properties?: { sheetId?: number; title?: string } }[] }>(
+    accessToken, `${id}?fields=${encodeURIComponent('sheets.properties(sheetId,title)')}`,
   );
-  const existing = new Set((meta.sheets ?? []).map((sheet) => sheet.properties?.title).filter(Boolean));
-  const missing = [PRICE_SHEET, QUOTE_SHEET].filter((title) => !existing.has(title));
+  const ids = new Map<string, number>();
+  for (const sheet of meta.sheets ?? []) {
+    if (sheet.properties?.title) ids.set(sheet.properties.title, sheet.properties.sheetId ?? -1);
+  }
+  const missing = [PRICE_SHEET, QUOTE_SHEET].filter((title) => !ids.has(title));
   if (missing.length) {
-    await sheetsRequest(accessToken, `${id}:batchUpdate`, {
+    const reply = await sheetsRequest<{ replies?: { addSheet?: { properties?: { sheetId?: number; title?: string } } }[] }>(accessToken, `${id}:batchUpdate`, {
       method: 'POST',
       body: JSON.stringify({ requests: missing.map((title) => ({ addSheet: { properties: { title } } })) }),
     });
+    for (const added of reply?.replies ?? []) {
+      if (added.addSheet?.properties?.title) ids.set(added.addSheet.properties.title, added.addSheet.properties.sheetId ?? -1);
+    }
+    for (const [title, headers] of [[PRICE_SHEET, PRICE_HEADERS], [QUOTE_SHEET, QUOTE_HEADERS]] as const) {
+      if (!missing.includes(title)) continue;
+      await sheetsRequest(accessToken, `${id}/values/${encodeURIComponent(`${title}!A1`)}?valueInputOption=RAW`, {
+        method: 'PUT',
+        body: JSON.stringify({ values: [headers] }),
+      });
+    }
   }
-  for (const [title, headers] of [[PRICE_SHEET, PRICE_HEADERS], [QUOTE_SHEET, QUOTE_HEADERS]] as const) {
-    if (existing.has(title)) continue;
-    await sheetsRequest(accessToken, `${id}/values/${encodeURIComponent(`${title}!A1`)}?valueInputOption=RAW`, {
-      method: 'PUT',
-      body: JSON.stringify({ values: [headers] }),
-    });
-  }
+  return ids;
 }
 
 export type SheetPriceRow = {
@@ -50,57 +58,103 @@ export type SheetPriceRow = {
   row: number;
 };
 
-function parseSheetMoney(value: string): number | null {
-  const normalized = value.trim().replace(/\s/g, '').replace(/[€]/g, '').replace(',', '.');
+/** Une ligne de l'onglet Tarifs : son numéro, son nom, et la prestation lue (ou la raison pour laquelle elle ne l'est pas). */
+export type PriceTableRow = { row: number; name: string; parsed: SheetPriceRow | null; problem: string | null };
+export type PriceTable = { sheetId: number | null; lastRow: number; rows: PriceTableRow[] };
+
+type Cell = string | number | boolean | null | undefined;
+const cellText = (value: Cell) => (value === null || value === undefined ? '' : String(value)).trim();
+
+/** Montant saisi (« 1 500 », « 1500,50 € », ou nombre) en centimes ; `null` s'il est illisible ou négatif. */
+function parseSheetMoney(value: Cell): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 0 && Number.isSafeInteger(Math.round(value * 100)) ? Math.round(value * 100) : null;
+  const normalized = cellText(value).replace(/\s/g, '').replace(/[€]/g, '').replace(',', '.');
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
   const amount = Number(normalized);
   return Number.isSafeInteger(Math.round(amount * 100)) ? Math.round(amount * 100) : null;
 }
 
-export async function readPriceSheet(accessToken: string, spreadsheetId: string): Promise<SheetPriceRow[]> {
-  await ensureQuoteSheets(accessToken, spreadsheetId);
-  const result = await sheetsRequest<{ values?: string[][] }>(
-    accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${PRICE_SHEET}!A1:E1001`)}`,
-  );
-  const rows = result.values ?? [];
-  if (!rows.length) return [];
-  const headers = rows[0]!.map((value) => value.trim().toLocaleLowerCase('fr-FR'));
-  const columns = PRICE_HEADERS.map((header) => headers.indexOf(header.toLocaleLowerCase('fr-FR')));
-  if (columns.some((column) => column < 0)) throw new GoogleSheetsError('La feuille Tarifs doit conserver ses cinq colonnes d’en-tête.');
-  const parsed: SheetPriceRow[] = [];
-  for (const [index, cells] of rows.slice(1).entries()) {
-    const value = (column: number) => (cells[column] ?? '').trim();
-    const name = value(columns[0]!);
-    if (!name) continue;
-    const priceCents = parseSheetMoney(value(columns[2]!));
-    const vatRate = Number(value(columns[4]!));
-    if (name.length > 160 || priceCents === null || !Number.isInteger(vatRate) || vatRate < 0 || vatRate > 100) {
-      throw new GoogleSheetsError(`Ligne ${index + 2} de Tarifs invalide : vérifiez le nom, le prix HT et la TVA.`);
-    }
-    parsed.push({
-      name,
-      description: value(columns[1]!).slice(0, 500),
-      priceCents,
-      unit: value(columns[3]!).slice(0, 40) || 'forfait',
-      vatRate,
-      row: index + 2,
-    });
+/** TVA saisie (« 20 », « 20 % », ou 0,2 dans une cellule au format pourcentage) en pourcentage entier. */
+function parseVat(value: Cell): number | null {
+  if (typeof value === 'number') {
+    const percent = value > 0 && value < 1 ? Math.round(value * 1000) / 10 : value;
+    return Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : null;
   }
-  return parsed;
+  const text = cellText(value).replace('%', '').replace(',', '.').trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const percent = Number(text);
+  return Number.isInteger(percent) && percent <= 100 ? percent : null;
 }
 
-export async function replacePriceSheet(accessToken: string, spreadsheetId: string, rows: SheetPriceRow[]) {
-  await ensureQuoteSheets(accessToken, spreadsheetId);
-  const values = [
-    PRICE_HEADERS,
-    ...rows.map((row) => [
-      row.name, row.description, (row.priceCents / 100).toFixed(2).replace('.', ','),
-      row.unit, String(row.vatRate),
-    ]),
-  ];
-  await sheetsRequest(accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${PRICE_SHEET}!A1:E1001`)}?valueInputOption=RAW`, {
+/** Onglet Tarifs relu tel qu'il est (valeurs brutes, sans la mise en forme du tableur) : rien n'est écrit. */
+export async function readPriceTable(accessToken: string, spreadsheetId: string): Promise<PriceTable> {
+  const ids = await ensureQuoteSheets(accessToken, spreadsheetId);
+  const result = await sheetsRequest<{ values?: Cell[][] }>(
+    accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${PRICE_SHEET}!A1:E`)}?valueRenderOption=UNFORMATTED_VALUE`,
+  );
+  const sheetId = ids.get(PRICE_SHEET);
+  const table: PriceTable = { sheetId: sheetId === undefined || sheetId < 0 ? null : sheetId, lastRow: 1, rows: [] };
+  const values = result.values ?? [];
+  if (!values.length) return table;
+  const headers = values[0]!.map((value) => cellText(value).toLocaleLowerCase('fr-FR'));
+  const columns = PRICE_HEADERS.map((header) => headers.indexOf(header.toLocaleLowerCase('fr-FR')));
+  if (columns.some((column) => column < 0)) throw new GoogleSheetsError('L’onglet Tarifs doit garder ses cinq colonnes d’en-tête : Prestation, Description, Prix HT (€), Unité, TVA (%).');
+  table.lastRow = values.length;
+  const seen = new Set<string>();
+  for (const [index, cells] of values.slice(1).entries()) {
+    const row = index + 2;
+    const value = (column: number) => cells[columns[column]!];
+    const name = cellText(value(0));
+    if (!name) continue;
+    const key = name.toLocaleLowerCase('fr-FR');
+    const priceCents = parseSheetMoney(value(2));
+    const vatRate = parseVat(value(4));
+    let problem: string | null = null;
+    if (seen.has(key)) problem = `Ligne ${row} : « ${name} » figure déjà plus haut, seule la première ligne compte.`;
+    else if (name.length > 160) problem = `Ligne ${row} : le nom de la prestation dépasse 160 caractères.`;
+    else if (priceCents === null) problem = `Ligne ${row} : le prix HT de « ${name} » est illisible.`;
+    else if (vatRate === null) problem = `Ligne ${row} : la TVA de « ${name} » doit être un pourcentage entier (20, 10, 0…).`;
+    seen.add(key);
+    table.rows.push({
+      row, name, problem,
+      parsed: problem ? null : {
+        name, description: cellText(value(1)).slice(0, 500), priceCents: priceCents!, unit: cellText(value(3)).slice(0, 40) || 'forfait', vatRate: vatRate!, row,
+      },
+    });
+  }
+  return table;
+}
+
+/** Prestations lisibles de l'onglet Tarifs (les lignes illisibles sont ignorées). */
+export async function readPriceSheet(accessToken: string, spreadsheetId: string): Promise<SheetPriceRow[]> {
+  return (await readPriceTable(accessToken, spreadsheetId)).rows.flatMap((row) => row.parsed ? [row.parsed] : []);
+}
+
+type PriceValues = { name: string; description: string | null; priceCents: number; unit: string; vatRate: number };
+const priceCells = (item: PriceValues) => [item.name, item.description ?? '', item.priceCents / 100, item.unit, item.vatRate];
+
+/** Réécrit une seule ligne de l'onglet Tarifs (le reste du tableur, formules comprises, n'est pas touché). */
+export async function writePriceRow(accessToken: string, spreadsheetId: string, row: number, item: PriceValues) {
+  await sheetsRequest(accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${PRICE_SHEET}!A${row}:E${row}`)}?valueInputOption=RAW`, {
     method: 'PUT',
-    body: JSON.stringify({ values }),
+    body: JSON.stringify({ values: [priceCells(item)] }),
+  });
+}
+
+/** Ajoute des prestations sous les lignes existantes de l'onglet Tarifs. */
+export async function appendPriceRows(accessToken: string, spreadsheetId: string, items: PriceValues[]) {
+  if (!items.length) return;
+  await sheetsRequest(accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${PRICE_SHEET}!A:E`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: 'POST',
+    body: JSON.stringify({ values: items.map(priceCells) }),
+  });
+}
+
+/** Retire une ligne de l'onglet Tarifs (les lignes du dessous remontent). */
+export async function deletePriceRow(accessToken: string, spreadsheetId: string, sheetId: number, row: number) {
+  await sheetsRequest(accessToken, `${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: row - 1, endIndex: row } } }] }),
   });
 }
 

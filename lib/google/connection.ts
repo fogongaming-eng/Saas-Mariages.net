@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { and, eq } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
 import { accessTokenFor } from '@/lib/mailbox/gmail-api';
@@ -23,6 +24,28 @@ export async function googleDestinationsForTeam(teamId: number, service: GoogleS
   return rows.filter((row) => isOAuthGoogle(row.kind, row.config) && googleServicesOf(row.config).includes(service));
 }
 
+// Jetons d'accès Google (valables une heure) gardés dix minutes : une page qui interroge Sheets et Drive, ou un tableur
+// ouvert qui vérifie sa version, ne redemande pas un jeton à chaque appel. La clé change si la liaison est refaite.
+type CachedToken = { token: string; until: number };
+const TOKEN_TTL_MS = 10 * 60_000;
+const tokenCache = ((globalThis as typeof globalThis & { __aumatlyGoogleTokens?: Map<string, CachedToken> }).__aumatlyGoogleTokens ??= new Map());
+
+async function cachedAccessToken(destinationId: number, credentials: { clientId: string; clientSecret: string }, refreshToken: string) {
+  const key = `${destinationId}:${createHash('sha256').update(refreshToken).digest('hex').slice(0, 16)}`;
+  const cached = tokenCache.get(key);
+  if (cached && cached.until > Date.now()) return cached.token;
+  const token = await accessTokenFor({ ...credentials, refreshToken });
+  tokenCache.set(key, { token, until: Date.now() + TOKEN_TTL_MS });
+  return token;
+}
+
+/** Ajoute ou remplace des réglages d'un compte relié, fusionnés côté base : un drapeau posé entre-temps est conservé. */
+export async function patchGoogleConfig(teamId: number, destinationId: number, patch: Record<string, string>) {
+  await db.update(destinations)
+    .set({ config: sql`${destinations.config} || ${JSON.stringify(patch)}::jsonb` })
+    .where(and(eq(destinations.id, destinationId), eq(destinations.teamId, teamId)));
+}
+
 export async function googleAccessForDestination(teamId: number, destinationId: number, service: GoogleService) {
   const [destination] = await db.select().from(destinations).where(and(
     eq(destinations.id, destinationId), eq(destinations.teamId, teamId),
@@ -34,7 +57,7 @@ export async function googleAccessForDestination(teamId: number, destinationId: 
   const credentials = googleCredentials();
   const refreshToken = destination.config.refreshTokenEnc ? decryptSecret(destination.config.refreshTokenEnc) : null;
   if (!credentials || !refreshToken) throw new GoogleConnectionError('La connexion Google doit être renouvelée.');
-  const accessToken = await accessTokenFor({ ...credentials, refreshToken });
+  const accessToken = await cachedAccessToken(destination.id, credentials, refreshToken);
   return { accessToken, config: destination.config, destinationId: destination.id };
 }
 

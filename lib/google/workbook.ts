@@ -414,6 +414,8 @@ export const WorkbookPayloadSchema = z.object({
   spreadsheetId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, { error: 'Tableur introuvable.' }),
   revision: z.string().max(100).nullable(),
   sheets: z.array(sheetSchema).min(1, { error: 'Le classeur doit garder au moins un onglet.' }).max(WORKBOOK_LIMITS.sheets),
+  /** Onglets Google ouverts dans Aumatly : seuls ceux-là peuvent être supprimés (jamais un onglet resté hors de l'éditeur). */
+  knownSheetIds: z.array(z.number().int().min(0)).max(500).default([]),
 }).refine((payload) => payload.sheets.reduce((total, sheet) => total + sheet.cells.length, 0) <= WORKBOOK_LIMITS.cells, {
   error: 'Le tableur est trop grand pour être enregistré depuis Aumatly : ouvrez-le dans Google Sheets.',
 });
@@ -435,6 +437,7 @@ export function payloadFromSnapshot(
   formulas: Record<string, string[][]>,
   spreadsheetId: string,
   revision: string | null,
+  knownSheetIds: number[] = [],
 ): WorkbookPayload {
   const sheets = snapshot.sheetOrder.flatMap((key, index) => {
     const sheet = snapshot.sheets[key];
@@ -487,7 +490,12 @@ export function payloadFromSnapshot(
       tabColor: sheet.tabColor ?? null,
     }];
   });
-  return { spreadsheetId, revision, sheets };
+  return { spreadsheetId, revision, sheets, knownSheetIds: [...new Set(knownSheetIds)] };
+}
+
+/** Onglets Google présents à l'ouverture du classeur (repère des suppressions faites ensuite dans Aumatly). */
+export function sheetIdsOf(workbook: UniverWorkbook): number[] {
+  return Object.values(workbook.sheets).flatMap((sheet) => typeof sheet?.custom?.googleSheetId === 'number' ? [sheet.custom.googleSheetId] : []);
 }
 
 type ExistingSheet = { sheetId: number; rowCount: number; columnCount: number };
@@ -499,18 +507,28 @@ export type SavedSheet = { key: string; sheetId: number; rows: number; columns: 
  * ajoutés, renommés ou supprimés, contenu et mise en forme réécrits, fusions, largeurs, hauteurs, volets figés.
  * Rien n'est écrit au-delà de la zone ouverte. Google applique la liste en entier ou pas du tout.
  */
-export function workbookRequests(payload: WorkbookPayload, existing: ExistingSheet[], newSheetId: () => number): { requests: Record<string, unknown>[]; sheets: SavedSheet[] } {
+export function workbookRequests(
+  payload: WorkbookPayload,
+  existing: ExistingSheet[],
+  newSheetId: () => number,
+  options: { protectedSheetIds?: number[] } = {},
+): { requests: Record<string, unknown>[]; sheets: SavedSheet[] } {
   const requests: Record<string, unknown>[] = [];
   const saved: SavedSheet[] = [];
   const kept = new Set<number>();
-  const sheets = payload.sheets.map((sheet) => {
+  const protectedIds = new Set(options.protectedSheetIds ?? []);
+  const known = new Set(payload.knownSheetIds);
+  type Planned = { sheet: SheetPayload; sheetId: number; current: ExistingSheet | undefined };
+  const sheets = payload.sheets.flatMap((sheet): Planned[] => {
     const current = sheet.googleSheetId === null ? undefined : existing.find((row) => row.sheetId === sheet.googleSheetId);
     // Un onglet copié dans Aumatly garde l'identifiant de l'original : le second devient un nouvel onglet.
     if (current && !kept.has(current.sheetId)) {
       kept.add(current.sheetId);
-      return { sheet, sheetId: current.sheetId, current };
+      // Onglet rempli automatiquement par Aumatly (Demandes, E-mails) : jamais réécrit depuis l'éditeur.
+      if (protectedIds.has(current.sheetId)) return [];
+      return [{ sheet, sheetId: current.sheetId, current }];
     }
-    return { sheet, sheetId: newSheetId(), current: undefined };
+    return [{ sheet, sheetId: newSheetId(), current: undefined }];
   });
   for (const { sheet, sheetId, current } of sheets) {
     const rowCount = Math.max(current?.rowCount ?? 0, sheet.rowCount, sheet.writeRows, 1);
@@ -554,9 +572,21 @@ export function workbookRequests(payload: WorkbookPayload, existing: ExistingShe
       requests.push({ updateDimensionProperties: { range: { sheetId, dimension: 'ROWS', startIndex: r, endIndex: r + 1 }, properties: { pixelSize: h }, fields: 'pixelSize' } });
     }
   }
-  // Onglets supprimés dans Aumatly : supprimés dans Google, après les ajouts (il en reste toujours un).
-  for (const row of existing) if (!kept.has(row.sheetId)) requests.push({ deleteSheet: { sheetId: row.sheetId } });
+  // Onglets supprimés dans Aumatly : supprimés dans Google, après les ajouts (il en reste toujours un). Un onglet qui n'a
+  // jamais été ouvert dans l'éditeur (au-delà des 20 premiers, ajouté entre-temps dans Google) ou rempli par Aumatly reste.
+  for (const row of existing) {
+    if (known.has(row.sheetId) && !kept.has(row.sheetId) && !protectedIds.has(row.sheetId)) requests.push({ deleteSheet: { sheetId: row.sheetId } });
+  }
   return { requests, sheets: saved };
+}
+
+/** Modifié ailleurs depuis ce repère ? (une seconde de marge : l'heure de Google est donnée à la seconde près). */
+export function changedSince(modifiedTime: string | null, revision: string | null): boolean {
+  if (!modifiedTime || !revision) return false;
+  const modified = Date.parse(modifiedTime);
+  const seen = Date.parse(revision);
+  if (!Number.isFinite(modified) || !Number.isFinite(seen)) return modifiedTime !== revision;
+  return modified > seen + 1000;
 }
 
 /** Lettres de colonne façon tableur : 0 → A, 25 → Z, 26 → AA. */

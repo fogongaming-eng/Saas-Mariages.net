@@ -1,44 +1,28 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { requireTeam } from '@/lib/team';
-import { db } from '@/lib/db/drizzle';
-import { leads } from '@/lib/db/schema';
-import { desc, eq } from 'drizzle-orm';
-import { googleSheetsForTeam, saveGoogleSheetForTeam } from '@/lib/google/sheets';
+import { GoogleConnectionError } from '@/lib/google/connection';
+import { GoogleSheetsError } from '@/lib/google/spreadsheets';
+import { createSpreadsheet } from '@/lib/google/spreadsheet-list';
 
-export type GoogleSheetActionState = {
-  error?: string;
-  success?: string;
-};
+export type CreateSpreadsheetState = { error?: string };
 
-export async function generateProspectsSheetAction(_: GoogleSheetActionState, formData: FormData): Promise<GoogleSheetActionState> {
+const NameSchema = z.string().trim().min(1, { error: 'Donnez un nom au tableur.' }).max(200, { error: 'Nom trop long (200 caractères au plus).' });
+
+/** Crée un tableur Google vide et l'ouvre aussitôt dans Aumatly. */
+export async function createSpreadsheetAction(_: CreateSpreadsheetState, formData: FormData): Promise<CreateSpreadsheetState> {
   const { team } = await requireTeam();
-  const targets = await googleSheetsForTeam(team.id);
-  if (targets.length === 0) return { error: 'Aucun tableur Google n’est relié à cet espace.' };
-  const rows = await db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt));
-  const values: string[][] = [
-    ['Couple', 'E-mail', 'Téléphone', 'Date prévue', 'Lieu', 'Invités', 'Budget estimé', 'Statut', 'Source', 'Reçue le'],
-    ...rows.map((lead) => [
-      lead.coupleName,
-      lead.email ?? '',
-      lead.phone ?? '',
-      lead.weddingDate ?? '',
-      lead.location ?? '',
-      lead.guests != null ? String(lead.guests) : '',
-      lead.budget != null ? String(lead.budget) : '',
-      lead.status,
-      lead.source,
-      lead.createdAt.toISOString().slice(0, 10),
-    ]),
-  ];
+  const parsed = NameSchema.safeParse(formData.get('name') ?? '');
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Nom invalide.' };
+  let id: string;
   try {
-    for (const target of targets) {
-      await saveGoogleSheetForTeam(team.id, target.destinationId, values);
-    }
-    revalidatePath('/dashboard/tableur');
-    return { success: `${rows.length} demande(s) synchronisée(s) dans le tableur Google.` };
+    id = await createSpreadsheet(team.id, parsed.data);
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Synchronisation impossible.' };
+    if (error instanceof GoogleConnectionError || error instanceof GoogleSheetsError) return { error: error.message };
+    console.error('Tableur Google', 'création impossible');
+    return { error: 'Google n’a pas créé le tableur. Réessayez dans un instant.' };
   }
+  redirect(`/dashboard/tableur?id=${encodeURIComponent(id)}`);
 }

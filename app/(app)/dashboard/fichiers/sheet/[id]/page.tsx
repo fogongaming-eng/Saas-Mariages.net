@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { GoogleSheetWorkbook } from '@/components/app/google-sheet-workbook';
 import { GoogleConnectionError } from '@/lib/google/connection';
 import { googleToUniver } from '@/lib/google/workbook';
-import { E2E_WORKBOOK, E2E_WORKBOOK_ID } from '@/lib/google/workbook-fixture';
+import { E2E_MANAGED_SHEET_IDS, E2E_WORKBOOK, E2E_WORKBOOK_ID } from '@/lib/google/workbook-fixture';
+import { managedSheetIds } from '@/lib/google/data-sync';
 import { loadWorkbook, type LoadedWorkbook } from '@/lib/google/workbook-api';
 import { requireTeam } from '@/lib/team';
 
@@ -19,11 +20,15 @@ export default async function FichierSheetPage({ params }: { params: Promise<{ i
   const { team } = await requireTeam();
   let loaded: LoadedWorkbook | null = null;
   let error: { message: string; reconnect: boolean } | null = null;
+  let managed: number[] = [];
   if (id === E2E_WORKBOOK_ID) {
     // Tableur d'essai réservé aux tests de bout en bout.
     if (process.env.E2E_FIXTURES !== '1') notFound();
     loaded = { workbook: googleToUniver(E2E_WORKBOOK), revision: null, title: 'Tableur d’essai', url: 'https://docs.google.com/spreadsheets', truncated: false };
+    managed = E2E_MANAGED_SHEET_IDS;
   } else {
+    // Tableur Aumatly ouvert depuis Fichiers : ses onglets remplis automatiquement restent en lecture seule.
+    managed = await managedSheetIds(team.id, id);
     try {
       loaded = await loadWorkbook(team.id, id);
     } catch (caught) {
@@ -37,7 +42,7 @@ export default async function FichierSheetPage({ params }: { params: Promise<{ i
     <>
       <PageHeader title={loaded?.title ?? 'Tableur'} description="Modifiez-le ici : chaque changement est enregistré dans Google Sheets." />
       {loaded ? (
-        <GoogleSheetWorkbook initial={loaded.workbook} spreadsheetId={id} revision={loaded.revision} url={loaded.url} truncated={loaded.truncated} />
+        <GoogleSheetWorkbook initial={loaded.workbook} spreadsheetId={id} revision={loaded.revision} url={loaded.url} truncated={loaded.truncated} managedSheetIds={managed} />
       ) : (
         <div className="space-y-3 border-t py-6" role="alert">
           <p className="text-sm">{error?.message ?? 'Ce tableur n’a pas pu être ouvert.'}</p>
