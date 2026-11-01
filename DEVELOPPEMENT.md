@@ -58,6 +58,8 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Actions des formulaires de l’espace client | `app/(app)/dashboard/actions.ts` |
 | Comptes, équipe, invitations | `app/(auth)/actions.ts` |
 | Tables de la base | `lib/db/schema.ts`, puis `npm run db:generate` et `npm run db:migrate` |
+| Identification des appels (appairage, jeton du téléphone, annuaire, fiche, alerte sur l’ordinateur, ménage) | `lib/calls/`, `lib/phone.ts`, `app/api/appels/`, `app/appareil/`, `components/app/appel-entrant.tsx` — voir `docs/IDENTIFICATION-APPELS.md` |
+| Application Android (Kotlin) et sa vérification dans un émulateur | `android/`, `.github/workflows/android.yml` ; `npm run android:apk` met à jour `public/android/aumatly.apk` |
 
 La page **E-mails triés** présente les volumes par catégorie, l’activité des 14 derniers jours, et la liste paginée
 des messages, l’origine du tri (règle ou IA), les éléments à vérifier et l’état du libellé Gmail. La recherche porte

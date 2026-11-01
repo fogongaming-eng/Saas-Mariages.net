@@ -153,6 +153,7 @@ test('signaux : chiffres justes sur 7 jours, sans nom de couple, adresse ni jeto
   assert.equal(signals.retours.ouverts, 1);
   assert.equal(signals.retours.derniers[0]!.message, 'Le couple <e-mail> ne reçoit rien\nau <téléphone>');
   assert.equal(signals.erreurs.length, 1);
+  assert.deepEqual(signals.telephone, { appareilsRelies: 0, appels7j: 0, appelsReconnus7j: 0 });
   assert.deepEqual(signals.version, { commit: 'abc1234', environnement: 'test' });
 
   const json = JSON.stringify(signals);

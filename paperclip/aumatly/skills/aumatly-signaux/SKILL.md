@@ -17,7 +17,7 @@ Contenu (7 derniers jours sauf mention) :
 - `demandes` : reçues, répondues, signées, par source, délai médian de première réponse sur 30 jours (minutes).
 - `google` : comptes reliés, avec Gmail, à reconnecter ; état des boîtes triées (`operationnelle`, `en_cours`, `a_reconnecter`, `erreur`), boîtes triées dans l'heure, messages d'erreur du tri (nettoyés) avec le nombre de boîtes touchées.
 - `ia` : fournisseur, exécutions, échecs, coût (centimes), escalades ouvertes, règles de la constitution déclenchées, brouillons, envois.
-- `devis` : devis créés par statut. `mariagesNet` : envois du robot par statut.
+- `devis` : devis créés par statut. `mariagesNet` : envois du robot par statut. `telephone` : téléphones reliés, appels reçus, appels reconnus (couple identifié).
 - `retours` : nombre ouverts et derniers messages des prestataires (adresses et téléphones retirés).
 - `erreurs` : erreurs serveur regroupées (route, type, message nettoyé, nombre, première et dernière fois).
 - `version` : commit déployé et environnement.

@@ -272,3 +272,56 @@ test('retours : le prestataire écrit, l’équipe d’agents lit les signaux av
   await expect(item.getByText(note)).toBeVisible();
   await expect(item.getByText('Disponible', { exact: true })).toBeVisible();
 });
+
+test('appels : téléphone relié par code, annuaire, appel signalé affiché sur l’ordinateur, fiche « Voir plus », téléphone retiré', async ({ page, playwright, baseURL }, info) => {
+  await login(page);
+  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
+  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
+  // Une vraie demande avec un numéro, saisie comme le ferait le prestataire.
+  const couple = info.project.name === 'telephone' ? 'Chloé et Bastien' : 'Julie et Hugo';
+  const phone = info.project.name === 'telephone' ? '06 98 76 54 32' : '06 11 22 33 44';
+  await page.goto('/dashboard/demandes/nouvelle?mode=manuel');
+  await page.getByLabel('Couple *').fill(couple);
+  await page.getByLabel('Téléphone').fill(phone);
+  await page.getByRole('button', { name: 'Créer la demande' }).click();
+  await page.waitForURL(/\/dashboard\/demandes\/\d+$/);
+  const leadId = Number(page.url().split('/').at(-1));
+
+  // L'espace web crée le code ; le téléphone (sans session) l'échange contre son accès, une seule fois.
+  const pairing = await page.request.post('/api/appels/appairage');
+  expect(pairing.status()).toBe(200);
+  const { code, qrSvg } = await pairing.json();
+  expect(code).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+  expect(qrSvg).toContain('<svg');
+  const phoneApi = await playwright.request.newContext({ baseURL });
+  const redeemed = await phoneApi.post('/api/appels/appairage/valider', { data: { code, appareil: `Téléphone ${info.project.name}` } });
+  expect(redeemed.status()).toBe(200);
+  const { token } = await redeemed.json();
+  expect((await phoneApi.post('/api/appels/appairage/valider', { data: { code, appareil: 'Autre' } })).status(), 'un code ne sert qu’une fois').toBe(400);
+  const auth = { authorization: `Bearer ${token}` };
+  expect((await phoneApi.get('/api/appels/annuaire')).status(), 'sans jeton : fermé').toBe(401);
+  const directory = await (await phoneApi.get('/api/appels/annuaire', { headers: auth })).json();
+  expect(directory.entries.some((entry: { name: string }) => entry.name === couple)).toBe(true);
+
+  // L'ordinateur affiche l'appel dès que le téléphone le signale.
+  await page.goto('/dashboard');
+  const event = await phoneApi.post('/api/appels/evenement', { headers: auth, data: { numero: phone, etat: 'sonne' } });
+  expect(event.status()).toBe(200);
+  expect((await event.json()).caller.name).toBe(couple);
+  const alert = page.getByRole('status', { name: 'Appel entrant' });
+  await expect(alert).toContainText(couple, { timeout: 15_000 });
+  await expect(alert.getByRole('link', { name: 'Voir plus' })).toHaveAttribute('href', `/dashboard/demandes/${leadId}`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'l’alerte ne déborde pas').toBeLessThanOrEqual(1);
+
+  const card = await (await phoneApi.get(`/api/appels/fiche/${leadId}`, { headers: auth })).json();
+  expect(card.name).toBe(couple);
+  expect(card.calls.length).toBeGreaterThan(0);
+
+  // Retirer le téléphone dans Connexions coupe aussitôt son accès.
+  await page.goto('/dashboard/automatisations');
+  await page.getByRole('button', { name: `Retirer Téléphone ${info.project.name}` }).click();
+  await expect(page.getByRole('button', { name: `Retirer Téléphone ${info.project.name}` })).toHaveCount(0);
+  expect((await phoneApi.get('/api/appels/annuaire', { headers: auth })).status()).toBe(401);
+  await phoneApi.dispose();
+});

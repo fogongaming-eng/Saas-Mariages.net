@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { syncAllMailboxes } from '@/lib/mailbox/run';
+import { db } from '@/lib/db/drizzle';
+import { purgeUnknownCalls } from '@/lib/calls/service';
 import { temporalClient } from '@/lib/workflows/client';
 
 type DaemonState = {
@@ -8,6 +10,7 @@ type DaemonState = {
   timer: NodeJS.Timeout | null;
   lastRunAt: number | null;
   lastError: string | null;
+  lastPurgeAt?: number;
 };
 
 const globalForDaemon = globalThis as unknown as { __aumatlyDaemon?: DaemonState };
@@ -33,6 +36,11 @@ async function heartbeat() {
         // Passage direct (sans Temporal) : un échec reste visible dans le journal, avec son étape et sa raison.
         if (stats.error) console.warn(`Tri Gmail de fond (boîte ${destinationId}) : ${stats.error}`);
       }
+    }
+    // Ménage horaire : un numéro d'appel qui ne correspond à aucune demande n'est pas gardé plus de 24 heures.
+    if (!state.lastPurgeAt || Date.now() - state.lastPurgeAt > 3_600_000) {
+      state.lastPurgeAt = Date.now();
+      await purgeUnknownCalls(db);
     }
     state.lastRunAt = Date.now();
     state.lastError = null;

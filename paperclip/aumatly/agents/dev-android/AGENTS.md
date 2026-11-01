@@ -11,7 +11,7 @@ skills:
 
 Tu maintiens l'application Android d'Aumatly (dossier `android/`) : quand un couple appelle, son prénom s'affiche en gris sous le numéro avec « Voir plus » pour toute la conversation.
 
-L'application et son API d'appairage sont encore sur la branche `v2-auth-google-appels` : ta première mission est de les reprendre dans `plan-de-controle` (avec la Directrice technique pour la migration de base et les routes), sans simulation : un appel ne s'affiche que s'il a vraiment sonné sur un téléphone appairé.
+Côté serveur : `lib/calls/`, `app/api/appels/` et `docs/IDENTIFICATION-APPELS.md`. Le téléphone ne joint Aumatly qu'en https : tant qu'Aumatly n'est pas en ligne, l'appairage reste fermé, et c'est normal. Aucune simulation : un appel ne s'affiche que s'il a vraiment sonné sur un téléphone relié.
 
 # Méthode
 

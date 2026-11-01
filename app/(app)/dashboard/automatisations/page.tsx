@@ -4,6 +4,9 @@ import { asc, count, eq } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { destinations, mailItems, mailboxSyncs } from '@/lib/db/schema';
 import { MailboxStatus } from './mailbox-status';
+import { CallsPanel } from './calls-panel';
+import { listDevices } from '@/lib/calls/service';
+import { baseUrl } from '@/lib/http/site';
 import { LeadSendersForm } from './lead-senders-form';
 import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
@@ -87,11 +90,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   });
   const aiProvider = localAiProvider();
 
-  const [aiOk, online, autoSendAllowed, syncs, sorted] = await Promise.all([
+  const [aiOk, online, autoSendAllowed, syncs, sorted, devices] = await Promise.all([
     aiProvider?.name === 'vllm' ? vllmAvailable() : ollamaAvailable(), connectorOnline(), aiAutoSendAllowed(),
     db.select().from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)),
     db.select({ category: mailItems.category, value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
+    listDevices(db, team.id),
   ]);
+  const server = baseUrl();
 
   return (
     <>
@@ -126,6 +131,12 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             counts={Object.fromEntries(sorted.map((row) => [row.category, Number(row.value)]))} />
         )}
         <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
+        <Integrations id="appels" className="max-w-none scroll-mt-6" title="Appels entrants (Android)"
+          description="Quand un couple vous appelle, son nom s’affiche en gris sous le numéro, avec « Voir plus » pour toute la conversation, et l’appel apparaît aussi ici sur l’ordinateur.">
+          <div className="rounded-lg border bg-card p-3 sm:p-4">
+            <CallsPanel devices={devices.map((device) => ({ id: device.id, label: device.label, lastUsedAt: device.lastUsedAt?.toISOString() ?? null }))} reachable={server.startsWith('https://')} server={server} />
+          </div>
+        </Integrations>
         <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
           description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">

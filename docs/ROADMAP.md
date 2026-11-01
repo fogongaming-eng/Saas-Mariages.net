@@ -279,3 +279,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   d'aide (migration 0024), signaux agrégés `GET /api/agents/signaux` (jeton `AGENTS_API_TOKEN`, aucun nom de couple ni
   contenu Gmail), réponse des agents ou du fondateur visible par le prestataire, erreurs serveur regroupées et
   nettoyées (`onRequestError`). L'application Android d'identification d'appel reste à reprendre de la même branche.
+- 2026-10-31 — Identification des appels Android reprise dans la version réelle (elle était restée sur
+  `v2-auth-google-appels`) : appairage du téléphone par QR code (code de 10 minutes à usage unique, jeton par appareil
+  dont seule l'empreinte est gardée, retirable dans Connexions), annuaire de l'équipe, appel signalé et affiché sur
+  l'ordinateur avec « Voir plus », fiche sans brouillon, numéros inconnus effacés après 24 h, application Android 1.0.7
+  (validée dans l'émulateur le 24 oct.) et sa vérification automatique sur GitHub. Les numéros existants des demandes
+  sont reconnus sous toutes leurs écritures, sans nouvelle colonne. Migration 0025. Condition réelle : le téléphone ne
+  joint Aumatly qu'en https, l'appairage s'ouvre donc quand Aumatly est en ligne (Connexions l'explique d'ici là).

@@ -176,6 +176,13 @@
       "when": 1793474920667,
       "tag": "0024_retours_et_erreurs",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793477290097,
+      "tag": "0025_appels_android",
+      "breakpoints": true
     }
   ]
 }

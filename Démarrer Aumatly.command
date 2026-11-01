@@ -15,7 +15,17 @@ demarrer_aumatly() {
     git stash push -m "mis de côté par le lanceur $(date '+%Y-%m-%d %H:%M')" >/dev/null \
       && echo "Fichiers du code modifiés hors mise à jour : mis de côté (git stash list)."
   fi
-  git pull --ff-only || echo "(mise à jour impossible : on démarre avec la version actuelle)"
+  if ! git pull --ff-only; then
+    # Des fichiers nouveaux laissés là par un autre outil peuvent occuper la place de fichiers de la mise à jour :
+    # ils sont mis de côté à leur tour (jamais effacés ; « git stash list » les montre), puis la mise à jour reprend.
+    if [ -n "$(git status --porcelain)" ] \
+      && git stash push --include-untracked -m "fichiers nouveaux mis de côté par le lanceur $(date '+%Y-%m-%d %H:%M')" >/dev/null \
+      && git pull --ff-only; then
+      echo "Fichiers qui bloquaient la mise à jour : mis de côté (git stash list)."
+    else
+      echo "(mise à jour impossible : on démarre avec la version actuelle)"
+    fi
+  fi
   # Dépendances : installées seulement si package.json ou package-lock.json ont changé depuis la dernière fois.
   local stamp=".data/.npm-stamp" sum
   mkdir -p .data

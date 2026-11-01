@@ -35,4 +35,4 @@ Sans `POSTGRES_URL`, l'application et les tests utilisent une base PGlite locale
 
 # Android
 
-L'application Android d'identification des appels (Kotlin) est encore sur la branche `v2-auth-google-appels` (dossier `android/`) : elle doit être reprise dans `plan-de-controle` avant toute évolution.
+`android/` (Kotlin). Tests unitaires et scénario émulateur sur GitHub à chaque modification (`.github/workflows/android.yml`) ; `npm run android:apk` publie l'application validée (refuse une version dont le scénario n'est pas entièrement « OK »). Côté serveur : `lib/calls/`, `app/api/appels/`, `docs/IDENTIFICATION-APPELS.md`.

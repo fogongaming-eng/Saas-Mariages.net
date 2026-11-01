@@ -707,6 +707,55 @@ export const errorEvents = pgTable(
 export type Feedback = typeof feedback.$inferSelect;
 export type ErrorEvent = typeof errorEvents.$inferSelect;
 
+// ── Identification des appels (application Android) ────────────────────────────────────────
+
+/** Accès d'un téléphone relié : un jeton par appareil, dont seule l'empreinte SHA-256 est gardée ; révocable. */
+export const deviceTokens = pgTable(
+  'device_tokens',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    label: varchar('label', { length: 100 }).notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    lastUsedAt: timestamp('last_used_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('device_tokens_team_idx').on(t.teamId)]
+);
+
+/** Appairage d'un téléphone : code court (QR ou saisie), valable 10 minutes, utilisable une seule fois. */
+export const devicePairings = pgTable('device_pairings', {
+  id: serial('id').primaryKey(),
+  teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: varchar('code_hash', { length: 64 }).notNull().unique(),
+  expiresAt: timestamp('expires_at').notNull(),
+  usedAt: timestamp('used_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const CALL_STATES = ['sonne', 'decroche', 'termine'] as const;
+export type CallState = (typeof CALL_STATES)[number];
+
+/** Appels signalés par un téléphone relié : alerte en direct sur l'ordinateur, appels précédents sur la fiche. */
+export const callEvents = pgTable(
+  'call_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    deviceId: integer('device_id').references(() => deviceTokens.id, { onDelete: 'set null' }),
+    number: varchar('number', { length: 20 }).notNull(),
+    state: varchar('state', { length: 12 }).$type<CallState>().notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('call_events_team_idx').on(t.teamId, t.createdAt), index('call_events_lead_idx').on(t.leadId)]
+);
+
+export type DeviceToken = typeof deviceTokens.$inferSelect;
+export type CallEvent = typeof callEvents.$inferSelect;
+
 export type Agent = typeof agents.$inferSelect;
 export type RuntimeProfile = typeof runtimeProfiles.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;

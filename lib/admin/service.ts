@@ -8,8 +8,8 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull, max, sql, sum } 
 import { z } from 'zod';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import {
-  agentRuns, constitutionViolations, contactMessages, destinations, errorEvents, escalations, feedback, leadMessages, leads,
-  mailboxSyncs, mariagesSends, quotes, teamMembers, teams, users, type FeedbackStatus,
+  agentRuns, callEvents, constitutionViolations, contactMessages, destinations, deviceTokens, errorEvents, escalations, feedback,
+  leadMessages, leads, mailboxSyncs, mariagesSends, quotes, teamMembers, teams, users, type FeedbackStatus,
 } from '@/lib/db/schema';
 import { PAID_STATUSES } from '@/lib/payments/billing';
 import { localAiProvider } from '@/lib/ai/provider';
@@ -151,6 +151,7 @@ export async function productSignals(db: Db, now = new Date(), env: Env = proces
     teamsTotal, teamsNew, teamsActive, received, answered, won, bySource, delays,
     google, mailboxStatus, mailboxFresh, mailboxErrors, drafts, sent, quotesByStatus,
     runs, runsFailed, runsCost, openEscalations, violations, sends, feedbackOpen, feedbackLatest, errors,
+    phones, rings, recognized,
   ] = await Promise.all([
     one(db.select({ value: count() }).from(teams)),
     one(db.select({ value: count() }).from(teams).where(gte(teams.createdAt, week))),
@@ -191,6 +192,9 @@ export async function productSignals(db: Db, now = new Date(), env: Env = proces
       route: errorEvents.route, type: errorEvents.kind, message: errorEvents.message, nombre: errorEvents.count,
       premiereFois: errorEvents.firstAt, derniereFois: errorEvents.lastAt,
     }).from(errorEvents).where(gte(errorEvents.lastAt, week)).orderBy(desc(errorEvents.count)).limit(20),
+    one(db.select({ value: count() }).from(deviceTokens)),
+    one(db.select({ value: count() }).from(callEvents).where(and(eq(callEvents.state, 'sonne'), gte(callEvents.createdAt, week)))),
+    one(db.select({ value: count() }).from(callEvents).where(and(eq(callEvents.state, 'sonne'), isNotNull(callEvents.leadId), gte(callEvents.createdAt, week)))),
   ]);
 
   const linked = google.filter((row) => row.enabled && row.mode === 'oauth');
@@ -232,6 +236,7 @@ export async function productSignals(db: Db, now = new Date(), env: Env = proces
     },
     devis: { crees7jParStatut: byKey(quotesByStatus) },
     mariagesNet: { envois7jParStatut: byKey(sends) },
+    telephone: { appareilsRelies: phones, appels7j: rings, appelsReconnus7j: recognized },
     retours: {
       ouverts: feedbackOpen,
       derniers: feedbackLatest.map((row) => ({ ...row, message: scrubPersonalData(row.message, 2000, { firstLine: false }) })),
