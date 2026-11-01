@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import TactileSheet from "@/components/ui/tactile-sheet";
 import { TactileButton } from "@/components/ui/tactile-button";
-import { X } from "lucide-react";
 import { requalifyMail } from "@/app/(app)/dashboard/emails/actions";
 
 type Row = {
@@ -32,6 +31,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   publicite: "Publicités",
   autre: "Autres",
 };
+
+// Qui a rangé l'e-mail, en clair.
+const DECIDED_LABELS: Record<string, string> = { regle: "Règles", ia: "IA", defaut: "Par défaut" };
 
 const dateOf = (row: Row) => new Date(row.receivedAt ?? row.createdAt ?? Date.now());
 
@@ -85,7 +87,7 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
               <tr>
-                <th className="px-4 py-3 font-medium sm:px-5">E-mail</th>
+                <th className="w-1/2 px-4 py-3 font-medium sm:px-5">E-mail</th>
                 <th className="hidden px-3 py-3 font-medium sm:table-cell">Catégorie</th>
                 <th className="hidden px-3 py-3 font-medium md:table-cell">Tri par</th>
                 <th className="hidden px-3 py-3 font-medium lg:table-cell">Libellé Gmail</th>
@@ -121,7 +123,7 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
                       {CATEGORY_LABELS[email.category] ?? email.category}
                     </Badge>
                   </td>
-                  <td className="text-muted-foreground hidden px-3 py-3.5 md:table-cell">{email.decidedBy ?? "—"}</td>
+                  <td className="text-muted-foreground hidden px-3 py-3.5 md:table-cell">{email.decidedBy ? DECIDED_LABELS[email.decidedBy] ?? email.decidedBy : "—"}</td>
                   <td className="hidden px-3 py-3.5 lg:table-cell">
                     {email.labeled ? <span className="text-success text-xs">Posé dans Gmail</span> : <Badge variant="warning">À réessayer</Badge>}
                   </td>
@@ -146,9 +148,6 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
                   {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(dateOf(selected))}
                 </p>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => setSelected(null)} aria-label="Fermer">
-                <X />
-              </Button>
             </div>
 
             {selected.reason && <p className="text-muted-foreground mb-4 text-xs">Tri : {selected.reason}</p>}

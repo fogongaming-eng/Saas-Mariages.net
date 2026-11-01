@@ -11,8 +11,8 @@ import { db } from '@/lib/db/drizzle';
 import { leads, MAIL_CATEGORIES, mailItems, mailboxSyncs, type MailCategory } from '@/lib/db/schema';
 import { LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
-import { cn } from '@/lib/utils';
 import { EmailsTable } from '@/components/app/emails-table';
+import { EmailStats } from '@/components/app/email-stats';
 
 export const metadata: Metadata = { title: 'E-mails triés' };
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ const CATEGORY_LABELS: Record<MailCategory, string> = {
 const formatDay = (date: Date) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date);
 
 export default async function EmailsPage({ searchParams }: {
-  searchParams: Promise<{ categorie?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ categorie?: string; q?: string; page?: string; jour?: string; verifier?: string; tri?: string }>;
 }) {
   const { team } = await requireTeam();
   const params = await searchParams;
@@ -37,14 +37,20 @@ export default async function EmailsPage({ searchParams }: {
     : null;
   const query = params.q?.trim().slice(0, 100) ?? '';
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.page ?? '1', 10) || 1));
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.jour ?? '') ? params.jour! : null;
+  const toReview = params.verifier === '1';
+  const decidedBy = params.tri === 'regle' || params.tri === 'ia' ? params.tri : null;
+  const receivedAt = sql<Date>`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`;
+  const receivedDay = sql<string>`to_char(date_trunc('day', ${receivedAt}), 'YYYY-MM-DD')`;
   const filters: SQL[] = [eq(mailItems.teamId, team.id)];
   if (category) filters.push(eq(mailItems.category, category));
   if (query) filters.push(or(ilike(mailItems.sender, `%${query}%`), ilike(mailItems.subject, `%${query}%`))!);
+  if (day) filters.push(sql`${receivedDay} = ${day}`);
+  if (toReview) filters.push(or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false))!);
+  if (decidedBy) filters.push(eq(mailItems.decidedBy, decidedBy));
 
   const now = new Date();
   const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13));
-  const receivedAt = sql<Date>`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`;
-  const receivedDay = sql<string>`to_char(date_trunc('day', ${receivedAt}), 'YYYY-MM-DD')`;
 
   const [categories, [{ value: total }], [{ value: matching }], rows, daily, decisions, [{ value: needsReview }], [connection]] = await Promise.all([
     db.select({ category: mailItems.category, value: count() })
@@ -70,10 +76,10 @@ export default async function EmailsPage({ searchParams }: {
       .orderBy(desc(receivedAt), desc(mailItems.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
-    db.select({ day: receivedDay, value: count() })
+    db.select({ day: receivedDay, category: mailItems.category, value: count() })
       .from(mailItems)
       .where(and(eq(mailItems.teamId, team.id), gte(receivedAt, firstDay)))
-      .groupBy(receivedDay)
+      .groupBy(receivedDay, mailItems.category)
       .orderBy(receivedDay),
     db.select({ decision: mailItems.decidedBy, value: count() })
       .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.decidedBy),
@@ -84,30 +90,40 @@ export default async function EmailsPage({ searchParams }: {
   ]);
 
   const countFor = (value: MailCategory) => categories.find((row) => row.category === value)?.value ?? 0;
-  const dailyCounts = new Map(daily.map((row) => [row.day, row.value]));
+  const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const trend = Array.from({ length: 14 }, (_, index) => {
     const date = new Date(firstDay);
     date.setUTCDate(firstDay.getUTCDate() + index);
-    const day = date.toISOString().slice(0, 10);
-    return { day, date, value: dailyCounts.get(day) ?? 0 };
+    const key = date.toISOString().slice(0, 10);
+    const rowsOfDay = daily.filter((row) => row.day === key);
+    return {
+      day: key,
+      label: formatDay(date),
+      longLabel: longDay.format(date),
+      value: rowsOfDay.reduce((sum, row) => sum + row.value, 0),
+      byCategory: MAIL_CATEGORIES.map((value) => ({ label: CATEGORY_LABELS[value], count: rowsOfDay.find((row) => row.category === value)?.value ?? 0 })),
+      href: `/dashboard/emails?jour=${key}`,
+    };
   });
-  const maxDay = Math.max(1, ...trend.map((item) => item.value));
   const pages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const pageHref = (target: number) => {
     const search = new URLSearchParams();
     if (category) search.set('categorie', category);
     if (query) search.set('q', query);
+    if (day) search.set('jour', day);
+    if (toReview) search.set('verifier', '1');
+    if (decidedBy) search.set('tri', decidedBy);
     if (target > 1) search.set('page', String(target));
     const suffix = search.toString();
     return `/dashboard/emails${suffix ? `?${suffix}` : ''}`;
   };
-  const categoryHref = (value: MailCategory | null) => {
-    const search = new URLSearchParams();
-    if (value) search.set('categorie', value);
-    if (query) search.set('q', query);
-    const suffix = search.toString();
-    return `/dashboard/emails${suffix ? `?${suffix}` : ''}`;
-  };
+  // Filtre en cours, rappelé au-dessus de la liste avec un lien pour le retirer.
+  const activeFilter = category ? `Catégorie : ${CATEGORY_LABELS[category]}`
+    : day ? `Reçus le ${longDay.format(new Date(`${day}T00:00:00Z`))}`
+    : toReview ? 'À vérifier'
+    : decidedBy === 'regle' ? 'Classés par règles'
+    : decidedBy === 'ia' ? 'Classés avec l’IA'
+    : null;
 
   return (
     <>
@@ -116,89 +132,37 @@ export default async function EmailsPage({ searchParams }: {
         <Button asChild variant="outline"><Link href="/dashboard/demandes">Toutes les demandes <ArrowRight /></Link></Button>
       </PageHeader>
 
-      <section aria-labelledby="mail-summary-title" className="mb-8">
-        <h2 id="mail-summary-title" className="mb-3 text-sm font-medium">Répartition de votre boîte · {total} e-mails</h2>
-        {total === 0 ? (
+      {total === 0 ? (
+        <section aria-labelledby="mail-summary-title" className="mb-8">
+          <h2 id="mail-summary-title" className="mb-3 text-sm font-medium">Répartition de votre boîte · 0 e-mail</h2>
           <EmptyState icon={Inbox} title="Aucun e-mail trié pour l’instant">
             {connection
               ? `Le compte ${connection.email} est connecté. Les e-mails apparaîtront ici dès leur premier tri.`
               : <>Connectez Gmail pour commencer le tri, ou consultez <Link href="/dashboard/automatisations" className="underline">les connexions</Link>.</>}
           </EmptyState>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {MAIL_CATEGORIES.map((value) => {
-              const amount = countFor(value);
-              return (
-                <Link
-                  key={value}
-                  href={categoryHref(value)}
-                  aria-label={`${CATEGORY_LABELS[value]} : ${amount} e-mails`}
-                  className={cn('rounded-lg border bg-card p-4 transition-colors hover:bg-muted/40', category === value && 'border-primary ring-1 ring-primary')}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">{CATEGORY_LABELS[value]}</span>
-                    <span className="tabular-nums text-sm font-semibold">{amount}</span>
-                  </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Part des e-mails ${CATEGORY_LABELS[value].toLowerCase()}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={amount}>
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${(amount / total) * 100}%` }} />
-                  </div>
-                  <p className="text-muted-foreground mt-2 truncate text-xs">{LABELS[value].replace('Aumatly/', '')}</p>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {total > 0 && (
-        <section aria-label="Origine et contrôle du tri" className="mb-8 grid gap-3 sm:grid-cols-3">
-          {[
-            { label: 'Classés par règles', count: decisions.find((item) => item.decision === 'regle')?.value ?? 0 },
-            { label: 'Classés avec l’IA', count: decisions.find((item) => item.decision === 'ia')?.value ?? 0 },
-            { label: 'À vérifier', count: needsReview },
-          ].map((item) => (
-            <div key={item.label} className="rounded-lg border bg-card px-4 py-3">
-              <p className="text-muted-foreground text-xs">{item.label}</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">{item.count}<span className="text-muted-foreground ml-1 text-xs font-normal">/ {total}</span></p>
-              <div className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full">
-                <div className="bg-primary h-full rounded-full" style={{ width: `${(item.count / total) * 100}%` }} />
-              </div>
-            </div>
-          ))}
         </section>
-      )}
-
-      {total > 0 && (
-        <section aria-labelledby="mail-trend-title" className="mb-8 rounded-lg border bg-card p-4 sm:p-5">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="mail-trend-title" className="font-medium">Activité des 14 derniers jours</h2>
-            <p className="text-muted-foreground text-xs">D’après la date de réception des e-mails</p>
-          </div>
-          <div className="grid grid-cols-7 gap-2 sm:grid-cols-14" role="img" aria-label={`Graphique du nombre d’e-mails reçus par jour sur 14 jours. ${trend.map((item) => `${formatDay(item.date)} : ${item.value}`).join(', ')}`}>
-            {trend.map((item) => (
-              <div key={item.day} className="min-w-0 text-center" title={`${formatDay(item.date)} : ${item.value} e-mail${item.value === 1 ? '' : 's'}`}>
-                <p className="text-muted-foreground mb-1 text-[10px] tabular-nums">{item.value}</p>
-                <div className="flex h-20 items-end justify-center rounded-sm bg-muted/50">
-                  <div className="w-full rounded-sm bg-primary/80" style={{ height: `${item.value ? Math.max(8, (item.value / maxDay) * 100) : 2}%` }} />
-                </div>
-                <p className="text-muted-foreground mt-1 truncate text-[10px]">{formatDay(item.date)}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+      ) : (
+        <EmailStats
+          total={total}
+          categories={MAIL_CATEGORIES.map((value) => ({ key: value, label: CATEGORY_LABELS[value], gmailLabel: LABELS[value], count: countFor(value), href: `/dashboard/emails?categorie=${value}` }))}
+          decisions={[
+            { key: 'regle', label: 'Classés par règles', count: decisions.find((item) => item.decision === 'regle')?.value ?? 0, href: '/dashboard/emails?tri=regle' },
+            { key: 'ia', label: 'Classés avec l’IA', count: decisions.find((item) => item.decision === 'ia')?.value ?? 0, href: '/dashboard/emails?tri=ia' },
+            { key: 'verifier', label: 'À vérifier', count: needsReview, href: '/dashboard/emails?verifier=1' },
+          ]}
+          trend={trend}
+        />
       )}
 
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Filtrer les e-mails par catégorie">
-          <Link href={categoryHref(null)} className={cn('rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition-colors', !category ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted')}>
-            Tous <span className="opacity-70">{total}</span>
-          </Link>
-          {MAIL_CATEGORIES.map((value) => (
-            <Link key={value} href={categoryHref(value)} className={cn('rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition-colors', category === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted')}>
-              {CATEGORY_LABELS[value]} <span className="opacity-70">{countFor(value)}</span>
-            </Link>
-          ))}
-        </nav>
+        <p className="text-sm" aria-live="polite">
+          {activeFilter ? (
+            <span className="bg-muted inline-flex items-center gap-2 rounded-full px-3 py-1.5">
+              {activeFilter} · {matching}
+              <Link href="/dashboard/emails" className="text-muted-foreground hover:text-foreground" aria-label="Retirer le filtre">✕</Link>
+            </span>
+          ) : <span className="text-muted-foreground">Tous les e-mails · {total}</span>}
+        </p>
         <form action="/dashboard/emails" className="relative lg:w-80">
           {category && <input type="hidden" name="categorie" value={category} />}
           <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" />

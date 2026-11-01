@@ -316,3 +316,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   peu après, en une seule mise à jour ; rien n'est écrit à la simple ouverture, et une modification faite ailleurs entre-
   temps n'est jamais écrasée (version Drive comparée). Zone ouverte : 1 000 lignes × 52 colonnes × 20 onglets, le reste
   intact. Moteur Univer (Apache-2.0, gratuit). L'ancienne grille de cases (valeurs seules) est retirée.
+- 2026-11-01 — E-mails : le message ouvert était illisible (le tiroir passait sous le voile flouté) ; corrigé, avec un
+  test de non-régression. Les statistiques s'animent au survol et s'expliquent au clic (ce que veut dire chaque catégorie,
+  le tri par règles, par l'IA, ce qui est à vérifier, le détail d'un jour), avec un lien vers les e-mails concernés ; la
+  rangée de catégories au-dessus de la liste est retirée (le filtre passe par les statistiques).

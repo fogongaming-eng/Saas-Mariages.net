@@ -30,10 +30,11 @@ const TactileSheet = React.forwardRef<
           "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         )}
       />
+      {/* Au-dessus du voile flouté (z-50) : sans cela, le tiroir passait dessous et son contenu était illisible. */}
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed right-0 top-0 h-full w-[580px] bg-[#121214] border border-[#292929] shadow-2xl",
+          "fixed right-0 top-0 z-[60] h-full w-[580px] max-w-full bg-[#121214] border border-[#292929] shadow-2xl",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
           className,
