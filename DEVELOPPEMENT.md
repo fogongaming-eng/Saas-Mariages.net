@@ -19,6 +19,16 @@ Le modèle local par défaut est Qwen 3 14B via Ollama (`OLLAMA_MODEL=qwen3:14b`
 
 Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 
+### Mise à jour sur le Mac (« Démarrer Aumatly ») et reconnexion à GitHub
+
+Le lanceur télécharge la nouvelle version (`git pull`) sans jamais poser de question dans le Terminal. Si GitHub refuse l’identifiant enregistré sur le Mac (jeton expiré ou révoqué), il l’écrit en clair et démarre la version déjà présente : la nouvelle version n’arrive qu’après la reconnexion.
+
+**Reconnecter GitHub** (une fois, environ trois minutes) :
+
+1. Sur github.com, avec le compte propriétaire du dépôt : photo de profil → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → **Generate new token**. Nom : « Mac Aumatly » ; *Repository access* : *Only select repositories* → `Saas-Mariages.net` ; *Repository permissions* → **Contents : Read-only**. Générer, puis copier le jeton.
+2. Dans le Terminal, depuis le dossier d’Aumatly : `git pull`. Nom d’utilisateur : celui du compte GitHub ; mot de passe : coller le jeton (rien ne s’affiche pendant la saisie, c’est normal). macOS le garde dans le trousseau.
+3. Double-cliquer sur « Démarrer Aumatly ».
+
 ## Modifier l’interface (UI/UX)
 
 | Quoi | Où |

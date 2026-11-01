@@ -15,13 +15,24 @@ demarrer_aumatly() {
     git stash push -m "mis de côté par le lanceur $(date '+%Y-%m-%d %H:%M')" >/dev/null \
       && echo "Fichiers du code modifiés hors mise à jour : mis de côté (git stash list)."
   fi
-  if ! git pull --ff-only; then
+  # La mise à jour ne pose jamais de question dans le Terminal (sinon Aumatly attendrait une réponse sans démarrer) :
+  # sans identifiant GitHub valable, elle échoue tout de suite et Aumatly démarre avec la version actuelle.
+  local sortie
+  if sortie="$(LC_ALL=C GIT_TERMINAL_PROMPT=0 git pull --ff-only 2>&1)"; then
+    echo "$sortie"
+  else
+    echo "$sortie"
     # Des fichiers nouveaux laissés là par un autre outil peuvent occuper la place de fichiers de la mise à jour :
     # ils sont mis de côté à leur tour (jamais effacés ; « git stash list » les montre), puis la mise à jour reprend.
-    if [ -n "$(git status --porcelain)" ] \
+    if printf '%s\n' "$sortie" | grep -qi 'untracked working tree files would be overwritten' \
       && git stash push --include-untracked -m "fichiers nouveaux mis de côté par le lanceur $(date '+%Y-%m-%d %H:%M')" >/dev/null \
-      && git pull --ff-only; then
+      && LC_ALL=C GIT_TERMINAL_PROMPT=0 git pull --ff-only; then
       echo "Fichiers qui bloquaient la mise à jour : mis de côté (git stash list)."
+    elif printf '%s\n' "$sortie" | grep -qiE 'authentication failed|invalid username|could not read username|terminal prompts disabled|repository not found'; then
+      echo
+      echo "GitHub refuse l'accès depuis ce Mac (identifiant expiré ou absent) : la nouvelle version n'a pas été téléchargée."
+      echo "Aumatly démarre avec la version actuelle. Pour reconnecter GitHub : DEVELOPPEMENT.md, « Reconnecter GitHub »."
+      echo
     else
       echo "(mise à jour impossible : on démarre avec la version actuelle)"
     fi

@@ -296,3 +296,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   en rejouant 120 créations d'affilée) : la cause était l'écran de chargement global de l'espace
   (`dashboard/loading.tsx`, venu du PC), qui empêchait par moments la redirection décidée par le serveur de s'appliquer.
   Écran retiré : 240 créations sur 240 aboutissent, et une page introuvable renvoie de nouveau un vrai code 404.
+- 2026-11-01 — Mise à jour sur le Mac : GitHub a refusé l'identifiant enregistré (« Invalid username or token »), et
+  Aumatly a redémarré sans prévenir sur la version du 26 octobre. Le lanceur ne pose plus jamais de question dans le
+  Terminal (il aurait attendu une réponse sans démarrer) : il dit en clair que GitHub refuse l'accès et renvoie à
+  « Reconnecter GitHub » dans DEVELOPPEMENT.md. Les fichiers non suivis ne sont plus mis de côté qu'en cas de
+  collision réelle avec la mise à jour. Vérifié sur un dépôt d'essai : mise à jour normale, collision, refus GitHub.
