@@ -43,7 +43,7 @@ export function AiPanel({ leadId, templates, aiReady, mode, hasDraft }: { leadId
             {mode === 'relance' ? 'Le couple n’a pas répondu à votre dernier message : l’IA prépare une relance.' : 'L’IA prépare une réponse à leur dernier message.'}
           </p>
         </div>
-        {!aiReady && <p className="text-muted-foreground text-xs">IA indisponible : ouvrez Ollama sur votre ordinateur (ou lancez « npm run connexions » pour voir ce qui manque).</p>}
+        {!aiReady && <p className="text-muted-foreground text-xs">L’IA de rédaction n’est pas disponible pour le moment : appliquez un modèle de réponse ci-dessous ou écrivez votre réponse.</p>}
         <Feedback state={state} />
         {state.checks && state.checks.length > 0 && (
           <div className="bg-accent/60 rounded-lg p-3 text-sm">

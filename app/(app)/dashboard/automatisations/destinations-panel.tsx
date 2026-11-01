@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { createContext, useActionState, useContext, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronLeft, ExternalLink, Hash, Loader2, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, Send, Trash2, Users, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BrandIcon } from '@/components/brand-icon';
 import { IntegrationRow, Integrations } from '@/components/ui/integrations';
+
+/** Détail technique (variables du serveur, commandes) : montré au fondateur seulement, jamais aux prestataires. */
+const TechnicalContext = createContext(false);
+
+function NotOpenYet({ label }: { label: string }) {
+  return <p className="bg-muted rounded-lg px-4 py-3 text-sm">La liaison {label} n’est pas encore ouverte sur votre espace. Elle arrive très bientôt : vous pourrez la faire ici, en un clic.</p>;
+}
 import { SubmitButton } from '@/components/submit-button';
 import { CATALOG, GROUP_LABELS, type Connection } from '@/lib/connector/catalog';
 import { GOOGLE_SERVICES, SERVICE_KEYS, type GoogleService } from '@/lib/google/services';
@@ -97,6 +104,7 @@ const GOOGLE_HINTS: Record<GoogleService, string> = {
 };
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
+  const technical = useContext(TechnicalContext);
   const [checked, setChecked] = useState<GoogleService[]>([]);
   const [fullGmailHistory, setFullGmailHistory] = useState(false);
   const toggle = (service: GoogleService) => {
@@ -142,7 +150,7 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
       <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly ne lit votre boîte Gmail que si vous cochez Gmail : il pose des libellés, sans rien envoyer, supprimer ni archiver. Vous pouvez retirer l’accès à tout moment avec « Supprimer ».</p>
       {ready ? (
         <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
-      ) : (
+      ) : !technical ? <NotOpenYet label="Google" /> : (
         <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
           Google n’est pas encore configuré sur ce serveur. L’administrateur doit créer le client OAuth Aumatly dans Google Cloud,
           autoriser l’URL <code className="bg-muted rounded px-1">BASE_URL/api/google/callback</code>, puis renseigner
@@ -172,6 +180,15 @@ function ConnectHeader({ entry, title, onBack }: { entry: Connection; title: str
 }
 
 function NotReady({ entry, variables, onManual }: { entry: Connection; variables: string[]; onManual: () => void }) {
+  const technical = useContext(TechnicalContext);
+  if (!technical) {
+    return (
+      <div className="space-y-3">
+        <NotOpenYet label={entry.label} />
+        <button type="button" onClick={onManual} className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4">Utiliser la méthode manuelle</button>
+      </div>
+    );
+  }
   if (entry.kind === 'discord') {
     return (
       <div className="space-y-3">
@@ -458,8 +475,8 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
   );
 }
 
-export function DestinationsPanel({ items, canEdit, connectorReady, googleReady, telegramReady, discordReady, initialDiscordDestinationId }: {
-  items: Item[]; canEdit: boolean; connectorReady: boolean; googleReady: boolean; telegramReady: boolean; discordReady: boolean; initialDiscordDestinationId?: number;
+export function DestinationsPanel({ items, canEdit, connectorReady, showTechnical = false, googleReady, telegramReady, discordReady, initialDiscordDestinationId }: {
+  items: Item[]; canEdit: boolean; connectorReady: boolean; showTechnical?: boolean; googleReady: boolean; telegramReady: boolean; discordReady: boolean; initialDiscordDestinationId?: number;
 }) {
   const [selected, setSelected] = useState<Connection | null>(null);
   const [discordEditingId, setDiscordEditingId] = useState<number | null>(initialDiscordDestinationId ?? null);
@@ -474,14 +491,18 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
   const flowOpen = canEdit && (selected !== null || picking || discordEditingId !== null);
   const discordEditing = items.find((item) => item.id === discordEditingId && item.kind === 'discord' && item.discord);
   return (
+    <TechnicalContext.Provider value={showTechnical}>
     <Integrations
       title="Vos intégrations"
       description="Reliez vos outils en un clic : Aumatly vous prévient au bon endroit à chaque demande, réponse prête ou relance."
       className="max-w-none"
     >
       {!connectorReady && (
-        <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-sm">
-          <strong className="font-medium">Le connecteur est arrêté.</strong> Lancez <code className="rounded bg-muted px-1">npm run demarrer</code> pour que les messages partent.
+        // Le prestataire n'a rien à réparer lui-même : le détail technique n'est montré qu'au fondateur.
+        <p className="bg-warning/10 rounded-lg px-3 py-2.5 text-sm">
+          {showTechnical
+            ? <><strong className="font-medium">Le connecteur est arrêté.</strong> Lancez <code className="bg-muted rounded px-1">npm run demarrer</code> pour que les messages partent (détail dans l’espace fondateur).</>
+            : <><strong className="font-medium">Les notifications sont en pause.</strong> Elles repartiront dès que le service d’envoi d’Aumatly sera relancé.</>}
         </p>
       )}
       {canEdit && selected && (() => {
@@ -565,5 +586,6 @@ export function DestinationsPanel({ items, canEdit, connectorReady, googleReady,
         </div>
       )}
     </Integrations>
+    </TechnicalContext.Provider>
   );
 }

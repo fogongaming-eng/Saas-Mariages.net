@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BlockedDateForm, ProfileForm } from './forms';
 
-export const metadata: Metadata = { title: 'Profil & agenda' };
+export const metadata: Metadata = { title: 'Mon activité' };
 export const dynamic = 'force-dynamic';
 
 export default async function ProfilePage() {
@@ -26,7 +26,7 @@ export default async function ProfilePage() {
   ]);
   return (
     <>
-      <PageHeader title="Profil & agenda" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses." />
+      <PageHeader title="Mon activité" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
           <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>

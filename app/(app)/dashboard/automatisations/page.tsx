@@ -12,16 +12,13 @@ import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destin
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
 import { discordConfigured, discordGuildCandidatesOf, discordInventoryOf, discordRoutesOf, isDiscordBot } from '@/lib/messaging/discord';
-import { connectorConfigured, connectorOnline } from '@/lib/connector/notify';
+import { connectorOnline } from '@/lib/connector/notify';
 import { PageHeader } from '@/components/app/page-header';
 import { Integrations } from '@/components/ui/integrations';
 import { emailConfigured } from '@/lib/email';
 import { aiAutoSendAllowed, ensureInboundToken, inboundAddress } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
-import { aiConfigured } from '@/lib/ai/draft';
-import { ollamaAvailable } from '@/lib/ai/ollama';
-import { localAiProvider } from '@/lib/ai/provider';
-import { vllmAvailable } from '@/lib/ai/vllm';
+import { isAdminEmail } from '@/lib/admin/service';
 import { CopyField } from './copy-field';
 import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
@@ -61,7 +58,7 @@ const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
 };
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string; destination?: string }> }) {
-  const { team, role, plan } = await requireTeam();
+  const { user, team, role, plan } = await requireTeam();
   const { google, discord, destination } = await searchParams;
   const notice = google ? GOOGLE_NOTICES[google] : discord ? DISCORD_NOTICES[discord] : undefined;
   const token = await ensureInboundToken(team);
@@ -88,10 +85,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     const query = googleServicesOf(row.config).map((service) => `services=${service}`).join('&');
     return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
   });
-  const aiProvider = localAiProvider();
-
-  const [aiOk, online, autoSendAllowed, syncs, sorted, devices] = await Promise.all([
-    aiProvider?.name === 'vllm' ? vllmAvailable() : ollamaAvailable(), connectorOnline(), aiAutoSendAllowed(),
+  const [online, autoSendAllowed, syncs, sorted, devices] = await Promise.all([
+    connectorOnline(), aiAutoSendAllowed(),
     db.select().from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)),
     db.select({ category: mailItems.category, value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
     listDevices(db, team.id),
@@ -102,21 +97,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient, remplit votre agenda et vos tableurs, et prépare les réponses." />
       {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        {[
-          { ok: aiOk, label: 'IA de rédaction', on: `Prête (${aiProvider?.name ?? 'locale'})`, off: aiConfigured() ? `${aiProvider?.name === 'vllm' ? 'vLLM' : 'Ollama'} éteint — brouillons de secours` : 'Non configurée' },
-          { ok: online, label: 'Connecteur', on: 'Actif', off: connectorConfigured() ? 'Arrêté : lancez npm run demarrer' : 'CONNECTOR_SECRET manquant dans .env' },
-          { ok: targets.some((t) => t.enabled), label: 'Destinations', on: `${targets.filter((t) => t.enabled).length} active(s)`, off: 'Aucune connexion' },
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-3 rounded-lg border px-4 py-3">
-            <span className={`size-2.5 shrink-0 rounded-full ${item.ok ? 'bg-success' : 'bg-warning'}`} />
-            <div><p className="text-sm font-medium">{item.label}</p><p className="text-muted-foreground text-xs">{item.ok ? item.on : item.off}</p></div>
-          </div>
-        ))}
-      </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div id="connexions" className="min-w-0 scroll-mt-6">
-          <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()}
+          <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} showTechnical={isAdminEmail(user.email)} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()}
             initialDiscordDestinationId={['serveurs', 'analyser'].includes(discord ?? '') && /^\d+$/.test(destination ?? '') ? Number(destination) : undefined} />
         </div>
         {syncs.length > 0 && (
@@ -141,14 +124,14 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">
             {address ? <CopyField value={address} /> : (
-              <p className="rounded-md bg-muted px-4 py-3 text-sm">L’adresse de réception sera disponible dès que le service de réception des e-mails sera configuré sur le serveur (INBOUND_EMAIL_ADDRESS). En attendant, utilisez <Link href="/dashboard/demandes/nouvelle" className="underline">Coller un e-mail</Link>.</p>
+              <p className="rounded-md bg-muted px-4 py-3 text-sm">L’adresse de réception n’est pas encore disponible{isAdminEmail(user.email) ? ' (INBOUND_EMAIL_ADDRESS à renseigner sur le serveur)' : ''}. En attendant, utilisez <Link href="/dashboard/demandes/nouvelle" className="underline">Coller un e-mail</Link>.</p>
             )}
             <ol className="text-muted-foreground list-decimal space-y-2 pl-5 text-sm">
               <li>Connectez-vous à votre espace professionnel <strong className="text-foreground">Mariages.net</strong>.</li>
               <li>Ouvrez les réglages de votre compte, rubrique des <strong className="text-foreground">adresses e-mail de réception des demandes</strong>.</li>
               <li>Ajoutez l’adresse ci-dessus et enregistrez. Vos demandes suivantes arriveront dans Aumatly.</li>
             </ol>
-            <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net. Le robot Chromium n’est utilisable que si Aumatly tourne sur votre ordinateur ; l’envoi robot est désactivé sur un serveur SaaS hébergé. Dans ce cas, envoyez depuis votre propre session Mariages.net. Connecter Gmail est une autre option, avec votre consentement.</p>
+            <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net : vous répondez depuis votre propre session Mariages.net, ou Aumatly le fait pour vous, après votre validation, quand il tourne sur votre ordinateur. Relier Gmail est une autre option, avec votre accord.</p>
           </div>
         </Integrations>
         <Integrations className="max-w-none" title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">

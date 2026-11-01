@@ -12,7 +12,7 @@ import { googleServicesOf } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { ImportPricesButton, PriceForm } from './price-forms';
 
-export const metadata: Metadata = { title: 'Catalogue des tarifs' };
+export const metadata: Metadata = { title: 'Tarifs et devis' };
 export const dynamic = 'force-dynamic';
 
 export default async function PricesPage() {
@@ -26,7 +26,7 @@ export default async function PricesPage() {
 
   return (
     <>
-      <PageHeader title="Catalogue des tarifs" description="Les prix des devis viennent de ce catalogue, jamais de l’IA. Vérifiez chaque proposition avant de la transmettre." />
+      <PageHeader title="Tarifs et devis" description="Les prix des devis viennent de ce catalogue, jamais de l’IA. Vérifiez chaque proposition avant de la transmettre." />
       <Card className="mb-6">
         <CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Catalogue Google Sheets</CardTitle><CardDescription>Le tableur Aumatly contient les onglets « Tarifs » et « Devis ». Modifiez les tarifs dans l’onglet Tarifs, puis importez-les ici. Chaque devis prêt est ajouté à l’onglet Devis.</CardDescription></CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">

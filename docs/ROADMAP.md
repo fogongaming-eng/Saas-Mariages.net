@@ -286,3 +286,13 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (validée dans l'émulateur le 24 oct.) et sa vérification automatique sur GitHub. Les numéros existants des demandes
   sont reconnus sous toutes leurs écritures, sans nouvelle colonne. Migration 0025. Condition réelle : le téléphone ne
   joint Aumatly qu'en https, l'appairage s'ouvre donc quand Aumatly est en ligne (Connexions l'explique d'ici là).
+- 2026-11-01 — Interface simplifiée à la demande du fondateur : le menu passe de vingt liens en quatre groupes à six
+  entrées claires (Accueil, Demandes, E-mails, Agenda, Devis et contrats, Fichiers) et une entrée **Paramètres** qui
+  rassemble enfin tous les réglages (Mon activité, Connexions, Modèles de réponse, Équipe, Abonnement, Mes données,
+  Journal, Compte) avec leur état réel. Les pages sœurs deviennent des onglets en haut de page. Plus aucun détail
+  technique (variables du serveur, commandes) n'est montré aux prestataires : il reste réservé au fondateur. Menu
+  téléphone : la croix referme le menu et la pastille « Mise en place » ne cache plus la déconnexion.
+- 2026-11-01 — Création d'une demande parfois bloquée sur « Un instant… » (environ une fois sur vingt-cinq, constaté
+  en rejouant 120 créations d'affilée) : la cause était l'écran de chargement global de l'espace
+  (`dashboard/loading.tsx`, venu du PC), qui empêchait par moments la redirection décidée par le serveur de s'appliquer.
+  Écran retiré : 240 créations sur 240 aboutissent, et une page introuvable renvoie de nouveau un vrai code 404.

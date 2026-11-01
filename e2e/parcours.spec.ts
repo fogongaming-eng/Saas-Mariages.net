@@ -70,7 +70,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
     '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
-    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur',
+    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
     '/dashboard/couples', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
   ]) {
@@ -109,9 +109,8 @@ test('une adresse hors ADMIN_EMAILS ne voit pas l’espace fondateur', async ({ 
   await page.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
   await page.getByRole('button', { name: /créer mon espace/i }).click();
   await page.waitForURL(/\/dashboard/);
-  await page.goto('/dashboard/fondateur');
-  // L'espace diffuse ses pages derrière un écran de chargement : le code HTTP part avant la vérification, mais c'est
-  // bien la page introuvable qui s'affiche, sans aucun chiffre de la plateforme.
+  const refused = await page.goto('/dashboard/fondateur');
+  expect(refused?.status(), 'page introuvable, avec le bon code').toBe(404);
   await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
   await expect(page.getByText('Messages du site')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Espace fondateur' })).toHaveCount(0);
@@ -156,7 +155,6 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toBeVisible();
   await expect(page.getByText('Décrire vos offres et vos tarifs')).toBeVisible();
-  await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
   await expect(page.getByText('sans limite')).toHaveCount(0);
 
   // Aucune demande d'exemple : la première demande est une vraie saisie.
@@ -171,7 +169,9 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await checkPage(page, '/dashboard/automatisations');
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   await expect(page.getByText('Réception automatique des demandes')).toBeVisible();
-  await expect(page.getByText(/l’envoi robot est désactivé sur un serveur SaaS hébergé/)).toBeVisible();
+  await expect(page.getByText(/après votre validation, quand il tourne sur votre ordinateur/)).toBeVisible();
+  // Aucun détail technique pour un prestataire.
+  await expect(page.getByText(/INBOUND_EMAIL_ADDRESS|CONNECTOR_SECRET|npm run/)).toHaveCount(0);
   const googleRow = page.getByRole('heading', { name: 'Google' }).locator('xpath=..');
   await googleRow.getByRole('button', { name: 'Connecter' }).click();
   const gmail = page.getByRole('checkbox', { name: /Gmail \(tri des e-mails\)/ });
@@ -324,4 +324,37 @@ test('appels : téléphone relié par code, annuaire, appel signalé affiché su
   await expect(page.getByRole('button', { name: `Retirer Téléphone ${info.project.name}` })).toHaveCount(0);
   expect((await phoneApi.get('/api/appels/annuaire', { headers: auth })).status()).toBe(401);
   await phoneApi.dispose();
+});
+
+test('menu : six entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
+  await login(page);
+  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
+  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
+  const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  // Sur téléphone, le menu est replié derrière le bouton du haut.
+  const openMenu = page.getByRole('button', { name: 'Ouvrir le menu' });
+  if (await openMenu.isVisible()) await openMenu.click();
+  const labels = (await menu.getByRole('link').allInnerTexts()).map((text) => text.replace(/\s*\d+$/, '').trim());
+  expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres', 'Espace fondateur']);
+
+  await menu.getByRole('link', { name: 'Paramètres' }).click();
+  await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
+  await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
+  for (const entry of ['Mon activité', 'Connexions', 'Modèles de réponse', 'Équipe', 'Abonnement', 'Mes données', 'Journal', 'Compte']) {
+    await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry}`) })).toBeVisible();
+  }
+  await page.getByRole('main').getByRole('link', { name: /^Connexions/ }).click();
+  await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
+  const settings = page.getByRole('navigation', { name: 'Paramètres' });
+  await expect(settings.getByRole('link', { name: 'Connexions' })).toHaveAttribute('aria-current', 'page');
+  await settings.getByRole('link', { name: 'Équipe' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/equipe$/);
+
+  await page.goto('/dashboard/documents');
+  const files = page.getByRole('navigation', { name: 'Fichiers' });
+  await expect(files.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+  await files.getByRole('link', { name: 'Tableur' }).click();
+  await expect(page).toHaveURL(/\/dashboard\/tableur$/);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'les onglets ne débordent pas').toBeLessThanOrEqual(1);
 });

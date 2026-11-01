@@ -15,7 +15,7 @@ test('librairie de documents : les anciennes adresses mènent à « Fichiers Dri
 });
 
 test('librairie de documents : le lien est présent dans la barre latérale', () => {
-  const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8');
+  const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8') + readFileSync(resolve(root, 'components/app/navigation.ts'), 'utf8');
   assert.match(sidebar, /\/dashboard\/fichiers/);
   assert.match(sidebar, /Fichiers/);
 });

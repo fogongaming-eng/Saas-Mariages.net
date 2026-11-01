@@ -3,98 +3,48 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import {
-  Activity, CalendarDays, ChartColumn, ChevronDown, CreditCard, Crown, Download, FileSignature, FileSpreadsheet,
-  FileText, FolderOpen, Heart, Inbox, LayoutDashboard, ListChecks, LogOut, Mail, Menu, Settings, Store, Tags, Users, X, Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { Crown, LogOut, Menu, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { HelpMenu } from '@/components/app/help-menu';
+import { NAVIGATION, SETTINGS, sectionOf, type Counter, type NavItem } from '@/components/app/navigation';
 import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
 import type { RecentFeedback } from '@/lib/feedback';
 
-type Counter = 'newLeads' | 'mailsToReview' | 'todo';
-type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; counter?: Counter };
-type NavGroup = { group: string; items: NavItem[] };
+export { NAVIGATION, SETTINGS };
 
-/** Les pôles d'action de la charte : pilotage, relation couple, production, business. Les réglages restent en bas. */
-export const NAVIGATION: NavGroup[] = [
-  {
-    group: 'Pilotage',
-    items: [
-      { href: '/dashboard', label: 'Accueil', icon: LayoutDashboard, exact: true, counter: 'todo' },
-      { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
-      { href: '/dashboard/taches', label: 'Tâches', icon: ListChecks },
-      { href: '/dashboard/rapports', label: 'Rapports', icon: ChartColumn },
-    ],
-  },
-  {
-    group: 'Relation couple',
-    items: [
-      { href: '/dashboard/demandes', label: 'Demandes', icon: Inbox, counter: 'newLeads' },
-      { href: '/dashboard/couples', label: 'Couples', icon: Heart },
-      { href: '/dashboard/emails', label: 'E-mails triés', icon: Mail, counter: 'mailsToReview' },
-      { href: '/dashboard/modeles', label: 'Modèles de réponse', icon: FileText },
-    ],
-  },
-  {
-    group: 'Production',
-    items: [
-      { href: '/dashboard/fichiers', label: 'Fichiers Drive', icon: FolderOpen },
-      { href: '/dashboard/documents', label: 'Documents', icon: FileText },
-      { href: '/dashboard/tableur', label: 'Tableur', icon: FileSpreadsheet },
-      { href: '/dashboard/contrats', label: 'Contrats et paiements', icon: FileSignature },
-    ],
-  },
-  {
-    group: 'Business',
-    items: [
-      { href: '/dashboard/tarifs', label: 'Tarifs et devis', icon: Tags },
-      { href: '/dashboard/profil', label: 'Mon activité', icon: Store },
-    ],
-  },
-];
-
-export const SETTINGS: NavItem[] = [
-  { href: '/dashboard/automatisations', label: 'Connexions', icon: Zap },
-  { href: '/dashboard/equipe', label: 'Équipe', icon: Users },
-  { href: '/dashboard/abonnement', label: 'Abonnement', icon: CreditCard },
-  { href: '/dashboard/export', label: 'Exporter mes données', icon: Download },
-  { href: '/dashboard/activite', label: 'Journal', icon: Activity },
-  { href: '/dashboard/compte', label: 'Compte', icon: Settings },
-];
+/*
+ * Toutes les pages de l'espace sont rattachées au menu (navigation.ts) :
+ * '/dashboard', '/dashboard/taches', '/dashboard/rapports', '/dashboard/demandes', '/dashboard/couples', '/dashboard/emails',
+ * '/dashboard/agenda', '/dashboard/tarifs', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents',
+ * '/dashboard/tableur', '/dashboard/parametres', '/dashboard/profil', '/dashboard/automatisations', '/dashboard/modeles',
+ * '/dashboard/equipe', '/dashboard/abonnement', '/dashboard/export', '/dashboard/activite', '/dashboard/compte',
+ * '/dashboard/fondateur'.
+ */
 
 export type SidebarProps = {
   teamName: string;
   userLabel: string;
   planName: string;
   counters: Record<Counter, number>;
-  usage: { used: number; limit: number };
-  localAi?: boolean;
   supportEmail: string;
   isAdmin?: boolean;
   /** Derniers retours envoyés à l'équipe produit, avec la suite donnée. */
   feedback?: RecentFeedback[];
 };
 
-export function Sidebar({ teamName, userLabel, planName, counters, usage, localAi = false, supportEmail, isAdmin = false, feedback }: SidebarProps) {
+/** Menu de l'espace : six entrées claires, puis Paramètres. Les pages sœurs sont des onglets en haut des pages. */
+export function Sidebar({ teamName, userLabel, planName, counters, supportEmail, isAdmin = false, feedback }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const isActive = (item: NavItem) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
-  const settingsActive = SETTINGS.some(isActive);
-  const [settingsOpen, setSettingsOpen] = useState(settingsActive);
-  useEffect(() => { if (settingsActive) setSettingsOpen(true); }, [settingsActive]);
+  const current = sectionOf(pathname);
   // Menu mobile : il se referme dès qu'on change de page.
   useEffect(() => { setOpen(false); }, [pathname]);
 
-  const ratio = Math.min(1, usage.used / Math.max(usage.limit, 1));
-
-  const link = (item: NavItem) => {
+  const link = (item: NavItem, active: boolean) => {
     const Icon = item.icon;
-    const active = isActive(item);
     const value = item.counter ? counters[item.counter] : 0;
     return (
       <Link
@@ -102,7 +52,7 @@ export function Sidebar({ teamName, userLabel, planName, counters, usage, localA
         href={item.href}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors',
+          'flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
           active ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
         )}
       >
@@ -130,54 +80,31 @@ export function Sidebar({ teamName, userLabel, planName, counters, usage, localA
       </div>
       <aside
         className={cn(
-          'bg-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r transition-transform lg:translate-x-0',
+          'bg-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r transition-transform lg:z-40 lg:translate-x-0',
           open ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div className="flex h-16 shrink-0 items-center px-5"><Brand href="/dashboard" /></div>
-        <div className="mx-3 mb-3 rounded-xl border bg-card px-3 py-2.5">
+        <div className="mx-3 mb-4 rounded-xl border bg-card px-3 py-2.5">
           <p className="truncate text-sm font-medium">{teamName}</p>
           <p className="text-muted-foreground text-xs">Forfait {planName}</p>
         </div>
-        <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3" aria-label="Navigation de l’espace">
-          {NAVIGATION.map((section) => (
-            <div key={section.group}>
-              <p className="text-muted-foreground mb-1.5 px-3 text-[11px] font-medium tracking-wider uppercase">{section.group}</p>
-              <div className="space-y-0.5">{section.items.map(link)}</div>
-            </div>
-          ))}
-          <div>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(!settingsOpen)}
-              aria-expanded={settingsOpen}
-              className="text-muted-foreground hover:text-foreground flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors"
-            >
-              <Settings className="size-4" aria-hidden />
-              <span className="flex-1 text-left">Réglages</span>
-              <ChevronDown className={cn('size-4 transition-transform', settingsOpen && 'rotate-180')} aria-hidden />
-            </button>
-            {settingsOpen && <div className="mt-0.5 space-y-0.5">{SETTINGS.map(link)}</div>}
+        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Navigation de l’espace">
+          <div className="space-y-1">{NAVIGATION.map((item) => link(item, current === item))}</div>
+          <div className="mt-auto space-y-1 border-t pt-3">
+            {link(SETTINGS, current === SETTINGS)}
+            {isAdmin && link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown }, pathname.startsWith('/dashboard/fondateur'))}
           </div>
-          {isAdmin && <div className="space-y-0.5 border-t pt-4">{link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown })}</div>}
         </nav>
-        <div className="shrink-0 space-y-3 border-t p-4">
-          {localAi && <p className="text-muted-foreground flex items-center gap-2 text-xs"><span className="bg-success size-2 rounded-full" />IA locale · incluse au forfait</p>}
-          <div>
-            <div className="text-muted-foreground mb-1.5 flex justify-between text-xs"><span>Réponses IA ce mois</span><span className="text-foreground font-medium tabular-nums">{usage.used} / {usage.limit}</span></div>
-            <div className="bg-border h-1.5 overflow-hidden rounded-full">
-              <div className={cn('h-full rounded-full', ratio >= 1 ? 'bg-destructive' : ratio > 0.8 ? 'bg-warning' : 'bg-primary')} style={{ width: `${ratio * 100}%` }} />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{initials(userLabel)}</span>
-            <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
-            <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
-            <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
-          </div>
+        <div className="flex shrink-0 items-center gap-2 border-t p-4">
+          <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{initials(userLabel)}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{userLabel}</span>
+          <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
+          <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
         </div>
       </aside>
-      {open && <button type="button" aria-label="Fermer le menu" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
+      {/* Le voile laisse libre la barre du haut : sa croix referme le menu ; il passe devant la pastille « Mise en place ». */}
+      {open && <button type="button" aria-label="Fermer le menu" className="fixed inset-x-0 top-14 bottom-0 z-[45] bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
     </>
   );
 }

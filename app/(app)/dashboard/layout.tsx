@@ -3,11 +3,10 @@ import { and, count, eq, or, sum } from 'drizzle-orm';
 import { Search } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { SetupGuide } from '@/components/app/setup-guide';
+import { SectionTabs } from '@/components/app/section-tabs';
 import { IncomingCall } from '@/components/app/appel-entrant';
 import { db } from '@/lib/db/drizzle';
 import { destinations, deviceTokens, leads, mailItems, notifications } from '@/lib/db/schema';
-import { ollamaConfig } from '@/lib/ai/ollama';
-import { getUsage } from '@/lib/leads/service';
 import { isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
@@ -20,14 +19,13 @@ const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, team, plan } = await requireTeam();
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], [{ value: signed }], googleRows, usage, setupSteps, feedback, [{ value: phones }]] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], [{ value: signed }], googleRows, setupSteps, feedback, [{ value: phones }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
     db.select({ value: sum(leads.signedAmount) }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'gagne'))),
     db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
-    getUsage(team.id),
     loadSetupSteps(team.id),
     feedbackForTeam(db, team.id, 5),
     db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
@@ -42,8 +40,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         userLabel={user.name || user.email}
         planName={plan.name}
         counters={{ newLeads, todo, mailsToReview }}
-        usage={{ used: usage.aiDrafts, limit: plan.aiDraftsPerMonth }}
-        localAi={Boolean(ollamaConfig())}
         supportEmail={siteConfig.supportEmail}
         isAdmin={isAdminEmail(user.email)}
         feedback={feedback}
@@ -70,7 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </Link>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10"><SectionTabs />{children}</main>
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}

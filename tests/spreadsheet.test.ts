@@ -13,7 +13,7 @@ test('module Tableur : les fichiers attendus existent', () => {
 });
 
 test('module Tableur : le lien hub est présent dans la barre latérale', () => {
-  const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8');
+  const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8') + readFileSync(resolve(root, 'components/app/navigation.ts'), 'utf8');
   assert.match(sidebar, /\/dashboard\/fichiers/);
   assert.match(sidebar, /Fichiers/);
 });

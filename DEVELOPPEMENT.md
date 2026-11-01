@@ -34,7 +34,10 @@ Repartir d’une base vierge : `rm -rf .data && npm run setup`.
 | Agenda (mois, semaine, jour ; conflits de dates ; création et modification dans Google) | `app/(app)/dashboard/agenda/`, `components/app/agenda-calendar.tsx`, `lib/calendar/google.ts` |
 | Devis Word et tarifs Google Sheets | `lib/quotes/`, `app/(app)/dashboard/tarifs/` |
 | Export CSV de l’espace | `app/api/export/route.ts`, `lib/export/csv.ts` |
-| Menu latéral (pôles de la charte, compteurs réels) et barre du haut (recherche, état Google, montant signé) | `components/app/sidebar.tsx`, `app/(app)/dashboard/layout.tsx` |
+| Menu latéral : six entrées (Accueil, Demandes, E-mails, Agenda, Devis et contrats, Fichiers) puis Paramètres ; compteurs réels | `components/app/navigation.ts` (entrées et onglets), `components/app/sidebar.tsx` |
+| Onglets des pages sœurs (Tâches et Rapports dans l’accueil, Couples dans Demandes, Contrats dans Devis, Documents et Tableur dans Fichiers, réglages dans Paramètres) | `components/app/section-tabs.tsx`, entrées `tabs` de `navigation.ts` |
+| Paramètres : tous les réglages au même endroit, avec leur état réel | `app/(app)/dashboard/parametres/page.tsx` |
+| Barre du haut (recherche, état Google, montant signé) | `app/(app)/dashboard/layout.tsx` |
 | Charte sombre : couleurs de toute l'application | `app/globals.css` (bloc `.dark`, toujours actif), `app/refonte-v3.css` (accueil), `app/tokens.css` et `components/ui/tactile-*` (objets « tactiles ») |
 | Accueil : chiffres, pipeline, « À faire maintenant », brouillon prêt | `app/(app)/dashboard/page.tsx`, `components/app/lead-kanban.tsx`, `components/app/send-reply-dialog.tsx` |
 | Fichiers Drive : explorateur, recherche, renommer, supprimer, propositions de rangement par l'IA | `app/(app)/dashboard/fichiers/`, `components/app/drive-explorer.tsx`, `lib/drive/`, tables `drive_items`, `drive_links`, `drive_suggestions`, `drive_sync_state` |
