@@ -176,27 +176,3 @@ export async function generateFichierDocumentDraftAction(documentId: string, dir
     if (!keepUsage) await releaseUsage(team.id, 'aiDrafts');
   }
 }
-
-export type FichierSheetActionState = { error?: string; success?: string };
-
-export async function saveFichierSheetAction(_: FichierSheetActionState, formData: FormData): Promise<FichierSheetActionState> {
-  const { team } = await requireTeam();
-  const documentId = String(formData.get('documentId') ?? '').trim();
-  const valuesRaw = String(formData.get('values') ?? '[]');
-  if (!documentId) return { error: 'Document invalide.' };
-  let values: string[][];
-  try {
-    values = JSON.parse(valuesRaw);
-  } catch {
-    return { error: 'Valeurs invalides.' };
-  }
-  try {
-    const { saveGoogleSheetById } = await import('@/lib/google/sheets');
-    await saveGoogleSheetById(team.id, documentId, values);
-    revalidatePath(`/dashboard/fichiers/sheet/${documentId}`);
-    return { success: 'Tableur enregistré.' };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Enregistrement impossible.' };
-  }
-}
-

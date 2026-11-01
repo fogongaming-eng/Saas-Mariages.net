@@ -373,3 +373,36 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'les onglets ne débordent pas').toBeLessThanOrEqual(1);
 });
+
+test('tableur : ouvert dans Aumatly avec sa palette d’outils, rien n’est écrit à l’ouverture, une saisie est enregistrée seule', async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page);
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action'] && request.url().includes('/dashboard/fichiers/sheet/')) saves.push(request.postData() ?? '');
+  });
+  await checkPage(page, '/dashboard/fichiers/sheet/essai-e2e-tableur-aumatly');
+  const sheet = page.getByTestId('tableur-univer');
+  await expect(sheet.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  // Palette d'outils d'un vrai tableur, en français.
+  for (const name of ['Annuler', 'Gras', 'Italique', 'Barré', 'Alignement horizontal', 'Fusionner les cellules']) {
+    await expect(sheet.locator(`[aria-label="${name}"]`).first(), name).toBeAttached();
+  }
+  await expect(page.getByRole('status').filter({ hasText: 'À jour avec Google Sheets' })).toBeVisible();
+  await page.waitForTimeout(3_500);
+  expect(saves, 'aucune écriture dans Google à la simple ouverture').toHaveLength(0);
+
+  // Une saisie dans une cellule vide : enregistrée automatiquement, une seule fois.
+  // Une cellule vide de la grille (sous la palette d'outils et la barre de formule), sur ordinateur comme sur téléphone.
+  await sheet.scrollIntoViewIfNeeded();
+  const area = (await sheet.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  await page.mouse.click(area.x + area.width * 0.6, Math.min(area.y + area.height * 0.6, viewport.height - 80));
+  await page.keyboard.type('Bouquet de la mariée');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => saves.length, { timeout: 20_000 }).toBe(1);
+  expect(saves[0]).toContain('Bouquet de la mariée');
+  await expect(page.getByRole('status').filter({ hasText: /Enregistré dans Google Sheets à \d{2}:\d{2}/ })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2_500);
+  expect(saves, 'pas d’enregistrement en double').toHaveLength(1);
+});

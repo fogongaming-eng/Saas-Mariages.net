@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // PGlite (base locale) charge un module WebAssembly : il reste hors du bundle serveur.
   serverExternalPackages: ['@electric-sql/pglite', 'imapflow', 'mailparser', 'nodemailer', 'resend'],
   poweredByHeader: false,
+  // Le tableur intégré envoie le contenu modifié d'un classeur (jusqu'à 60 000 cellules) : au-delà du 1 Mo par défaut.
+  experimental: { serverActions: { bodySizeLimit: '8mb' } },
   devIndicators: false,
   outputFileTracingRoot: path.resolve(__dirname),
   async headers() {

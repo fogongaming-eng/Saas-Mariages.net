@@ -309,3 +309,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   compléter » (un clic relie le reste) ; un tableur ou un document manquant est créé seul à l'ouverture de Tableur,
   Documents ou Tarifs. Connexions montre enfin, pour chaque compte, ce qui est relié et ce qui manque. Règle Gmail de
   CLAUDE.md mise à jour : l'accès accordé sur l'écran de Google tient lieu de case cochée, jamais contourné s'il est retiré.
+- 2026-11-01 — Tableur intégré (demande du fondateur : « le tableur ne s'affiche pas dans Aumatly, il n'y a pas de palette
+  d'outils ») : les tableurs Google s'ouvrent dans Aumatly (Tableur, Fichiers, Tarifs) avec la palette d'un vrai tableur
+  — gras, couleurs, bordures, fusion, alignements, formats de nombre, formules recalculées, tri, filtre, recherche,
+  onglets — en français et en thème sombre (bouton « Couleurs réelles »). Chaque modification part dans Google Sheets
+  peu après, en une seule mise à jour ; rien n'est écrit à la simple ouverture, et une modification faite ailleurs entre-
+  temps n'est jamais écrasée (version Drive comparée). Zone ouverte : 1 000 lignes × 52 colonnes × 20 onglets, le reste
+  intact. Moteur Univer (Apache-2.0, gratuit). L'ancienne grille de cases (valeurs seules) est retirée.

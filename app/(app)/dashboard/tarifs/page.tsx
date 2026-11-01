@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { asc, eq } from 'drizzle-orm';
-import { ExternalLink, FileSpreadsheet } from 'lucide-react';
+import Link from 'next/link';
+import { FileSpreadsheet } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,8 @@ export default async function PricesPage() {
         <CardContent className="flex flex-wrap items-center gap-3">
           {sheetUrl ? (
             <>
-              <Button asChild variant="outline"><a href={sheetUrl} target="_blank" rel="noreferrer">Ouvrir le tableur <ExternalLink /></a></Button>
+              {/* Ouvert dans Aumatly, avec la palette d'outils ; Google Sheets reste à un clic depuis le tableur. */}
+              <Button asChild variant="outline"><Link href={`/dashboard/tableur?id=${encodeURIComponent(sheets!.config.spreadsheetId!)}`}>Ouvrir le tableur</Link></Button>
               <ImportPricesButton canEdit={role === 'owner'} />
             </>
           ) : (

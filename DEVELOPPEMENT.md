@@ -219,6 +219,16 @@ mécontent. Rien n'est envoyé et votre base n'est pas touchée.
 
 **Limites de Google à connaître** (à vérifier dans la documentation Google avant de promettre quoi que ce soit) : application en mode « Test » = seulement les testeurs ajoutés à la main et jetons expirant au bout de 7 jours, donc utilisable pour le prestataire pilote ; application « En production » non vérifiée = message d'avertissement et plafond d'environ 100 utilisateurs. La vérification Google est gratuite mais demande un domaine, une politique de confidentialité en ligne et une vidéo de démonstration : à prévoir avant les premiers clients.
 
+## Tableur intégré (Google Sheets dans Aumatly)
+
+Les tableurs Google du compte relié s'ouvrent dans Aumatly : page **Tableur** (le tableur Aumatly et ceux du Drive), un tableur choisi dans **Fichiers**, le catalogue de **Tarifs**. Le moteur est [Univer](https://univer.ai) (Apache-2.0, gratuit) : palette d'outils complète en français, barre de formule, formules recalculées, tri, filtre, recherche, onglets.
+
+- `lib/google/workbook.ts` : conversion Google Sheets ↔ Univer (valeurs, formules, mise en forme saisie, tailles, fusions, volets figés), préparation et contrôle (zod) de l'enregistrement, requêtes `batchUpdate`. Sans dépendance serveur : testé seul (`tests/workbook.test.ts`).
+- `lib/google/workbook-api.ts` : ouverture (une requête `includeGridData` bornée) et enregistrement en une seule mise à jour (tout ou rien). La version Drive (`modifiedTime`) relue avant d'écrire refuse d'écraser une modification faite ailleurs.
+- `components/app/google-sheet-workbook.tsx` : Univer chargé à la demande côté navigateur ; enregistrement automatique 1,2 s après une modification réelle (rien n'est envoyé si le contenu n'a pas changé), Cmd/Ctrl+S, confirmation avant de quitter une page non enregistrée, bouton « Couleurs réelles ».
+- Zone ouverte : 1 000 lignes × 52 colonnes × 20 onglets (`WORKBOOK_LIMITS`) ; au-delà, rien n'est lu ni écrit, et la page le signale.
+- Tests de bout en bout : `E2E_FIXTURES=1` sert un tableur d'essai (`lib/google/workbook-fixture.ts`) converti par le vrai code ; refusé hors de ces tests.
+
 ## Telegram et Discord en un clic
 
 Le prestataire appuie sur **Connecter Telegram** (ou **Connecter Discord**) et n'a rien à copier : le robot
