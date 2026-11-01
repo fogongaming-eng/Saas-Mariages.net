@@ -154,6 +154,8 @@ export function GoogleSheetWorkbook({ initial, spreadsheetId, revision, url, tru
       const univerAPI = created.univerAPI as unknown as UniverApi & { createWorkbook(data: unknown): unknown };
       univerAPI.createWorkbook(initial);
       api.current = univerAPI;
+      // Version relue avec ce contenu (après « Remplir avec mes demandes », par exemple) : c'est elle qui fait foi.
+      revisionRef.current = revision;
       const opened = univerAPI.getActiveWorkbook();
       if (opened) lastSaved.current = JSON.stringify(currentPayload(opened).sheets);
       listener = univerAPI.addEvent(univerAPI.Event.CommandExecuted, (event) => {
@@ -176,7 +178,7 @@ export function GoogleSheetWorkbook({ initial, spreadsheetId, revision, url, tru
       univer?.dispose();
       api.current = null;
     };
-  }, [initial, save, currentPayload]);
+  }, [initial, revision, save, currentPayload]);
 
   // Cmd/Ctrl+S enregistre tout de suite ; quitter la page avant l'enregistrement demande confirmation.
   useEffect(() => {

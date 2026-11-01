@@ -88,7 +88,7 @@ export default async function TableurPage({ searchParams }: { searchParams: Prom
             </nav>
           )}
           {loaded ? (
-            <GoogleSheetWorkbook key={selected} initial={loaded.workbook} spreadsheetId={selected} revision={loaded.revision} url={loaded.url} truncated={loaded.truncated} />
+            <GoogleSheetWorkbook key={`${selected}:${loaded.revision ?? ''}`} initial={loaded.workbook} spreadsheetId={selected} revision={loaded.revision} url={loaded.url} truncated={loaded.truncated} />
           ) : (
             <div className="space-y-3 border-t py-6" role="alert">
               <p className="text-sm">{error?.message ?? 'Ce tableur n’a pas pu être ouvert.'}</p>
