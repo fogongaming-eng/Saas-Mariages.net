@@ -353,3 +353,12 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   de 15 %, tutoiement) s'affichent avant insertion — un montant du catalogue n'est plus refusé à tort. Causes des échecs
   corrigées : réponse locale coupée à 700 jetons (désormais 2 500, contexte 8 192), consignes jointes par des « \n »
   littéraux. Agent `compte_rendu` en version 2 (L0 : il propose, le prestataire insère).
+- 2026-11-01 — Mise en place pré-remplie par l'IA (demande du fondateur : « l'IA pré-remplit et la personne valide
+  derrière ») : dès que Google est relié (et à l'ouverture de Mon activité si la fiche est vide), l'IA prépare la fiche
+  d'activité à partir des données réelles du prestataire — ses e-mails envoyés (Gmail, citations retirées), ses réponses
+  envoyées depuis Aumatly, ses modèles, les demandes reçues via Mariages.net, son catalogue et le nom de son compte
+  Google ; l'adresse de réponse est celle du compte Gmail. Rien n'est enregistré : les champs vides du formulaire sont
+  remplis et repérés « proposé par l'IA », le prestataire corrige et enregistre (ou écarte la proposition). Un prix que
+  le prestataire n'a jamais écrit est retiré avec sa ligne et signalé. Bouton « Pré-remplir avec l'IA » pour relancer.
+  Nouvel agent `mise_en_place` (L0, tracé et plafonné), table `profile_suggestions` (migration 0026). La vitrine
+  Mariages.net elle-même n'est pas lue : seules les demandes qu'elle envoie par e-mail le sont.

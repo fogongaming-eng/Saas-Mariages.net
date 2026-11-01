@@ -925,3 +925,30 @@ export const driveSuggestions = pgTable('drive_suggestions', {
 export type DriveItem = typeof driveItems.$inferSelect;
 export type NewDriveItem = typeof driveItems.$inferInsert;
 export type DriveSuggestion = typeof driveSuggestions.$inferSelect;
+
+// ── Mise en place pré-remplie par l'IA ───────────────────────────────────────────────────────
+
+export const PROFILE_FIELDS = ['trade', 'city', 'serviceArea', 'description', 'offers', 'pricing', 'tone', 'signature', 'replyEmail'] as const;
+export type ProfileField = (typeof PROFILE_FIELDS)[number];
+export type ProfileSuggestionData = Partial<Record<ProfileField, string>>;
+
+/**
+ * Profil de l'activité proposé par l'IA à partir des données réelles du prestataire (e-mails envoyés, demandes
+ * Mariages.net, tarifs, modèles). Rien n'est enregistré dans le profil sans sa validation.
+ */
+export const profileSuggestions = pgTable('profile_suggestions', {
+  teamId: integer('team_id').primaryKey().references(() => teams.id, { onDelete: 'cascade' }),
+  data: jsonb('data').$type<ProfileSuggestionData>().notNull().default({}),
+  /** D'où viennent les propositions (« 18 e-mails envoyés », « 5 tarifs du catalogue »…). */
+  sources: jsonb('sources').$type<string[]>().notNull().default([]),
+  /** Points à vérifier (montant retiré faute de source, etc.). */
+  checks: jsonb('checks').$type<string[]>().notNull().default([]),
+  // en_cours | pret | applique | ecarte | echec
+  status: varchar('status', { length: 12 }).notNull().default('en_cours'),
+  error: varchar('error', { length: 200 }),
+  runId: integer('run_id'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+});
+
+export type ProfileSuggestion = typeof profileSuggestions.$inferSelect;

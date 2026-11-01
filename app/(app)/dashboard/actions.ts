@@ -10,7 +10,7 @@ import { redirect } from 'next/navigation';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
-import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, teams, templates, type LeadStatus } from '@/lib/db/schema';
+import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, profileSuggestions, teams, templates, type LeadStatus } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { saveInstruction } from '@/lib/messaging/telegram';
 import { aiConfigured } from '@/lib/ai/draft';
@@ -249,8 +249,32 @@ export async function saveProfileAction(_: FormState, formData: FormData): Promi
   await db.update(teams).set({ name: teamName, updatedAt: new Date() }).where(eq(teams.id, team.id));
   await db.insert(businessProfiles).values({ teamId: team.id, ...profile, updatedAt: new Date() })
     .onConflictDoUpdate({ target: businessProfiles.teamId, set: { ...profile, updatedAt: new Date() } });
+  // Fiche proposée par l'IA : elle est désormais validée (enregistrée par le prestataire, telle qu'il l'a corrigée).
+  await db.update(profileSuggestions).set({ status: 'applique', updatedAt: new Date() })
+    .where(and(eq(profileSuggestions.teamId, team.id), eq(profileSuggestions.status, 'pret')));
   revalidatePath('/dashboard', 'layout');
   return { success: 'Profil enregistré : il sera utilisé pour vos prochaines réponses.' };
+}
+
+/** Prépare la fiche d'activité avec l'IA (e-mails envoyés, demandes, tarifs) : une proposition, jamais un enregistrement. */
+export async function prefillProfileAction(_: FormState, _formData: FormData): Promise<FormState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seul un propriétaire peut préparer le profil.' };
+  if (!aiConfigured()) return { error: 'L’IA n’est pas configurée sur ce serveur : remplissez la fiche à la main.' };
+  const { prefillProfile } = await import('@/lib/onboarding-ai/prefill');
+  const result = await prefillProfile(team.id, team.name, `manuel:mise-en-place:${team.id}:${crypto.randomUUID()}`);
+  revalidatePath('/dashboard', 'layout');
+  return result.ok
+    ? { success: 'Fiche pré-remplie : relisez chaque champ, corrigez si besoin, puis enregistrez.' }
+    : { error: result.error };
+}
+
+/** Écarte la fiche proposée par l'IA (le profil reste tel quel). */
+export async function dismissProfileSuggestionAction() {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return;
+  await db.update(profileSuggestions).set({ status: 'ecarte', updatedAt: new Date() }).where(eq(profileSuggestions.teamId, team.id));
+  revalidatePath('/dashboard', 'layout');
 }
 
 export async function addBlockedDateAction(_: FormState, formData: FormData): Promise<FormState> {

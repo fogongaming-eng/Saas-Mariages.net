@@ -5,6 +5,8 @@
 
 export type SetupState = {
   hasProfile: boolean;
+  /** Une fiche d'activité préparée par l'IA attend la validation du prestataire. */
+  profileSuggested?: boolean;
   receivedByEmail: boolean;
   googleConnected: boolean;
   googleAvailable: boolean;
@@ -32,9 +34,11 @@ export function setupSteps(state: SetupState): SetupStep[] {
   return [
     {
       id: 'profil',
-      title: 'Décrire vos offres et vos tarifs',
-      why: 'L’IA ne cite que ce que vous écrivez ici : aucun prix ni aucune prestation ne sont inventés.',
-      cta: 'Remplir mon activité',
+      title: state.profileSuggested && !state.hasProfile ? 'Vérifier votre activité, pré-remplie par l’IA' : 'Décrire vos offres et vos tarifs',
+      why: state.profileSuggested && !state.hasProfile
+        ? 'Aumatly a préparé votre fiche à partir de vos e-mails et de vos tarifs : relisez, corrigez, enregistrez.'
+        : 'L’IA ne cite que ce que vous écrivez ici : aucun prix ni aucune prestation ne sont inventés.',
+      cta: state.profileSuggested && !state.hasProfile ? 'Vérifier ma fiche' : 'Remplir mon activité',
       href: '/dashboard/profil',
       optional: false,
       done: state.hasProfile,

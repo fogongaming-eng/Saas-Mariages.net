@@ -22,6 +22,8 @@ export const AGENT_DEFINITIONS = {
   // v2 (1er nov. 2026) : rédige tous les documents (devis, contrat, compte rendu, courrier, suite ou réécriture) à partir
   // d'un modèle, du document déjà écrit et des tarifs ; texte en direct ; ne fait que proposer (insertion par le prestataire).
   compte_rendu: { name: 'compte_rendu', role: 'Rédige les documents du prestataire (devis, contrats, comptes rendus, courriers) ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 2 },
+  // L0 : propose la fiche d'activité à partir des données réelles du prestataire ; rien n'est enregistré sans lui.
+  mise_en_place: { name: 'mise_en_place', role: 'Prépare la fiche d’activité du prestataire à partir de ses e-mails et de ses données ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

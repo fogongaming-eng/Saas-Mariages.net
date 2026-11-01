@@ -183,6 +183,13 @@
       "when": 1793477290097,
       "tag": "0025_appels_android",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793565913671,
+      "tag": "0026_profil_propose_par_ia",
+      "breakpoints": true
     }
   ]
 }

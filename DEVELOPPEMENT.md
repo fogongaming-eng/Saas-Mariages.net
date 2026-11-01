@@ -242,6 +242,12 @@ Les tableurs Google du compte relié s'ouvrent dans Aumatly : page **Tableur** (
 - `lib/ai/document-draft.ts` : flux Ollama/vLLM (`ollamaStreamJson`, `vllmStreamJson`) ou Claude (`beta.messages.stream`), texte extrait au fil de l'eau du JSON (`lib/ai/stream-json.ts`), réponse complète validée par zod.
 - `components/app/document-ai-panel.tsx` : le panneau, partagé par Documents et Fichiers.
 
+## Mise en place pré-remplie par l'IA
+
+- `lib/onboarding-ai/profile-sources.ts` (pur) : sources mises en forme (e-mails envoyés sans citation, réponses, modèles, demandes Mariages.net, catalogue), résumé affiché, montants autorisés ; `checkProposal` retire une ligne dont le prix n'a jamais été écrit par le prestataire.
+- `lib/onboarding-ai/prefill.ts` : `prefillProfile` lit Gmail (`in:sent`, 20 derniers) et la base, appelle l'IA via `runAgent` (agent `mise_en_place`, L0) et garde la proposition dans `profile_suggestions` (`en_cours` → `pret` → `applique` à l'enregistrement du profil, ou `ecarte`, `echec`). Déclenché après la liaison Google (callback) et à l'ouverture de Mon activité si la fiche est vide ; bouton pour relancer.
+- `lib/ai/profile-suggestion.ts` : la consigne et l'appel (IA locale, sinon Claude), sortie validée par zod.
+
 ## Telegram et Discord en un clic
 
 Le prestataire appuie sur **Connecter Telegram** (ou **Connecter Discord**) et n'a rien à copier : le robot
