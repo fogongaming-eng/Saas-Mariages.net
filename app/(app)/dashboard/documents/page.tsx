@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { randomUUID } from 'node:crypto';
 import { asc, desc, eq } from 'drizzle-orm';
 import { GoogleDocumentEditor } from '@/components/app/google-document-editor';
 import { PageHeader } from '@/components/app/page-header';
@@ -55,7 +54,6 @@ export default async function DocumentsPage() {
               document={document}
               leads={leadsForTeam}
               aiReady={aiConfigured()}
-              requestKey={randomUUID()}
             />
           ))}
         </div>

@@ -140,39 +140,3 @@ export async function saveFichierDocumentAction(documentId: string, content: str
     return { error: error instanceof Error ? error.message : 'Enregistrement impossible.' };
   }
 }
-
-export async function generateFichierDocumentDraftAction(documentId: string, directives: string, requestKey: string) {
-  const { team } = await requireTeam();
-  const { aiConfigured } = await import('@/lib/ai/draft');
-  if (!aiConfigured()) return { error: 'IA non configurée.' };
-  const { consumeUsage, releaseUsage } = await import('@/lib/leads/service');
-  const { planForTeam } = await import('@/lib/plans');
-  const plan = planForTeam(team);
-  if (!(await consumeUsage(team.id, 'aiDrafts', plan.aiDraftsPerMonth))) {
-    return { error: `Limite IA atteinte (${plan.aiDraftsPerMonth}/mois).` };
-  }
-  let keepUsage = false;
-  try {
-    const { readGoogleDocumentById } = await import('@/lib/google/documents');
-    let currentContent = '';
-    try {
-      const doc = await readGoogleDocumentById(team.id, documentId);
-      currentContent = doc.content ?? '';
-    } catch {}
-    const { documentDraftWithControl } = await import('@/lib/control/document-agent');
-    const { drizzleControlStore } = await import('@/lib/control/store');
-    const { db } = await import('@/lib/db/drizzle');
-    const result = await documentDraftWithControl(drizzleControlStore(db), {
-      teamId: team.id,
-      destinationId: 0,
-      directives,
-      currentContent,
-      idempotencyKey: `manuel:redaction:${team.id}:${documentId}:${requestKey}`,
-    } as any);
-    if (!result.ok) return { error: result.error };
-    keepUsage = true;
-    return { success: 'Brouillon généré.', suggestion: result.text, runId: result.runId };
-  } finally {
-    if (!keepUsage) await releaseUsage(team.id, 'aiDrafts');
-  }
-}

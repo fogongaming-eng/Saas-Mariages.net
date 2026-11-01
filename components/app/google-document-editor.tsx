@@ -1,20 +1,13 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState } from 'react';
-import { Bold, Download, ExternalLink, Heading1, Heading2, Italic, Printer, Save, Sparkles } from 'lucide-react';
+import { Bold, Download, ExternalLink, Heading1, Heading2, Italic, Printer, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { SubmitButton } from '@/components/submit-button';
-import {
-  generateGoogleDocumentDraftAction,
-  generateGoogleDocumentReportAction,
-  saveGoogleDocumentAction,
-  type GoogleDocumentActionState,
-} from '@/app/(app)/dashboard/documents/actions';
+import { DocumentAiPanel, type LeadOption } from '@/components/app/document-ai-panel';
+import { saveGoogleDocumentAction, type GoogleDocumentActionState } from '@/app/(app)/dashboard/documents/actions';
 
-type LeadOption = { id: number; coupleName: string; weddingDate: string | null };
 type GoogleDocument = { destinationId: number; email: string; title: string; url: string; content: string };
 
 function Feedback({ state }: { state: GoogleDocumentActionState }) {
@@ -23,47 +16,22 @@ function Feedback({ state }: { state: GoogleDocumentActionState }) {
   return null;
 }
 
-export function GoogleDocumentEditor({ document, leads, aiReady, requestKey }: {
+export function GoogleDocumentEditor({ document, leads, aiReady }: {
   document: GoogleDocument;
   leads: LeadOption[];
   aiReady: boolean;
-  requestKey: string;
 }) {
   const [content, setContent] = useState(document.content);
   const [fontFamily, setFontFamily] = useState('inherit');
   const [fontSize, setFontSize] = useState('16px');
   const [saveState, saveAction] = useActionState(saveGoogleDocumentAction, {});
-  const [reportState, reportAction] = useActionState(generateGoogleDocumentReportAction, {});
-  const [draftState, draftAction] = useActionState(generateGoogleDocumentDraftAction, {});
-  const requestKeyInput = useRef<HTMLInputElement>(null);
-  const draftRequestKeyInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
-  const appliedRunId = useRef<number | null>(null);
-  const appliedDraftRunId = useRef<number | null>(null);
 
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerText !== content) {
       editorRef.current.innerText = content;
     }
   }, [content]);
-
-  useEffect(() => {
-    if (!reportState.suggestion || !reportState.runId || appliedRunId.current === reportState.runId) return;
-    appliedRunId.current = reportState.runId;
-    setContent((current) => `${current.trimEnd()}${current.trim() ? '\n\n' : ''}${reportState.suggestion}`);
-  }, [reportState.runId, reportState.suggestion]);
-
-  useEffect(() => {
-    if (!draftState.suggestion || !draftState.runId || appliedDraftRunId.current === draftState.runId) return;
-    appliedDraftRunId.current = draftState.runId;
-    setContent(draftState.suggestion);
-  }, [draftState.runId, draftState.suggestion]);
-
-  const renewRequestKey = () => {
-    const key = crypto.randomUUID();
-    if (requestKeyInput.current) requestKeyInput.current.value = key;
-    if (draftRequestKeyInput.current) draftRequestKeyInput.current.value = key;
-  };
 
   const execCommand = (command: string, value?: string) => {
     globalThis.document.execCommand(command, false, value);
@@ -131,42 +99,13 @@ export function GoogleDocumentEditor({ document, leads, aiReady, requestKey }: {
         <SubmitButton><Save /> Enregistrer dans Google Docs</SubmitButton>
       </form>
 
-      <form action={reportAction} className="flex flex-wrap items-end gap-3 border-t pt-4">
-        <input type="hidden" name="destinationId" value={document.destinationId} />
-        <input ref={requestKeyInput} type="hidden" name="requestKey" defaultValue={requestKey} />
-        <div className="min-w-56 flex-1 space-y-1.5">
-          <Label htmlFor={`report-lead-${document.destinationId}`}>Demande à résumer</Label>
-          <Select id={`report-lead-${document.destinationId}`} name="leadId" required disabled={!leads.length}>
-            {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.coupleName}{lead.weddingDate ? ` · ${lead.weddingDate}` : ''}</option>)}
-          </Select>
-        </div>
-        <SubmitButton variant="outline" disabled={!aiReady || !leads.length} onClick={renewRequestKey} pendingLabel="Préparation…">
-          <Sparkles /> Ajouter un brouillon IA
-        </SubmitButton>
-        <Feedback state={reportState} />
-        {!aiReady && <p className="text-muted-foreground w-full text-xs">IA indisponible : configurez Ollama, vLLM ou le fournisseur explicitement activé.</p>}
-      </form>
-      <form action={draftAction} className="space-y-3 border-t pt-4">
-        <input type="hidden" name="destinationId" value={document.destinationId} />
-        <input ref={draftRequestKeyInput} type="hidden" name="requestKey" defaultValue={requestKey} />
-        <div className="space-y-1.5">
-          <Label htmlFor={`draft-directives-${document.destinationId}`}>Directives de rédaction</Label>
-          <Textarea
-            id={`draft-directives-${document.destinationId}`}
-            name="directives"
-            placeholder="Ex. : rédige un compte rendu pour le couple, ton professionnel, mentionne les prochaines étapes…"
-            rows={4}
-            className="text-sm"
-            required
-          />
-          <p className="text-muted-foreground text-xs">L’IA rédige le document à partir de ces directives et du contenu actuel. Relisez le brouillon avant d’enregistrer.</p>
-        </div>
-        <Feedback state={draftState} />
-        <SubmitButton variant="outline" disabled={!aiReady} onClick={renewRequestKey} pendingLabel="Rédaction…">
-          <Sparkles /> Rédiger avec l’IA
-        </SubmitButton>
-        {!aiReady && <p className="text-muted-foreground w-full text-xs">IA indisponible : configurez Ollama, vLLM ou le fournisseur explicitement activé.</p>}
-      </form>
+      <DocumentAiPanel
+        target={{ kind: 'destination', id: document.destinationId }}
+        content={content}
+        leads={leads}
+        aiReady={aiReady}
+        onInsert={(text, mode) => setContent((current) => mode === 'replace' ? text : `${current.trimEnd()}${current.trim() ? '\n\n' : ''}${text}`)}
+      />
     </section>
   );
 }

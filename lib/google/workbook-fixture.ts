@@ -43,3 +43,10 @@ export const E2E_EXISTING_SHEETS = [
   { sheetId: 7, rowCount: 200, columnCount: 10 },
   { sheetId: 9, rowCount: 50, columnCount: 9 },
 ];
+
+/** Document d'essai des tests de bout en bout (E2E_FIXTURES=1) : l'éditeur et la rédaction par l'IA, sans Google. */
+export const E2E_DOCUMENT_ID = 'essai-e2e-document-aumatly';
+export const E2E_DOCUMENT = {
+  title: 'Document d’essai',
+  content: 'Devis — Mariage de Léa & Thomas\nObjet : reportage photo de la journée\n\nPrestations proposées :',
+};

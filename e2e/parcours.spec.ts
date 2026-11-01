@@ -123,6 +123,24 @@ test('abonnement : la pastille du haut montre l’offre et ses limites, le profi
   await expect(profile.getByRole('link', { name: /Profiter de l’offre/ })).toHaveAttribute('href', '/dashboard/abonnement');
 });
 
+test('document : la rédaction par l’IA se lance d’un clic sur un modèle, sans long texte à écrire', async ({ page }) => {
+  await login(page);
+  await checkPage(page, '/dashboard/fichiers/doc/essai-e2e-document-aumatly');
+  const panel = page.getByRole('region', { name: 'Rédiger avec l’IA' });
+  const presets = panel.getByRole('radiogroup', { name: 'Modèle de rédaction' });
+  for (const name of ['Continuer', 'Améliorer', 'Devis', 'Contrat', 'Compte rendu', 'Lettre au couple', 'Sur mesure']) {
+    await expect(presets.getByRole('radio', { name })).toBeVisible();
+  }
+  // Document déjà commencé : l'IA propose d'en écrire la suite.
+  await expect(presets.getByRole('radio', { name: 'Continuer' })).toHaveAttribute('aria-checked', 'true');
+  await presets.getByRole('radio', { name: 'Devis' }).click();
+  await expect(panel.getByLabel('Pour la demande')).toBeVisible();
+  await expect(panel.getByLabel('Précisions (facultatif)')).toBeVisible();
+  // Sans IA configurée sur le serveur de test : rien n'est lancé, et c'est dit.
+  await expect(panel.getByRole('button', { name: 'Rédiger' })).toBeDisabled();
+  await expect(panel.getByText(/IA indisponible/)).toBeVisible();
+});
+
 test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard/export');

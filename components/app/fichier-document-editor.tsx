@@ -9,36 +9,30 @@ import {
   Italic,
   Printer,
   Save,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { SubmitButton } from '@/components/submit-button';
-import {
-  saveFichierDocumentAction,
-  generateFichierDocumentDraftAction,
-} from '@/app/(app)/dashboard/fichiers/actions';
+import { DocumentAiPanel, type LeadOption } from '@/components/app/document-ai-panel';
+import { saveFichierDocumentAction } from '@/app/(app)/dashboard/fichiers/actions';
 
 export function FichierDocumentEditor({
   documentId,
   title,
   content,
+  leads = [],
+  aiReady = false,
 }: {
   documentId: string;
   title: string;
   content: string;
+  leads?: LeadOption[];
+  aiReady?: boolean;
 }) {
   const [value, setValue] = useState(content);
   const [fontFamily, setFontFamily] = useState('inherit');
   const [fontSize, setFontSize] = useState('16px');
-  const [directives, setDirectives] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
-  const requestKeyRef = useRef(crypto.randomUUID());
 
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerText !== value) {
@@ -69,26 +63,6 @@ export function FichierDocumentEditor({
     const result = await saveFichierDocumentAction(documentId, value);
     setStatus(result.error ?? result.success ?? null);
     setIsSaving(false);
-  };
-
-  const handleGenerate = async () => {
-    if (!directives.trim()) return;
-    setIsGenerating(true);
-    setStatus(null);
-    const result = await generateFichierDocumentDraftAction(
-      documentId,
-      directives,
-      requestKeyRef.current,
-    );
-    requestKeyRef.current = crypto.randomUUID();
-    if (result.suggestion) {
-      setValue((current) => {
-        const trimmed = current.trimEnd();
-        return `${trimmed}${trimmed ? '\n\n' : ''}${result.suggestion}`;
-      });
-    }
-    setStatus(result.error ?? result.success ?? null);
-    setIsGenerating(false);
   };
 
   return (
@@ -189,25 +163,14 @@ export function FichierDocumentEditor({
         )}
       </div>
 
-      {/* AI directives */}
-      <div className="space-y-2 border-t pt-4">
-        <Label htmlFor="directives">Directives IA</Label>
-        <Textarea
-          id="directives"
-          value={directives}
-          onChange={(e) => setDirectives(e.target.value)}
-          rows={4}
-          placeholder="Ex. : rédige un compte rendu…"
-        />
-        <Button
-          variant="outline"
-          onClick={handleGenerate}
-          disabled={isGenerating || !directives.trim()}
-        >
-          <Sparkles className="size-4" />{' '}
-          {isGenerating ? 'Génération…' : 'Générer / enrichir'}
-        </Button>
-      </div>
+      {/* Rédaction par l'IA, en direct */}
+      <DocumentAiPanel
+        target={{ kind: 'drive', id: documentId }}
+        content={value}
+        leads={leads}
+        aiReady={aiReady}
+        onInsert={(text, mode) => setValue((current) => mode === 'replace' ? text : `${current.trimEnd()}${current.trim() ? '\n\n' : ''}${text}`)}
+      />
     </section>
   );
 }

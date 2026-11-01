@@ -342,3 +342,14 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (lue dans Drive, déjà accordé : aucune autorisation de plus), le nom, l'offre en petit dessous et « Profiter de
   l'offre ». La page Abonnement liste désormais les offres même pendant le lancement. Google n'apparaît plus en haut que
   lorsqu'il demande une action (reconnecter, compléter la liaison).
+- 2026-11-01 — Rédaction des documents par l'IA, en direct (demande du fondateur : « voir le texte qui s'écrit en temps
+  réel, comme ChatGPT », « pas besoin d'écrire un long pavé », « s'adapter à ce qui est déjà écrit ou à des presets ») :
+  dans Documents et dans les documents de Fichiers, un panneau « Rédiger avec l'IA » propose des modèles en un clic
+  (Continuer, Améliorer, Devis, Contrat, Compte rendu, Lettre au couple, Sur mesure), une demande au choix et des
+  précisions facultatives. Le texte s'affiche pendant qu'il s'écrit (flux de l'IA locale ou de Claude, réponse complète
+  ensuite validée en JSON + zod), avec « Arrêter » ; puis « Ajouter à la fin » ou « Remplacer le document » après
+  relecture. L'IA part du document déjà écrit, des tarifs du catalogue (repris tels quels, jamais de total calculé par
+  elle), du profil et de la demande. Les points à vérifier (montant absent des tarifs, disponibilité promise, remise au-delà
+  de 15 %, tutoiement) s'affichent avant insertion — un montant du catalogue n'est plus refusé à tort. Causes des échecs
+  corrigées : réponse locale coupée à 700 jetons (désormais 2 500, contexte 8 192), consignes jointes par des « \n »
+  littéraux. Agent `compte_rendu` en version 2 (L0 : il propose, le prestataire insère).

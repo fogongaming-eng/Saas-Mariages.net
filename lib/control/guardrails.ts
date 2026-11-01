@@ -49,6 +49,13 @@ export function extractAmounts(text: string): string[] {
   return [...found];
 }
 
+/** Montant du catalogue (en centimes) écrit comme `extractAmounts` le normalise : 180000 → « 1800 », 15050 → « 150,50 ». */
+export function amountKey(cents: number): string {
+  const euros = Math.trunc(cents / 100);
+  const rest = Math.abs(cents % 100);
+  return rest ? `${euros},${String(rest).padStart(2, '0')}` : String(euros);
+}
+
 /** Tous les nombres présents dans le profil, normalisés de la même façon (un tarif peut être écrit sans « € »). */
 export function knownNumbers(profile: ProfileLike): Set<string> {
   const text = `${profile?.pricing ?? ''}\n${profile?.offers ?? ''}`;

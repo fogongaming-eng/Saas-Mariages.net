@@ -19,7 +19,9 @@ export const AGENT_DEFINITIONS = {
   // L1 : poser un libellé Gmail est réversible et n'envoie rien. Appelé seulement quand aucune règle du code ne tranche.
   tri: { name: 'tri', role: 'Classe les e-mails du prestataire quand les règles du code ne suffisent pas.', maxAutonomy: 'L1', promptVersion: 1 },
   'tri-drive': { name: 'tri-drive', role: 'Propose un dossier de rangement aux fichiers Drive, sans rien deplacer sans validation humaine.', maxAutonomy: 'L1', promptVersion: 1 },
-  compte_rendu: { name: 'compte_rendu', role: 'Redige un compte rendu pour une demande.', maxAutonomy: 'L2', promptVersion: 1 },
+  // v2 (1er nov. 2026) : rédige tous les documents (devis, contrat, compte rendu, courrier, suite ou réécriture) à partir
+  // d'un modèle, du document déjà écrit et des tarifs ; texte en direct ; ne fait que proposer (insertion par le prestataire).
+  compte_rendu: { name: 'compte_rendu', role: 'Rédige les documents du prestataire (devis, contrats, comptes rendus, courriers) ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 2 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

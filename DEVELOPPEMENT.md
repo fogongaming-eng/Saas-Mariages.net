@@ -234,6 +234,14 @@ Les tableurs Google du compte relié s'ouvrent dans Aumatly : page **Tableur** (
 - `lib/google/data-tabs.ts` (pur) et `lib/google/data-sync.ts` : onglets « Demandes » et « E-mails » du tableur Aumatly. Réécrits en une requête `batchUpdate` (plage ouverte : ce qui dépasse est effacé), seulement si l'empreinte des données change, jamais dans les 3 minutes qui suivent un enregistrement du tableur depuis Aumatly. Valeurs brutes (jamais de formule), dates en vraies dates de tableur (heure de Paris), protégés par un avertissement. Passage de fond toutes les 2 minutes au plus par compte (`lib/workers/background-daemon.ts`), et à l'ouverture de Tableur. Le connecteur local n'écrit plus dans ce tableur.
 - `lib/google/price-sync.ts` : catalogue ↔ onglet « Tarifs ». L'onglet fait foi : relu à l'ouverture de Tarifs, avant un devis (au plus une fois par minute) et après un enregistrement du tableur ; chaque modification faite dans Aumatly est écrite sur sa ligne (`writePriceRow`, `appendPriceRows`, `deletePriceRow`), puis dans le catalogue. Premier passage sur un tableur : réunion des deux côtés, rien n'est retiré. Une ligne illisible est signalée et garde la prestation telle qu'avant. Tests : `tests/google-prices.server.ts`, `tests/google-data-tabs.server.ts` (Google tenu en mémoire : `tests/fixtures/fake-google-sheets.ts`).
 
+## Rédaction des documents par l'IA (en direct)
+
+- `lib/documents/presets.ts` (pur) : modèles (Continuer, Améliorer, Devis, Contrat, Compte rendu, Lettre au couple, Sur mesure) et construction de la consigne (document actuel, catalogue, profil, demande ; données jamais prises pour des consignes).
+- `app/api/documents/ai/route.ts` : flux de lignes JSON (`text` au fil de l'eau, puis `done` avec le texte final, ses points à vérifier et le mode d'insertion, ou `error`). Quota mensuel, idempotence par clé de demande, arrêt quand le navigateur coupe la requête. `cache-control: no-transform` pour qu'aucune compression ne retienne le texte.
+- `lib/control/document-agent.ts` : `writeDocumentWithControl` passe par `runAgent` (trace, plafonds, arrêt d'urgence) ; `documentChecks` liste les points à vérifier (montants absents des tarifs/profil/document, disponibilité, remise > 15 %, tutoiement).
+- `lib/ai/document-draft.ts` : flux Ollama/vLLM (`ollamaStreamJson`, `vllmStreamJson`) ou Claude (`beta.messages.stream`), texte extrait au fil de l'eau du JSON (`lib/ai/stream-json.ts`), réponse complète validée par zod.
+- `components/app/document-ai-panel.tsx` : le panneau, partagé par Documents et Fichiers.
+
 ## Telegram et Discord en un clic
 
 Le prestataire appuie sur **Connecter Telegram** (ou **Connecter Discord**) et n'a rien à copier : le robot
