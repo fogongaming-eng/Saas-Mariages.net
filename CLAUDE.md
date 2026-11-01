@@ -39,8 +39,9 @@ devant toute vérification humaine.
 - Un prix calculé ou modifié par l'IA : les montants viennent du catalogue du prestataire.
 - Un appel IA hors de `runAgent` (`lib/control/runner.ts`) : il doit être tracé et plafonné.
 - Une action automatique sans clé d'idempotence.
-- Lire la boîte Gmail d'un prestataire avant qu'il ait connecté Google en cochant Gmail ; envoyer, archiver ou
-supprimer un de ses e-mails (le tri pose seulement des libellés).
+- Lire la boîte Gmail d'un prestataire sans que Google ait accordé l'accès Gmail (la liaison demande toutes les
+applications en une autorisation depuis le 1er nov. 2026, décision du fondateur ; une case Gmail décochée sur l'écran de
+Google n'est jamais contournée) ; envoyer, archiver ou supprimer un de ses e-mails (le tri pose seulement des libellés).
 - Un agent qui modifie ses propres consignes en production.
 - Retirer une fondation, quel que soit le profil : idempotence, filtre `team_id`, trace des exécutions,
 arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par profil, jamais dans le code.

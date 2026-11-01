@@ -19,10 +19,11 @@ test('chaque étape est cochée d’après la base, pas d’après un clic', () 
   assert.equal(steps.every((s) => s.done), true);
 });
 
-test('agenda : liaison Google en un clic si elle est disponible, sinon dates à la main', () => {
+test('agenda : liaison Google en un clic (toutes les applications) si elle est disponible, sinon dates à la main', () => {
   const google = setupSteps({ ...empty, googleAvailable: true }).find((s) => s.id === 'agenda')!;
   assert.equal(google.external, true);
-  assert.match(google.href, /^\/api\/google\/start\?services=calendar/);
+  // Une seule autorisation relie tout : plus de lien limité à l'agenda.
+  assert.equal(google.href, '/api/google/start');
   assert.equal(google.brand, 'googlecalendar');
   const manual = setupSteps(empty).find((s) => s.id === 'agenda')!;
   assert.equal(manual.href, '/dashboard/profil#agenda');

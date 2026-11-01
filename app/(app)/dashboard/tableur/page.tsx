@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { SubmitButton } from '@/components/submit-button';
 import { SpreadsheetEditor } from '@/components/app/spreadsheet-editor';
 import { generateProspectsSheetAction } from './actions';
 import { googleSheetsForTeam, readGoogleSheetForTeam } from '@/lib/google/sheets';
+import { ensureGoogleFiles } from '@/lib/google/provision';
 import { requireTeam } from '@/lib/team';
 
 export const metadata: Metadata = { title: 'Tableur Google' };
@@ -13,6 +13,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function TableurPage() {
   const { team } = await requireTeam();
+  // Compte relié avant la création automatique du tableur Aumatly : il est créé maintenant, sans nouvelle liaison.
+  await ensureGoogleFiles(team.id);
   const targets = await googleSheetsForTeam(team.id);
   const sheets = await Promise.all(targets.map(async (target) => {
     try {
@@ -33,8 +35,9 @@ export default async function TableurPage() {
       </div>
       {sheets.length === 0 ? (
         <div className="space-y-3 border-t py-6">
-          <p className="text-sm">Aucun tableur Google n’est encore relié à cet espace.</p>
-          <Button asChild variant="outline"><Link href="/dashboard/automatisations">Relier Google Sheets dans Connexions</Link></Button>
+          <p className="text-sm">Google Sheets n’est pas encore relié à cet espace. Une seule autorisation relie Sheets et toutes vos applications Google.</p>
+          {/* Lien simple : Next ne doit pas précharger une route qui part chez Google. */}
+          <Button asChild variant="outline"><a href="/api/google/start">Connecter Google</a></Button>
         </div>
       ) : (
         <div className="space-y-8 border-t pt-6">
@@ -42,7 +45,7 @@ export default async function TableurPage() {
             <section key={sheet.destinationId} className="space-y-3 border-b pb-6" role="alert">
               <h2 className="font-semibold">{sheet.email}</h2>
               <p className="text-destructive text-sm">{sheet.error}</p>
-              <Button asChild variant="outline"><Link href={`/api/google/start?services=sheets`}>Reconnecter Google Sheets</Link></Button>
+              <Button asChild variant="outline"><a href="/api/google/start">Reconnecter Google</a></Button>
             </section>
           ) : (
             <SpreadsheetEditor key={sheet.destinationId} sheet={sheet} />

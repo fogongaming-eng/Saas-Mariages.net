@@ -6,7 +6,8 @@ import {
   fetchGoogleIdentity, parseServices, provisionFiles, redirectUri, revokeToken, signGoogleSignInCookie,
   signOAuthCookie, verifyGoogleSignInCookie, verifyOAuthCookie,
 } from '../lib/google/oauth';
-import { buildGoogleConfig, connectorConfig, googleView, isOAuthGoogle } from '../lib/google/destination';
+import { buildGoogleConfig, connectorConfig, googleLinkComplete, googleView, isOAuthGoogle, missingGoogleServices } from '../lib/google/destination';
+import { SERVICE_KEYS } from '../lib/google/services';
 
 const SECRET = 'a'.repeat(64);
 const idToken = (email: string) => `x.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.y`;
@@ -24,9 +25,10 @@ test('chiffrement : aller-retour, altération et mauvaise clé refusées', () =>
   assert.equal(decryptSecret('n’importe quoi', SECRET), null);
 });
 
-test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, aucun secret', () => {
+test('adresse d’autorisation : PKCE, accès durable, toutes les applications en une fois, aucun secret', () => {
+  // Décision du fondateur (1er nov. 2026) : une seule autorisation relie Gmail, Agenda, Sheets, Docs et Drive.
   const { challenge } = createPkce();
-  const url = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: ['calendar', 'sheets'], state: 'etat', challenge }));
+  const url = new URL(buildAuthUrl({ clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000/'), services: [...SERVICE_KEYS], state: 'etat', challenge }));
   assert.equal(url.origin + url.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
   assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:3000/api/google/callback');
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
@@ -35,14 +37,16 @@ test('adresse d’autorisation : PKCE, accès durable, autorisations minimales, 
   assert.equal(url.searchParams.get('prompt'), 'consent');
   assert.equal(url.searchParams.get('include_granted_scopes'), 'true');
   assert.equal(url.searchParams.get('state'), 'etat');
+  assert.equal(url.searchParams.get('login_hint'), null, 'aucun compte imposé depuis Connexions');
   const scopes = url.searchParams.get('scope')!.split(' ');
-  assert.deepEqual(scopes, ['openid', 'email', GOOGLE_SERVICES.calendar.scope, GOOGLE_SERVICES.sheets.scope]);
+  assert.deepEqual(scopes, ['openid', 'email', ...SERVICE_KEYS.map((service) => GOOGLE_SERVICES[service].scope)]);
   assert.ok(!url.toString().includes('client_secret'));
-  assert.ok(!scopes.some((scope) => /gmail|drive/.test(scope)), 'jamais de lecture de la boîte Gmail ni de tout Drive');
-  const gmailUrl = new URL(buildAuthUrl({
-    clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000'), services: ['gmail'], state: 'etat', challenge,
+  // Liaison enchaînée juste après « Continuer avec Google » : le compte choisi est repris, Google ne redemande pas lequel.
+  const chained = new URL(buildAuthUrl({
+    clientId: 'client-123', redirectUri: redirectUri('http://localhost:3000'), services: [...SERVICE_KEYS], state: 'etat', challenge, loginHint: 'pro@exemple.fr',
   }));
-  assert.ok(gmailUrl.searchParams.get('scope')!.split(' ').includes(GOOGLE_SERVICES.gmail.scope));
+  assert.equal(chained.searchParams.get('login_hint'), 'pro@exemple.fr');
+  assert.equal(chained.searchParams.get('prompt'), 'consent');
 });
 
 test('connexion avec Google : l’identité seule, sans redemander les services déjà accordés', () => {
@@ -85,7 +89,9 @@ test('cookie d’état : signé, expirant, lié à la clé du serveur', async ()
   assert.equal(await verifyOAuthCookie('pas-un-jeton', SECRET), null);
 });
 
-test('cookie de connexion Google : porte seulement le choix Gmail, l’état est signé et borné', async () => {
+test('cookie de connexion Google : état signé et borné (la connexion ne demande que l’identité)', async () => {
+  const identityOnly = { nonce: 'n', verifier: 'v', services: [], gmailHistory: 'recent' as const };
+  assert.deepEqual(await verifyGoogleSignInCookie(await signGoogleSignInCookie(identityOnly, SECRET), SECRET), identityOnly);
   const payload = { nonce: 'nonce', verifier: 'verifier', services: ['gmail' as const], gmailHistory: 'all' as const };
   const cookie = await signGoogleSignInCookie(payload, SECRET);
   assert.deepEqual(await verifyGoogleSignInCookie(cookie, SECRET), payload);
@@ -161,7 +167,7 @@ test('destination : le jeton est chiffré en base, absent de la vue, restitué s
   assert.ok(isOAuthGoogle('google', config));
   assert.ok(!JSON.stringify(config).includes('SECRET-REFRESH'), 'rien en clair en base');
   const view = googleView(config, SECRET);
-  assert.deepEqual(view, { email: 'pro@exemple.fr', services: ['Agenda', 'Sheets'], reconnect: false });
+  assert.deepEqual(view, { email: 'pro@exemple.fr', services: ['Agenda', 'Sheets'], missing: ['Gmail (tri des e-mails)', 'Docs', 'Google Drive'], reconnect: false, complete: false });
   assert.ok(!JSON.stringify(view).includes('SECRET-REFRESH') && !JSON.stringify(view).includes('refreshTokenEnc'));
   assert.equal(googleView({ ...config, reconnect: 'true' }, SECRET).reconnect, true);
   // Clé AUTH_SECRET changée (dossier remplacé, .env perdu) : « À reconnecter » s'affiche tout de suite,
@@ -179,6 +185,27 @@ test('destination : le jeton est chiffré en base, absent de la vue, restitué s
   const legacy = { clientId: 'a', clientSecret: 'b', refreshToken: 'c', calendarId: 'primary' };
   assert.deepEqual(connectorConfig('google', legacy, env, SECRET), { config: legacy, broken: false }, 'anciennes connexions manuelles inchangées');
   assert.deepEqual(connectorConfig('discord', { webhookUrl: 'https://discord.com/api/webhooks/1/a' }, env, SECRET).config, { webhookUrl: 'https://discord.com/api/webhooks/1/a' });
+});
+
+test('liaison complète : toutes les applications demandées, jeton lisible, rien à reconnecter', () => {
+  const partial = buildGoogleConfig({ email: 'pro@exemple.fr', refreshToken: 'r', services: ['calendar', 'sheets'] }, SECRET);
+  // Liaison d'avant « tout en une fois » : Agenda et Sheets seulement, à compléter en un clic.
+  assert.equal(googleLinkComplete(partial, SECRET), false);
+  assert.deepEqual(missingGoogleServices(partial), ['gmail', 'docs', 'drive']);
+  const everything = buildGoogleConfig({ email: 'pro@exemple.fr', refreshToken: 'r', services: [...SERVICE_KEYS], fullConsent: true }, SECRET);
+  assert.equal(everything.consent, 'complet');
+  assert.equal(googleLinkComplete(everything, SECRET), true);
+  assert.equal(googleView(everything, SECRET).complete, true);
+  // Tout a été demandé mais le titulaire a décoché Gmail sur l'écran de Google : c'est son choix, la liaison est
+  // complète (pas de relance), et « Ajouter Gmail » reste proposé.
+  const declined = buildGoogleConfig({ email: 'pro@exemple.fr', refreshToken: 'r', services: ['calendar', 'sheets', 'docs', 'drive'], fullConsent: true }, SECRET);
+  assert.equal(googleLinkComplete(declined, SECRET), true);
+  assert.deepEqual(googleView(declined, SECRET).missing, ['Gmail (tri des e-mails)']);
+  // Ancienne liaison qui a, de fait, tout : complète sans drapeau.
+  assert.equal(googleLinkComplete(buildGoogleConfig({ email: 'pro@exemple.fr', refreshToken: 'r', services: [...SERVICE_KEYS] }, SECRET), SECRET), true);
+  assert.equal(googleLinkComplete({ ...everything, reconnect: 'true' }, SECRET), false, 'à reconnecter');
+  assert.equal(googleLinkComplete(everything, 'b'.repeat(64)), false, 'jeton illisible avec la clé actuelle');
+  assert.equal(googleLinkComplete({ clientId: 'a', clientSecret: 'b', refreshToken: 'c' }, SECRET), false, 'ancienne connexion manuelle');
 });
 
 test('identifiants Google du serveur : les deux sont requis', () => {

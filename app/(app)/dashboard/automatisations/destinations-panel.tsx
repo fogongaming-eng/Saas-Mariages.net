@@ -27,7 +27,11 @@ import {
   type TelegramLinkState,
 } from './destination-actions';
 
-type GoogleInfo = { email: string; services: string[]; reconnectHref: string | null };
+/**
+ * `complete` faux : liaison d'avant « tout en une fois », limitée à quelques applications, à compléter en un clic.
+ * `addHref` : ajoute les applications qui manquent (aussi celles décochées un jour sur l'écran de Google).
+ */
+type GoogleInfo = { email: string; services: string[]; missing: string[]; complete: boolean; reconnectHref: string | null; addHref: string | null };
 type DiscordInfo = {
   guildName: string;
   guildCandidates: DiscordGuildCandidate[];
@@ -53,12 +57,16 @@ function ConnectedRow({ item, canEdit, onAddAnother, onConfigure, onResult }: {
     onResult(result.success ? { ok: true, text: `${result.success} (${item.label})` } : { ok: false, text: result.error ?? 'Échec du test.' });
   });
   const reconnect = item.google?.reconnectHref;
+  const complete = item.google && !item.google.complete ? item.google.addHref : null;
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border bg-card px-3 py-3">
+    <div className="min-w-0 rounded-lg border bg-card px-3 py-3">
+    <div className="flex min-w-0 items-center gap-3">
       <BrandIcon kind={item.kind} plain />
       <h3 className="min-w-0 truncate font-medium" title={item.label}>{item.label}</h3>
       {reconnect ? (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À reconnecter</Badge>
+      ) : complete ? (
+        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À compléter</Badge>
       ) : item.discord && !item.discord.configured ? (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À configurer</Badge>
       ) : item.enabled ? (
@@ -73,6 +81,7 @@ function ConnectedRow({ item, canEdit, onAddAnother, onConfigure, onResult }: {
         <DropdownMenuContent align="end" className="pb-2">
           <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
           {reconnect && <DropdownMenuItem asChild className="cursor-pointer py-1 focus:bg-transparent focus:underline"><a href={reconnect}><RefreshCw aria-hidden="true" className="opacity-60" size={16} />Reconnecter</a></DropdownMenuItem>}
+          {!reconnect && complete && <DropdownMenuItem asChild className="cursor-pointer py-1 focus:bg-transparent focus:underline"><a href={complete}><Plus aria-hidden="true" className="opacity-60" size={16} />Compléter la connexion</a></DropdownMenuItem>}
           {canEdit && onConfigure && <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={onConfigure}><Hash aria-hidden="true" className="opacity-60" size={16} />Configurer les salons</DropdownMenuItem>}
           <DropdownMenuItem className="cursor-pointer py-1 focus:bg-transparent focus:underline" onSelect={test} disabled={pending}><Send aria-hidden="true" className="opacity-60" size={16} />Envoyer un test</DropdownMenuItem>
           {canEdit && (
@@ -91,6 +100,21 @@ function ConnectedRow({ item, canEdit, onAddAnother, onConfigure, onResult }: {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+    {item.google && !reconnect && <GoogleServicesLine google={item.google} />}
+    </div>
+  );
+}
+
+/** Ce qui est relié pour ce compte Google, et ce qui manque, en clair, avec le bouton pour compléter. */
+function GoogleServicesLine({ google }: { google: GoogleInfo }) {
+  const list = (labels: string[]) => labels.join(', ');
+  return (
+    <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 ps-9 text-xs">
+      <span>{google.services.length ? `Relié : ${list(google.services)}` : 'Aucune application reliée'}</span>
+      {google.missing.length > 0 && google.addHref && (
+        <a href={google.addHref} className="text-primary font-medium underline underline-offset-4">Ajouter {list(google.missing)} en un clic</a>
+      )}
+    </div>
   );
 }
 
@@ -105,13 +129,7 @@ const GOOGLE_HINTS: Record<GoogleService, string> = {
 
 function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boolean; onBack: () => void }) {
   const technical = useContext(TechnicalContext);
-  const [checked, setChecked] = useState<GoogleService[]>([]);
   const [fullGmailHistory, setFullGmailHistory] = useState(false);
-  const toggle = (service: GoogleService) => {
-    const wasChecked = checked.includes(service);
-    setChecked((current) => (wasChecked ? current.filter((item) => item !== service) : [...current, service]));
-    if (service === 'gmail' && wasChecked) setFullGmailHistory(false);
-  };
   return (
     <form action="/api/google/start" method="get" className="space-y-5 rounded-lg border p-5">
       <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"><ChevronLeft className="size-4" /> Retour</button>
@@ -122,34 +140,35 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
           <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
         </div>
       </div>
-      <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium">Que voulez-vous relier ?</legend>
-        {SERVICE_KEYS.map((service) => (
-          <label key={service} className="hover:bg-muted flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors">
-            <input type="checkbox" name="services" value={service} checked={checked.includes(service)} onChange={() => toggle(service)} className="accent-primary mt-1 size-4" />
-            <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_HINTS[service]}</span></span>
-          </label>
-        ))}
-      </fieldset>
-      {checked.includes('gmail') && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5">
-          <input
-            type="checkbox"
-            name="gmailHistory"
-            value="all"
-            checked={fullGmailHistory}
-            onChange={(event) => setFullGmailHistory(event.target.checked)}
-            className="accent-primary mt-1 size-4"
-          />
-          <span>
-            <span className="block text-sm font-medium">Analyser toute l’Inbox existante</span>
-            <span className="text-muted-foreground block text-xs">Optionnel : historique complet, traité par lots reprenables. Sinon, seuls les 100 messages les plus récents (14 jours) sont analysés.</span>
-          </span>
-        </label>
-      )}
-      <p className="text-muted-foreground text-xs">Google vous demandera seulement l’accès aux services cochés. Aumatly ne lit votre boîte Gmail que si vous cochez Gmail : il pose des libellés, sans rien envoyer, supprimer ni archiver. Vous pouvez retirer l’accès à tout moment avec « Supprimer ».</p>
+      {/* Plus rien à cocher : une seule autorisation relie toutes les applications, prêtes dès le retour. */}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Tout est relié en une fois :</p>
+        <ul className="space-y-2" aria-label="Applications reliées">
+          {SERVICE_KEYS.map((service) => (
+            <li key={service} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
+              <Check className="text-success mt-0.5 size-4 shrink-0" aria-hidden />
+              <span><span className="block text-sm font-medium">{GOOGLE_SERVICES[service].label}</span><span className="text-muted-foreground block text-xs">{GOOGLE_HINTS[service]}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5">
+        <input
+          type="checkbox"
+          name="gmailHistory"
+          value="all"
+          checked={fullGmailHistory}
+          onChange={(event) => setFullGmailHistory(event.target.checked)}
+          className="accent-primary mt-1 size-4"
+        />
+        <span>
+          <span className="block text-sm font-medium">Analyser toute l’Inbox existante</span>
+          <span className="text-muted-foreground block text-xs">Optionnel : historique complet, traité par lots reprenables. Sinon, seuls les 100 messages les plus récents (14 jours) sont analysés.</span>
+        </span>
+      </label>
+      <p className="text-muted-foreground text-xs">Google vous demandera ces accès en une seule fois ; vous pouvez en décocher un sur son écran, Aumatly n’utilise que ce que vous accordez. Dans Gmail, Aumatly pose seulement ses libellés : il n’envoie, ne supprime ni n’archive rien. Vous pouvez tout retirer à tout moment avec « Supprimer ».</p>
       {ready ? (
-        <Button type="submit" disabled={checked.length === 0}>Connecter mon compte Google</Button>
+        <Button type="submit">Connecter mon compte Google</Button>
       ) : !technical ? <NotOpenYet label="Google" /> : (
         <p className="bg-warning/10 rounded-lg px-4 py-3 text-sm">
           Google n’est pas encore configuré sur ce serveur. L’administrateur doit créer le client OAuth Aumatly dans Google Cloud,

@@ -46,7 +46,11 @@ export function newNonce(): string {
   return randomBytes(24).toString('base64url');
 }
 
-export function buildAuthUrl(p: { clientId: string; redirectUri: string; services: GoogleService[]; state: string; challenge: string }): string {
+export function buildAuthUrl(p: {
+  clientId: string; redirectUri: string; services: GoogleService[]; state: string; challenge: string;
+  /** Compte Google déjà choisi (liaison enchaînée après la connexion) : Google ne redemande pas lequel. */
+  loginHint?: string;
+}): string {
   const url = new URL(AUTH_URL);
   const params = new URLSearchParams({
     client_id: p.clientId,
@@ -66,6 +70,7 @@ export function buildAuthUrl(p: { clientId: string; redirectUri: string; service
     params.set('prompt', 'consent'); // sans cela Google ne renvoie le jeton durable qu'à la première autorisation
     params.set('include_granted_scopes', 'true'); // ajouter un service plus tard sans tout refaire
   }
+  if (p.loginHint) params.set('login_hint', p.loginHint);
   url.search = params.toString();
   return url.toString();
 }

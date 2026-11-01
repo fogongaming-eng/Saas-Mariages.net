@@ -10,6 +10,7 @@ import { destinations, priceItems } from '@/lib/db/schema';
 import { isOAuthGoogle } from '@/lib/google/destination';
 import { googleServicesOf } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
+import { ensureGoogleFiles } from '@/lib/google/provision';
 import { ImportPricesButton, PriceForm } from './price-forms';
 
 export const metadata: Metadata = { title: 'Tarifs et devis' };
@@ -17,6 +18,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function PricesPage() {
   const { team, role } = await requireTeam();
+  // Compte relié avant la création automatique du tableur Aumatly : il est créé maintenant, sans nouvelle liaison.
+  await ensureGoogleFiles(team.id);
   const [items, googleRows] = await Promise.all([
     db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
     db.select().from(destinations).where(eq(destinations.teamId, team.id)),
@@ -36,7 +39,7 @@ export default async function PricesPage() {
               <ImportPricesButton canEdit={role === 'owner'} />
             </>
           ) : (
-            <><Badge variant="warning">Google Sheets non connecté</Badge><Button asChild><a href="/api/google/start?services=sheets">Connecter Google Sheets</a></Button></>
+            <><Badge variant="warning">Google Sheets non relié</Badge><Button asChild><a href="/api/google/start">Connecter Google</a></Button></>
           )}
         </CardContent>
       </Card>

@@ -29,29 +29,46 @@ test('pages publiques : accueil, tarifs, légal, 404', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
 });
 
-test('connexion Google : Gmail est une autorisation distincte et l’historique complet reste opt-in', async ({ page }) => {
+test('connexion Google : un seul bouton, rien à cocher, l’identité d’abord', async ({ page }) => {
   await page.goto('/connexion');
-  await expect(page.getByText(/Gmail n’est demandé que si vous cochez la case/)).toBeVisible();
-  const gmail = page.getByRole('checkbox', { name: /Analyser la boîte Gmail de ce compte/ });
-  const fullHistory = page.getByRole('checkbox', { name: /Analyser toute l’Inbox existante/ });
-  await expect(page.getByText(/Google accorde une permission étendue/)).toBeVisible();
-  await expect(gmail).not.toBeChecked();
-  await expect(fullHistory).toBeDisabled();
-  await gmail.check();
-  await expect(fullHistory).toBeEnabled();
-  await fullHistory.check();
+  await expect(page.getByText(/Une seule autorisation relie Gmail, Agenda, Drive, Docs et Sheets/)).toBeVisible();
+  // Plus aucune case : toutes les applications Google sont reliées en une fois.
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  const google = page.getByRole('link', { name: /Continuer avec Google/ });
+  await expect(google).toHaveAttribute('href', '/api/google/sign-in');
+  // La connexion demande d'abord l'identité seule (choix du compte, sans écran d'autorisation à chaque connexion) ;
+  // l'autorisation de toutes les applications suit d'elle-même tant que la liaison n'est pas complète.
+  const response = await page.request.get('/api/google/sign-in', { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  const auth = new URL(response.headers().location!);
+  expect(auth.origin).toBe('https://accounts.google.com');
+  expect(auth.searchParams.get('scope')).toBe('openid email');
+  expect(auth.searchParams.get('prompt')).toBe('select_account');
+});
 
-  await page.route('**/api/google/sign-in*', (route) => route.fulfill({
-    status: 302,
-    headers: { location: 'https://accounts.google.com/' },
-  }));
-  const request = page.waitForRequest((candidate) => candidate.url().includes('/api/google/sign-in'));
-  await page.getByRole('button', { name: /Continuer avec Google/ }).click();
-  const authRequest = new URL((await request).url());
-  // Agenda, Sheets, Docs et Drive sont demandés à la connexion (applications utilisables tout de suite) ; Gmail
-  // seulement parce que sa case a été cochée.
-  expect([...authRequest.searchParams.getAll('services')].sort()).toEqual(['calendar', 'docs', 'drive', 'gmail', 'sheets']);
-  expect(authRequest.searchParams.get('gmailHistory')).toBe('all');
+test('liaison Google : toutes les applications en une autorisation, d’où que vienne le clic', async ({ page }) => {
+  await login(page);
+  const scopes = [
+    'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/calendar.events',
+    'https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/documents', 'https://www.googleapis.com/auth/drive',
+  ];
+  // Un ancien lien limité à l'agenda relie désormais tout, comme le bouton de Connexions.
+  for (const path of ['/api/google/start', '/api/google/start?services=calendar']) {
+    const response = await page.request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(307);
+    const auth = new URL(response.headers().location!);
+    expect(auth.origin).toBe('https://accounts.google.com');
+    expect(auth.searchParams.get('scope')!.split(' ').sort()).toEqual(['email', 'openid', ...scopes].sort());
+    expect(auth.searchParams.get('access_type')).toBe('offline');
+    expect(auth.searchParams.get('include_granted_scopes')).toBe('true');
+  }
+  // Pages Google sans compte relié : un seul bouton « Connecter Google », qui relie tout.
+  for (const path of ['/dashboard/documents', '/dashboard/tableur']) {
+    await checkPage(page, path);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Connecter Google' })).toHaveAttribute('href', '/api/google/start');
+  }
+  await checkPage(page, '/dashboard/agenda');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Connecter Google' })).toHaveAttribute('href', '/api/google/start');
 });
 
 test('formulaire de contact : refuse un message vide, accepte un vrai message', async ({ page }, info) => {
@@ -174,15 +191,13 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByText(/INBOUND_EMAIL_ADDRESS|CONNECTOR_SECRET|npm run/)).toHaveCount(0);
   const googleRow = page.getByRole('heading', { name: 'Google' }).locator('xpath=..');
   await googleRow.getByRole('button', { name: 'Connecter' }).click();
-  const gmail = page.getByRole('checkbox', { name: /Gmail \(tri des e-mails\)/ });
-  await expect(gmail).not.toBeChecked();
-  const googleSubmit = page.getByRole('button', { name: 'Connecter mon compte Google' });
-  await expect(googleSubmit).toBeDisabled();
-  await gmail.check();
+  // Rien à cocher : les cinq applications sont reliées en une fois ; seul l'historique complet de Gmail reste au choix.
+  const linked = page.getByRole('list', { name: 'Applications reliées' }).getByRole('listitem');
+  await expect(linked).toHaveCount(5);
+  await expect(page.getByRole('checkbox', { name: /Gmail \(tri des e-mails\)/ })).toHaveCount(0);
   const fullHistory = page.getByRole('checkbox', { name: /Analyser toute l’Inbox existante/ });
   await expect(fullHistory).not.toBeChecked();
-  await fullHistory.check();
-  await expect(googleSubmit).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Connecter mon compte Google' })).toBeEnabled();
   await page.getByRole('button', { name: 'Retour' }).click();
   const discordRow = page.getByRole('heading', { name: 'Discord' }).locator('xpath=..');
   await expect(discordRow.getByRole('link', { name: 'Connecter' })).toHaveAttribute('href', '/api/discord/start');

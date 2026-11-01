@@ -79,8 +79,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         {accounts.length > 0 && (
           <span className="text-muted-foreground text-sm">Synchronisé avec {accounts.map((account) => account.email).join(', ')}</span>
         )}
-        {/* Lien simple, pas <Link> : Next préchargerait la route, ouvrant une autorisation Google à chaque affichage. */}
-        <Button asChild variant="outline"><a href="/api/google/start?services=calendar">{accounts.length ? 'Ajouter un compte Google Agenda' : 'Connecter Google Agenda'}</a></Button>
+        {/* Lien simple, pas <Link> : Next préchargerait la route, ouvrant une autorisation Google à chaque affichage.
+            Une seule autorisation relie Agenda et toutes les autres applications Google. */}
+        {!accounts.length && <Button asChild variant="outline"><a href="/api/google/start">Connecter Google</a></Button>}
       </PageHeader>
       {failed.length > 0 && (
         <p role="alert" className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
@@ -89,7 +90,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       )}
       {!accounts.length && (
         <p className="mb-4 rounded-lg border bg-card px-4 py-3 text-sm">
-          Google Agenda n’est pas connecté. Les demandes et dates bloquées dans Aumatly restent visibles ici, et vous pouvez bloquer une date.
+          Google Agenda n’est pas encore relié : « Connecter Google » le relie avec vos autres applications Google, en une
+          autorisation. D’ici là, les demandes et dates bloquées dans Aumatly restent visibles ici, et vous pouvez bloquer une date.
         </p>
       )}
       <AgendaCalendar

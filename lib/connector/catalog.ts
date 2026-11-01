@@ -90,10 +90,10 @@ export const CATALOG: Connection[] = [
     hint: (c) => c.to,
   },
   {
-    kind: 'google', label: 'Google (Agenda, Sheets, Docs)', group: 'google', cost: 'Gratuit',
-    tagline: 'Date bloquée dans l’agenda, ligne dans un tableur, compte rendu dans un document.',
+    kind: 'google', label: 'Google (Gmail, Agenda, Sheets, Docs, Drive)', group: 'google', cost: 'Gratuit',
+    tagline: 'Gmail trié, Agenda, Sheets, Docs et Drive reliés en une seule autorisation.',
     oneClick: 'google',
-    steps: ['Cochez les services que vous voulez relier, puis cliquez sur « Connecter mon compte Google ».', 'Choisissez votre compte sur la page de Google et acceptez : rien à copier.'],
+    steps: ['Cliquez sur « Connecter mon compte Google » : Gmail, Agenda, Sheets, Docs et Drive sont reliés en une fois.', 'Choisissez votre compte sur la page de Google et acceptez : rien à copier.'],
     fields: [
       { name: 'clientId', label: 'clientId', pattern: /\S/, error: 'clientId manquant.' },
       { name: 'clientSecret', label: 'clientSecret', secret: true, pattern: /\S/, error: 'clientSecret manquant.' },

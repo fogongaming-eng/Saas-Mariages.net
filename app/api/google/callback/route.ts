@@ -6,9 +6,11 @@ import { startMailboxSorting } from '@/lib/mailbox/start';
 import { openSession } from '@/lib/auth/open-session';
 import { db } from '@/lib/db/drizzle';
 import { destinations } from '@/lib/db/schema';
-import { buildGoogleConfig, googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
+import { syncDriveIndex } from '@/lib/drive/index-service';
+import { buildGoogleConfig, googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
+import { googleLinkResponse } from '@/lib/google/link';
 import {
-  GoogleOAuthError, exchangeCode, fetchGoogleIdentity, googleCredentials, grantedServices, provisionFiles, redirectUri,
+  GoogleOAuthError, SERVICE_KEYS, exchangeCode, fetchGoogleIdentity, googleCredentials, grantedServices, provisionFiles, redirectUri,
   verifyGoogleSignInCookie, verifyOAuthCookie,
 } from '@/lib/google/oauth';
 import { authenticateGoogleIdentity, GoogleSignInAccountError } from '@/lib/google/sign-in-account';
@@ -18,6 +20,11 @@ export const dynamic = 'force-dynamic';
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+/**
+ * Retour de « Continuer avec Google » (identité seule). Le titulaire d'un espace qui n'a pas encore de liaison Google
+ * complète part aussitôt autoriser toutes les applications, avec le compte qu'il vient de choisir : tout est relié
+ * sans autre clic. Une fois la liaison complète, les connexions suivantes ne montrent plus d'écran d'autorisation.
+ */
 async function finishGoogleSignIn(request: NextRequest, cookie: string) {
   const back = (code: string) => {
     const response = NextResponse.redirect(appUrl(`/connexion?googleAuth=${code}`));
@@ -39,41 +46,18 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
     if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
     const account = await authenticateGoogleIdentity(identity);
 
-    // Un seul consentement Google à la connexion : les services retenus sont ceux que Google a réellement accordés
-    // (la personne peut en décocher sur l'écran de Google) parmi ceux demandés — ou déjà reliés à ce compte, pour
-    // qu'une simple reconnexion sans cocher Gmail n'arrête pas le tri d'une boîte déjà suivie.
-    const existing = account.role === 'owner'
-      ? (await db.select().from(destinations).where(and(eq(destinations.teamId, account.team.id), eq(destinations.kind, 'google'))))
-        .find((row) => isOAuthGoogle(row.kind, row.config) && row.config.email === identity.email)
-      : undefined;
-    const wanted = new Set([...saved.services, ...(existing ? googleServicesOf(existing.config) : [])]);
-    const services = grantedServices(tokens.scope).filter((service) => wanted.has(service));
-    let destination = '/dashboard';
-    // Un membre de l'équipe se connecte simplement ; s'il a coché Gmail, on lui dit que la liaison revient au titulaire.
-    if (saved.services.includes('gmail') && account.role !== 'owner') destination = '/dashboard/automatisations?google=gmail_reserve_proprietaire';
-    if (services.length > 0 && account.role === 'owner' && tokens.refreshToken) {
-      const [{ value }] = existing ? [{ value: 0 }] : await db.select({ value: count() }).from(destinations).where(eq(destinations.teamId, account.team.id));
-      if (value >= 8) {
-        destination = `${RETURN_PATH}?google=limite`;
-      } else {
-        // Tableur et document Aumatly créés (ou retrouvés) tout de suite : Sheets et Docs sont utilisables sans autre clic.
-        const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
-        const gmailHistory = saved.services.includes('gmail') ? saved.gmailHistory : existing?.config.gmailHistory === 'all' ? 'all' : 'recent';
-        const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services, gmailHistory, ...files });
-        let destinationId = existing?.id;
-        if (existing) await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, account.team.id)));
-        else destinationId = (await db.insert(destinations).values({ teamId: account.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
-        // Gmail accordé : le tri démarre tout de suite, sans autre clic.
-        if (services.includes('gmail') && destinationId) await startMailboxSorting(account.team.id, destinationId, (task) => after(task));
-        revalidatePath(RETURN_PATH);
-        if (files.errors.length) destination = `${RETURN_PATH}?google=partiel`;
-      }
-    }
-
-    // Remplace la session d'un autre compte ouverte dans ce navigateur (changement de compte Google), y compris
-    // celle de Better Auth. Next applique ces témoins à la redirection renvoyée ci-dessous.
+    // Remplace la session d'un autre compte ouvert dans ce navigateur (changement de compte Google), y compris celle
+    // de Better Auth. Next applique ces témoins à la redirection renvoyée ci-dessous.
     await openSession(account.user);
-    const response = NextResponse.redirect(appUrl(destination));
+
+    let response: NextResponse | null = null;
+    if (account.role === 'owner') {
+      const linked = await db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
+        .where(and(eq(destinations.teamId, account.team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true)));
+      const complete = linked.some((row) => isOAuthGoogle(row.kind, row.config) && googleLinkComplete(row.config));
+      if (!complete) response = await googleLinkResponse({ userId: account.user.id, teamId: account.team.id, loginHint: identity.email });
+    }
+    response ??= NextResponse.redirect(appUrl('/dashboard'));
     response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
     return response;
   } catch (error) {
@@ -85,7 +69,11 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
   }
 }
 
-/** Retour de Google : vérifie l'état, échange le code, crée la destination (jeton chiffré) puis revient à Connexions. */
+/**
+ * Retour de l'autorisation des applications : vérifie l'état, échange le code, enregistre la liaison (jeton chiffré)
+ * avec tout ce que Google a accordé, puis met chaque application en route sans autre clic : tableur et document
+ * Aumatly créés, tri Gmail lancé, index Drive rempli. Revient ensuite à Connexions.
+ */
 export async function GET(request: NextRequest) {
   const back = (code: string) => {
     const response = NextResponse.redirect(appUrl(`${RETURN_PATH}?google=${code}`));
@@ -112,6 +100,7 @@ export async function GET(request: NextRequest) {
     const tokens = await exchangeCode({ code, verifier: saved.verifier, ...credentials, redirectUri: redirectUri(process.env.BASE_URL || 'http://localhost:3000') });
     const identity = await fetchGoogleIdentity(tokens.accessToken);
     if (tokens.email && tokens.email.trim().toLowerCase() !== identity.email) return back('erreur');
+    // Ce que Google a réellement accordé (le titulaire peut décocher une application sur l'écran de Google).
     const services = grantedServices(tokens.scope);
     if (!tokens.refreshToken) return back('erreur');
     if (services.length === 0) return back('aucun_service');
@@ -123,15 +112,21 @@ export async function GET(request: NextRequest) {
       if (value >= 8) return back('limite');
     }
     const files = await provisionFiles(tokens.accessToken, services, { spreadsheetId: existing?.config.spreadsheetId, documentId: existing?.config.documentId });
-    const gmailHistory = saved.services.includes('gmail')
-      ? saved.gmailHistory ?? 'recent'
-      : existing?.config.gmailHistory === 'all' ? 'all' : 'recent';
-    const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services, gmailHistory, ...files });
+    const gmailHistory = saved.gmailHistory === 'all' || existing?.config.gmailHistory === 'all' ? 'all' : 'recent';
+    // Toutes les applications ont été demandées (lib/google/link.ts) : la liaison est complète, même si le titulaire
+    // en a décoché une sur l'écran de Google.
+    const fullConsent = SERVICE_KEYS.every((service) => saved.services.includes(service));
+    const config = buildGoogleConfig({ email: identity.email, refreshToken: tokens.refreshToken, services, gmailHistory, fullConsent, ...files });
     let destinationId = existing?.id;
     if (existing) await db.update(destinations).set({ config, enabled: true }).where(and(eq(destinations.id, existing.id), eq(destinations.teamId, owner.team.id)));
     else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
     // Gmail accordé : le tri démarre tout de suite, sans autre clic.
     if (services.includes('gmail') && destinationId) await startMailboxSorting(owner.team.id, destinationId, (task) => after(task));
+    // Drive accordé : l'index des fichiers se remplit en arrière-plan, la page Fichiers est prête à l'ouverture.
+    if (services.includes('drive')) {
+      const teamId = owner.team.id;
+      after(() => syncDriveIndex(teamId, { full: true }).then(() => undefined, () => console.error('Index Drive', 'première synchronisation impossible')));
+    }
     revalidatePath(RETURN_PATH);
     return back(files.errors.length ? 'partiel' : services.includes('gmail') ? 'tri' : 'ok');
   } catch (error) {

@@ -1,64 +1,23 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
-/** Toujours accordés avec la connexion : les applications Google sont utilisables tout de suite. Gmail reste à cocher. */
-const APPS = ['calendar', 'sheets', 'docs', 'drive'] as const;
-
+/**
+ * « Continuer avec Google » : une seule autorisation relie toutes les applications Google (Gmail, Agenda, Drive, Docs,
+ * Sheets). Rien à cocher : elles sont utilisables dès l'arrivée dans l'espace.
+ */
 export function GoogleSignIn({ showTerms = false }: { showTerms?: boolean }) {
-  const [gmail, setGmail] = useState(false);
-  const [fullHistory, setFullHistory] = useState(false);
-
   return (
     <div className="mt-8 space-y-4">
-      <form action="/api/google/sign-in" method="get" className="space-y-4">
-        {APPS.map((service) => <input key={service} type="hidden" name="services" value={service} />)}
-        <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
-          <input
-            className="mt-0.5 size-4 accent-primary"
-            type="checkbox"
-            name="services"
-            value="gmail"
-            checked={gmail}
-            onChange={(event) => {
-              setGmail(event.target.checked);
-              if (!event.target.checked) setFullHistory(false);
-            }}
-          />
-          <span>
-            <span className="block font-medium">Analyser la boîte Gmail de ce compte</span>
-            <span className="text-muted-foreground mt-1 block leading-relaxed">
-              Google accorde une permission étendue (lecture, modification des libellés, rédaction et envoi). Aumatly ne lit et ne pose que ses libellés ; le code n’envoie, n’archive ni ne supprime d’e-mail.
-            </span>
-          </span>
-        </label>
-        <label className={`flex items-start gap-3 rounded-md border p-3 text-sm ${gmail ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
-          <input
-            className="mt-0.5 size-4 accent-primary"
-            type="checkbox"
-            name="gmailHistory"
-            value="all"
-            checked={fullHistory}
-            onChange={(event) => setFullHistory(event.target.checked)}
-            disabled={!gmail}
-          />
-          <span>
-            <span className="block font-medium">Analyser toute l’Inbox existante</span>
-            <span className="text-muted-foreground mt-1 block leading-relaxed">
-              Sinon, seul un premier lot récent sera analysé. Spam et Corbeille sont exclus.
-            </span>
-          </span>
-        </label>
-        <Button className="w-full" size="lg" variant="outline" type="submit">
+      {/* Lien simple : Next ne doit pas précharger une route qui part chez Google. */}
+      <Button asChild className="w-full" size="lg" variant="outline">
+        <a href="/api/google/sign-in">
           <GoogleMark />
           Continuer avec Google
-        </Button>
-      </form>
+        </a>
+      </Button>
       <p className="text-muted-foreground text-xs leading-relaxed">
-        Google vous demandera aussi l’accès à Agenda, Drive, Docs et Sheets, pour que ces applications soient utilisables
-        dans Aumatly dès la connexion. Gmail n’est demandé que si vous cochez la case ci-dessus.
+        Une seule autorisation relie Gmail, Agenda, Drive, Docs et Sheets : tout est prêt dès votre arrivée. Dans Gmail,
+        Aumatly pose seulement ses libellés ; il n’envoie, n’archive ni ne supprime aucun e-mail.
       </p>
       {showTerms && (
         <p className="text-muted-foreground text-xs leading-relaxed">

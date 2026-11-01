@@ -8,7 +8,7 @@ import { CallsPanel } from './calls-panel';
 import { listDevices } from '@/lib/calls/service';
 import { baseUrl } from '@/lib/http/site';
 import { LeadSendersForm } from './lead-senders-form';
-import { googleServicesOf, googleView, isOAuthGoogle } from '@/lib/google/destination';
+import { googleView, isOAuthGoogle } from '@/lib/google/destination';
 import { googleCredentials } from '@/lib/google/oauth';
 import { telegramConfigured } from '@/lib/messaging/telegram';
 import { discordConfigured, discordGuildCandidatesOf, discordInventoryOf, discordRoutesOf, isDiscordBot } from '@/lib/messaging/discord';
@@ -28,18 +28,18 @@ export const dynamic = 'force-dynamic';
 
 // Messages de retour après la liaison Google (paramètre « google » de l'adresse).
 const GOOGLE_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
-  ok: { tone: 'ok', text: 'Google est connecté. Cliquez sur « Tester » : une demande d’exemple arrive dans les services reliés.' },
-  tri: { tone: 'ok', text: 'Google est connecté : Aumatly trie maintenant vos e-mails (libellés « Aumatly/… » dans Gmail). Les nouvelles demandes arrivent dans Demandes, avec une réponse préparée.' },
+  ok: { tone: 'ok', text: 'Google est connecté : vos applications sont prêtes. Gmail n’a pas été accordé sur l’écran de Google, aucune boîte n’est donc lue ; « Ajouter Gmail en un clic » l’active quand vous voulez.' },
+  tri: { tone: 'ok', text: 'Google est connecté et vos applications sont prêtes. Aumatly trie maintenant vos e-mails (libellés « Aumatly/… » dans Gmail) ; les nouvelles demandes arrivent dans Demandes, avec une réponse préparée.' },
   identite: { tone: 'ok', text: 'Votre compte Google est reconnu. Gmail n’a pas été autorisé : aucune boîte n’a été lue.' },
   gmail_non_autorise: { tone: 'warn', text: 'Votre compte Aumatly est ouvert, mais Gmail n’a pas été autorisé. Aucune boîte n’a été lue ; vous pourrez autoriser Gmail plus tard.' },
   gmail_reserve_proprietaire: { tone: 'warn', text: 'Votre compte est ouvert, mais seul le propriétaire de l’espace peut connecter Gmail.' },
   gmail_jeton_manquant: { tone: 'warn', text: 'Votre compte est ouvert, mais Google n’a pas fourni l’autorisation durable pour Gmail. Relancez la connexion et acceptez les autorisations demandées.' },
   email_conflict: { tone: 'warn', text: 'Cette adresse Google est déjà liée à un autre compte Aumatly. Utilisez ce compte ou contactez le support.' },
   compte_different: { tone: 'warn', text: 'Le compte Google choisi pour Gmail ne correspond pas à celui utilisé pour ouvrir Aumatly. Aucun e-mail n’a été lu.' },
-  partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document n’a pas pu être créé. Relancez la connexion Google pour réessayer.' },
+  partiel: { tone: 'warn', text: 'Google est connecté, mais le tableur ou le document Aumatly n’a pas pu être créé tout de suite. Aumatly réessaie de lui-même à l’ouverture de Tableur ou de Documents.' },
   annule: { tone: 'warn', text: 'Connexion annulée : rien n’a été relié à votre compte Google.' },
   erreur: { tone: 'warn', text: 'La connexion à Google n’a pas abouti. Réessayez ; si cela continue, contactez le support.' },
-  aucun_service: { tone: 'warn', text: 'Google n’a accordé aucun des services demandés. Relancez la connexion et acceptez les cases proposées.' },
+  aucun_service: { tone: 'warn', text: 'Google n’a accordé aucune application. Relancez la connexion et laissez les cases cochées sur l’écran de Google.' },
   non_configure: { tone: 'warn', text: 'La liaison Google n’est pas encore activée sur ce serveur.' },
   refuse: { tone: 'warn', text: 'Seul un propriétaire de l’espace peut relier un compte Google.' },
   limite: { tone: 'warn', text: 'Huit connexions au maximum : supprimez-en une avant d’en ajouter.' },
@@ -82,8 +82,15 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     }
     if (!isOAuthGoogle(row.kind, row.config)) return base;
     const view = googleView(row.config);
-    const query = googleServicesOf(row.config).map((service) => `services=${service}`).join('&');
-    return { ...base, google: { email: view.email, services: view.services, reconnectHref: view.reconnect ? `/api/google/start?${query}` : null } };
+    // Reconnecter, compléter ou ajouter une application : toujours la même autorisation, qui relie tout.
+    return {
+      ...base,
+      google: {
+        email: view.email, services: view.services, missing: view.missing, complete: view.complete,
+        reconnectHref: view.reconnect ? '/api/google/start' : null,
+        addHref: view.missing.length ? '/api/google/start' : null,
+      },
+    };
   });
   const [online, autoSendAllowed, syncs, sorted, devices] = await Promise.all([
     connectorOnline(), aiAutoSendAllowed(),

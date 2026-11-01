@@ -51,10 +51,10 @@ export function setupSteps(state: SetupState): SetupStep[] {
     state.googleAvailable
       ? {
           id: 'agenda',
-          title: 'Connecter votre agenda Google',
-          why: 'Les dates déjà prises sont repérées et chaque rendez-vous s’ajoute à votre agenda. Un clic, aucune valeur à copier.',
+          title: 'Connecter votre compte Google',
+          why: 'Une seule autorisation relie Gmail, Agenda, Drive, Docs et Sheets : e-mails triés, dates déjà prises repérées, suivi dans votre tableur. Aucune valeur à copier.',
           cta: 'Connecter Google',
-          href: '/api/google/start?services=calendar&services=sheets',
+          href: '/api/google/start',
           external: true,
           brand: 'googlecalendar',
           optional: true,

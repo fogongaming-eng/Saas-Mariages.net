@@ -7,7 +7,7 @@ import { SectionTabs } from '@/components/app/section-tabs';
 import { IncomingCall } from '@/components/app/appel-entrant';
 import { db } from '@/lib/db/drizzle';
 import { destinations, deviceTokens, leads, mailItems, notifications } from '@/lib/db/schema';
-import { isOAuthGoogle } from '@/lib/google/destination';
+import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
 import { loadSetupSteps } from '@/lib/onboarding-data';
@@ -32,6 +32,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
+  // Liaison d'avant « tout en une fois » (un ou deux services) : un clic relie le reste.
+  const googleToComplete = !googleToRenew && google.length > 0 && !google.some((row) => googleLinkComplete(row.config));
+  const googleStatus = googleToRenew ? 'Google à reconnecter'
+    : googleToComplete ? 'Google à compléter'
+    : google.length ? `Google connecté${google.length > 1 ? ` (${google.length} comptes)` : ''}` : 'Connecter Google';
 
   return (
     <div className="min-h-dvh">
@@ -57,10 +62,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             />
           </form>
           <div className="ml-auto flex items-center gap-4 text-sm">
-            <Link href="/dashboard/automatisations" className="text-muted-foreground hover:text-foreground flex items-center gap-2 whitespace-nowrap">
-              <span className={googleToRenew ? 'bg-warning size-2 rounded-full' : google.length ? 'bg-success size-2 rounded-full' : 'bg-muted-foreground/40 size-2 rounded-full'} aria-hidden />
-              {googleToRenew ? 'Google à reconnecter' : google.length ? `Google connecté${google.length > 1 ? ` (${google.length} comptes)` : ''}` : 'Connecter Google'}
-            </Link>
+            {/* À compléter ou à relier : le clic part directement chez Google (lien simple, jamais préchargé). */}
+            <a href={googleToComplete ? '/api/google/start' : '/dashboard/automatisations'} className="text-muted-foreground hover:text-foreground flex items-center gap-2 whitespace-nowrap">
+              <span className={googleToRenew || googleToComplete ? 'bg-warning size-2 rounded-full' : google.length ? 'bg-success size-2 rounded-full' : 'bg-muted-foreground/40 size-2 rounded-full'} aria-hidden />
+              {googleStatus}
+            </a>
             <Link href="/dashboard/rapports" className="whitespace-nowrap font-medium tabular-nums" title="Montant des demandes gagnées">
               {money.format(Number(signed ?? 0))} signés
             </Link>

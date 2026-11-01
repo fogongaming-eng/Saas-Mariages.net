@@ -301,3 +301,11 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Terminal (il aurait attendu une réponse sans démarrer) : il dit en clair que GitHub refuse l'accès et renvoie à
   « Reconnecter GitHub » dans DEVELOPPEMENT.md. Les fichiers non suivis ne sont plus mis de côté qu'en cas de
   collision réelle avec la mise à jour. Vérifié sur un dépôt d'essai : mise à jour normale, collision, refus GitHub.
+- 2026-11-01 — Google en une seule autorisation (demande du fondateur : « lorsque le compte Google est lié, tout doit
+  être automatique ») : Gmail, Agenda, Sheets, Docs et Drive sont demandés ensemble depuis tous les boutons, sans case à
+  cocher. « Continuer avec Google » vérifie d'abord l'identité, puis enchaîne sur l'autorisation tant que la liaison de
+  l'espace n'est pas complète ; ensuite, plus d'écran d'autorisation à chaque connexion. Au retour : tableur et document
+  créés, tri Gmail lancé, index Drive rempli. Les liaisons anciennes, limitées à un ou deux services, s'affichent « À
+  compléter » (un clic relie le reste) ; un tableur ou un document manquant est créé seul à l'ouverture de Tableur,
+  Documents ou Tarifs. Connexions montre enfin, pour chaque compte, ce qui est relié et ce qui manque. Règle Gmail de
+  CLAUDE.md mise à jour : l'accès accordé sur l'écran de Google tient lieu de case cochée, jamais contourné s'il est retiré.

@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { db } from '@/lib/db/drizzle';
 import { destinations, teamMembers, templates } from '@/lib/db/schema';
-import { isOAuthGoogle } from '@/lib/google/destination';
+import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { getUsage } from '@/lib/leads/service';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { requireTeam } from '@/lib/team';
@@ -26,6 +26,7 @@ export default async function SettingsPage() {
   ]);
   const google = linked.filter((row) => row.enabled && isOAuthGoogle(row.kind, row.config));
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
+  const googleToComplete = !googleToRenew && google.length > 0 && !google.some((row) => googleLinkComplete(row.config));
   const others = linked.filter((row) => row.enabled && row.kind !== 'google').length;
   const ratio = Math.min(1, usage.aiDrafts / Math.max(plan.aiDraftsPerMonth, 1));
 
@@ -34,7 +35,7 @@ export default async function SettingsPage() {
     {
       href: '/dashboard/automatisations', icon: Zap, title: 'Connexions',
       detail: `Google (Gmail, Agenda, Drive, Docs, Sheets), Telegram, Discord, téléphone${others ? ` · ${others} autre${others > 1 ? 's' : ''} connexion${others > 1 ? 's' : ''} active${others > 1 ? 's' : ''}` : ''}.`,
-      status: googleToRenew ? { label: 'Google à reconnecter', variant: 'warning' } : google.length ? { label: google.length > 1 ? `${google.length} comptes Google` : 'Google relié', variant: 'success' } : { label: 'Google à relier', variant: 'muted' },
+      status: googleToRenew ? { label: 'Google à reconnecter', variant: 'warning' } : googleToComplete ? { label: 'Google à compléter', variant: 'warning' } : google.length ? { label: google.length > 1 ? `${google.length} comptes Google` : 'Google relié', variant: 'success' } : { label: 'Google à relier', variant: 'muted' },
     },
     { href: '/dashboard/modeles', icon: FileText, title: 'Modèles de réponse', detail: 'Vos textes de réponse et de relance, repris par l’IA.', status: { label: `${models} modèle${models > 1 ? 's' : ''}`, variant: 'muted' } },
     { href: '/dashboard/equipe', icon: Users, title: 'Équipe', detail: 'Inviter un associé ou un assistant dans votre espace.', status: { label: `${members} membre${members > 1 ? 's' : ''}`, variant: 'muted' } },

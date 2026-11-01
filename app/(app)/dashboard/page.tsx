@@ -4,7 +4,8 @@ import { ArrowRight, Inbox, Plug, Tags } from 'lucide-react';
 
 import { db } from '@/lib/db/drizzle';
 import { detectDateConflicts } from '@/lib/agenda-conflicts';
-import { leads, leadMessages, notifications } from '@/lib/db/schema';
+import { destinations, leads, leadMessages, notifications } from '@/lib/db/schema';
+import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,7 @@ export default async function DashboardPage() {
   const yearStart = new Date(Date.UTC(Number(today.slice(0, 4)), 0, 1));
   const since30 = Date.now() - 30 * 86_400_000;
 
-  const [allLeads, draftRows, [{ value: openCount }]] = await Promise.all([
+  const [allLeads, draftRows, [{ value: openCount }], googleRows] = await Promise.all([
     db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)),
     db.select({ body: leadMessages.body, coupleName: leads.coupleName, leadId: leadMessages.leadId })
       .from(leadMessages)
@@ -40,19 +41,24 @@ export default async function DashboardPage() {
       .where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft')))
       .orderBy(desc(leadMessages.createdAt)),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
+    db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
+      .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
   ]);
 
   const firstName = user.name?.trim().split(/\s+/)[0] || null;
+
+  const googleLinked = googleRows.some((row) => isOAuthGoogle(row.kind, row.config) && googleLinkComplete(row.config));
 
   // Espace neuf : pas de chiffres vides ni de demande d'exemple, seulement les vraies premières étapes.
   if (allLeads.length === 0) {
     return (
       <div className="mx-auto max-w-2xl py-6 sm:py-12">
         <h1 className="text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-3 text-base">Aumatly reçoit vos demandes Mariages.net, prépare les réponses et vous laisse valider chaque envoi. Trois étapes pour démarrer :</p>
+        <p className="text-muted-foreground mt-3 text-base">Aumatly reçoit vos demandes Mariages.net, prépare les réponses et vous laisse valider chaque envoi. {googleLinked ? 'Deux étapes' : 'Trois étapes'} pour démarrer :</p>
         <ol className="mt-8 space-y-3">
           {[
-            { icon: Plug, title: 'Connecter Google', text: 'Gmail trie vos e-mails et récupère les demandes ; Agenda, Drive, Docs et Sheets deviennent utilisables ici.', href: '/dashboard/automatisations', cta: 'Ouvrir Connexions' },
+            // Google déjà relié en entier (par exemple à la connexion avec Google) : l'étape disparaît.
+            ...(googleLinked ? [] : [{ icon: Plug, title: 'Connecter Google', text: 'Une seule autorisation : Gmail trie vos e-mails et récupère les demandes ; Agenda, Drive, Docs et Sheets sont utilisables ici aussitôt.', href: '/api/google/start', cta: 'Connecter Google' }]),
             { icon: Tags, title: 'Renseigner vos tarifs', text: 'Les prix des devis viennent de votre catalogue, jamais de l’IA.', href: '/dashboard/tarifs', cta: 'Ajouter mes tarifs' },
             { icon: Inbox, title: 'Ajouter une demande', text: 'Collez un e-mail de Mariages.net ou d’un couple : la réponse se prépare aussitôt.', href: '/dashboard/demandes/nouvelle', cta: 'Ajouter une demande' },
           ].map((step, index) => (
@@ -62,7 +68,8 @@ export default async function DashboardPage() {
                 <p className="font-medium">{step.title}</p>
                 <p className="text-muted-foreground mt-1 text-sm">{step.text}</p>
               </div>
-              <Button asChild variant={index === 0 ? 'default' : 'outline'}><Link href={step.href}>{step.cta} <ArrowRight /></Link></Button>
+              {/* La liaison Google part chez Google : lien simple, jamais préchargé par Next. */}
+              <Button asChild variant={index === 0 ? 'default' : 'outline'}>{step.href.startsWith('/api/') ? <a href={step.href}>{step.cta} <ArrowRight /></a> : <Link href={step.href}>{step.cta} <ArrowRight /></Link>}</Button>
             </li>
           ))}
         </ol>
