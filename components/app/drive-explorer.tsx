@@ -2,15 +2,15 @@
 
 import * as React from "react";
 import {
+  ArrowDown,
   ChevronRight,
-  ExternalLink,
-  File as FileIcon,
-  FileSpreadsheet,
   FilePlus,
-  FileText,
-  Folder,
+  FileSpreadsheet,
   FolderPlus,
-  Image as ImageIcon,
+  LayoutGrid,
+  List,
+  Loader2,
+  Orbit,
   Pencil,
   RefreshCw,
   Search,
@@ -20,7 +20,10 @@ import {
 import { TactileButton } from "@/components/ui/tactile-button";
 import {
   driveIndexStatusAction,
+  folderPathAction,
+  galaxyDriveIndexAction,
   listDriveIndexAction,
+  refreshDriveIndexAction,
   searchDriveIndexAction,
   syncDriveIndexAction,
 } from "@/app/(app)/dashboard/drive-index/actions";
@@ -31,36 +34,37 @@ import {
   deleteFichierAction,
   renameFichierAction,
 } from "@/app/(app)/dashboard/fichiers/actions";
-import type { DriveIndexItem, DriveIndexStatus } from "@/lib/drive/types";
+import type { DriveGalaxyData, DriveIndexItem, DriveIndexStatus } from "@/lib/drive/types";
+import { DRIVE_SORTS, SORT_LABELS, authorLabel, isDriveSort, sortDriveItems, type DriveSort } from "@/lib/drive/sort";
+import { formatSize } from "@/lib/drive/galaxy";
 import { DriveSuggestions } from "@/components/app/drive-suggestions";
+import { DriveGalaxy } from "@/components/app/drive-galaxy";
+import { DrivePreviewDialog } from "@/components/app/drive-preview-dialog";
+import { DriveThumb } from "@/components/app/drive-thumb";
 
 type Crumb = { id: string | null; name: string };
 type CreateKind = "folder" | "doc" | "sheet";
 type ActionResult = { error?: string; success?: string };
+type View = "liste" | "galerie" | "galaxie";
 
 const ROOT: Crumb = { id: null, name: "Mon Drive" };
+const STORAGE_KEY = "aumatly:fichiers";
+const VIEWS: { key: View; label: string; icon: typeof List }[] = [
+  { key: "liste", label: "Liste", icon: List },
+  { key: "galerie", label: "Galerie", icon: LayoutGrid },
+  { key: "galaxie", label: "Galaxie", icon: Orbit },
+];
+const COLUMNS: { sort: DriveSort; label: string; className: string }[] = [
+  { sort: "auteur", label: "Auteur", className: "hidden w-32 md:flex" },
+  { sort: "date", label: "Modifié", className: "hidden w-24 sm:flex" },
+  { sort: "taille", label: "Taille", className: "hidden w-24 justify-end sm:flex" },
+];
 
 const CREATE_LABELS: Record<CreateKind, { title: string; placeholder: string }> = {
   folder: { title: "Nouveau dossier", placeholder: "Nom du dossier" },
   doc: { title: "Nouveau document", placeholder: "Nom du document" },
   sheet: { title: "Nouveau tableur", placeholder: "Nom du tableur" },
 };
-
-function iconFor(kind: string) {
-  switch (kind) {
-    case "folder":
-      return Folder;
-    case "doc":
-    case "pdf":
-      return FileText;
-    case "sheet":
-      return FileSpreadsheet;
-    case "image":
-      return ImageIcon;
-    default:
-      return FileIcon;
-  }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "";
@@ -69,10 +73,33 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
 }
 
-function internalHref(item: DriveIndexItem): string | null {
-  if (item.mimeType === "application/vnd.google-apps.document") return `/dashboard/fichiers/doc/${item.googleId}`;
-  if (item.mimeType === "application/vnd.google-apps.spreadsheet") return `/dashboard/fichiers/sheet/${item.googleId}`;
-  return null;
+function syncedAgo(value: string | null) {
+  if (!value) return "";
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return "à jour à l’instant";
+  if (minutes < 60) return `à jour il y a ${minutes} min`;
+  if (minutes < 24 * 60) return `à jour il y a ${Math.round(minutes / 60)} h`;
+  return `dernière lecture le ${formatDate(value)}`;
+}
+
+/** Poids affiché : celui du fichier, ou celui de tout ce que contient le dossier. */
+function sizeLabel(item: DriveIndexItem) {
+  if (item.kind === "folder") {
+    if (item.size) return formatSize(item.size);
+    return item.childCount ? `${item.childCount} fichier${item.childCount > 1 ? "s" : ""}` : "Vide";
+  }
+  return formatSize(item.size);
+}
+
+function folderSummary(item: DriveIndexItem) {
+  const files = item.childCount ?? 0;
+  const count = files ? `${files} fichier${files > 1 ? "s" : ""}` : "Vide";
+  return item.size ? `${count} · ${formatSize(item.size)}` : count;
+}
+
+function metaLine(item: DriveIndexItem) {
+  if (item.kind === "folder") return folderSummary(item);
+  return [authorLabel(item), formatDate(item.modifiedAt), item.size ? formatSize(item.size) : null].filter(Boolean).join(" · ");
 }
 
 export function DriveExplorer() {
@@ -83,13 +110,24 @@ export function DriveExplorer() {
   const [results, setResults] = React.useState<DriveIndexItem[] | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
+  const [firstRead, setFirstRead] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [notConnected, setNotConnected] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState<CreateKind | null>(null);
   const [newName, setNewName] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [view, setView] = React.useState<View>("liste");
+  const [sort, setSort] = React.useState<DriveSort>("nom");
+  const [galaxy, setGalaxy] = React.useState<DriveGalaxyData | null>(null);
+  const [preview, setPreview] = React.useState<DriveIndexItem | null>(null);
 
-  const current = trail[trail.length - 1];
+  const current = trail[trail.length - 1]!;
+  const currentIdRef = React.useRef<string | null>(null);
+  currentIdRef.current = current.id;
+  const viewRef = React.useRef<View>(view);
+  viewRef.current = view;
+  const prefsLoaded = React.useRef(false);
 
   const loadFolder = React.useCallback(async (parentId: string | null) => {
     setLoading(true);
@@ -101,6 +139,12 @@ export function DriveExplorer() {
       setError(res.error);
     }
     setLoading(false);
+  }, []);
+
+  const loadGalaxy = React.useCallback(async () => {
+    const res = await galaxyDriveIndexAction();
+    if (res.ok) setGalaxy({ items: res.items, total: res.total });
+    else setError(res.error);
   }, []);
 
   const refreshStatus = React.useCallback(async () => {
@@ -116,43 +160,85 @@ export function DriveExplorer() {
       if (res.ok) {
         setNotice(
           res.mode === "full"
-            ? `Synchronisation complète : ${res.count} éléments.`
+            ? `Drive lu en entier : ${res.count} élément${res.count > 1 ? "s" : ""}.`
             : `Synchronisation : ${res.count} changement${res.count > 1 ? "s" : ""}.`,
         );
         setError(null);
+        setNotConnected(false);
+        setGalaxy(null);
         await loadFolder(parentId);
+        if (viewRef.current === "galaxie") void loadGalaxy();
       } else {
         setError(res.error);
+        setNotConnected(Boolean(res.google));
+        setLoading(false);
       }
       await refreshStatus();
       setSyncing(false);
     },
-    [loadFolder, refreshStatus],
+    [loadFolder, loadGalaxy, refreshStatus],
   );
 
-  // Premier affichage : on lit l'index ; s'il n'a jamais été synchronisé, on lance la synchro.
+  // Premier affichage : l'index tout de suite, puis les changements du Drive relus sans attendre. Jamais lu (ou lu par
+  // une ancienne version) : lecture complète du Drive.
   React.useEffect(() => {
     let active = true;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { view?: unknown; sort?: unknown };
+      if (VIEWS.some((entry) => entry.key === saved.view)) setView(saved.view as View);
+      if (isDriveSort(saved.sort)) setSort(saved.sort);
+    } catch {
+      // Préférences illisibles (navigation privée…) : affichage par défaut.
+    }
+    prefsLoaded.current = true;
     (async () => {
       const res = await driveIndexStatusAction();
       if (!active) return;
-      if (res.ok) {
-        setStatus(res.status);
-        if (!res.status.lastSyncAt) {
-          await runSync(true, null);
-          return;
-        }
+      if (!res.ok) {
+        setError(res.error);
+        setLoading(false);
+        return;
+      }
+      setStatus(res.status);
+      if (res.status.needsFullSync) {
+        setFirstRead(true);
+        await runSync(true, null);
+        if (active) setFirstRead(false);
+        return;
       }
       await loadFolder(null);
+      const refreshed = await refreshDriveIndexAction();
+      if (!active) return;
+      if (refreshed.ok && refreshed.changed > 0) {
+        setGalaxy(null);
+        await loadFolder(currentIdRef.current);
+        if (viewRef.current === "galaxie") void loadGalaxy();
+      } else if (!refreshed.ok) {
+        setError(refreshed.error);
+        setNotConnected(Boolean(refreshed.google));
+      }
+      void refreshStatus();
     })();
     return () => {
       active = false;
     };
-  }, [loadFolder, runSync]);
+  }, [loadFolder, loadGalaxy, refreshStatus, runSync]);
+
+  // Affichage et tri retenus pour la prochaine visite (sur cet appareil).
+  React.useEffect(() => {
+    if (!prefsLoaded.current) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ view, sort }));
+    } catch {
+      // Stockage indisponible : rien à retenir.
+    }
+  }, [view, sort]);
+
+  React.useEffect(() => {
+    if (view === "galaxie" && !galaxy) void loadGalaxy();
+  }, [view, galaxy, loadGalaxy]);
 
   // Un dossier client créé ailleurs dans l'app : on resynchronise.
-  const currentIdRef = React.useRef<string | null>(null);
-  currentIdRef.current = current.id;
   React.useEffect(() => {
     const handler = () => {
       void runSync(false, currentIdRef.current);
@@ -184,10 +270,21 @@ export function DriveExplorer() {
     void loadFolder(item.googleId);
   };
 
+  // Depuis la recherche ou la galaxie : le dossier s'ouvre en liste, avec son vrai chemin.
+  const openFolderAnywhere = async (item: DriveIndexItem) => {
+    setQuery("");
+    setResults(null);
+    if (viewRef.current === "galaxie") setView("liste");
+    setTrail([ROOT, { id: item.googleId, name: item.name }]);
+    void loadFolder(item.googleId);
+    const res = await folderPathAction(item.googleId);
+    if (res.ok && res.path.length) setTrail([ROOT, ...res.path]);
+  };
+
   const goTo = (index: number) => {
     const next = trail.slice(0, index + 1);
     setTrail(next);
-    void loadFolder(next[next.length - 1].id);
+    void loadFolder(next[next.length - 1]!.id);
   };
 
   // Après une action Drive : message, puis resynchronisation de l'index.
@@ -227,6 +324,7 @@ export function DriveExplorer() {
   const renameItem = async (item: DriveIndexItem) => {
     const name = window.prompt("Nouveau nom", item.name);
     if (!name || !name.trim() || name.trim() === item.name) return;
+    setPreview(null);
     const fd = new FormData();
     fd.set("fileId", item.googleId);
     fd.set("name", name.trim());
@@ -235,6 +333,7 @@ export function DriveExplorer() {
 
   const deleteItem = async (item: DriveIndexItem) => {
     if (!window.confirm(`Supprimer « ${item.name} » de Google Drive ?`)) return;
+    setPreview(null);
     const fd = new FormData();
     fd.set("fileId", item.googleId);
     const res = await deleteFichierAction({}, fd);
@@ -250,23 +349,30 @@ export function DriveExplorer() {
     setNewName("");
   };
 
-  const list = results ?? items;
-  const searching = results !== null;
+  const searching = results !== null && view !== "galaxie";
+  const list = React.useMemo(() => sortDriveItems(results ?? items, sort), [results, items, sort]);
+  const open = (item: DriveIndexItem) => {
+    if (item.kind !== "folder") setPreview(item);
+    else if (searching) void openFolderAnywhere(item);
+    else openFolder(item);
+  };
+
+  const emptyMessage = firstRead
+    ? "Première lecture de votre Drive : vos dossiers et vos fichiers arrivent (une minute au plus)."
+    : searching
+      ? "Aucun résultat."
+      : "Ce dossier est vide.";
 
   return (
     <div className="tactile-stage min-h-screen px-4 py-8 text-white/80 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-white/60">
-              Espace fichiers
-            </p>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-white/60">Espace fichiers</p>
             <h1 className="text-2xl font-bold tracking-tight text-white">Fichiers & Dossiers</h1>
             <p className="text-sm text-white/60">
               {status
-                ? `${status.count} éléments indexés${
-                    status.lastSyncAt ? ` · dernière synchro ${formatDate(status.lastSyncAt)}` : ""
-                  }`
+                ? `${status.count} élément${status.count > 1 ? "s" : ""} dans votre Drive${status.lastSyncAt ? ` · ${syncedAgo(status.lastSyncAt)}` : ""}`
                 : "Chargement de l'index…"}
             </p>
           </div>
@@ -310,6 +416,7 @@ export function DriveExplorer() {
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               placeholder={CREATE_LABELS[creating].placeholder}
+              aria-label={CREATE_LABELS[creating].placeholder}
               className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus:border-white/30"
             />
             <div className="flex gap-2">
@@ -332,121 +439,207 @@ export function DriveExplorer() {
         ) : null}
 
         {error ? (
-          <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-            {error}
-          </p>
+          <div role="alert" className="flex flex-col gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            {notConnected ? (
+              <a href="/api/google/start" className="shrink-0 font-medium text-white underline-offset-4 hover:underline">
+                Relier Google Drive
+              </a>
+            ) : null}
+          </div>
         ) : null}
         {notice ? (
-          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-            {notice}
-          </p>
+          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</p>
         ) : null}
 
         <DriveSuggestions parentId={current.id} parentName={current.name} onChanged={() => void runSync(false, current.id)} />
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/60" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Rechercher par nom ou contenu…"
-            className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-white/50 focus:border-white/30"
-          />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/60" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={view === "galaxie" ? "Repérer un fichier dans la galaxie…" : "Rechercher par nom ou contenu…"}
+              aria-label="Rechercher un fichier"
+              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-white/50 focus:border-white/30"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="radiogroup" aria-label="Affichage" className="inline-flex rounded-lg border border-white/10 bg-white/5 p-1">
+              {VIEWS.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={view === key}
+                  onClick={() => setView(key)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition ${
+                    view === key ? "bg-white/15 text-white" : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {view !== "galaxie" ? (
+              <label className="flex items-center gap-2 text-sm text-white/60">
+                Trier par
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as DriveSort)}
+                  className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white outline-none focus:border-white/30"
+                >
+                  {DRIVE_SORTS.map((key) => (
+                    <option key={key} value={key} className="bg-[var(--tactile-l1)]">
+                      {SORT_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
         </div>
 
-        {!searching ? (
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
-            {trail.map((crumb, index) => (
-              <React.Fragment key={`${crumb.id ?? "root"}-${index}`}>
-                {index > 0 ? <ChevronRight className="size-4 text-white/60" /> : null}
+        {view !== "galaxie" ? (
+          !searching ? (
+            <nav aria-label="Chemin du dossier" className="flex flex-wrap items-center gap-1 text-sm">
+              {trail.map((crumb, index) => (
+                <React.Fragment key={`${crumb.id ?? "root"}-${index}`}>
+                  {index > 0 ? <ChevronRight className="size-4 text-white/60" /> : null}
+                  <button
+                    type="button"
+                    onClick={() => goTo(index)}
+                    className={index === trail.length - 1 ? "font-semibold text-white" : "text-white/60 hover:text-white"}
+                  >
+                    {crumb.name}
+                  </button>
+                </React.Fragment>
+              ))}
+            </nav>
+          ) : (
+            <p className="text-sm text-white/60">
+              {list.length} résultat{list.length > 1 ? "s" : ""} pour « {query.trim()} »
+            </p>
+          )
+        ) : null}
+
+        {view === "galaxie" ? (
+          galaxy ? (
+            galaxy.items.length ? (
+              <DriveGalaxy
+                items={galaxy.items}
+                total={galaxy.total}
+                highlight={query}
+                onOpen={setPreview}
+                onOpenFolder={(item) => void openFolderAnywhere(item)}
+              />
+            ) : (
+              <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">{emptyMessage}</p>
+            )
+          ) : (
+            <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">
+              <Loader2 className="size-4 animate-spin" aria-hidden /> La galaxie se forme…
+            </p>
+          )
+        ) : loading && !searching ? (
+          <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> {firstRead ? emptyMessage : "Chargement…"}
+          </p>
+        ) : list.length === 0 ? (
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">{emptyMessage}</p>
+        ) : view === "galerie" ? (
+          <ul aria-label="Fichiers" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {list.map((item) => (
+              <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => goTo(index)}
-                  className={
-                    index === trail.length - 1
-                      ? "font-semibold text-white"
-                      : "text-white/60 hover:text-white"
-                  }
+                  onClick={() => open(item)}
+                  className="group flex w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] text-left transition hover:border-white/25"
                 >
-                  {crumb.name}
-                </button>
-              </React.Fragment>
-            ))}
-          </nav>
-        ) : (
-          <p className="text-sm text-white/60">
-            {list.length} résultat{list.length > 1 ? "s" : ""} pour « {query.trim()} »
-          </p>
-        )}
-
-        <ul className="divide-y divide-white/5 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
-          {loading && !searching ? (
-            <li className="px-4 py-6 text-sm text-white/60">Chargement…</li>
-          ) : list.length === 0 ? (
-            <li className="px-4 py-6 text-sm text-white/60">
-              {searching ? "Aucun résultat." : "Ce dossier est vide."}
-            </li>
-          ) : (
-            list.map((item) => {
-              const Icon = iconFor(item.kind);
-              const isFolder = item.kind === "folder";
-              const main = (
-                <>
-                  <Icon className="size-5 shrink-0 text-white/60" />
-                  <span className="min-w-0 flex-1 truncate text-left text-white">{item.name}</span>
-                  <span className="hidden text-xs text-white/60 sm:block">
-                    {formatDate(item.modifiedAt)}
+                  <span className="block aspect-[4/3] w-full overflow-hidden">
+                    <DriveThumb item={item} iconClassName="size-10" className="transition duration-300 group-hover:scale-105" />
                   </span>
-                  {isFolder && !searching ? (
-                    <ChevronRight className="size-4 text-white/60" />
-                  ) : (
-                    <ExternalLink className="size-4 text-white/60" />
-                  )}
-                </>
-              );
-              const mainClass = "flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-sm";
-              return (
-                <li key={item.id} className="group flex items-center hover:bg-white/5">
-                  {isFolder && !searching ? (
-                    <button type="button" className={mainClass} onClick={() => openFolder(item)}>
-                      {main}
+                  <span className="block min-w-0 p-3">
+                    <span className="block truncate text-sm text-white">{item.name}</span>
+                    <span className="block truncate text-xs text-white/50">{metaLine(item)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+            <div className="hidden items-center gap-3 border-b border-white/10 px-4 py-2 text-xs text-white/50 sm:flex">
+              <button type="button" onClick={() => setSort("nom")} className="flex flex-1 items-center gap-1 pl-12 text-left hover:text-white" aria-pressed={sort === "nom"}>
+                Nom {sort === "nom" ? <ArrowDown className="size-3" aria-hidden /> : null}
+              </button>
+              {COLUMNS.map((column) => (
+                <button
+                  key={column.sort}
+                  type="button"
+                  onClick={() => setSort(column.sort)}
+                  aria-pressed={sort === column.sort}
+                  className={`${column.className} items-center gap-1 hover:text-white`}
+                >
+                  {column.label} {sort === column.sort ? <ArrowDown className="size-3" aria-hidden /> : null}
+                </button>
+              ))}
+              <span className="w-[4.5rem]" aria-hidden />
+            </div>
+            <ul aria-label="Fichiers" className="divide-y divide-white/5">
+              {list.map((item) => {
+                const isFolder = item.kind === "folder";
+                return (
+                  <li key={item.id} className="group flex items-center hover:bg-white/5">
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left text-sm sm:px-4" onClick={() => open(item)}>
+                      <span className="size-9 shrink-0 overflow-hidden rounded-md border border-white/10">
+                        <DriveThumb item={item} iconClassName="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-white">{item.name}</span>
+                        <span className="block truncate text-xs text-white/50 sm:hidden">{metaLine(item)}</span>
+                      </span>
+                      <span className="hidden w-32 truncate text-xs text-white/60 md:block">{isFolder ? "" : authorLabel(item)}</span>
+                      <span className="hidden w-24 text-xs text-white/60 sm:block">{formatDate(item.modifiedAt)}</span>
+                      <span className="hidden w-24 text-right text-xs text-white/60 sm:block">{sizeLabel(item)}</span>
+                      {isFolder ? <ChevronRight className="size-4 shrink-0 text-white/60" aria-hidden /> : <span className="w-4 shrink-0" aria-hidden />}
                     </button>
-                  ) : (
-                    <a
-                      className={mainClass}
-                      href={internalHref(item) ?? item.webViewLink ?? `https://drive.google.com/file/d/${item.googleId}/view`}
-                      target={internalHref(item) ? undefined : "_blank"}
-                      rel="noreferrer"
-                    >
-                      {main}
-                    </a>
-                  )}
-                  <div className="flex shrink-0 items-center gap-1 pr-3 opacity-60 transition-opacity group-hover:opacity-100">
-                    <button
-                      type="button"
-                      title="Renommer"
-                      aria-label={`Renommer ${item.name}`}
-                      onClick={() => void renameItem(item)}
-                      className="rounded-md p-2 text-white/60 hover:bg-white/10 hover:text-white"
-                    >
-                      <Pencil className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Supprimer"
-                      aria-label={`Supprimer ${item.name}`}
-                      onClick={() => void deleteItem(item)}
-                      className="rounded-md p-2 text-white/60 hover:bg-red-500/20 hover:text-red-200"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
-                </li>
-              );
-            })
-          )}
-        </ul>
+                    <div className="flex shrink-0 items-center gap-1 pr-2 opacity-60 transition-opacity group-hover:opacity-100">
+                      <button
+                        type="button"
+                        title="Renommer"
+                        aria-label={`Renommer ${item.name}`}
+                        onClick={() => void renameItem(item)}
+                        className="rounded-md p-2 text-white/60 hover:bg-white/10 hover:text-white"
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Supprimer"
+                        aria-label={`Supprimer ${item.name}`}
+                        onClick={() => void deleteItem(item)}
+                        className="rounded-md p-2 text-white/60 hover:bg-red-500/20 hover:text-red-200"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
+
+      <DrivePreviewDialog
+        item={preview}
+        onClose={() => setPreview(null)}
+        onRename={(item) => void renameItem(item)}
+        onDelete={(item) => void deleteItem(item)}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   text,
   timestamp,
   integer,
+  bigint,
   boolean,
   date,
   jsonb,
@@ -875,6 +876,13 @@ export const driveItems = pgTable('drive_items', {
   aiTags: jsonb('ai_tags').$type<string[]>().notNull().default([]),
   trashed: boolean('trashed').notNull().default(false),
   modifiedAt: timestamp('modified_at'),
+  // Poids en octets (absent pour les dossiers et la plupart des fichiers Google), propriétaire et dernier auteur.
+  size: bigint('size', { mode: 'number' }),
+  ownerName: text('owner_name'),
+  ownedByMe: boolean('owned_by_me'),
+  modifiedBy: text('modified_by'),
+  // Google fournit une miniature (photo, PDF, document…) : l'aperçu peut l'afficher.
+  hasThumbnail: boolean('has_thumbnail').notNull().default(false),
   syncedAt: timestamp('synced_at').notNull().defaultNow(),
 }, (t) => [
   uniqueIndex('drive_items_team_google_uq').on(t.teamId, t.googleId),
@@ -902,6 +910,9 @@ export const driveSyncState = pgTable('drive_sync_state', {
   rootFolderGoogleId: text('root_folder_google_id'),
   lastSyncAt: timestamp('last_sync_at'),
   lastError: text('last_error'),
+  // Version de l'index : plus ancienne que celle du code, il est reconstruit en entier (nouvelles colonnes, fichiers
+  // jamais vus par une synchronisation précédente).
+  format: integer('format').notNull().default(0),
 });
 
 // Propositions de tri IA : rien n'est deplace avant validation.

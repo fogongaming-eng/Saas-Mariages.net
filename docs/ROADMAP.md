@@ -362,3 +362,14 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   le prestataire n'a jamais écrit est retiré avec sa ligne et signalé. Bouton « Pré-remplir avec l'IA » pour relancer.
   Nouvel agent `mise_en_place` (L0, tracé et plafonné), table `profile_suggestions` (migration 0026). La vitrine
   Mariages.net elle-même n'est pas lue : seules les demandes qu'elle envoie par e-mail le sont.
+- 2026-11-01 — Fichiers : tout le Drive, trié, visible et en galaxie (demande du fondateur : « vue galaxie type Obsidian
+  avec des illustrations », « tri par taille, par date et par auteur », « que tous les fichiers s'affichent, pas juste les
+  dossiers, et qu'on puisse les visualiser »). Cause des dossiers vides en apparence : l'index, commencé avant l'accès
+  complet à Drive, n'était tenu à jour que par les changements ; il est désormais versionné et relu en entier quand il
+  date d'une version précédente (migration 0027 : poids, propriétaire, dernier auteur, miniature). Trois affichages :
+  Liste (colonnes Auteur, Modifié, Taille, cliquables), Galerie (miniatures des photos, PDF et documents) et Galaxie
+  (dossiers en astres, fichiers en orbite, couleurs de la charte, miniatures en s'approchant). Tri Nom, Date, Taille
+  (un dossier pèse tout ce qu'il contient), Auteur. Un clic ouvre l'aperçu dans Aumatly : PDF et fichiers Google lus en
+  PDF, photos en grand, propriétaire et dernier auteur, « Modifier dans Aumatly » pour documents et tableurs,
+  « Ouvrir dans Drive ». Index relu à l'ouverture de Fichiers et toutes les 10 minutes en fond. Plus d'attente sans fin
+  quand Drive n'est pas relié : la raison et « Relier Google Drive ».

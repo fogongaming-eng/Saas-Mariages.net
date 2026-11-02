@@ -141,6 +141,47 @@ test('document : la rédaction par l’IA se lance d’un clic sur un modèle, s
   await expect(panel.getByText(/IA indisponible/)).toBeVisible();
 });
 
+test('fichiers : les documents des dossiers, tri par poids, date ou auteur, aperçu, galerie et galaxie', async ({ page }) => {
+  await login(page);
+  await checkPage(page, '/dashboard/fichiers');
+  const files = page.getByRole('list', { name: 'Fichiers' });
+  const names = async () => (await files.getByRole('listitem').allTextContents()).map((text) => text.match(/Couples 2026|Tarifs 2026|Teaser mariage\.mp4|Inspirations déco\.pdf/)?.[0]);
+  await expect(files.getByRole('listitem')).toHaveCount(4);
+  expect(await names()).toEqual(['Couples 2026', 'Inspirations déco.pdf', 'Tarifs 2026', 'Teaser mariage.mp4']);
+  // Tri par poids : le dossier reste en tête (il pèse tout ce qu'il contient), puis le plus lourd.
+  await page.getByRole('combobox', { name: /Trier par/ }).selectOption('taille');
+  expect(await names()).toEqual(['Couples 2026', 'Teaser mariage.mp4', 'Inspirations déco.pdf', 'Tarifs 2026']);
+  await expect(files.getByRole('listitem').first()).toContainText('5,4 Mo');
+  await page.getByRole('combobox', { name: /Trier par/ }).selectOption('auteur');
+  await expect(files.getByRole('listitem').nth(1)).toContainText('Tarifs 2026');
+  // Les fichiers rangés dans les dossiers apparaissent, pas seulement les dossiers.
+  await files.getByRole('button', { name: /^Couples 2026/ }).click();
+  await files.getByRole('button', { name: /^Léa & Thomas/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Chemin du dossier' })).toContainText('Couples 2026');
+  await expect(files.getByRole('listitem')).toHaveCount(3);
+  for (const name of ['Devis Léa & Thomas.pdf', 'Séance d’essai — sélection.jpg', 'Contrat Léa & Thomas']) await expect(files).toContainText(name);
+  // Aperçu dans Aumatly : informations et accès, et sans Google relié, la raison est dite.
+  await files.getByRole('button', { name: /^Devis Léa & Thomas\.pdf/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Devis Léa & Thomas.pdf' });
+  await expect(dialog).toContainText('Propriétaire : Vous');
+  await expect(dialog).toContainText('Reliez Google Drive pour voir ce fichier.');
+  await expect(dialog.getByRole('link', { name: /Ouvrir dans Drive/ })).toHaveAttribute('href', /e2e-devis-lea-thomas/);
+  await page.keyboard.press('Escape');
+  await files.getByRole('button', { name: /^Contrat Léa & Thomas/ }).click();
+  const contract = page.getByRole('dialog', { name: 'Contrat Léa & Thomas' });
+  await expect(contract).toContainText('Léa Dupont');
+  await expect(contract.getByRole('link', { name: /Modifier dans Aumatly/ })).toHaveAttribute('href', '/dashboard/fichiers/doc/e2e-contrat-lea-thomas');
+  await page.keyboard.press('Escape');
+  // Galerie puis galaxie : les mêmes fichiers, autrement.
+  await page.getByRole('radio', { name: 'Galerie' }).click();
+  await expect(files.getByRole('listitem')).toHaveCount(3);
+  await page.getByRole('radio', { name: 'Galaxie' }).click();
+  await expect(page.getByRole('img', { name: /Galaxie de vos fichiers : 8 éléments/ })).toBeVisible();
+  await expect(page.getByLabel('Légende')).toContainText('Vidéo');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
 test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard/export');

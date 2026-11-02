@@ -4,6 +4,7 @@ import { syncAllMailboxes } from '@/lib/mailbox/run';
 import { db } from '@/lib/db/drizzle';
 import { purgeUnknownCalls } from '@/lib/calls/service';
 import { syncAllDataTabs } from '@/lib/google/data-sync';
+import { syncAllDriveIndexes } from '@/lib/drive/index-service';
 import { temporalClient } from '@/lib/workflows/client';
 
 type DaemonState = {
@@ -41,6 +42,9 @@ async function heartbeat() {
     // Onglets « Demandes » et « E-mails » du tableur Aumatly : remis à jour quand les données ont changé (avec ou sans
     // Temporal, qui ne s'occupe que du tri Gmail).
     await syncAllDataTabs();
+    // Index des fichiers Drive de chaque compte : tenu à jour toutes les 10 minutes (la page Fichiers relit aussi les
+    // changements à son ouverture). Un échec n'empêche pas le reste du passage.
+    await syncAllDriveIndexes().catch((error) => console.warn('Index Drive de fond :', error instanceof Error ? error.message : error));
     // Ménage horaire : un numéro d'appel qui ne correspond à aucune demande n'est pas gardé plus de 24 heures.
     if (!state.lastPurgeAt || Date.now() - state.lastPurgeAt > 3_600_000) {
       state.lastPurgeAt = Date.now();

@@ -50,7 +50,7 @@ Le lanceur télécharge la nouvelle version (`git pull`) sans jamais poser de qu
 | Barre du haut (recherche, état Google, montant signé) | `app/(app)/dashboard/layout.tsx` |
 | Charte sombre : couleurs de toute l'application | `app/globals.css` (bloc `.dark`, toujours actif), `app/refonte-v3.css` (accueil), `app/tokens.css` et `components/ui/tactile-*` (objets « tactiles ») |
 | Accueil : chiffres, pipeline, « À faire maintenant », brouillon prêt | `app/(app)/dashboard/page.tsx`, `components/app/lead-kanban.tsx`, `components/app/send-reply-dialog.tsx` |
-| Fichiers Drive : explorateur, recherche, renommer, supprimer, propositions de rangement par l'IA | `app/(app)/dashboard/fichiers/`, `components/app/drive-explorer.tsx`, `lib/drive/`, tables `drive_items`, `drive_links`, `drive_suggestions`, `drive_sync_state` |
+| Fichiers Drive : liste, galerie, galaxie, tri, aperçu, recherche, renommer, supprimer, propositions de rangement par l'IA | `app/(app)/dashboard/fichiers/`, `components/app/drive-explorer.tsx`, `drive-galaxy.tsx`, `drive-preview-dialog.tsx`, `lib/drive/`, `app/api/drive/`, tables `drive_items`, `drive_links`, `drive_suggestions`, `drive_sync_state` |
 | Documents Google (rédaction par l'IA tracée) et Tableur | `app/(app)/dashboard/documents/`, `app/(app)/dashboard/tableur/`, `lib/google/documents.ts`, `lib/google/sheets.ts` |
 | Couples (annuaire, import CSV/Excel) et Contrats et paiements | `app/(app)/dashboard/couples/`, `app/(app)/dashboard/contrats/` |
 | Présentation des intégrations (style de référence des blocs de réglages) | `components/ui/integrations.tsx` ; liste et liaisons : `app/(app)/dashboard/automatisations/destinations-panel.tsx` |
@@ -241,6 +241,14 @@ Les tableurs Google du compte relié s'ouvrent dans Aumatly : page **Tableur** (
 - `lib/control/document-agent.ts` : `writeDocumentWithControl` passe par `runAgent` (trace, plafonds, arrêt d'urgence) ; `documentChecks` liste les points à vérifier (montants absents des tarifs/profil/document, disponibilité, remise > 15 %, tutoiement).
 - `lib/ai/document-draft.ts` : flux Ollama/vLLM (`ollamaStreamJson`, `vllmStreamJson`) ou Claude (`beta.messages.stream`), texte extrait au fil de l'eau du JSON (`lib/ai/stream-json.ts`), réponse complète validée par zod.
 - `components/app/document-ai-panel.tsx` : le panneau, partagé par Documents et Fichiers.
+
+## Fichiers : tout le Drive, trié, en aperçu et en galaxie
+
+- `lib/drive/index-service.ts` : index du Drive par compte (`team_id` partout). Lecture complète (`files.list`, dossiers puis fichiers récents, 10 000 au plus) puis seuls les changements (`changes.list`). `INDEX_FORMAT` (2) : un index plus ancien est relu en entier — c'est ce qui fait apparaître les fichiers qu'une lecture précédente n'avait pas vus (dossiers vides en apparence). Poids, propriétaire (`owned_by_me`), dernier auteur et miniature gardés (migration 0027). Poids d'un dossier = tout ce qu'il contient (requête récursive, sans boucle). Relu à l'ouverture de Fichiers si l'index a plus d'une minute, et toutes les 10 minutes par le passage de fond (`syncAllDriveIndexes`).
+- `lib/drive/sort.ts` (pur) : tri Nom, Date, Taille, Auteur (« Vous » d'abord), dossiers en tête ; fait dans la page, sans aller-retour.
+- `lib/drive/galaxy.ts` (pur) et `components/app/drive-galaxy.tsx` : galaxie façon Obsidian (dossiers astres, fichiers en orbite, couleurs de la charte par sorte, miniatures dans les astres en s'approchant, 700 éléments au plus).
+- `lib/drive/preview-service.ts` + `app/api/drive/miniature/[id]` et `app/api/drive/apercu/[id]` : miniature (lien de Google redimensionné, jamais un autre domaine, jamais du SVG) et aperçu en PDF (le PDF, ou l'export PDF d'un document, tableur ou présentation Google ; 25 Mo au plus). La page l'affiche depuis un objet local : aucune session Google n'est nécessaire dans le navigateur, et `X-Frame-Options: DENY` reste partout.
+- Tests : `tests/drive-index.server.ts` (Drive tenu en mémoire), `tests/drive-sort.test.ts`, `tests/galaxy.test.ts`, `tests/drive-explorer.test.tsx` ; Drive d'essai des tests de bout en bout : `lib/drive/e2e-fixture.ts` (E2E_FIXTURES=1).
 
 ## Mise en place pré-remplie par l'IA
 

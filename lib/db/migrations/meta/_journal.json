@@ -190,6 +190,13 @@
       "when": 1793565913671,
       "tag": "0026_profil_propose_par_ia",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1793570010242,
+      "tag": "0027_fichiers_tailles_auteurs",
+      "breakpoints": true
     }
   ]
 }
