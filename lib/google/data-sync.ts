@@ -8,7 +8,7 @@ import { googleAccessForDestination, googleDestinationsForTeam, patchGoogleConfi
 import { googleServicesOf, isOAuthGoogle } from './destination';
 import { sheetsRequest } from './spreadsheets';
 import {
-  DATA_TABS, LEAD_HEADERS, MAIL_HEADERS, MAX_DATA_ROWS, archiveTitle, leadRows, mailRows, tabRequests, type ExistingTab,
+  DATA_TABS, LEAD_HEADERS, MAIL_HEADERS, MAX_DATA_ROWS, archiveTitle, fitRows, leadRows, mailRows, tabRequests, type ExistingTab,
 } from './data-tabs';
 
 // Version du format des onglets : la changer réécrit les onglets de chaque compte au passage suivant.
@@ -107,15 +107,21 @@ async function write(teamId: number, force: boolean): Promise<DataTabsResult> {
     }
   }
   const leadsPart = tabRequests('leads', leadsTab, previous, { sheetId: freshId(), index: 0 });
-  const mailsPart = tabRequests('mails', mailsTab, mailsTabExisting, { sheetId: freshId(), index: previous ? previous.index + 1 : 1 });
-  requests.push(...leadsPart.requests, ...mailsPart.requests);
-  await sheetsRequest(accessToken, `${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
+  const mailsSheet = { sheetId: freshId(), index: previous ? previous.index + 1 : 1 };
+  // Une grande boîte donnerait un envoi trop lourd pour Google : les e-mails les plus anciens sont laissés de côté.
+  let mailsPart = tabRequests('mails', mailsTab, mailsTabExisting, mailsSheet);
+  const fitted = fitRows(mailsTab, (rows) => {
+    mailsPart = tabRequests('mails', rows, mailsTabExisting, mailsSheet);
+    return JSON.stringify({ requests: [...requests, ...leadsPart.requests, ...mailsPart.requests] });
+  });
+  // Plusieurs milliers de lignes : Google met parfois plus de 15 s à tout appliquer.
+  await sheetsRequest(accessToken, `${id}:batchUpdate`, { method: 'POST', body: fitted.body }, 90_000);
 
   await patchGoogleConfig(teamId, destination.id, {
     dataTabs: FORMAT, dataTabsHash: hash, dataTabsAt: new Date().toISOString(), dataTabsError: '',
     dataSheetIds: `${leadsPart.sheetId},${mailsPart.sheetId}`,
   });
-  return { status: 'written', leads: leadsTab.length, mails: mailsTab.length };
+  return { status: 'written', leads: leadsTab.length, mails: fitted.rows.length };
 }
 
 /**

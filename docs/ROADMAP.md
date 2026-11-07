@@ -468,3 +468,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   prestation » (taux proposés : 20, 10, 5,5, 2,1, 0), lecture de l'onglet Tarifs (« 5,5 % » compris), calcul du devis,
   Word et PDF (« TVA 5,5 % »), export et tableaux (la colonne garde la décimale). Migration 0034 (`price_items.vat_rate`
   en numeric(5,2), sans perte : 20 reste 20).
+- 2026-11-07 — Tableur Aumatly d'une grande boîte : la mise à jour des onglets Demandes et E-mails échouait par délai
+  dépassé (constaté sur le Mac). Elle attend désormais jusqu'à 90 s et reste sous 8 Mo (limite de Google : 10 Mo) en
+  laissant de côté les e-mails les plus anciens ; les plus récents sont toujours écrits.

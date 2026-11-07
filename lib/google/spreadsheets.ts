@@ -11,11 +11,11 @@ export class GoogleSheetsError extends Error {
   constructor(message: string) { super(message); }
 }
 
-export async function sheetsRequest<T>(accessToken: string, path: string, init?: RequestInit): Promise<T> {
+export async function sheetsRequest<T>(accessToken: string, path: string, init?: RequestInit, timeoutMs = 15_000): Promise<T> {
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${path}`, {
     ...init,
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', ...(init?.headers ?? {}) },
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new GoogleSheetsError(`Google Sheets a répondu ${response.status}.`);
   return await response.json() as T;

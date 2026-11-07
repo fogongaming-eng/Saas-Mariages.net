@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  LEAD_HEADERS, MAIL_HEADERS, PROTECTION_NOTE, archiveTitle, leadRows, mailRows, sheetDate, sheetDateTime, tabRequests, toGoogleCell,
+  LEAD_HEADERS, MAIL_HEADERS, PROTECTION_NOTE, archiveTitle, fitRows, leadRows, mailRows, sheetDate, sheetDateTime, tabRequests, toGoogleCell,
   type LeadRowInput, type MailRowInput,
 } from '@/lib/google/data-tabs';
 
@@ -91,4 +91,17 @@ test('mise à jour d’un onglet : création complète la première fois, puis r
 test('copie de sauvegarde : un nom libre', () => {
   assert.equal(archiveTitle('Demandes', ['Demandes', 'Tarifs']), 'Demandes (archive)');
   assert.equal(archiveTitle('Demandes', ['Demandes', 'Demandes (archive)']), 'Demandes (archive 2)');
+});
+
+test('envoi trop lourd pour Google : les lignes les plus anciennes sont laissées de côté, jamais les récentes', () => {
+  const rows = Array.from({ length: 1000 }, (_, index) => `ligne-${String(index).padStart(4, '0')}-${'x'.repeat(90)}`);
+  const build = (kept: string[]) => JSON.stringify(kept);
+  const small = fitRows(rows, build, 1_000_000);
+  assert.equal(small.rows.length, 1000, 'sous la limite : tout est gardé');
+  const fitted = fitRows(rows, build, 30_000);
+  assert.ok(Buffer.byteLength(fitted.body) <= 30_000);
+  assert.equal(fitted.rows[0], rows[0], 'la plus récente reste en tête');
+  assert.ok(fitted.rows.length < 1000 && fitted.rows.length >= 100);
+  assert.equal(fitted.body, build(fitted.rows));
+  assert.equal(fitRows(rows, build, 10, 100).rows.length, 100, 'un plancher de lignes est toujours gardé');
 });

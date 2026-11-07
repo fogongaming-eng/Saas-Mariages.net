@@ -12,6 +12,22 @@ export const MAIL_HEADERS = ['Reçu le', 'Expéditeur', 'Objet', 'Catégorie', '
 
 /** Au-delà, les plus anciennes lignes restent dans Aumatly (export complet dans Paramètres › Mes données). */
 export const MAX_DATA_ROWS = 5000;
+/** Google Sheets refuse un envoi de plus de 10 Mo : la mise à jour reste sous 8 Mo. */
+export const MAX_BATCH_BYTES = 8_000_000;
+
+/**
+ * Lignes gardées pour tenir dans `limit` octets : les plus récentes (en tête) d'abord, les plus anciennes laissées de côté
+ * par tranches d'un quart. `build` rend l'envoi complet pour un jeu de lignes ; au moins `floor` lignes sont gardées.
+ */
+export function fitRows<T>(rows: T[], build: (rows: T[]) => string, limit = MAX_BATCH_BYTES, floor = 100): { rows: T[]; body: string } {
+  let kept = rows;
+  let body = build(kept);
+  while (Buffer.byteLength(body) > limit && kept.length > floor) {
+    kept = kept.slice(0, Math.max(floor, Math.floor(kept.length * 0.75)));
+    body = build(kept);
+  }
+  return { rows: kept, body };
+}
 /** Avertissement affiché par Google Sheets avant de modifier ces onglets : ils sont réécrits à chaque mise à jour. */
 export const PROTECTION_NOTE = 'Rempli automatiquement par Aumatly : vos modifications ici seraient remplacées à la prochaine mise à jour.';
 
