@@ -13,8 +13,8 @@ test('navigation : chaque page de l’espace est accessible depuis la barre lat�
   const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8') + readFileSync(resolve(root, 'components/app/navigation.ts'), 'utf8');
   // Menu simple : six entrées et Paramètres ; les pages sœurs sont des onglets (navigation.ts).
   for (const entry of ['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres']) assert.match(sidebar, new RegExp(`label: '${entry}'`));
-  // Pages joignables ailleurs : l'aide (menu Aide), « À traiter » (bandeau de l'accueil), les pages de détail.
-  const elsewhere = new Set(['aide', 'notifications']);
+  // Pages joignables ailleurs : l'aide (menu Aide), « À traiter » (bandeau de l'accueil), les appels entrants et les pages de détail.
+  const elsewhere = new Set(['aide', 'notifications', 'appel']);
   const dashboard = resolve(root, 'app/(app)/dashboard');
   for (const entry of readdirSync(dashboard, { withFileTypes: true })) {
     const page = resolve(dashboard, entry.name, 'page.tsx');

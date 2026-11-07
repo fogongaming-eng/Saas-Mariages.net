@@ -219,7 +219,9 @@ export function GoogleSheetWorkbook({ initial, spreadsheetId, revision, url, tru
       listener?.dispose();
       guard?.dispose();
       if (readonlyTimer.current) clearTimeout(readonlyTimer.current);
-      univer?.dispose();
+      // Univer owns a React root inside this component. Defer its synchronous unmount until
+      // React has finished the parent effect cleanup/commit.
+      if (univer) queueMicrotask(() => univer?.dispose());
       api.current = null;
     };
   }, [initial, revision, save, currentPayload, managedSheetIds]);

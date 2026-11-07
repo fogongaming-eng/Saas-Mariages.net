@@ -463,6 +463,10 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
 test('tableur : ouvert dans Aumatly avec sa palette d’outils, rien n’est écrit à l’ouverture, une saisie est enregistrée seule', async ({ page }) => {
   test.setTimeout(180_000);
   await login(page);
+  const lifecycleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Attempted to synchronously unmount a root')) lifecycleErrors.push(message.text());
+  });
   const saves: string[] = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.headers()['next-action'] && request.url().includes('/dashboard/fichiers/sheet/')) saves.push(request.postData() ?? '');
@@ -501,4 +505,10 @@ test('tableur : ouvert dans Aumatly avec sa palette d’outils, rien n’est éc
   await expect(page.getByRole('status').filter({ hasText: 'il ne se modifie pas ici' })).toBeVisible();
   await page.waitForTimeout(3_000);
   expect(saves, 'onglet en lecture seule : rien n’est enregistré').toHaveLength(1);
+
+  const openMenu = page.getByRole('button', { name: 'Ouvrir le menu' });
+  if (await openMenu.isVisible()) await openMenu.click();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('link', { name: 'Accueil' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(lifecycleErrors, 'Univer ne démonte pas sa racine pendant le rendu React').toHaveLength(0);
 });

@@ -6,6 +6,7 @@ import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
 import { SetupGuide } from '@/components/app/setup-guide';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { IncomingCall } from '@/components/app/appel-entrant';
+import { EditorBrowserNotice } from '@/components/app/environment-notices';
 import { db } from '@/lib/db/drizzle';
 import { destinations, deviceTokens, leads, mailItems, notifications, teamMembers } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
@@ -32,6 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     getUsage(team.id),
     db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
   ]);
+  const fictional = process.env.SEED_DEMO === '1' || process.env.E2E_FIXTURES === '1';
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
   // Liaison d'avant « tout en une fois » (un ou deux services) : un clic relie le reste.
@@ -81,6 +83,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">
+          {/* Données fictives (présentation, tests) : impossible de confondre cette version avec la vraie. */}
+          {fictional && (
+            <div role="note" className="bg-warning/10 mb-6 rounded-lg px-4 py-3 text-sm">
+              <span className="font-medium">Version d’essai, données fictives.</span> Ce n’est pas votre version réelle : celle-ci
+              s’ouvre avec « Démarrer Aumatly », reliée à vos comptes.
+            </div>
+          )}
+          <EditorBrowserNotice />
           {/* Seulement quand Google demande une action : le lien part directement chez Google (jamais préchargé). */}
           {(googleToRenew || googleToComplete) && (
             <div role="status" className="bg-warning/10 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-3 text-sm">
