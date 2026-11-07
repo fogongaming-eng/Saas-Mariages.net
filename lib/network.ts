@@ -1,0 +1,39 @@
+import 'server-only';
+
+import { hostname, networkInterfaces } from 'node:os';
+
+// Aumatly tourne sur l'ordinateur du prestataire : les autres appareils de l'équipe (téléphone, tablette en cuisine) le
+// joignent par l'adresse de cet ordinateur sur le réseau local (même Wi-Fi). Seules les adresses privées de cette machine
+// sont reconnues : rien n'est ouvert vers Internet.
+
+const PRIVATE = [/^10\./, /^192\.168\./, /^172\.(1[6-9]|2\d|3[01])\./];
+
+export function appBaseUrl(): string {
+  return (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+}
+
+const isLocalhost = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(url);
+
+/** Adresses de cet ordinateur sur le réseau local, au port d'Aumatly (ex. http://192.168.1.104:3000). */
+export function localNetworkUrls(): string[] {
+  const base = new URL(appBaseUrl());
+  const port = base.port ? `:${base.port}` : '';
+  const addresses = Object.values(networkInterfaces()).flat()
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry) && entry!.family === 'IPv4' && !entry!.internal && PRIVATE.some((range) => range.test(entry!.address)))
+    .map((entry) => `${base.protocol}//${entry.address}${port}`);
+  const name = hostname().toLowerCase();
+  const mdns = name.endsWith('.local') ? [`${base.protocol}//${name}${port}`] : [];
+  return [...new Set([...addresses, ...mdns])];
+}
+
+/** Adresse à donner aux autres membres : l'adresse publique si Aumatly en a une, sinon celle du réseau local. */
+export function shareableAppUrl(): string {
+  const base = appBaseUrl();
+  if (!isLocalhost(base)) return base;
+  return localNetworkUrls()[0] ?? base;
+}
+
+/** Origines acceptées pour se connecter : l'adresse d'Aumatly et celles de cet ordinateur sur le réseau local. */
+export function trustedAppOrigins(): string[] {
+  return [appBaseUrl(), ...localNetworkUrls()];
+}

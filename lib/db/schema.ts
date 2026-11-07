@@ -304,6 +304,8 @@ export const teamMembers = pgTable('team_members', {
     .notNull()
     .references(() => teams.id, { onDelete: 'cascade' }),
   role: varchar('role', { length: 50 }).notNull(),
+  /** Métier dans l'équipe (« Cuisinier », « Coordination »…) : sert à confier les tâches à la bonne personne. */
+  job: varchar('job', { length: 60 }),
   joinedAt: timestamp('joined_at').notNull().defaultNow(),
 });
 
@@ -365,6 +367,9 @@ export const aiInstructions = pgTable(
 
 export const WORK_TASK_STATUSES = ['a_faire', 'en_cours', 'terminee'] as const;
 export type WorkTaskStatus = (typeof WORK_TASK_STATUSES)[number];
+/** tache : tâche d'organisation ; production : à réaliser pour un événement (une recette, une préparation…). */
+export const WORK_TASK_KINDS = ['tache', 'production'] as const;
+export type WorkTaskKind = (typeof WORK_TASK_KINDS)[number];
 
 export const workTasks = pgTable(
   'work_tasks',
@@ -376,10 +381,66 @@ export const workTasks = pgTable(
     description: text('description'),
     status: varchar('status', { length: 12 }).$type<WorkTaskStatus>().notNull().default('a_faire'),
     dueDate: date('due_date'),
+    kind: varchar('kind', { length: 16 }).$type<WorkTaskKind>().notNull().default('tache'),
+    // Pour qui (le couple, son devis) et par qui : la personne qui l'a envoyée, celle qui la réalise.
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    quoteId: integer('quote_id').references(() => quotes.id, { onDelete: 'set null' }),
+    createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    assigneeId: integer('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+    // Temps de réalisation donné par la personne qui la réalise (marge comprise), échéance et créneau du planning.
+    durationMinutes: integer('duration_minutes'),
+    deadlineAt: timestamp('deadline_at'),
+    scheduledStart: timestamp('scheduled_start'),
+    scheduledEnd: timestamp('scheduled_end'),
+    doneAt: timestamp('done_at'),
+    doneById: integer('done_by_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('work_tasks_team_parent_idx').on(t.teamId, t.parentId), index('work_tasks_team_status_idx').on(t.teamId, t.status)]
+  (t) => [
+    index('work_tasks_team_parent_idx').on(t.teamId, t.parentId),
+    index('work_tasks_team_status_idx').on(t.teamId, t.status),
+    index('work_tasks_team_assignee_idx').on(t.teamId, t.assigneeId, t.status),
+    index('work_tasks_team_schedule_idx').on(t.teamId, t.scheduledStart),
+    index('work_tasks_team_lead_idx').on(t.teamId, t.leadId),
+  ]
+);
+
+/** Retours sur une tâche (une erreur, une question…) : affichés chez la personne qui l'a envoyée. */
+export const taskFeedback = pgTable(
+  'task_feedback',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    taskId: integer('task_id').notNull().references(() => workTasks.id, { onDelete: 'cascade' }),
+    authorId: integer('author_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('task_feedback_team_task_idx').on(t.teamId, t.taskId)]
+);
+
+export const TEAM_EVENT_KINDS = [
+  'tache_recue', 'duree_demandee', 'tache_planifiee', 'tache_deplacee', 'tache_terminee', 'retour', 'retard',
+] as const;
+export type TeamEventKind = (typeof TEAM_EVENT_KINDS)[number];
+
+/** Ce qui arrive à chaque membre de l'équipe (nouvelle tâche, retour…) : l'indication en direct sur chacun de ses appareils. */
+export const teamEvents = pgTable(
+  'team_events',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    recipientId: integer('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    actorId: integer('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    kind: varchar('kind', { length: 30 }).$type<TeamEventKind>().notNull(),
+    taskId: integer('task_id').references(() => workTasks.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 200 }).notNull(),
+    body: text('body'),
+    readAt: timestamp('read_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('team_events_recipient_idx').on(t.teamId, t.recipientId, t.id)]
 );
 
 export const workTaskDependencies = pgTable(

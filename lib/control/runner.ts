@@ -24,6 +24,9 @@ export const AGENT_DEFINITIONS = {
   compte_rendu: { name: 'compte_rendu', role: 'Rédige les documents du prestataire (devis, contrats, comptes rendus, courriers) ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 2 },
   // L0 : propose la fiche d'activité à partir des données réelles du prestataire ; rien n'est enregistré sans lui.
   mise_en_place: { name: 'mise_en_place', role: 'Prépare la fiche d’activité du prestataire à partir de ses e-mails et de ses données ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 1 },
+  // L0 (7 nov. 2026) : établit la liste des recettes et préparations d'un événement à partir du devis validé ; la
+  // coordination la relit, la confie aux bonnes personnes et l'envoie.
+  production: { name: 'production', role: 'Établit la liste des recettes et préparations d’un événement à partir du devis validé ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

@@ -6,6 +6,7 @@ import { comparePasswords, hashPassword } from '@/lib/auth/session';
 import * as schema from '@/lib/db/schema';
 import { db } from '@/lib/db/drizzle';
 import { createOwnerWorkspace } from '@/lib/auth/workspace';
+import { trustedAppOrigins } from '@/lib/network';
 
 const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
   ? { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, scope: ['openid', 'email'] }
@@ -14,6 +15,8 @@ const google = process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
 export const betterAuthInstance = betterAuth({
   appName: 'Aumatly',
   baseURL: process.env.BASE_URL || 'http://localhost:3000',
+  // Les autres appareils de l'équipe (même Wi-Fi) se connectent par l'adresse de cet ordinateur sur le réseau local.
+  trustedOrigins: () => trustedAppOrigins(),
   secret: process.env.AUTH_SECRET || (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build'
     ? undefined
     : 'aumatly-dev-only-not-for-production-9f043d8d-62be-4fe6-9fbe-e2f602e435cd'),

@@ -34,7 +34,7 @@ import { cn } from '@/lib/utils';
 
 /* ───────────────────────────── Types publics ───────────────────────────── */
 
-export type AgendaKind = 'mariage' | 'rdv' | 'reserve' | 'google';
+export type AgendaKind = 'mariage' | 'rdv' | 'reserve' | 'google' | 'production';
 
 export type AgendaItem = {
   id?: string;
@@ -106,6 +106,8 @@ const KIND: Record<AgendaKind, { label: string; bar: string; bg: string; text: s
   rdv: { label: 'Rendez-vous', bar: '#A78BFA', bg: 'rgba(167,139,250,0.16)', text: '#D4C8FD' },
   reserve: { label: 'Date bloquée', bar: '#F59E0B', bg: 'rgba(245,158,11,0.16)', text: '#FCD34D' },
   google: { label: 'Google Agenda', bar: '#A1A1AA', bg: 'rgba(255,255,255,0.09)', text: '#E4E4E7' },
+  // Tâches de production de l'équipe (recettes…) placées sur le planning.
+  production: { label: 'Tâches', bar: '#65E6A0', bg: 'rgba(101,230,160,0.14)', text: '#B7F5D3' },
 };
 const CREATE_KINDS: NewAgendaEvent['kind'][] = ['rdv', 'mariage', 'reserve'];
 
@@ -785,7 +787,7 @@ function DetailDrawer({
         <div className="mt-auto flex flex-col gap-2 pt-6">
           {item.href && (
             <Link href={item.href} className={cn(BTN, 'w-full')}>
-              Ouvrir la demande
+              {item.kind === 'production' ? 'Ouvrir la tâche' : 'Ouvrir la demande'}
             </Link>
           )}
           {item.googleUrl && (
@@ -938,7 +940,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
       else next.add(kind);
       return next;
     });
-  const filterKinds: AgendaKind[] = showGoogle ? ['mariage', 'rdv', 'reserve', 'google'] : ['mariage', 'rdv', 'reserve'];
+  const filterKinds: AgendaKind[] = [...(showGoogle ? ['mariage', 'rdv', 'reserve', 'google'] as AgendaKind[] : ['mariage', 'rdv', 'reserve'] as AgendaKind[]), 'production'];
 
   return (
     <MotionConfig reducedMotion="user">

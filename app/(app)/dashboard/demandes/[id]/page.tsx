@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { AlertTriangle, ArrowLeft, CalendarClock, FileText, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, ChefHat, FileText, Sparkles, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
@@ -22,6 +22,9 @@ import { deleteLeadAction } from '../../actions';
 import { AiPanel, DraftComposer, LeadInfoForm, ReceivedForm, StatusForm } from './lead-forms';
 import { QuoteForm, QuoteHistory } from './quote-form';
 import { AddToCalendarForm } from '../../agenda/calendar-form';
+import { ProductionPlanner } from '@/components/app/production/production-planner';
+import { listTasks, teamMembersOf } from '@/lib/production/service';
+import { taskState } from '@/lib/production/labels';
 
 export const metadata: Metadata = { title: 'Demande' };
 export const dynamic = 'force-dynamic';
@@ -29,17 +32,20 @@ export const dynamic = 'force-dynamic';
 const dateTime = (date: Date) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(date);
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
-  const { team, plan } = await requireTeam();
+  const { team, plan, user } = await requireTeam();
   const lead = await getLeadForTeam(team.id, Number((await params).id));
   if (!lead) notFound();
   // Tarifs relus dans le tableur Google après l'affichage : le prochain devis part des prix à jour.
   after(() => pullPrices(team.id, { maxAgeMs: 120_000 }));
-  const [messages, teamTemplates, catalog, quoteHistory] = await Promise.all([
+  const [messages, teamTemplates, catalog, quoteHistory, members, production] = await Promise.all([
     getLeadMessages(team.id, lead.id),
     db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name)),
     db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
     db.select().from(quotes).where(and(eq(quotes.teamId, team.id), eq(quotes.leadId, lead.id))).orderBy(desc(quotes.createdAt)).limit(10),
+    teamMembersOf(team.id),
+    listTasks(team.id, { leadId: lead.id, includeDone: true, kind: 'production' }),
   ]);
+  const productionDone = production.filter((task) => task.status === 'terminee').length;
   const draft = messages.find((message) => message.kind === 'draft');
   const conversation = messages.filter((message) => message.kind !== 'draft');
   const lastSend = await latestSend(db as never, team.id, lead.id);
@@ -113,6 +119,39 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <CardContent className="space-y-4">
               <QuoteForm leadId={lead.id} prices={catalog.filter((item) => item.active)} />
               <QuoteHistory quotes={quoteHistory} teamId={team.id} />
+            </CardContent>
+          </Card>
+          <Card id="production" className="gap-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><ChefHat className="size-4" /> Production</CardTitle>
+              <CardDescription>Les recettes et préparations de l’événement, confiées à l’équipe : chacun indique son temps et les tâches se placent avant le mariage.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {production.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-sm">{production.length} tâche{production.length > 1 ? 's' : ''} envoyée{production.length > 1 ? 's' : ''}, {productionDone} terminée{productionDone > 1 ? 's' : ''}.</p>
+                  <ul className="divide-y rounded-lg border">
+                    {production.slice(0, 8).map((task) => {
+                      const state = taskState(task);
+                      return (
+                        <li key={task.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                          <Link href={`/dashboard/taches?vue=equipe&tache=${task.id}`} className="min-w-0 flex-1 truncate underline-offset-4 hover:underline">{task.title}</Link>
+                          <span className="text-muted-foreground hidden truncate text-xs sm:inline">{task.assignee?.name ?? 'à confier'}</span>
+                          <Badge variant={state.variant}>{state.label}</Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {production.length > 8 && <Link href="/dashboard/taches?vue=equipe" className="text-muted-foreground text-xs underline-offset-4 hover:underline">Voir les {production.length} tâches</Link>}
+                </div>
+              )}
+              <ProductionPlanner
+                leadId={lead.id}
+                quotes={quoteHistory.map((quote) => ({ id: quote.id, status: quote.status, createdAt: quote.createdAt.toISOString() }))}
+                members={members.map((member) => ({ userId: member.userId, name: member.name, job: member.job }))}
+                me={user.id}
+                weddingDate={lead.weddingDate}
+              />
             </CardContent>
           </Card>
           <Card className="gap-4">

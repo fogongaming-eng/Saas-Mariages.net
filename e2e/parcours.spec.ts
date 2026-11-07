@@ -512,3 +512,75 @@ test('tableur : ouvert dans Aumatly avec sa palette d’outils, rien n’est éc
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(lifecycleErrors, 'Univer ne démonte pas sa racine pendant le rendu React').toHaveLength(0);
 });
+
+test('équipe sur deux appareils : la coordination envoie une tâche, le cuisinier la reçoit en direct sur son téléphone, donne son temps et fait un retour', async ({ page, browser }, info) => {
+  test.skip(info.project.name !== 'ordinateur', 'Deux appareils dans un même test : une seule fois.');
+  test.setTimeout(240_000);
+  await login(page);
+
+  // Invitation : le lien porte l'adresse que le téléphone peut joindre (celle de l'ordinateur sur le réseau local).
+  await page.goto('/dashboard/equipe');
+  await expect(page.getByRole('heading', { name: 'Sur vos autres appareils' })).toBeVisible();
+  const cookEmail = `cuisine-${Date.now()}@exemple.fr`;
+  await page.getByLabel('E-mail', { exact: true }).fill(cookEmail);
+  await page.getByRole('button', { name: /Inviter/ }).click();
+  const invitation = page.getByText(/Envoyez ce lien à votre collaborateur/);
+  await expect(invitation).toBeVisible();
+  const link = (await invitation.textContent())!.match(/https?:\/\/\S+inviteId=\d+/)![0];
+  const origin = new URL(link).origin;
+
+  // Le cuisinier crée son accès depuis son téléphone.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const cook = await phone.newPage();
+  await cook.goto(link);
+  await cook.getByLabel('Adresse e-mail').fill(cookEmail);
+  await cook.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
+  await cook.getByRole('button', { name: /créer mon espace/i }).click();
+  await cook.waitForURL(/\/dashboard/);
+  await cook.goto(`${origin}/dashboard/taches`);
+  await expect(cook.getByText(/Rien de prévu/)).toBeVisible();
+
+  // La coordination lui donne son métier, puis lui envoie une tâche pour un couple.
+  await page.reload();
+  const member = page.getByRole('listitem').filter({ hasText: cookEmail });
+  await member.getByLabel(`Métier de ${cookEmail}`).fill('Cuisinier');
+  await member.getByRole('button', { name: 'OK' }).click();
+  await expect(member.getByText('Enregistré.')).toBeVisible();
+  await page.goto('/dashboard/taches?vue=equipe');
+  await page.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
+  await page.getByLabel('Description').fill('110 parts');
+  await page.getByLabel('Confier à').selectOption({ label: `${cookEmail} — Cuisinier` });
+  await page.getByLabel('Pour le couple').selectOption({ label: 'Léa & Thomas — 14/06/2027' });
+  await page.getByRole('button', { name: /Envoyer la tâche/ }).click();
+  await expect(page.getByText('« Foie gras mi-cuit » envoyée.')).toBeVisible();
+
+  // Sur le téléphone, sans recharger : la bulle, puis la tâche dans « Temps à indiquer ».
+  await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+  const estimate = cook.getByRole('region', { name: /Temps à indiquer/ }).or(cook.locator('section[aria-labelledby="a-estimer"]'));
+  await expect(estimate.getByText('Foie gras mi-cuit')).toBeVisible({ timeout: 20_000 });
+  await estimate.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
+  await estimate.getByRole('button', { name: /Planifier/ }).click();
+  await expect(cook.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' })).toBeVisible();
+  await expect(cook.locator('section[aria-labelledby="mon-planning"]').getByText('Foie gras mi-cuit')).toBeVisible();
+
+  // Sur l'ordinateur, en direct : le temps donné par le cuisinier.
+  await expect(page.getByRole('status').filter({ hasText: 'Foie gras mi-cuit : 2 h 30' })).toBeVisible({ timeout: 20_000 });
+
+  // Le cuisinier ouvre la fiche : le client, puis un retour, reçu en direct par la coordination.
+  await cook.locator('section[aria-labelledby="mon-planning"]').getByRole('button', { name: 'Ouvrir' }).click();
+  const sheet = cook.getByRole('dialog');
+  await sheet.getByRole('tab', { name: 'Client' }).click();
+  await expect(sheet.getByText('Domaine de Rochevieille', { exact: true })).toBeVisible();
+  await sheet.getByRole('tab', { name: 'Tâche' }).click();
+  await sheet.getByLabel('Faire un retour').fill('Le couple annonce 110 invités : je pars sur 110 parts ?');
+  await sheet.getByRole('button', { name: /Envoyer le retour/ }).click();
+  await expect(sheet.getByText('Retour envoyé.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Retour sur Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+
+  // L'agenda montre la liste des tâches restantes.
+  await page.goto('/dashboard/agenda');
+  await expect(page.getByRole('link', { name: 'Foie gras mi-cuit' })).toBeVisible();
+  const overflow = await cook.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'téléphone : rien ne déborde').toBeLessThanOrEqual(1);
+  await phone.close();
+});

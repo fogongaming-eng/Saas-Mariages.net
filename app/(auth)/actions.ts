@@ -16,6 +16,7 @@ import {
 } from '@/lib/db/schema';
 import { comparePasswords, hashPassword } from '@/lib/auth/session';
 import { openSession } from '@/lib/auth/open-session';
+import { shareableAppUrl } from '@/lib/network';
 import { createCheckoutSession, getStripe, stripeConfigured } from '@/lib/payments/stripe';
 import { getUser, getUserWithTeam } from '@/lib/db/queries';
 import { validatedAction, validatedActionWithUser } from '@/lib/auth/middleware';
@@ -260,7 +261,9 @@ export const inviteTeamMember = validatedActionWithUser(inviteSchema, async ({ e
   const [invitation] = await db.insert(invitations).values({ teamId: owner.teamId, email, role, invitedBy: user.id, status: 'pending' }).returning();
   await logActivity(owner.teamId, user.id, ActivityType.INVITE_TEAM_MEMBER);
 
-  const link = `${process.env.BASE_URL || 'http://localhost:3000'}/inscription?inviteId=${invitation.id}`;
+  // Adresse que le collaborateur peut ouvrir depuis son appareil : celle de cet ordinateur sur le réseau local (même
+  // Wi-Fi) quand Aumatly n'a pas d'adresse publique.
+  const link = `${shareableAppUrl()}/inscription?inviteId=${invitation.id}`;
   if (!emailConfigured()) return { success: `Invitation créée. Envoyez ce lien à votre collaborateur : ${link}` };
   await sendEmail({
     to: email,

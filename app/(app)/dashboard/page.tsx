@@ -8,6 +8,7 @@ import { destinations, leads, leadMessages, notifications } from '@/lib/db/schem
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
+import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
 import { SendReplyDialog } from '@/components/app/send-reply-dialog';
 import { LeadKanban } from '@/components/app/lead-kanban';
@@ -33,7 +34,7 @@ export default async function DashboardPage() {
   const yearStart = new Date(Date.UTC(Number(today.slice(0, 4)), 0, 1));
   const since30 = Date.now() - 30 * 86_400_000;
 
-  const [allLeads, draftRows, [{ value: openCount }], googleRows] = await Promise.all([
+  const [allLeads, draftRows, [{ value: openCount }], googleRows, myTasks] = await Promise.all([
     db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)),
     db.select({ body: leadMessages.body, coupleName: leads.coupleName, leadId: leadMessages.leadId })
       .from(leadMessages)
@@ -43,7 +44,9 @@ export default async function DashboardPage() {
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
+    listTasks(team.id, { assigneeId: user.id }),
   ]);
+  const toEstimate = myTasks.filter((task) => !task.durationMinutes).length;
 
   const firstName = user.name?.trim().split(/\s+/)[0] || null;
 
@@ -123,6 +126,13 @@ export default async function DashboardPage() {
           <Link href="/dashboard/demandes/nouvelle" className="refonte-btn prim">+ Nouvelle demande</Link>
         </div>
       </div>
+      {myTasks.length > 0 && (
+        <Link href="/dashboard/taches" className="bg-card hover:bg-muted/60 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm transition-colors">
+          <span className="font-medium">Vous avez {myTasks.length} tâche{myTasks.length > 1 ? 's' : ''} à faire</span>
+          {toEstimate > 0 && <span className="text-muted-foreground">dont {toEstimate} sans temps indiqué</span>}
+          <span className="text-primary ml-auto font-medium">Voir mes tâches</span>
+        </Link>
+      )}
 
       {openCount > 0 && (
         <Link href="/dashboard/notifications" className="bg-card hover:bg-muted/60 mb-6 flex items-center justify-between gap-4 rounded-2xl border px-6 py-4 transition-colors">

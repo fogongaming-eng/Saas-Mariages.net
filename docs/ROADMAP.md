@@ -373,3 +373,16 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   PDF, photos en grand, propriétaire et dernier auteur, « Modifier dans Aumatly » pour documents et tableurs,
   « Ouvrir dans Drive ». Index relu à l'ouverture de Fichiers et toutes les 10 minutes en fond. Plus d'attente sans fin
   quand Drive n'est pas relié : la raison et « Relier Google Drive ».
+- 2026-11-07 — Aumatly en équipe, sur plusieurs appareils : tâches de production partagées (demande du fondateur : « un
+  devis est créé, les recettes sont validées avec le client… le cuisinier écrit le temps que cela prend et Aumatly crée
+  la tâche »). Depuis le devis validé, l'IA (agent `production`, L0) établit la liste des recettes ; la coordination la
+  relit, la confie et l'envoie. Le cuisinier la reçoit en direct (bulle et cloche, sur chacun de ses appareils), indique
+  son temps marge comprise, et la tâche se place d'elle-même sur son planning avant le mariage (au plus près de
+  l'événement, plus tôt quand la charge l'exige, signalée en retard sinon). Il la déplace, la termine, fait des retours
+  affichés en direct chez la personne qui l'a envoyée. Fiche de tâche à onglets Tâche / Client / Devis ; tâches dans
+  l'Agenda avec la liste des tâches restantes qui se met à jour seule. Les autres appareils du Wi-Fi ouvrent Aumatly par
+  l'adresse de l'ordinateur (code à scanner dans Paramètres > Équipe) ; métier de chaque membre. Migration 0028.
+  Après le passage de Copilot : rien de cassé dans le code (ses deux retouches sont reprises) ; bandeau « version
+  d'essai » quand des données fictives tournent, et avertissement quand Aumatly est ouvert dans le navigateur d'un
+  éditeur de code (Google y refuse la connexion).
+

@@ -11,6 +11,11 @@ import { addDays, fromKey, isDateKey, monthGrid } from '@/lib/agenda-dates';
 import { googleDestinationsForTeam } from '@/lib/google/connection';
 import { requireTeam } from '@/lib/team';
 import { createAgendaEventAction } from './actions';
+import { listTasks, scheduledBetween } from '@/lib/production/service';
+import { formatDuration, parisParts } from '@/lib/production/time';
+import { taskState } from '@/lib/production/labels';
+import { LiveRefresh } from '@/components/app/production/task-forms';
+import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = { title: 'Agenda' };
 export const dynamic = 'force-dynamic';
@@ -32,9 +37,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const rangeStart = fromKey(gridStart);
   const rangeEnd = fromKey(addDays(gridEnd, 1));
 
-  const [local, googleDestinations] = await Promise.all([
+  const [local, googleDestinations, production, remaining] = await Promise.all([
     getAgendaData(team.id, gridStart, gridEnd),
     googleDestinationsForTeam(team.id, 'calendar'),
+    scheduledBetween(team.id, rangeStart, rangeEnd),
+    listTasks(team.id, { kind: 'production' }),
   ]);
   // Chaque compte Google autorisé est lu à chaque affichage, directement chez Google : aucun cache local.
   const calendars = await Promise.all(googleDestinations.map(async (destination) => {
@@ -58,6 +65,21 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     add(lead.weddingDate!, { id: `lead-${lead.id}`, label: lead.coupleName, kind: 'mariage', href: `/dashboard/demandes/${lead.id}`, location: lead.location });
   }
   for (const date of local.blocked) add(date.day, { id: `bloquee-${date.day}`, label: date.note || 'Date bloquée', kind: 'reserve' });
+  // Tâches de l'équipe placées sur le planning (heure de Paris), avec la personne qui les réalise.
+  const clock = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+  for (const task of production) {
+    if (!task.scheduledStart || !task.scheduledEnd || task.status === 'terminee') continue;
+    const startDay = parisParts(new Date(task.scheduledStart)).day;
+    const sameDay = startDay === parisParts(new Date(task.scheduledEnd)).day;
+    add(startDay, {
+      id: `tache-${task.id}`,
+      label: `${task.title}${task.assignee ? ` · ${task.assignee.name}` : ''}`,
+      kind: 'production',
+      href: `/dashboard/taches?tache=${task.id}`,
+      startTime: clock(task.scheduledStart),
+      endTime: sameDay ? clock(task.scheduledEnd) : '23:59',
+    });
+  }
   for (const event of googleEvents) {
     if (linkedGoogleIds.has(event.id)) continue;
     add(event.day, {
@@ -75,7 +97,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Agenda" description="Vos dates de mariage suivies dans Aumatly, vos dates bloquées et vos événements Google Agenda, lus en direct.">
+      <PageHeader title="Agenda" description="Vos dates de mariage, les tâches de l’équipe, vos dates bloquées et vos événements Google Agenda, lus en direct.">
         {accounts.length > 0 && (
           <span className="text-muted-foreground text-sm">Synchronisé avec {accounts.map((account) => account.email).join(', ')}</span>
         )}
@@ -105,6 +127,33 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         calendars={accounts}
         onCreate={createAgendaEventAction}
       />
+      <LiveRefresh />
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Tâches restantes</CardTitle>
+          <CardDescription>Les recettes et préparations de l’équipe, de la plus proche à la plus lointaine : la liste se met à jour d’elle-même.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {remaining.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Aucune tâche en cours. Elles arrivent ici dès que la production d’un mariage est envoyée à l’équipe.</p>
+          ) : (
+            <ul className="divide-y">
+              {remaining.slice(0, 30).map((task) => {
+                const state = taskState(task);
+                return (
+                  <li key={task.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+                    <Link href={`/dashboard/taches?tache=${task.id}`} className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline">{task.title}</Link>
+                    <span className="text-muted-foreground text-xs">
+                      {[task.assignee?.name ?? 'à confier', task.lead?.coupleName, task.scheduledStart ? `${new Date(task.scheduledStart).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })} ${clock(task.scheduledStart)}` : null, task.durationMinutes ? formatDuration(task.durationMinutes) : null].filter(Boolean).join(' · ')}
+                    </span>
+                    <Badge variant={state.variant}>{state.label}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
       {accounts.length > 0 && (
         <Card className="mt-6">
           <CardHeader>

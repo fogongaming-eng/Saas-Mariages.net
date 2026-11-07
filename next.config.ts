@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   // Le tableur intégré envoie le contenu modifié d'un classeur (jusqu'à 60 000 cellules) : au-delà du 1 Mo par défaut.
   experimental: { serverActions: { bodySizeLimit: '8mb' } },
   devIndicators: false,
+  // Aumatly s'ouvre aussi depuis les autres appareils de l'équipe, par l'adresse de l'ordinateur sur le réseau local
+  // (le lanceur sert la version de développement) : adresses privées et noms « .local » seulement.
+  allowedDevOrigins: ['*.local', '192.168.*.*', '10.*.*.*', ...Array.from({ length: 16 }, (_, index) => `172.${16 + index}.*.*`)],
   outputFileTracingRoot: path.resolve(__dirname),
   async headers() {
     return [{

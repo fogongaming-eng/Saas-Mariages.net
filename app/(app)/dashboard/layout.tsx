@@ -7,6 +7,8 @@ import { SetupGuide } from '@/components/app/setup-guide';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { IncomingCall } from '@/components/app/appel-entrant';
 import { EditorBrowserNotice } from '@/components/app/environment-notices';
+import { FluxBell, TeamFluxProvider } from '@/components/app/team-flux';
+import { unreadCount } from '@/lib/production/service';
 import { db } from '@/lib/db/drizzle';
 import { destinations, deviceTokens, leads, mailItems, notifications, teamMembers } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
@@ -21,7 +23,7 @@ import { ensureGoogleProfile } from '@/lib/google/profile';
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, team, plan } = await requireTeam();
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }]] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
@@ -32,6 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
     getUsage(team.id),
     db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
+    unreadCount(team.id, user.id),
   ]);
   const fictional = process.env.SEED_DEMO === '1' || process.env.E2E_FIXTURES === '1';
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
@@ -54,8 +57,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   };
 
   return (
+    <TeamFluxProvider initialUnread={teamUnread}>
     <div className="min-h-dvh">
       <Sidebar
+        mobileExtra={<FluxBell />}
         teamName={team.name}
         userLabel={user.name || user.email}
         userImage={user.image}
@@ -79,6 +84,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             />
           </form>
           <div className="ml-auto flex items-center gap-3">
+            <FluxBell />
             <PlanButton plan={planSummary} />
           </div>
         </header>
@@ -110,5 +116,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {phones > 0 && <IncomingCall />}
       <SetupGuide teamId={team.id} firstName={user.name?.split(' ')[0] ?? null} steps={setupSteps} />
     </div>
+    </TeamFluxProvider>
   );
 }

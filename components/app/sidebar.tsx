@@ -37,10 +37,12 @@ export type SidebarProps = {
   isAdmin?: boolean;
   /** Derniers retours envoyés à l'équipe produit, avec la suite donnée. */
   feedback?: RecentFeedback[];
+  /** Placé dans la barre du haut sur téléphone (la cloche des indications de l'équipe). */
+  mobileExtra?: React.ReactNode;
 };
 
 /** Menu de l'espace : six entrées claires, puis Paramètres. Les pages sœurs sont des onglets en haut des pages. */
-export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback }: SidebarProps) {
+export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback, mobileExtra = null }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -77,6 +79,7 @@ export function Sidebar({ teamName, userLabel, userImage = null, planName, upgra
       <div className="bg-background/90 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur lg:hidden">
         <Brand href="/dashboard" />
         <div className="flex items-center gap-1">
+          {mobileExtra}
           <HelpMenu supportEmail={supportEmail} recentFeedback={feedback} />
           <Button variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open}>
             {open ? <X /> : <Menu />}

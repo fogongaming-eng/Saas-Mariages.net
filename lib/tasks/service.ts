@@ -113,7 +113,8 @@ export async function setWorkTaskStatus(db: Db, teamId: number, taskId: number, 
 
 export async function listWorkTasks(db: Db, teamId: number) {
   const [tasks, dependencies] = await Promise.all([
-    db.select().from(workTasks).where(eq(workTasks.teamId, teamId)).orderBy(workTasks.dueDate, workTasks.createdAt),
+    // Étapes d'organisation seulement : les tâches de production (recettes…) ont leurs propres vues.
+    db.select().from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.kind, 'tache'))).orderBy(workTasks.dueDate, workTasks.createdAt),
     db.select().from(workTaskDependencies).where(eq(workTaskDependencies.teamId, teamId)),
   ]);
   const dependencyIds = [...new Set(dependencies.map((dependency) => dependency.dependsOnTaskId))];

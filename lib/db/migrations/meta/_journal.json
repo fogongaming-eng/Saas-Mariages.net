@@ -197,6 +197,13 @@
       "when": 1793570010242,
       "tag": "0027_fichiers_tailles_auteurs",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794033170172,
+      "tag": "0028_taches_production_equipe",
+      "breakpoints": true
     }
   ]
 }
