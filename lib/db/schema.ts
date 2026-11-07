@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -244,16 +244,32 @@ export const blockedDates = pgTable(
   (t) => [uniqueIndex('blocked_dates_team_day_idx').on(t.teamId, t.day)]
 );
 
+export type PriceExtra = { name: string; priceCents: number };
+export type PriceAttachment = { name: string; url: string; driveFileId?: string; mimeType?: string };
+
 export const priceItems = pgTable(
   'price_items',
   {
     id: serial('id').primaryKey(),
     teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 160 }).notNull(),
-    description: varchar('description', { length: 500 }),
+    description: varchar('description', { length: 2000 }),
+    /** Catégorie libre (« Menus », « Boissons », « Location »…), pour ranger la bibliothèque. */
+    category: varchar('category', { length: 80 }),
     priceCents: integer('price_cents').notNull(),
     unit: varchar('unit', { length: 40 }).notNull().default('forfait'),
     vatRate: integer('vat_rate').notNull().default(20),
+    /** Durée de la prestation, si elle compte (séance, animation…). */
+    durationMinutes: integer('duration_minutes'),
+    /** Quantité proposée par défaut dans un devis. */
+    defaultQuantity: integer('default_quantity'),
+    /** Options payantes en plus (nom et prix du catalogue, jamais de l'IA). */
+    options: jsonb('options').$type<PriceExtra[]>().notNull().default([]),
+    /** Variantes (formules) avec leur propre prix. */
+    variants: jsonb('variants').$type<PriceExtra[]>().notNull().default([]),
+    conditions: text('conditions'),
+    /** Images ou documents : liens vers des fichiers du Drive du prestataire. */
+    attachments: jsonb('attachments').$type<PriceAttachment[]>().notNull().default([]),
     active: boolean('active').notNull().default(true),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -315,6 +331,51 @@ export const teamMembers = pgTable('team_members', {
   job: varchar('job', { length: 60 }),
   joinedAt: timestamp('joined_at').notNull().defaultNow(),
 });
+
+/** Modèles de préremplissage d'un nouveau tableau : les colonnes que le prestataire veut retrouver (sans données). */
+export const sheetTemplates = pgTable(
+  'sheet_templates',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 100 }).notNull(),
+    columns: jsonb('columns').$type<string[]>().notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('sheet_templates_team_idx').on(t.teamId)],
+);
+
+/** Données d'Aumatly qu'un tableau peut reprendre (et garder à jour). */
+export const SHEET_SOURCES = ['clients', 'devis', 'prestations', 'taches'] as const;
+export type SheetSource = (typeof SHEET_SOURCES)[number];
+
+/**
+ * Tableaux tenus à jour par Aumatly : créés après la validation du prestataire (« Voulez-vous créer… ? » ou « + Nouveau
+ * tableau »), réécrits quand les données changent. `refuse` : proposition déclinée (ou tableau supprimé), Aumatly ne la
+ * refait pas.
+ */
+export const managedSpreadsheets = pgTable(
+  'managed_spreadsheets',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    source: varchar('source', { length: 20 }).$type<SheetSource>().notNull(),
+    status: varchar('status', { length: 20 }).$type<'actif' | 'refuse'>().notNull().default('actif'),
+    spreadsheetId: varchar('spreadsheet_id', { length: 200 }),
+    /** Onglet réécrit par Aumatly (les autres onglets du tableau restent au prestataire). */
+    sheetId: integer('sheet_id'),
+    title: varchar('title', { length: 200 }),
+    contentHash: varchar('content_hash', { length: 64 }),
+    lastSyncedAt: timestamp('last_synced_at'),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('managed_spreadsheets_team_sheet_idx').on(t.teamId, t.spreadsheetId),
+    // Un seul « Non merci » par source : la proposition ne revient pas.
+    uniqueIndex('managed_spreadsheets_refusal_idx').on(t.teamId, t.source).where(sql`status = 'refuse'`),
+  ],
+);
 
 /** Connexion d'un appareil à un profil par QR code : un jeton à usage unique, valable quelques minutes (seule son empreinte est gardée). */
 export const profileLogins = pgTable(

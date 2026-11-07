@@ -8,6 +8,7 @@ import { pullPrices } from '@/lib/google/price-sync';
 import { GoogleSheetsError } from '@/lib/google/spreadsheets';
 import { WorkbookConflictError, saveWorkbook, workbookModifiedTime } from '@/lib/google/workbook-api';
 import { WorkbookPayloadSchema, workbookRequests, type SavedSheet } from '@/lib/google/workbook';
+import { managedTableSheetIds } from '@/lib/sheets/tables';
 import { E2E_EXISTING_SHEETS, E2E_MANAGED_SHEET_IDS, E2E_WORKBOOK_ID } from '@/lib/google/workbook-fixture';
 
 export type SaveWorkbookResult = { ok: true; revision: string | null; savedAt: string; sheets: SavedSheet[] } | { ok: false; error: string; conflict?: boolean };
@@ -26,8 +27,10 @@ export async function saveWorkbookAction(raw: unknown): Promise<SaveWorkbookResu
     return { ok: true, revision: parsed.data.revision, savedAt: new Date().toISOString(), sheets };
   }
   try {
-    // Tableur Aumatly : ses onglets remplis automatiquement restent intacts, et leur mise à jour patiente pendant l'édition.
-    const managed = await managedSheetIds(team.id, parsed.data.spreadsheetId);
+    // Onglets tenus par Aumatly (tableur Aumatly, tableaux tenus à jour) : jamais écrits d'ici. Dans le tableur Aumatly,
+    // leur mise à jour patiente pendant l'édition.
+    const [dataTabs, tables] = await Promise.all([managedSheetIds(team.id, parsed.data.spreadsheetId), managedTableSheetIds(team.id, parsed.data.spreadsheetId)]);
+    const managed = [...new Set([...dataTabs, ...tables])];
     const aumatly = await markSheetEditing(team.id, parsed.data.spreadsheetId);
     const { revision, sheets } = await saveWorkbook(team.id, parsed.data, { protectedSheetIds: managed });
     // L'onglet Tarifs a peut-être changé : le catalogue des devis est relu juste après.

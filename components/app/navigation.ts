@@ -42,7 +42,7 @@ export const NAVIGATION: NavItem[] = [
   },
   {
     href: '/dashboard/fichiers', label: 'Fichiers', icon: FolderOpen,
-    tabs: [{ href: '/dashboard/fichiers', label: 'Drive' }, { href: '/dashboard/documents', label: 'Documents' }, { href: '/dashboard/tableur', label: 'Tableur' }],
+    tabs: [{ href: '/dashboard/fichiers', label: 'Drive' }, { href: '/dashboard/documents', label: 'Documents' }, { href: '/dashboard/tableur', label: 'Tableaux' }],
   },
 ];
 

@@ -465,7 +465,7 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await page.goto('/dashboard/documents');
   const files = page.getByRole('navigation', { name: 'Fichiers' });
   await expect(files.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-  await files.getByRole('link', { name: 'Tableur' }).click();
+  await files.getByRole('link', { name: 'Tableaux' }).click();
   await expect(page).toHaveURL(/\/dashboard\/tableur$/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'les onglets ne débordent pas').toBeLessThanOrEqual(1);
@@ -554,7 +554,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   const stranger = await browser.newContext();
   const intruder = await stranger.newPage();
   await intruder.goto(link);
-  await expect(intruder.getByRole('alert')).toContainText('déjà servi');
+  await expect(intruder.getByRole('alert').filter({ hasText: 'déjà servi' })).toBeVisible();
   await stranger.close();
   // L'ancienne adresse des tâches mène à l'espace des tâches de l'Agenda.
   await cook.goto(`${origin}/dashboard/taches`);

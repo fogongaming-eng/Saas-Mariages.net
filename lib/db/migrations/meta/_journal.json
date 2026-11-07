@@ -211,6 +211,13 @@
       "when": 1794056749630,
       "tag": "0029_profils_connexion_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794059706913,
+      "tag": "0030_tableaux_prestations",
+      "breakpoints": true
     }
   ]
 }

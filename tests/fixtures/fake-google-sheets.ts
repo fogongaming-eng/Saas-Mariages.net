@@ -73,6 +73,7 @@ export class FakeGoogleSheets {
           sheet.grid = sheet.grid.slice(0, sheet.rowCount);
         }
         if (body.properties.gridProperties?.columnCount) sheet.columnCount = body.properties.gridProperties.columnCount;
+        if (typeof body.properties.title === 'string' && String(body.fields ?? '').split(',').includes('title')) sheet.title = body.properties.title;
       } else if (kind === 'updateCells') {
         const sheet = byId(body.range.sheetId);
         const top = body.range.startRowIndex ?? 0;

@@ -415,3 +415,15 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Word et PDF) et pages publiques. Gardés tels quels : les identifiants techniques (`coupleName`, catégorie de tri
   `couple`), la reconnaissance des e-mails et des fichiers importés (« Nom du couple », colonne « Couple ») et le dossier
   Drive existant « Aumatly - Couples ».
+- 2026-11-07 — Tableaux comme des fichiers (demande du fondateur : « remplace Ouvrir le tableur par + nouveau tableau…
+  avec des options de préremplissage… l'IA demande voulez-vous créer… puis le met constamment à jour… ça s'affiche comme
+  un fichier avec un logo de tableau »). Onglet Fichiers › Tableaux : chaque tableur Google du Drive en fichier (logo,
+  nom, date, badges « Tenu à jour », « Rempli par Aumatly », « Partagé ») avec recherche, Ouvrir, Renommer et Supprimer
+  (corbeille du Drive, après confirmation ; le tableur Aumatly ne se supprime pas d'ici). « + Nouveau tableau » : vide par
+  défaut, ou prérempli avec les clients, devis, prestations ou tâches (tenu à jour si on le coche), ou avec un modèle de
+  colonnes créé dans le dialogue. Aumatly propose « Voulez-vous créer le tableau … ? » dès qu'une source a assez de
+  données ; rien n'est créé sans « Créer le tableau », « Non merci » ne revient pas. Les tableaux tenus à jour sont
+  réécrits par le passage de fond quand leurs données changent (onglet protégé par un avertissement, lecture seule dans
+  l'éditeur, recréé s'il est supprimé ; les autres onglets restent au prestataire). Ouverture rapide : liste lue dans
+  l'index du Drive, tableau chargé en flux avec aperçu, plus d'attente de 4 s ni de liste Drive complète à chaque
+  ouverture. Migration 0030 (`sheet_templates`, `managed_spreadsheets`, champs de prestation).

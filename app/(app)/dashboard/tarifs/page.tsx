@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { asc, eq } from 'drizzle-orm';
-import Link from 'next/link';
 import { AlertTriangle, Check, FileSpreadsheet } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +11,8 @@ import { googleSheetsForTeam } from '@/lib/google/sheets';
 import { pullPrices } from '@/lib/google/price-sync';
 import { requireTeam } from '@/lib/team';
 import { ensureGoogleFiles } from '@/lib/google/provision';
+import { NewTableButton } from '@/components/app/tables/new-table-dialog';
+import { listTemplates, prefillSources } from '@/lib/sheets/tables';
 import { PriceForm } from './price-forms';
 
 export const metadata: Metadata = { title: 'Tarifs et devis' };
@@ -25,9 +26,11 @@ export default async function PricesPage() {
   await ensureGoogleFiles(team.id);
   // L'onglet Tarifs du tableur fait foi : il est relu à chaque ouverture, rien n'est à importer à la main.
   const sync = await pullPrices(team.id);
-  const [items, [sheet]] = await Promise.all([
+  const [items, [sheet], sources, sheetTemplates] = await Promise.all([
     db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
     googleSheetsForTeam(team.id),
+    prefillSources(team.id),
+    listTemplates(team.id),
   ]);
 
   return (
@@ -44,8 +47,8 @@ export default async function PricesPage() {
           {sheet ? (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                {/* Ouvert dans Aumatly, avec la palette d'outils ; Google Sheets reste à un clic depuis le tableur. */}
-                <Button asChild variant="outline"><Link href={`/dashboard/tableur?id=${encodeURIComponent(sheet.spreadsheetId)}`}>Ouvrir le tableur</Link></Button>
+                {/* Un tableau des prestations, prérempli et tenu à jour si on le veut ; il rejoint les autres dans Tableaux. */}
+                <NewTableButton sources={sources} templates={sheetTemplates} initial="source:prestations" variant="outline" />
                 {sync.status === 'synced' && <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Check className="text-success size-4" aria-hidden /> Synchronisé avec l’onglet Tarifs à {time(sync.at)}</p>}
               </div>
               {sync.status === 'error' && (
