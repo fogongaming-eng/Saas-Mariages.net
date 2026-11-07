@@ -225,6 +225,13 @@
       "when": 1794080284197,
       "tag": "0031_fiche_validee_en_un_clic",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794081491741,
+      "tag": "0032_taches_proposees_devis_signe",
+      "breakpoints": true
     }
   ]
 }

@@ -33,7 +33,8 @@ export async function createContractAction(_: ContractActionState, formData: For
   await updateLeadStatus(team, lead, 'gagne', Math.round(quote.totalCents / 100), user.id);
   await db.update(quotes).set({ status: 'SIGNÉ' }).where(and(eq(quotes.id, quote.id), eq(quotes.teamId, team.id)));
   refresh(lead.id);
-  return { success: 'Devis signé : la demande est passée « signée » et les relances sont arrêtées.' };
+  revalidatePath('/dashboard/agenda', 'layout');
+  return { success: 'Devis signé : la demande est passée « signée » et les relances sont arrêtées. Aumatly propose de préparer ses tâches dans Agenda › Tâches.' };
 }
 
 /** Acompte reçu ou non : saisi par le prestataire, jamais déduit. */

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { requireTeam } from '@/lib/team';
 import { listTasks, taskDetail, ProductionError } from '@/lib/production/service';
 import { newTaskData } from '@/lib/production/new-task-data';
+import { taskProposals } from '@/lib/production/proposals';
 import { buildTimeline } from '@/lib/production/timeline';
 import { TaskWorkspace } from '@/components/app/production/task-workspace';
 
@@ -15,9 +16,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const scope = params.portee === 'equipe' ? 'equipe' : 'moi';
   const now = new Date();
-  const [all, data] = await Promise.all([
+  const [all, data, proposals] = await Promise.all([
     listTasks(team.id, { doneSince: new Date(now.getTime() - HISTORY_DAYS * 86_400_000) }),
     newTaskData(team.id, user.id),
+    role === 'owner' ? taskProposals(team.id) : Promise.resolve([]),
   ]);
   // « Les miennes » : celles que je réalise et celles que j'ai envoyées (pour suivre leur avancement).
   const tasks = scope === 'equipe' ? all : all.filter((task) => task.assignee?.id === user.id || task.createdBy?.id === user.id);
@@ -42,6 +44,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       scope={scope}
       newTask={data}
       now={now.toISOString()}
+      proposals={proposals}
     />
   );
 }

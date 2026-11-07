@@ -445,3 +445,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   enregistre tout, « Plus tard » la referme pour 24 h. Paramètres › Profil de l'entreprise montre la date de récupération,
   ses sources et « Relancer la récupération » (sans IA aussi). Migration 0031 (téléphone et site du profil, provenance et
   date de récupération).
+- 2026-11-07 — Tâches proposées après la signature d'un devis (demande du fondateur : « même l'IA peut créer et
+  automatiser les tâches »). Dès qu'un devis passe « signé », l'accueil et Agenda › Tâches proposent « Devis signé ·
+  Léa & Thomas : voulez-vous préparer les tâches ? » : « Préparer les tâches » ouvre la préparation par l'IA (liste lue
+  dans le devis sous `runAgent`, relue, chaque tâche confiée puis envoyée), « Non merci » ne revient pas. La proposition
+  s'arrête d'elle-même dès qu'une tâche cite le devis. Migration 0032 (`quotes.tasks_declined_at`).

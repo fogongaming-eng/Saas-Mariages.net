@@ -34,31 +34,34 @@ export function defaultAssignee(members: MemberOption[], me: number): number {
 
 const shortDate = (value: string) => value.split('-').reverse().join('/');
 
-type Mode = 'une' | 'devis';
+export type Mode = 'une' | 'devis';
 
 /**
  * « + Nouvelle tâche » : un clic ouvre la fiche de création (titre, pour qui, client, devis, échéance, temps). La
  * personne choisie la reçoit aussitôt, en direct sur ses appareils. Second onglet : l'IA prépare les tâches d'un devis.
  */
-export function NewTaskButton({ data, label = 'Nouvelle tâche', variant = 'default', size = 'default', clientId, className }: {
+export function NewTaskButton({ data, label = 'Nouvelle tâche', variant = 'default', size = 'default', clientId, className, mode = 'une', icon = true }: {
   data: NewTaskData; label?: string; variant?: 'default' | 'outline' | 'ghost'; size?: 'default' | 'sm' | 'lg'; clientId?: number; className?: string;
+  /** Onglet ouvert : une tâche, ou les tâches d'un devis préparées par l'IA. */
+  mode?: Mode;
+  icon?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Button type="button" variant={variant} size={size} onClick={() => setOpen(true)} className={className}><Plus /> {label}</Button>
+      <Button type="button" variant={variant} size={size} onClick={() => setOpen(true)} className={className}>{icon && <Plus />} {label}</Button>
       <TactileDialog open={open} onOpenChange={setOpen}>
         <TactileDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-xl space-y-5 overflow-y-auto p-5 sm:p-6">
-          {open && <NewTaskBody data={data} clientId={clientId} onClose={() => setOpen(false)} />}
+          {open && <NewTaskBody data={data} clientId={clientId} initialMode={mode} onClose={() => setOpen(false)} />}
         </TactileDialogContent>
       </TactileDialog>
     </>
   );
 }
 
-function NewTaskBody({ data, clientId, onClose }: { data: NewTaskData; clientId?: number; onClose: () => void }) {
+function NewTaskBody({ data, clientId, initialMode, onClose }: { data: NewTaskData; clientId?: number; initialMode: Mode; onClose: () => void }) {
   const router = useRouter();
-  const [mode, setMode] = React.useState<Mode>('une');
+  const [mode, setMode] = React.useState<Mode>(initialMode);
   const [client, setClient] = React.useState<number | null>(clientId ?? null);
   const quotes = data.quotes.filter((quote) => quote.leadId === client);
   const signed = quotes.find((quote) => quote.status === 'SIGNÉ') ?? quotes[0];

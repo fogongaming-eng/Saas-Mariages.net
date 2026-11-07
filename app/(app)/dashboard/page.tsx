@@ -14,6 +14,7 @@ import { SendReplyDialog } from '@/components/app/send-reply-dialog';
 import { LeadKanban } from '@/components/app/lead-kanban';
 import { NewTaskButton } from '@/components/app/production/new-task-dialog';
 import { TasksQuickCard } from '@/components/app/production/tasks-quick-card';
+import { taskProposals } from '@/lib/production/proposals';
 import { newTaskData } from '@/lib/production/new-task-data';
 
 import styles from './dashboard.module.css';
@@ -49,7 +50,7 @@ export default async function DashboardPage() {
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
     listTasks(team.id, { assigneeId: user.id }),
   ]);
-  const taskData = await newTaskData(team.id, user.id);
+  const [taskData, proposals] = await Promise.all([newTaskData(team.id, user.id), role === 'owner' ? taskProposals(team.id) : Promise.resolve([])]);
 
   const firstName = user.name?.trim().split(/\s+/)[0] || null;
 
@@ -140,7 +141,7 @@ export default async function DashboardPage() {
           <Link href="/dashboard/demandes/nouvelle" className="refonte-btn prim">+ Nouvelle demande</Link>
         </div>
       </div>
-      <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={now} />
+      <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={now} proposals={proposals} />
 
       {openCount > 0 && (
         <Link href="/dashboard/notifications" className="bg-card hover:bg-muted/60 mb-6 flex items-center justify-between gap-4 rounded-2xl border px-6 py-4 transition-colors">

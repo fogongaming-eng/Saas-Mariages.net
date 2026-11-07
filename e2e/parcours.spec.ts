@@ -448,9 +448,10 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
   if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  // Sur téléphone, le menu est replié derrière le bouton du haut.
+  // Sur téléphone, le menu est replié derrière le bouton du haut (attendu après chaque navigation, sans deviner).
+  const phone = (page.viewportSize()?.width ?? 1366) < 1024;
   const openMenu = page.getByRole('button', { name: 'Ouvrir le menu' });
-  if (await openMenu.isVisible()) await openMenu.click();
+  if (phone) await openMenu.click();
   const labels = (await menu.getByRole('link').allInnerTexts()).map((text) => text.replace(/\s*\d+$/, '').trim());
   expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres', 'Espace fondateur']);
 
@@ -469,12 +470,12 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await page.getByRole('main').getByRole('link', { name: /^Connexions et intégrations/ }).click();
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   // Comme dans ChatGPT : la barre latérale montre les catégories de réglages à la place du menu.
-  if (await openMenu.isVisible()) await openMenu.click();
+  if (phone) await openMenu.click();
   const settings = page.getByRole('navigation', { name: 'Paramètres' });
   await expect(settings.getByRole('link', { name: 'Connexions et intégrations' })).toHaveAttribute('aria-current', 'page');
   await settings.getByRole('link', { name: 'Profils' }).click();
   await expect(page).toHaveURL(/\/dashboard\/equipe$/);
-  if (await openMenu.isVisible()) await openMenu.click();
+  if (phone) await openMenu.click();
   await page.getByRole('link', { name: /Retour à l’espace/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 

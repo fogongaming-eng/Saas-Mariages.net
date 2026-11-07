@@ -304,6 +304,8 @@ export const quotes = pgTable(
     validUntil: date('valid_until').notNull(),
     status: varchar('status', { length: 20 }).$type<QuoteStatus>().notNull().default('BROUILLON'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
+    /** « Non merci » à la proposition de préparer les tâches de ce devis signé : elle ne revient pas. */
+    tasksDeclinedAt: timestamp('tasks_declined_at'),
   },
   (t) => [index('quotes_team_lead_idx').on(t.teamId, t.leadId), index('quotes_team_created_idx').on(t.teamId, t.createdAt)]
 );

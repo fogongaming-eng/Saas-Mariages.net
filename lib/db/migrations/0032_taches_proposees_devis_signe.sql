@@ -1,0 +1,1 @@
+ALTER TABLE "quotes" ADD COLUMN "tasks_declined_at" timestamp;

@@ -9,6 +9,8 @@ import { taskDetailAction } from '@/app/(app)/dashboard/taches/production-action
 import { AssignForm, DoneButton, DurationForm, LiveRefresh, RescheduleForm, type MemberOption } from '@/components/app/production/task-forms';
 import { TaskClientPanel, TaskQuotePanel, TaskThread, moment } from '@/components/app/production/task-panels';
 import { NewTaskButton, type NewTaskData } from '@/components/app/production/new-task-dialog';
+import { TaskProposals } from '@/components/app/production/task-proposals';
+import type { TaskProposal } from '@/lib/production/proposals';
 import { TEAM_EVENT } from '@/components/app/team-flux';
 import type { TaskDetail, TaskSummary } from '@/lib/production/service';
 import { GROUP_LABELS, buildTimeline, groupOf, remainingMinutes, type TimelineGroup } from '@/lib/production/timeline';
@@ -31,7 +33,9 @@ function whenLabel(task: TaskSummary, group: TimelineGroup): string {
  * Espace des tâches, en grand : la tâche sélectionnée occupe l'écran ; à droite, l'historique dans l'ordre du temps
  * (terminées en haut, puis en cours, à planifier et à venir). Tout se met à jour en direct quand une tâche arrive.
  */
-export function TaskWorkspace({ tasks, initialDetail, initialSelected, members, me, isOwner, scope, newTask, now }: {
+export function TaskWorkspace({ tasks, initialDetail, initialSelected, members, me, isOwner, scope, newTask, now, proposals = [] }: {
+  /** Devis signés dont les tâches restent à préparer (coordination seulement). */
+  proposals?: TaskProposal[];
   tasks: TaskSummary[];
   initialDetail: TaskDetail | null;
   initialSelected: number | null;
@@ -139,6 +143,7 @@ export function TaskWorkspace({ tasks, initialDetail, initialSelected, members, 
           {fullscreen ? <Minimize2 /> : <Expand />}
         </Button>
       </header>
+      {isOwner && proposals.length > 0 && <TaskProposals proposals={proposals} data={newTask} className="border-b px-4 py-3 sm:px-6" />}
 
       {tasks.length === 0 ? (
         <div className="flex flex-1 items-center justify-center p-6">

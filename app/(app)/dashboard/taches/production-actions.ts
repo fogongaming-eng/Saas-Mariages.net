@@ -173,3 +173,14 @@ export async function markTeamEventsReadAction(): Promise<void> {
   const me = await actor();
   await markEventsRead(me.teamId, me.userId);
 }
+
+/** « Non merci » à « Voulez-vous préparer les tâches de ce devis signé ? » : la proposition ne revient pas. */
+export async function declineTaskProposalAction(quoteId: number): Promise<ProductionState> {
+  const { team, role } = await requireTeam();
+  if (role !== 'owner') return { error: 'Seule la coordination de l’espace peut refuser cette proposition.' };
+  if (!Number.isInteger(quoteId) || quoteId <= 0) return { error: 'Devis invalide.' };
+  const { declineTaskProposal } = await import('@/lib/production/proposals');
+  if (!(await declineTaskProposal(team.id, quoteId))) return { error: 'Ce devis n’existe pas dans votre espace.' };
+  refresh();
+  return { success: 'C’est noté : vous pourrez toujours créer ces tâches à la main.' };
+}
