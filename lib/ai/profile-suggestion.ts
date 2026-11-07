@@ -22,7 +22,7 @@ export const ProfileProposalSchema = z.object({
 });
 
 export type ProfileProposalResult =
-  | { ok: true; proposal: z.infer<typeof ProfileProposalSchema>; usage?: { provider: 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number } }
+  | { ok: true; proposal: z.infer<typeof ProfileProposalSchema>; usage?: { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number } }
   | { ok: false; reason: 'not_configured' | 'unavailable' | 'invalid' | 'refused' };
 
 export const PROFILE_SYSTEM = [

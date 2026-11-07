@@ -5,6 +5,7 @@
  * Le stockage est injecté (`ControlStore`) : la base en production, une base en mémoire en test.
  */
 import { AUTONOMY_LEVELS, type AutonomyLevel, type EscalationMode, type RunStatus, type Severity, type StepType } from '../db/schema';
+import { cloudPriceCents } from '../ai/cloud';
 import type { Violation } from './guardrails';
 
 /** `maxAutonomy` : plafond fixé dans le code ; aucun profil ne peut le dépasser (article 11). */
@@ -71,7 +72,7 @@ export interface ControlStore {
   createEscalation(e: { teamId: number; agentId: number; runId: number; reasonCode: string; priority: Severity; entityType?: string; entityId?: number; context: Record<string, unknown> }): Promise<void>;
 }
 
-export type LlmUsage = { provider: 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
+export type LlmUsage = { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
 
 export type RunContext = {
   runId: number;
@@ -97,8 +98,12 @@ export type RunResult<T> =
   | { status: 'duplicate'; runId: number; previousStatus: RunStatus }
   | { status: 'failed'; runId: number; error: string };
 
-/** Coût mesuré en centimes USD. Ollama et vLLM auto-hébergés n'ont pas de coût d'API. */
+/** Coût mesuré en centimes USD. Ollama et vLLM auto-hébergés n'ont pas de coût d'API ; Gemini et Grok sont payés à l'usage. */
 export function costCents(usage: LlmUsage | null, env: Record<string, string | undefined> = process.env): number {
+  if (usage && (usage.provider === 'gemini' || usage.provider === 'xai')) {
+    const price = cloudPriceCents(usage.provider, usage.model, env);
+    return Math.ceil(((usage.inputTokens ?? 0) * price.input + (usage.outputTokens ?? 0) * price.output) / 1_000_000);
+  }
   if (!usage || usage.provider !== 'anthropic') return 0;
   const inPrice = Number(env.ANTHROPIC_PRICE_INPUT_CENTS_PER_MTOK);
   const outPrice = Number(env.ANTHROPIC_PRICE_OUTPUT_CENTS_PER_MTOK);

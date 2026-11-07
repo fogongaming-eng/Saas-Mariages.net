@@ -19,7 +19,7 @@ export const ProductionPlanSchema = z.object({
 export type ProductionPlan = z.infer<typeof ProductionPlanSchema>;
 
 export type ProductionPlanResult =
-  | { ok: true; plan: ProductionPlan; usage?: { provider: 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number } }
+  | { ok: true; plan: ProductionPlan; usage?: { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number } }
   | { ok: false; reason: 'not_configured' | 'unavailable' | 'invalid' | 'refused' };
 
 export const PRODUCTION_SYSTEM = [

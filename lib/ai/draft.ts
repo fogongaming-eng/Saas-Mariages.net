@@ -20,7 +20,7 @@ const DraftSchema = z.object({
 export type Draft = z.infer<typeof DraftSchema>;
 
 /** Fournisseur et consommation de l'appel, pour la trace du plan de contrôle. */
-export type DraftUsage = { provider: 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
+export type DraftUsage = { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
 export type DraftResult =
   | { ok: true; draft: Draft; usage?: DraftUsage }
   | { ok: false; reason: 'not_configured' | 'refused' | 'unavailable' | 'invalid'; usage?: DraftUsage };

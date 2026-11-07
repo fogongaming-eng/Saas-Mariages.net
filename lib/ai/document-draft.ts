@@ -14,7 +14,7 @@ export const DocumentDraftSchema = z.object({
   text: z.string().trim().min(1).max(100_000),
 });
 
-export type DocumentDraftUsage = { provider: 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number };
+export type DocumentDraftUsage = { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic'; model: string; inputTokens?: number; outputTokens?: number };
 export type DocumentDraftResult =
   | { ok: true; text: string; usage?: DocumentDraftUsage }
   | { ok: false; reason: 'not_configured' | 'unavailable' | 'invalid' | 'refused' | 'stopped' };
@@ -31,7 +31,7 @@ export async function streamDocumentDraft(prompt: DocumentPrompt, onText: (text:
     const text = streamer.push(chunk);
     if (text) onText(text);
   };
-  const local = localAiProvider();
+  const local = localAiProvider('drive');
   if (local) {
     const result = await local.stream({ system: prompt.system, user: prompt.user, onChunk: emit, maxTokens: 2500, signal });
     if (signal?.aborted) return { ok: false, reason: 'stopped' };

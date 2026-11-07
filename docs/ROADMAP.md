@@ -392,3 +392,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   l'historique dans l'ordre du temps (terminées, en cours, temps à indiquer, à venir). Fil de discussion par tâche entre
   profils, en direct. Accueil d'un profil d'équipe centré sur ses tâches ; compteur de tâches sur « Agenda ».
   `/dashboard/taches` redirige vers `/dashboard/agenda/taches`.
+- 2026-11-07 — IA des tâches de données : Gemini (Google) en priorité, Grok (xAI) en option (choix laissé à Claude par le
+  fondateur : « grande capacité d'utilisation quasi illimitée »). Fournisseur compatible OpenAI (`lib/ai/cloud.ts`),
+  `gemini-2.5-flash-lite` pour les données, `gemini-2.5-flash` pour les longs documents du Drive ; tri, préremplissage,
+  tâches, rapports et documents passent par lui dès que GEMINI_API_KEY est dans .env, toujours via runAgent (coût compté
+  et plafonné). L'agent de connexion vérifie la clé par un vrai appel.

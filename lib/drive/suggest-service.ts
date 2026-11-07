@@ -127,7 +127,7 @@ export async function suggestForFolder(
       summarize: (value: Answer) => ({ propositions: value?.suggestions.length ?? 0 }),
     },
     async (ctx) => {
-      const localProvider = localAiProvider();
+      const localProvider = localAiProvider('drive');
       if (localProvider) {
         const answer = await ctx.llm(
           'classer',

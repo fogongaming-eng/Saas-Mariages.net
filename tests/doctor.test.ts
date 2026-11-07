@@ -60,11 +60,22 @@ test('IA Claude : diagnostique la désactivation sans appeler l’API', async ()
   assert.equal(fetchFn.calls.length, 0);
 });
 
-test('IA non configurée : recommande Qwen local sans activer Claude', async () => {
+test('IA non configurée : recommande une clé Gemini, sans activer Claude', async () => {
   const check = await checkAi({ env: {} });
   assert.equal(check.state, 'facultative');
-  assert.match(check.todo!, /qwen3:14b/);
+  assert.match(check.todo!, /GEMINI_API_KEY/);
   assert.match(check.todo!, /activation explicite/);
+});
+
+test('IA Gemini : vérifiée par un vrai appel ; une clé refusée est signalée avec où la recréer', async () => {
+  const ok = (async () => Response.json({ data: [] })) as unknown as typeof fetch;
+  const live = await checkAi({ env: { GEMINI_API_KEY: 'k' }, fetch: ok });
+  assert.equal(live.state, 'operationnelle');
+  assert.match(live.detail, /gemini-2\.5-flash-lite/);
+  const refused = (async () => new Response('', { status: 403 })) as unknown as typeof fetch;
+  const bad = await checkAi({ env: { GEMINI_API_KEY: 'k' }, fetch: refused });
+  assert.equal(bad.state, 'erreur');
+  assert.equal(bad.url, 'https://aistudio.google.com/apikey');
 });
 
 test('adresse du site : http accepté en local, refusé en ligne', () => {

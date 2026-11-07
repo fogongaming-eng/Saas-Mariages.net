@@ -6,8 +6,8 @@
  * Déterministe (règle 4) : aucune IA ici. Les états suivent ceux demandés par le fondateur.
  */
 import { randomBytes } from 'node:crypto';
+import { cloudCheck, cloudConfig } from '@/lib/ai/cloud';
 import { temporalConnectionOptions, temporalIsRequired, temporalNamespace } from '@/temporal/connection';
-import { ollamaConfig } from '@/lib/ai/ollama';
 import { vllmConfig, vllmAvailable } from '@/lib/ai/vllm';
 import { anthropicPaidEnabled, anthropicPaidSetupIssue } from '@/lib/ai/anthropic-policy';
 import { backupPaths, lastVerified, readJournal } from '@/lib/db/sauvegarde-journal';
@@ -147,6 +147,20 @@ export function checkBackups(ctx: DoctorContext, now = new Date()): Check {
 
 export async function checkAi(ctx: DoctorContext): Promise<Check> {
   const fetchFn = ctx.fetch ?? fetch;
+  // IA des tâches de données (Gemini, sinon Grok) : vérifiée par un vrai appel chez le fournisseur.
+  const cloud = cloudConfig('data', ctx.env);
+  if (cloud) {
+    const state = await cloudCheck(fetchFn, ctx.env);
+    if (state === 'operationnelle') return { id: 'ia', label: 'IA', state: 'operationnelle', detail: `${cloud.label}, modèle « ${cloud.model} » (données) et « ${cloudConfig('drive', ctx.env)!.model} » (Drive).` };
+    if (state === 'cle_refusee') {
+      return {
+        id: 'ia', label: 'IA', state: 'erreur', detail: `Clé ${cloud.label} refusée.`,
+        todo: cloud.name === 'gemini' ? 'Recréez une clé dans Google AI Studio et remplacez GEMINI_API_KEY dans .env.' : 'Recréez une clé xAI et remplacez XAI_API_KEY dans .env.',
+        url: cloud.name === 'gemini' ? 'https://aistudio.google.com/apikey' : 'https://console.x.ai',
+      };
+    }
+    return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: `${cloud.label} ne répond pas pour l’instant.`, todo: 'Vérifiez la connexion Internet de cet ordinateur, puis relancez Aumatly.' };
+  }
   const model = ctx.env.OLLAMA_MODEL;
   if (model) {
     const url = (ctx.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/$/, '');
@@ -191,9 +205,9 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
   }
   return {
     id: 'ia', label: 'IA', state: 'facultative',
-    detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles.',
-    todo: `Configurez Ollama (OLLAMA_MODEL, recommandé : ${ollamaConfig()?.model ?? 'qwen3:14b'}), un serveur vLLM (VLLM_BASE_URL et VLLM_MODEL) ou Claude avec activation explicite.`,
-    url: 'https://ollama.com/download',
+    detail: 'Aucune IA : les brouillons de secours et les modèles restent disponibles, mais rien n’est prérempli automatiquement.',
+    todo: 'Recommandé : une clé Gemini (Google AI Studio, facturation activée) dans .env, GEMINI_API_KEY=… ; sinon Ollama (OLLAMA_MODEL), vLLM ou Claude avec activation explicite.',
+    url: 'https://aistudio.google.com/apikey',
   };
 }
 
