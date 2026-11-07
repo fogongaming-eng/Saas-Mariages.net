@@ -70,7 +70,7 @@ test('tableur Aumatly : les données des e-mails remplies automatiquement, une s
     assert.equal(google.calls.filter((call) => call.url.endsWith(':batchUpdate')).length, 1, 'une seule écriture, tout ou rien');
     assert.deepEqual(google.values('Demandes (archive)'), [['Reçue le', 'Couple'], ['2026-10-01', 'Note perso du prestataire']], 'rien de ce qui avait été saisi n’est perdu');
     const leads = google.values('Demandes');
-    assert.equal(leads[0]![1], 'Couple');
+    assert.equal(leads[0]![1], 'Client', 'l’en-tête dit « Client »');
     assert.equal(leads.length, 2, 'l’ancienne ligne manuelle a quitté l’onglet géré');
     assert.equal(leads[1]![1], 'Léa & Thomas');
     assert.equal(leads[1]![4], 46550, 'date du mariage en vraie date de tableur');
