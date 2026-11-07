@@ -451,7 +451,15 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   // Sur téléphone, le menu est replié derrière le bouton du haut (attendu après chaque navigation, sans deviner).
   const phone = (page.viewportSize()?.width ?? 1366) < 1024;
   const openMenu = page.getByRole('button', { name: 'Ouvrir le menu' });
-  if (phone) await openMenu.click();
+  // Le menu se referme à chaque changement de page : on l'ouvre une fois la page arrivée, et on vérifie qu'il l'est.
+  const openPhoneMenu = async () => {
+    if (!phone) return;
+    await expect(async () => {
+      if (await openMenu.isVisible()) await openMenu.click();
+      await expect(page.getByRole('button', { name: 'Fermer le menu' }).first()).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+  };
+  await openPhoneMenu();
   const labels = (await menu.getByRole('link').allInnerTexts()).map((text) => text.replace(/\s*\d+$/, '').trim());
   expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres', 'Espace fondateur']);
 
@@ -470,12 +478,12 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await page.getByRole('main').getByRole('link', { name: /^Connexions et intégrations/ }).click();
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   // Comme dans ChatGPT : la barre latérale montre les catégories de réglages à la place du menu.
-  if (phone) await openMenu.click();
+  await openPhoneMenu();
   const settings = page.getByRole('navigation', { name: 'Paramètres' });
   await expect(settings.getByRole('link', { name: 'Connexions et intégrations' })).toHaveAttribute('aria-current', 'page');
   await settings.getByRole('link', { name: 'Profils' }).click();
   await expect(page).toHaveURL(/\/dashboard\/equipe$/);
-  if (phone) await openMenu.click();
+  await openPhoneMenu();
   await page.getByRole('link', { name: /Retour à l’espace/ }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
@@ -596,7 +604,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await expect(current.getByRole('heading', { name: 'Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
   await current.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
   await current.getByRole('button', { name: /Planifier/ }).click();
-  await expect(current.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' })).toBeVisible();
+  await expect(cook.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' }).first()).toBeVisible();
   const history = cook.getByRole('complementary', { name: 'Historique des tâches' });
   await expect(history.getByText('À venir')).toBeVisible();
   await expect(history.getByRole('button', { name: /Foie gras mi-cuit/ })).toBeVisible();
@@ -627,7 +635,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await phone.close();
 });
 
-test('aide : l’assistant répond avec les articles, la demande à l’équipe est suivie jusqu’à sa résolution', async ({ page }) => {
+test('aide : l’assistant répond avec les articles, la demande à l’équipe est suivie jusqu’à sa résolution', async ({ page }, info) => {
   await login(page);
   await page.goto('/dashboard/aide');
   const fiche = page.getByRole('dialog', { name: 'Votre fiche est prête' });
@@ -645,16 +653,18 @@ test('aide : l’assistant répond avec les articles, la demande à l’équipe 
   const dialog = page.getByRole('dialog', { name: 'Écrire à l’équipe Aumatly' });
   await expect(dialog.getByLabel('Titre')).toHaveValue('connecter un téléphone');
   await expect(dialog.getByLabel('Sujet')).toHaveValue('equipe');
+  const subject = `QR code refusé (${info.project.name})`;
+  await dialog.getByLabel('Titre').fill(subject);
   await dialog.getByLabel('Votre message').fill('Le téléphone affiche « code déjà utilisé » après le scan.');
   await dialog.getByRole('button', { name: 'Envoyer la demande' }).click();
   await page.waitForURL(/\/dashboard\/aide\/demandes\/\d+/);
-  await expect(page.getByRole('heading', { name: 'connecter un téléphone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: subject })).toBeVisible();
   await expect(page.getByText('Nouveau', { exact: true })).toBeVisible();
   const ticketUrl = page.url();
 
   // L'équipe Aumatly répond depuis l'espace fondateur : la demande attend alors le prestataire.
   await page.goto('/dashboard/fondateur/support');
-  await page.getByRole('list', { name: 'Demandes' }).getByRole('link', { name: /connecter un téléphone/ }).click();
+  await page.getByRole('list', { name: 'Demandes' }).getByRole('link', { name: new RegExp(subject.replace(/[()]/g, '\\$&')) }).click();
   await page.getByLabel('Répondre').fill('Générez un nouveau QR code puis scannez-le avec l’appareil photo.');
   await page.getByRole('button', { name: 'Envoyer la réponse' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Réponse envoyée.' }).first()).toBeVisible();
