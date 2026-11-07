@@ -160,7 +160,7 @@ export function ProfileReview({ teamId, teamName, status, profile, suggestion }:
             {area('pricing', 'Tarifs', 3, 'sm:col-span-2')}
           </div>
           {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
-          <div className="bg-card sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t px-4 pt-3 sm:-mx-6 sm:px-6">
+          <div className="bg-card sticky -bottom-4 -mx-4 -mb-4 flex flex-wrap items-center justify-end gap-2 border-t px-4 pt-3 pb-4 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
             <Button type="button" variant="ghost" onClick={later}>Plus tard</Button>
             <SubmitButton pendingLabel="Enregistrement…">Valider ma fiche</SubmitButton>
           </div>

@@ -591,18 +591,18 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await page.goto('/dashboard/agenda/taches?portee=equipe');
 
   // Sur le téléphone, sans recharger : la bulle, puis la tâche affichée en grand, qui demande son temps.
-  await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+  await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' }).first()).toBeVisible({ timeout: 20_000 });
   const current = cook.getByRole('region', { name: 'Tâche sélectionnée' });
   await expect(current.getByRole('heading', { name: 'Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
   await current.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
   await current.getByRole('button', { name: /Planifier/ }).click();
-  await expect(cook.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' })).toBeVisible();
+  await expect(current.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' })).toBeVisible();
   const history = cook.getByRole('complementary', { name: 'Historique des tâches' });
   await expect(history.getByText('À venir')).toBeVisible();
   await expect(history.getByRole('button', { name: /Foie gras mi-cuit/ })).toBeVisible();
 
   // Sur l'ordinateur, en direct : le temps donné par le cuisinier.
-  await expect(page.getByRole('status').filter({ hasText: 'Foie gras mi-cuit : 2 h 30' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Foie gras mi-cuit : 2 h 30' }).first()).toBeVisible({ timeout: 20_000 });
 
   // Le cuisinier consulte le client, puis écrit dans la discussion : la coordination le reçoit en direct et répond.
   await current.getByRole('tab', { name: 'Client' }).click();
@@ -611,13 +611,13 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await current.getByLabel('Écrire un message').fill('Le client annonce 110 invités : je pars sur 110 parts ?');
   await current.getByRole('button', { name: /Envoyer/ }).click();
   await expect(current.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Retour sur Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Retour sur Foie gras mi-cuit' }).first()).toBeVisible({ timeout: 20_000 });
   const desk = page.getByRole('region', { name: 'Tâche sélectionnée' });
   await desk.getByRole('tab', { name: /Discussion/ }).click();
   await expect(desk.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible({ timeout: 20_000 });
   await desk.getByLabel('Écrire un message').fill('Oui, 110 parts.');
   await desk.getByRole('button', { name: /Envoyer/ }).click();
-  await expect(cook.getByRole('status').filter({ hasText: 'Oui, 110 parts.' })).toBeVisible({ timeout: 20_000 });
+  await expect(cook.getByRole('status').filter({ hasText: 'Oui, 110 parts.' }).first()).toBeVisible({ timeout: 20_000 });
 
   // L'agenda montre la liste des tâches restantes.
   await page.goto('/dashboard/agenda');
@@ -625,4 +625,43 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   const overflow = await cook.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'téléphone : rien ne déborde').toBeLessThanOrEqual(1);
   await phone.close();
+});
+
+test('aide : l’assistant répond avec les articles, la demande à l’équipe est suivie jusqu’à sa résolution', async ({ page }) => {
+  await login(page);
+  await page.goto('/dashboard/aide');
+  const fiche = page.getByRole('dialog', { name: 'Votre fiche est prête' });
+  if (await fiche.isVisible()) await fiche.getByRole('button', { name: 'Plus tard' }).click();
+
+  // La recherche montre les articles au fil de la frappe ; « Demander » interroge l'assistant (les articles, sans IA ici).
+  await page.getByRole('searchbox', { name: 'Rechercher dans l’aide' }).fill('connecter un téléphone');
+  await expect(page.getByRole('region', { name: 'Articles trouvés' }).getByRole('link', { name: /Connecter un appareil à un profil par QR code/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Demander' }).click();
+  const answer = page.getByRole('region', { name: 'Réponse de l’assistant' });
+  await expect(answer.getByRole('link', { name: /Connecter un appareil à un profil par QR code/ })).toBeVisible({ timeout: 20_000 });
+
+  // L'équipe prend le relais : la demande reprend la question et le sujet de l'article le plus proche.
+  await answer.getByRole('button', { name: 'Écrire à l’équipe' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Écrire à l’équipe Aumatly' });
+  await expect(dialog.getByLabel('Titre')).toHaveValue('connecter un téléphone');
+  await expect(dialog.getByLabel('Sujet')).toHaveValue('equipe');
+  await dialog.getByLabel('Votre message').fill('Le téléphone affiche « code déjà utilisé » après le scan.');
+  await dialog.getByRole('button', { name: 'Envoyer la demande' }).click();
+  await page.waitForURL(/\/dashboard\/aide\/demandes\/\d+/);
+  await expect(page.getByRole('heading', { name: 'connecter un téléphone' })).toBeVisible();
+  await expect(page.getByText('Nouveau', { exact: true })).toBeVisible();
+  const ticketUrl = page.url();
+
+  // L'équipe Aumatly répond depuis l'espace fondateur : la demande attend alors le prestataire.
+  await page.goto('/dashboard/fondateur/support');
+  await page.getByRole('list', { name: 'Demandes' }).getByRole('link', { name: /connecter un téléphone/ }).click();
+  await page.getByLabel('Répondre').fill('Générez un nouveau QR code puis scannez-le avec l’appareil photo.');
+  await page.getByRole('button', { name: 'Envoyer la réponse' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Réponse envoyée.' }).first()).toBeVisible();
+
+  await page.goto(ticketUrl);
+  await expect(page.getByText('En attente de votre réponse')).toBeVisible();
+  await expect(page.getByText('Générez un nouveau QR code puis scannez-le avec l’appareil photo.')).toBeVisible();
+  await page.getByRole('button', { name: 'C’est réglé' }).click();
+  await expect(page.getByText('Résolu', { exact: true })).toBeVisible();
 });

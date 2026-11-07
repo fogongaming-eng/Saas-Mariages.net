@@ -162,7 +162,7 @@ export function NewTableButton({ sources, templates: initialTemplates, initial =
                   <Button type="button" variant="outline" size="sm" onClick={() => setView('modele')}><Plus /> Créer un modèle de préremplissage</Button>
                 </fieldset>
                 {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
-                <div className="bg-card sticky bottom-0 -mx-5 flex justify-end gap-2 border-t px-5 pt-3 sm:-mx-6 sm:px-6">
+                <div className="bg-card sticky -bottom-5 -mx-5 -mb-5 flex justify-end gap-2 border-t px-5 pt-3 pb-5 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
                   <Button type="button" variant="ghost" onClick={() => show(false)}>Annuler</Button>
                   <SubmitButton pendingLabel="Création…">Créer le tableau</SubmitButton>
                 </div>

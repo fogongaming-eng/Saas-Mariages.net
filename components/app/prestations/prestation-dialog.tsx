@@ -220,7 +220,7 @@ export function PrestationDialog({ open, onOpenChange, item, categories, onSaved
           </Section>
 
           {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
-          <div className="bg-card sticky bottom-0 -mx-4 flex justify-end gap-2 border-t px-4 pt-3 sm:-mx-6 sm:px-6">
+          <div className="bg-card sticky -bottom-4 -mx-4 -mb-4 flex justify-end gap-2 border-t px-4 pt-3 pb-4 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Annuler</Button>
             <SubmitButton pendingLabel="Enregistrement…" disabled={uploading}>{item ? 'Enregistrer' : 'Ajouter à la bibliothèque'}</SubmitButton>
           </div>
