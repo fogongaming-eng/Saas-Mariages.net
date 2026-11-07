@@ -15,6 +15,8 @@ import { listTasks, scheduledBetween } from '@/lib/production/service';
 import { formatDuration, parisParts } from '@/lib/production/time';
 import { taskState } from '@/lib/production/labels';
 import { LiveRefresh } from '@/components/app/production/task-forms';
+import { NewTaskButton } from '@/components/app/production/new-task-dialog';
+import { newTaskData } from '@/lib/production/new-task-data';
 import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = { title: 'Agenda' };
@@ -23,7 +25,7 @@ export const dynamic = 'force-dynamic';
 type SearchParams = { mois?: string; vue?: string; date?: string };
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const { team } = await requireTeam();
+  const { team, user } = await requireTeam();
   const params = await searchParams;
   const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const requestedMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.mois ?? '') ? params.mois! : todayKey.slice(0, 7);
@@ -37,11 +39,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const rangeStart = fromKey(gridStart);
   const rangeEnd = fromKey(addDays(gridEnd, 1));
 
-  const [local, googleDestinations, production, remaining] = await Promise.all([
+  const [local, googleDestinations, production, remaining, taskData] = await Promise.all([
     getAgendaData(team.id, gridStart, gridEnd),
     googleDestinationsForTeam(team.id, 'calendar'),
     scheduledBetween(team.id, rangeStart, rangeEnd),
-    listTasks(team.id, { kind: 'production' }),
+    listTasks(team.id),
+    newTaskData(team.id, user.id),
   ]);
   // Chaque compte Google autorisé est lu à chaque affichage, directement chez Google : aucun cache local.
   const calendars = await Promise.all(googleDestinations.map(async (destination) => {
@@ -75,7 +78,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       id: `tache-${task.id}`,
       label: `${task.title}${task.assignee ? ` · ${task.assignee.name}` : ''}`,
       kind: 'production',
-      href: `/dashboard/taches?tache=${task.id}`,
+      href: `/dashboard/agenda/taches?tache=${task.id}`,
       startTime: clock(task.scheduledStart),
       endTime: sameDay ? clock(task.scheduledEnd) : '23:59',
     });
@@ -97,7 +100,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Agenda" description="Vos dates de mariage, les tâches de l’équipe, vos dates bloquées et vos événements Google Agenda, lus en direct.">
+      <PageHeader title="Agenda" description="Vos événements, les tâches de l’équipe, vos dates bloquées et vos événements Google Agenda, lus en direct.">
+        <NewTaskButton data={taskData} />
         {accounts.length > 0 && (
           <span className="text-muted-foreground text-sm">Synchronisé avec {accounts.map((account) => account.email).join(', ')}</span>
         )}
@@ -130,19 +134,19 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       <LiveRefresh />
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>Tâches restantes</CardTitle>
-          <CardDescription>Les recettes et préparations de l’équipe, de la plus proche à la plus lointaine : la liste se met à jour d’elle-même.</CardDescription>
+          <CardTitle className="flex flex-wrap items-center gap-3">Tâches restantes <Link href="/dashboard/agenda/taches?portee=equipe" className="text-muted-foreground text-sm font-normal underline-offset-4 hover:underline">Ouvrir en grand</Link></CardTitle>
+          <CardDescription>Les tâches de l’équipe, de la plus proche à la plus lointaine : la liste se met à jour d’elle-même.</CardDescription>
         </CardHeader>
         <CardContent>
           {remaining.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Aucune tâche en cours. Elles arrivent ici dès que la production d’un mariage est envoyée à l’équipe.</p>
+            <p className="text-muted-foreground text-sm">Aucune tâche en cours. « Nouvelle tâche » en crée une ; depuis un devis, l’IA prépare la liste pour vous.</p>
           ) : (
             <ul className="divide-y">
               {remaining.slice(0, 30).map((task) => {
                 const state = taskState(task);
                 return (
                   <li key={task.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-                    <Link href={`/dashboard/taches?tache=${task.id}`} className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline">{task.title}</Link>
+                    <Link href={`/dashboard/agenda/taches?tache=${task.id}`} className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline">{task.title}</Link>
                     <span className="text-muted-foreground text-xs">
                       {[task.assignee?.name ?? 'à confier', task.lead?.coupleName, task.scheduledStart ? `${new Date(task.scheduledStart).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })} ${clock(task.scheduledStart)}` : null, task.durationMinutes ? formatDuration(task.durationMinutes) : null].filter(Boolean).join(' · ')}
                     </span>

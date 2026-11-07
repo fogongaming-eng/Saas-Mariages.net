@@ -10,7 +10,7 @@ vi.mock("@/components/app/help-menu", () => ({ HelpMenu: () => <button type="but
 import { Sidebar } from "@/components/app/sidebar";
 import { PlanButton } from "@/components/app/plan-button";
 
-const base = { teamName: "Studio Lumière", userLabel: "Axel Blaze", planName: "Lancement", counters: { newLeads: 0, todo: 0, mailsToReview: 0 }, supportEmail: "support@aumatly.fr" };
+const base = { teamName: "Studio Lumière", userLabel: "Axel Blaze", planName: "Lancement", counters: { newLeads: 0, todo: 0, mailsToReview: 0, tasks: 0 }, supportEmail: "support@aumatly.fr" };
 
 describe("Menu latéral : profil", () => {
   it("nom, offre en petit dessous et « Profiter de l’offre » ; plus d’encadré d’équipe en haut", () => {

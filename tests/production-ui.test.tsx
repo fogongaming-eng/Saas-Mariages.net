@@ -8,7 +8,7 @@ const actions = vi.hoisted(() => ({
   setDoneAction: vi.fn(async () => ({})),
   addFeedbackAction: vi.fn(async () => ({ success: "Retour envoyé." })),
   assignTaskAction: vi.fn(async () => ({})),
-  createProductionTaskAction: vi.fn(async () => ({})),
+  createProductionTaskAction: vi.fn(async (_state: unknown, _form: FormData): Promise<Record<string, string>> => ({})),
   taskDetailAction: vi.fn(),
   proposeProductionAction: vi.fn(),
   sendProductionAction: vi.fn(async () => ({ success: "2 tâches envoyées." })),
@@ -24,7 +24,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
-import { TaskDialog } from "@/components/app/production/task-dialog";
+import { TaskWorkspace } from "@/components/app/production/task-workspace";
+import { NewTaskButton } from "@/components/app/production/new-task-dialog";
 import { ProductionPlanner } from "@/components/app/production/production-planner";
 import { FluxBell, TeamFluxProvider } from "@/components/app/team-flux";
 
@@ -36,8 +37,8 @@ const detail = {
     assignee: { id: 2, name: "Léo" }, createdBy: { id: 1, name: "Inès" }, lead: { id: 3, coupleName: "Léa & Thomas", weddingDate: "2026-11-14" },
     quoteId: 4, doneAt: null, feedbackCount: 1,
   },
-  client: { id: 3, coupleName: "Léa & Thomas", email: "lea@exemple.fr", phone: "06 12 34 56 78", weddingDate: "2026-11-14", guests: 110, location: "Domaine des Tilleuls", budget: null, message: null, notes: null, status: "gagne" },
-  quote: { id: 4, status: "SIGNÉ", lines: [{ priceItemId: 1, name: "Menu Prestige", unit: "personne", quantity: 110, unitPriceCents: 8500, vatRate: 10 }], subtotalCents: 935000, discountCents: 0, taxCents: 93500, totalCents: 1028500, validUntil: "2026-12-01", createdAt: "2026-11-01T10:00:00.000Z" },
+  client: { id: 3, coupleName: "Léa & Thomas", email: "lea@exemple.fr", phone: "06 12 34 56 78", weddingDate: "2026-11-14", guests: 110, location: "Domaine des Tilleuls", budget: null, message: null, notes: null, status: "gagne" as const },
+  quote: { id: 4, status: "SIGNÉ" as const, lines: [{ priceItemId: 1, name: "Menu Prestige", unit: "personne", quantity: 110, unitPriceCents: 8500, vatRate: 10 }], subtotalCents: 935000, discountCents: 0, taxCents: 93500, totalCents: 1028500, validUntil: "2026-12-01", createdAt: "2026-11-01T10:00:00.000Z" },
   feedback: [{ id: 1, body: "110 ou 120 parts ?", createdAt: "2026-11-07T08:00:00.000Z", authorId: 2, author: "Léo" }],
 };
 
@@ -46,33 +47,90 @@ beforeEach(() => {
   actions.taskDetailAction.mockResolvedValue({ ok: true, detail });
 });
 
-describe("Fiche d’une tâche partagée", () => {
-  it("le cuisinier voit la tâche, indique son temps, et passe aux onglets Client et Devis", async () => {
-    const user = userEvent.setup();
-    render(<TaskDialog members={members} me={2} isOwner={false} />);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading", { name: "Foie gras mi-cuit" })).toBeInTheDocument();
-    expect(within(dialog).getByText("Temps à indiquer")).toBeInTheDocument();
-    expect(within(dialog).getByText("Pour vous")).toBeInTheDocument();
-    expect(within(dialog).getByText("110 ou 120 parts ?")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Temps nécessaire, marge comprise"), "2h30");
-    await user.click(within(dialog).getByRole("button", { name: /Planifier/ }));
-    await waitFor(() => expect(actions.setDurationAction).toHaveBeenCalled());
-    expect(await within(dialog).findByText(/2 h 30, prévue samedi 14 novembre/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText("Confier à"), "seule la coordination confie la tâche").not.toBeInTheDocument();
+const summary = (id: number, extra: Record<string, unknown>) => ({
+  id, title: `Tâche ${id}`, description: null, kind: "production", status: "a_faire" as const, durationMinutes: 60,
+  deadlineAt: null, scheduledStart: null, scheduledEnd: null, late: false, assignee: { id: 2, name: "Léo" },
+  createdBy: { id: 1, name: "Inès" }, lead: null, quoteId: null, doneAt: null, feedbackCount: 0, ...extra,
+});
+const NOW = "2026-11-10T13:30:00.000Z";
+const tasks = [
+  summary(11, { title: "Bouillon", status: "terminee", doneAt: "2026-11-09T15:00:00.000Z", scheduledStart: "2026-11-09T13:00:00.000Z", scheduledEnd: "2026-11-09T14:00:00.000Z" }),
+  summary(12, { title: "Pain maison", scheduledStart: "2026-11-11T08:00:00.000Z", scheduledEnd: "2026-11-11T09:00:00.000Z" }),
+  summary(7, { title: "Foie gras mi-cuit", durationMinutes: 150, scheduledStart: "2026-11-10T13:00:00.000Z", scheduledEnd: "2026-11-10T15:30:00.000Z", lead: { id: 3, coupleName: "Léa & Thomas", weddingDate: "2026-11-14" } }),
+  summary(13, { title: "Suprême de volaille", durationMinutes: null }),
+];
+const newTask = {
+  me: 2, members,
+  clients: [{ id: 3, name: "Léa & Thomas", eventDate: "2026-11-14" }],
+  quotes: [{ id: 4, leadId: 3, status: "SIGNÉ", createdAt: "2026-11-01T10:00:00.000Z" }],
+};
+const workspace = (props: Partial<React.ComponentProps<typeof TaskWorkspace>> = {}) => (
+  <TaskWorkspace tasks={tasks} initialDetail={{ ...detail, task: { ...detail.task, durationMinutes: 150, scheduledStart: "2026-11-10T13:00:00.000Z", scheduledEnd: "2026-11-10T15:30:00.000Z" } }}
+    initialSelected={7} members={members} me={2} isOwner={false} scope="moi" newTask={newTask} now={NOW} {...props} />
+);
 
-    await user.click(within(dialog).getByRole("tab", { name: "Client" }));
-    expect(within(dialog).getByText("Domaine des Tilleuls")).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "06 12 34 56 78" })).toHaveAttribute("href", "tel:06 12 34 56 78");
-    await user.click(within(dialog).getByRole("tab", { name: "Devis" }));
-    expect(within(dialog).getByText("Menu Prestige")).toBeInTheDocument();
-    expect(within(dialog).getByText("110 personne")).toBeInTheDocument();
+describe("Espace des tâches, en grand", () => {
+  it("la tâche en cours occupe l’écran ; l’historique est dans l’ordre : terminées, en cours, temps à indiquer, à venir", async () => {
+    render(workspace());
+    expect(screen.getByRole("heading", { level: 2, name: "Foie gras mi-cuit" })).toBeInTheDocument();
+    expect(screen.getByText(/Reste 2 h sur le créneau prévu/)).toBeInTheDocument();
+    const history = within(screen.getByRole("complementary", { name: "Historique des tâches" }));
+    const order = history.getAllByRole("button").map((button) => button.textContent);
+    expect(order.map((text) => ["Bouillon", "Foie gras mi-cuit", "Suprême de volaille", "Pain maison"].find((name) => text?.includes(name)))).toEqual(["Bouillon", "Foie gras mi-cuit", "Suprême de volaille", "Pain maison"]);
+    expect(history.getByRole("button", { name: /Foie gras mi-cuit/ })).toHaveAttribute("aria-current", "true");
+    for (const heading of ["Terminées", "En cours", "Temps à indiquer", "À venir"]) expect(history.getByText(heading)).toBeInTheDocument();
   });
 
-  it("une tâche d’un autre espace : le message d’erreur, pas de fiche", async () => {
-    actions.taskDetailAction.mockResolvedValue({ ok: false, error: "Cette tâche n’existe pas dans votre espace." });
-    render(<TaskDialog members={members} me={2} isOwner={false} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("n’existe pas dans votre espace");
+  it("choisir une autre tâche l’affiche en grand ; onglets Client, Devis et Discussion ; un message part dans le fil", async () => {
+    const user = userEvent.setup();
+    actions.taskDetailAction.mockResolvedValue({ ok: true, detail: { ...detail, task: { ...detail.task, id: 13, title: "Suprême de volaille", durationMinutes: null } } });
+    render(workspace());
+    await user.click(within(screen.getByRole("complementary", { name: "Historique des tâches" })).getByRole("button", { name: /Suprême de volaille/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Suprême de volaille" })).toBeInTheDocument();
+    expect(actions.taskDetailAction).toHaveBeenCalledWith(13);
+    expect(window.location.search).toContain("tache=13");
+    // Le temps n'est pas encore donné : la question vient en premier, en grand.
+    await user.type(screen.getByLabelText("Temps nécessaire, marge comprise"), "2h30");
+    await user.click(screen.getByRole("button", { name: /Planifier/ }));
+    await waitFor(() => expect(actions.setDurationAction).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("tab", { name: "Client" }));
+    expect(screen.getByText("Domaine des Tilleuls")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "06 12 34 56 78" })).toHaveAttribute("href", "tel:06 12 34 56 78");
+    await user.click(screen.getByRole("tab", { name: "Devis" }));
+    expect(screen.getByText("Menu Prestige")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Discussion/ }));
+    expect(screen.getByText("110 ou 120 parts ?")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Écrire un message"), "120 parts, confirmé.");
+    await user.click(screen.getByRole("button", { name: /Envoyer/ }));
+    await waitFor(() => expect(actions.addFeedbackAction).toHaveBeenCalled());
+  });
+
+  it("sans tâche : un état vide qui propose d’en créer une", () => {
+    render(workspace({ tasks: [], initialDetail: null, initialSelected: null }));
+    expect(screen.getByText("Aucune tâche pour vous")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Créer une tâche/ })).toBeInTheDocument();
+  });
+});
+
+describe("+ Nouvelle tâche", () => {
+  it("un clic ouvre la fiche : titre, pour qui, client et son devis signé, puis envoi", async () => {
+    const user = userEvent.setup();
+    actions.createProductionTaskAction.mockResolvedValue({ success: "« Pièce montée » envoyée." });
+    render(<NewTaskButton data={{ ...newTask, me: 1 }} />);
+    await user.click(screen.getByRole("button", { name: /Nouvelle tâche/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Tâche"), "Pièce montée");
+    expect(within(dialog).getByLabelText("Pour")).toHaveValue("2");
+    await user.selectOptions(within(dialog).getByLabelText("Client"), "3");
+    expect(within(dialog).getByLabelText("Devis")).toHaveValue("4");
+    expect(within(dialog).getByText(/le jour de l’événement \(14\/11\/2026\) à midi/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /Envoyer la tâche/ }));
+    await waitFor(() => expect(actions.createProductionTaskAction).toHaveBeenCalled());
+    const sent = actions.createProductionTaskAction.mock.calls[0]![1] as unknown as FormData;
+    expect(Object.fromEntries(sent.entries())).toMatchObject({ title: "Pièce montée", assigneeId: "2", leadId: "3", quoteId: "4" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(navigation.refresh).toHaveBeenCalled();
   });
 });
 
@@ -133,7 +191,7 @@ describe("Indications en direct", () => {
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(await screen.findByRole("status")).toHaveTextContent("Nouvelle tâche : Foie gras mi-cuit");
     expect(calls[1]).toBe("/api/flux?apres=8");
-    expect(screen.getByRole("link", { name: "Voir la tâche" })).toHaveAttribute("href", "/dashboard/taches?tache=7");
+    expect(screen.getByRole("link", { name: "Voir la tâche" })).toHaveAttribute("href", "/dashboard/agenda/taches?tache=7");
     expect(seen).toHaveLength(1);
     const bell = screen.getByRole("button", { name: "Indications de l’équipe : 1 nouvelle" });
     await user.click(bell);

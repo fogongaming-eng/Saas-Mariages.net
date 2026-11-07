@@ -2,7 +2,7 @@ import {
   CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, Mail, Settings, type LucideIcon,
 } from 'lucide-react';
 
-export type Counter = 'newLeads' | 'mailsToReview' | 'todo';
+export type Counter = 'newLeads' | 'mailsToReview' | 'todo' | 'tasks';
 export type NavTab = { href: string; label: string };
 export type NavItem = {
   href: string;
@@ -24,7 +24,7 @@ export type NavItem = {
 export const NAVIGATION: NavItem[] = [
   {
     href: '/dashboard', label: 'Accueil', icon: LayoutDashboard, counter: 'todo',
-    tabs: [{ href: '/dashboard', label: 'Vue d’ensemble' }, { href: '/dashboard/taches', label: 'Tâches' }, { href: '/dashboard/rapports', label: 'Rapports' }],
+    tabs: [{ href: '/dashboard', label: 'Vue d’ensemble' }, { href: '/dashboard/rapports', label: 'Rapports' }],
     also: ['/dashboard/notifications'],
   },
   {
@@ -32,7 +32,10 @@ export const NAVIGATION: NavItem[] = [
     tabs: [{ href: '/dashboard/demandes', label: 'Demandes' }, { href: '/dashboard/couples', label: 'Couples' }],
   },
   { href: '/dashboard/emails', label: 'E-mails', icon: Mail, counter: 'mailsToReview' },
-  { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
+  {
+    href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays, counter: 'tasks',
+    tabs: [{ href: '/dashboard/agenda', label: 'Calendrier' }, { href: '/dashboard/agenda/taches', label: 'Tâches' }],
+  },
   {
     href: '/dashboard/tarifs', label: 'Devis et contrats', icon: FileSignature,
     tabs: [{ href: '/dashboard/tarifs', label: 'Tarifs et devis' }, { href: '/dashboard/contrats', label: 'Contrats et paiements' }],

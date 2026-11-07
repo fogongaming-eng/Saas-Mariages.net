@@ -18,8 +18,8 @@ async function actor(): Promise<Actor> {
 }
 
 function refresh() {
-  revalidatePath('/dashboard/taches');
-  revalidatePath('/dashboard/agenda');
+  revalidatePath('/dashboard/agenda', 'layout');
+  revalidatePath('/dashboard');
 }
 
 /** Erreurs attendues (droits, saisie) dites telles quelles ; le reste reste au journal. */
@@ -58,6 +58,7 @@ export async function createProductionTaskAction(_: ProductionState, formData: F
       description: String(formData.get('description') ?? ''),
       assigneeId: id(formData.get('assigneeId')),
       leadId: id(formData.get('leadId')),
+      quoteId: id(formData.get('quoteId')),
       deadlineAt: deadline,
       durationMinutes: minutes,
     });

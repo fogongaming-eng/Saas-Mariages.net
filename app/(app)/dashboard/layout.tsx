@@ -1,16 +1,17 @@
 import { after } from 'next/server';
-import { and, count, eq, or } from 'drizzle-orm';
+import { and, count, eq, ne, or } from 'drizzle-orm';
 import { AlertTriangle, Search } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
 import { SetupGuide } from '@/components/app/setup-guide';
 import { SectionTabs } from '@/components/app/section-tabs';
+import { MainFrame } from '@/components/app/main-frame';
 import { IncomingCall } from '@/components/app/appel-entrant';
 import { EditorBrowserNotice } from '@/components/app/environment-notices';
 import { FluxBell, TeamFluxProvider } from '@/components/app/team-flux';
 import { unreadCount } from '@/lib/production/service';
 import { db } from '@/lib/db/drizzle';
-import { destinations, deviceTokens, leads, mailItems, notifications, teamMembers } from '@/lib/db/schema';
+import { destinations, deviceTokens, leads, mailItems, notifications, teamMembers, workTasks } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
@@ -23,7 +24,7 @@ import { ensureGoogleProfile } from '@/lib/google/profile';
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, team, plan } = await requireTeam();
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread, [{ value: tasks }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
@@ -35,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     getUsage(team.id),
     db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
     unreadCount(team.id, user.id),
+    db.select({ value: count() }).from(workTasks).where(and(eq(workTasks.teamId, team.id), eq(workTasks.assigneeId, user.id), ne(workTasks.status, 'terminee'))),
   ]);
   const fictional = process.env.SEED_DEMO === '1' || process.env.E2E_FIXTURES === '1';
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
@@ -66,7 +68,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         userImage={user.image}
         planName={plan.name}
         upgrade={!planSummary.top}
-        counters={{ newLeads, todo, mailsToReview }}
+        counters={{ newLeads, todo, mailsToReview, tasks }}
         supportEmail={siteConfig.supportEmail}
         isAdmin={isAdminEmail(user.email)}
         feedback={feedback}
@@ -88,7 +90,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <PlanButton plan={planSummary} />
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">
+        <MainFrame top={<>
           {/* Données fictives (présentation, tests) : impossible de confondre cette version avec la vraie. */}
           {fictional && (
             <div role="note" className="bg-warning/10 mb-6 rounded-lg px-4 py-3 text-sm">
@@ -109,8 +111,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <a href="/api/google/start" className="font-medium whitespace-nowrap underline-offset-4 hover:underline">{googleToRenew ? 'Reconnecter Google' : 'Compléter la liaison'}</a>
             </div>
           )}
-          <SectionTabs />{children}
-        </main>
+          <SectionTabs />
+        </>}>
+          {children}
+        </MainFrame>
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}

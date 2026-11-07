@@ -3,21 +3,18 @@
 import * as React from 'react';
 import { useActionState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Clock, MoveRight, RotateCcw, Send, UserRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Check, Clock, MoveRight, RotateCcw, UserRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { SubmitButton } from '@/components/submit-button';
 import {
-  addFeedbackAction, assignTaskAction, createProductionTaskAction, rescheduleAction, setDoneAction, setDurationAction,
+  assignTaskAction, rescheduleAction, setDoneAction, setDurationAction,
   type ProductionState,
 } from '@/app/(app)/dashboard/taches/production-actions';
 import { TEAM_EVENT, announce } from '@/components/app/team-flux';
 
 export type MemberOption = { userId: number; name: string; job: string | null };
-export type LeadOption = { id: number; coupleName: string; weddingDate: string | null };
 
 /** Message d'une action : réussite, avertissement (retard, chevauchement) ou erreur. */
 export function ActionNotice({ state, className }: { state: ProductionState; className?: string }) {
@@ -105,22 +102,6 @@ export function DoneButton({ taskId, done, onDone }: { taskId: number; done: boo
   );
 }
 
-/** Un retour (erreur, question…) : affiché chez la personne qui a envoyé la tâche. */
-export function FeedbackForm({ taskId, onDone }: { taskId: number; onDone?: () => void }) {
-  const [state, action] = useActionState<ProductionState, FormData>(addFeedbackAction, {});
-  const form = React.useRef<HTMLFormElement>(null);
-  useAfter(state, React.useCallback(() => { form.current?.reset(); onDone?.(); }, [onDone]));
-  return (
-    <form ref={form} action={action} className="space-y-2">
-      <input type="hidden" name="taskId" value={taskId} />
-      <Label htmlFor={`retour-${taskId}`} className="text-xs">Faire un retour</Label>
-      <Textarea id={`retour-${taskId}`} name="body" rows={2} maxLength={2000} placeholder="Une erreur dans le devis, une quantité à confirmer…" required />
-      <SubmitButton size="sm" variant="outline"><Send /> Envoyer le retour</SubmitButton>
-      <ActionNotice state={state} />
-    </form>
-  );
-}
-
 export function AssignForm({ taskId, assigneeId, members, onDone }: { taskId: number; assigneeId: number | null; members: MemberOption[]; onDone?: () => void }) {
   const [state, action] = useActionState<ProductionState, FormData>(assignTaskAction, {});
   useAfter(state, onDone);
@@ -136,52 +117,6 @@ export function AssignForm({ taskId, assigneeId, members, onDone }: { taskId: nu
         <SubmitButton size="sm" variant="outline"><UserRound /> Confier</SubmitButton>
       </div>
       <ActionNotice state={state} />
-    </form>
-  );
-}
-
-/** Nouvelle tâche envoyée à un membre de l'équipe (la coordination). */
-export function NewTaskForm({ members, leads, me }: { members: MemberOption[]; leads: LeadOption[]; me: number }) {
-  const [state, action] = useActionState<ProductionState, FormData>(createProductionTaskAction, {});
-  const form = React.useRef<HTMLFormElement>(null);
-  useAfter(state, React.useCallback(() => form.current?.reset(), []));
-  const cooks = [...members].sort((a, b) => Number(Boolean(b.job)) - Number(Boolean(a.job)));
-  return (
-    <form ref={form} action={action} className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="nouvelle-titre">Tâche</Label>
-        <Input id="nouvelle-titre" name="title" maxLength={200} required placeholder="ex. Foie gras mi-cuit, 110 parts" />
-      </div>
-      <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="nouvelle-description">Description</Label>
-        <Textarea id="nouvelle-description" name="description" rows={2} maxLength={4000} placeholder="Précisions, quantités, allergies…" />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="nouvelle-pour">Confier à</Label>
-        <Select id="nouvelle-pour" name="assigneeId" defaultValue={cooks.find((member) => member.userId !== me)?.userId ?? me}>
-          {cooks.map((member) => <option key={member.userId} value={member.userId}>{member.name}{member.userId === me ? ' (vous)' : ''}{member.job ? ` — ${member.job}` : ''}</option>)}
-        </Select>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="nouvelle-client">Pour le couple</Label>
-        <Select id="nouvelle-client" name="leadId" defaultValue="">
-          <option value="">Aucun</option>
-          {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.coupleName}{lead.weddingDate ? ` — ${lead.weddingDate.split('-').reverse().join('/')}` : ''}</option>)}
-        </Select>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="nouvelle-echeance">À terminer pour</Label>
-        <Input id="nouvelle-echeance" type="datetime-local" name="deadline" step={900} />
-        <p className="text-muted-foreground text-xs">Vide : le jour du mariage à midi.</p>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="nouvelle-duree">Temps (si vous le connaissez)</Label>
-        <Input id="nouvelle-duree" name="duration" placeholder="Sinon, la personne l’indiquera" />
-      </div>
-      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <SubmitButton><Send /> Envoyer la tâche</SubmitButton>
-        <ActionNotice state={state} />
-      </div>
     </form>
   );
 }
@@ -204,9 +139,4 @@ export function LiveRefresh({ everyMs }: { everyMs?: number }) {
     };
   }, [router, everyMs]);
   return null;
-}
-
-export function OpenTaskButton({ taskId, label = 'Ouvrir' }: { taskId: number; label?: string }) {
-  const router = useRouter();
-  return <Button type="button" size="sm" variant="ghost" onClick={() => router.push(`/dashboard/taches?tache=${taskId}`, { scroll: false })}>{label}</Button>;
 }

@@ -385,4 +385,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Après le passage de Copilot : rien de cassé dans le code (ses deux retouches sont reprises) ; bandeau « version
   d'essai » quand des données fictives tournent, et avertissement quand Aumatly est ouvert dans le navigateur d'un
   éditeur de code (Google y refuse la connexion).
-
+- 2026-11-07 — Tâches refaites dans l'Agenda (retour du fondateur : « tout doit être dans Agenda… on ne peut pas créer
+  des nouvelles tâches correctement… le visuel est horrible »). Onglets Calendrier / Tâches ; « + Nouvelle tâche » en un
+  clic (Agenda, accueil, espace des tâches) : titre, pour qui, client et son devis, échéance, temps ; second onglet
+  « Depuis un devis (IA) ». Espace des tâches en grand (plein écran possible) : la tâche actuelle occupe l'écran, à droite
+  l'historique dans l'ordre du temps (terminées, en cours, temps à indiquer, à venir). Fil de discussion par tâche entre
+  profils, en direct. Accueil d'un profil d'équipe centré sur ses tâches ; compteur de tâches sur « Agenda ».
+  `/dashboard/taches` redirige vers `/dashboard/agenda/taches`.

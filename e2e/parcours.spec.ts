@@ -86,7 +86,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   await login(page);
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
-    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
+    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
     '/dashboard/couples', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
@@ -537,8 +537,10 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await cook.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
   await cook.getByRole('button', { name: /créer mon espace/i }).click();
   await cook.waitForURL(/\/dashboard/);
+  // L'ancienne adresse des tâches mène à l'espace des tâches de l'Agenda.
   await cook.goto(`${origin}/dashboard/taches`);
-  await expect(cook.getByText(/Rien de prévu/)).toBeVisible();
+  await cook.waitForURL(/\/dashboard\/agenda\/taches/);
+  await expect(cook.getByText('Aucune tâche pour vous')).toBeVisible();
 
   // La coordination lui donne son métier, puis lui envoie une tâche pour un couple.
   await page.reload();
@@ -546,36 +548,47 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await member.getByLabel(`Métier de ${cookEmail}`).fill('Cuisinier');
   await member.getByRole('button', { name: 'OK' }).click();
   await expect(member.getByText('Enregistré.')).toBeVisible();
-  await page.goto('/dashboard/taches?vue=equipe');
-  await page.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
-  await page.getByLabel('Description').fill('110 parts');
-  await page.getByLabel('Confier à').selectOption({ label: `${cookEmail} — Cuisinier` });
-  await page.getByLabel('Pour le couple').selectOption({ label: 'Léa & Thomas — 14/06/2027' });
-  await page.getByRole('button', { name: /Envoyer la tâche/ }).click();
-  await expect(page.getByText('« Foie gras mi-cuit » envoyée.')).toBeVisible();
+  // « + Nouvelle tâche » depuis l'Agenda : un clic, la fiche, l'envoi.
+  await page.goto('/dashboard/agenda');
+  await page.getByRole('button', { name: /Nouvelle tâche/ }).click();
+  const create = page.getByRole('dialog');
+  await create.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
+  await create.getByLabel('Description').fill('110 parts');
+  await create.getByLabel('Pour').selectOption({ label: `${cookEmail} — Cuisinier` });
+  await create.getByLabel('Client').selectOption({ label: 'Léa & Thomas — 14/06/2027' });
+  await create.getByRole('button', { name: /Envoyer la tâche/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: '« Foie gras mi-cuit » envoyée.' })).toBeVisible();
+  await expect(create).toBeHidden();
+  await page.goto('/dashboard/agenda/taches?portee=equipe');
 
-  // Sur le téléphone, sans recharger : la bulle, puis la tâche dans « Temps à indiquer ».
+  // Sur le téléphone, sans recharger : la bulle, puis la tâche affichée en grand, qui demande son temps.
   await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
-  const estimate = cook.getByRole('region', { name: /Temps à indiquer/ }).or(cook.locator('section[aria-labelledby="a-estimer"]'));
-  await expect(estimate.getByText('Foie gras mi-cuit')).toBeVisible({ timeout: 20_000 });
-  await estimate.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
-  await estimate.getByRole('button', { name: /Planifier/ }).click();
+  const current = cook.getByRole('region', { name: 'Tâche sélectionnée' });
+  await expect(current.getByRole('heading', { name: 'Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+  await current.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
+  await current.getByRole('button', { name: /Planifier/ }).click();
   await expect(cook.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' })).toBeVisible();
-  await expect(cook.locator('section[aria-labelledby="mon-planning"]').getByText('Foie gras mi-cuit')).toBeVisible();
+  const history = cook.getByRole('complementary', { name: 'Historique des tâches' });
+  await expect(history.getByText('À venir')).toBeVisible();
+  await expect(history.getByRole('button', { name: /Foie gras mi-cuit/ })).toBeVisible();
 
   // Sur l'ordinateur, en direct : le temps donné par le cuisinier.
   await expect(page.getByRole('status').filter({ hasText: 'Foie gras mi-cuit : 2 h 30' })).toBeVisible({ timeout: 20_000 });
 
-  // Le cuisinier ouvre la fiche : le client, puis un retour, reçu en direct par la coordination.
-  await cook.locator('section[aria-labelledby="mon-planning"]').getByRole('button', { name: 'Ouvrir' }).click();
-  const sheet = cook.getByRole('dialog');
-  await sheet.getByRole('tab', { name: 'Client' }).click();
-  await expect(sheet.getByText('Domaine de Rochevieille', { exact: true })).toBeVisible();
-  await sheet.getByRole('tab', { name: 'Tâche' }).click();
-  await sheet.getByLabel('Faire un retour').fill('Le couple annonce 110 invités : je pars sur 110 parts ?');
-  await sheet.getByRole('button', { name: /Envoyer le retour/ }).click();
-  await expect(sheet.getByText('Retour envoyé.')).toBeVisible();
+  // Le cuisinier consulte le client, puis écrit dans la discussion : la coordination le reçoit en direct et répond.
+  await current.getByRole('tab', { name: 'Client' }).click();
+  await expect(current.getByText('Domaine de Rochevieille', { exact: true })).toBeVisible();
+  await current.getByRole('tab', { name: /Discussion/ }).click();
+  await current.getByLabel('Écrire un message').fill('Le client annonce 110 invités : je pars sur 110 parts ?');
+  await current.getByRole('button', { name: /Envoyer/ }).click();
+  await expect(current.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Retour sur Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+  const desk = page.getByRole('region', { name: 'Tâche sélectionnée' });
+  await desk.getByRole('tab', { name: /Discussion/ }).click();
+  await expect(desk.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible({ timeout: 20_000 });
+  await desk.getByLabel('Écrire un message').fill('Oui, 110 parts.');
+  await desk.getByRole('button', { name: /Envoyer/ }).click();
+  await expect(cook.getByRole('status').filter({ hasText: 'Oui, 110 parts.' })).toBeVisible({ timeout: 20_000 });
 
   // L'agenda montre la liste des tâches restantes.
   await page.goto('/dashboard/agenda');

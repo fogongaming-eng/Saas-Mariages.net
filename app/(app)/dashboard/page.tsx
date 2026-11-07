@@ -12,6 +12,9 @@ import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
 import { SendReplyDialog } from '@/components/app/send-reply-dialog';
 import { LeadKanban } from '@/components/app/lead-kanban';
+import { NewTaskButton } from '@/components/app/production/new-task-dialog';
+import { TasksQuickCard } from '@/components/app/production/tasks-quick-card';
+import { newTaskData } from '@/lib/production/new-task-data';
 
 import styles from './dashboard.module.css';
 
@@ -29,7 +32,7 @@ function delayLabel(minutes: number | null) {
 type Task = { color: string; text: string; href: string };
 
 export default async function DashboardPage() {
-  const { user, team } = await requireTeam();
+  const { user, team, role } = await requireTeam();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const yearStart = new Date(Date.UTC(Number(today.slice(0, 4)), 0, 1));
   const since30 = Date.now() - 30 * 86_400_000;
@@ -46,11 +49,21 @@ export default async function DashboardPage() {
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
     listTasks(team.id, { assigneeId: user.id }),
   ]);
-  const toEstimate = myTasks.filter((task) => !task.durationMinutes).length;
+  const taskData = await newTaskData(team.id, user.id);
 
   const firstName = user.name?.trim().split(/\s+/)[0] || null;
 
   const googleLinked = googleRows.some((row) => isOAuthGoogle(row.kind, row.config) && googleLinkComplete(row.config));
+
+  // Un profil de l'équipe (cuisine, service…) : son accueil, ce sont ses tâches.
+  if (role !== 'owner') {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <h1 className="mb-6 text-2xl font-semibold sm:text-3xl">{firstName ? `Bonjour ${firstName}` : 'Bonjour'}</h1>
+        <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={new Date()} />
+      </div>
+    );
+  }
 
   // Espace neuf : pas de chiffres vides ni de demande d'exemple, seulement les vraies premières étapes.
   if (allLeads.length === 0) {
@@ -123,16 +136,11 @@ export default async function DashboardPage() {
           </h2>
         </div>
         <div className="refonte-row">
+          <NewTaskButton data={taskData} variant="outline" />
           <Link href="/dashboard/demandes/nouvelle" className="refonte-btn prim">+ Nouvelle demande</Link>
         </div>
       </div>
-      {myTasks.length > 0 && (
-        <Link href="/dashboard/taches" className="bg-card hover:bg-muted/60 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm transition-colors">
-          <span className="font-medium">Vous avez {myTasks.length} tâche{myTasks.length > 1 ? 's' : ''} à faire</span>
-          {toEstimate > 0 && <span className="text-muted-foreground">dont {toEstimate} sans temps indiqué</span>}
-          <span className="text-primary ml-auto font-medium">Voir mes tâches</span>
-        </Link>
-      )}
+      <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={now} />
 
       {openCount > 0 && (
         <Link href="/dashboard/notifications" className="bg-card hover:bg-muted/60 mb-6 flex items-center justify-between gap-4 rounded-2xl border px-6 py-4 transition-colors">

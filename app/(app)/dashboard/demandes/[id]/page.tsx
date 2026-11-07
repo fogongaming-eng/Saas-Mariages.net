@@ -135,14 +135,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                       const state = taskState(task);
                       return (
                         <li key={task.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                          <Link href={`/dashboard/taches?vue=equipe&tache=${task.id}`} className="min-w-0 flex-1 truncate underline-offset-4 hover:underline">{task.title}</Link>
+                          <Link href={`/dashboard/agenda/taches?portee=equipe&tache=${task.id}`} className="min-w-0 flex-1 truncate underline-offset-4 hover:underline">{task.title}</Link>
                           <span className="text-muted-foreground hidden truncate text-xs sm:inline">{task.assignee?.name ?? 'à confier'}</span>
                           <Badge variant={state.variant}>{state.label}</Badge>
                         </li>
                       );
                     })}
                   </ul>
-                  {production.length > 8 && <Link href="/dashboard/taches?vue=equipe" className="text-muted-foreground text-xs underline-offset-4 hover:underline">Voir les {production.length} tâches</Link>}
+                  {production.length > 8 && <Link href="/dashboard/agenda/taches?portee=equipe" className="text-muted-foreground text-xs underline-offset-4 hover:underline">Voir les {production.length} tâches</Link>}
                 </div>
               )}
               <ProductionPlanner

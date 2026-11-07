@@ -28,5 +28,5 @@ test('navigation : aucun compteur écrit en dur, tous viennent des données de l
   const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8');
   assert.doesNotMatch(sidebar, /badge:\s*["'`]\d/);
   const layout = readFileSync(resolve(root, 'app/(app)/dashboard/layout.tsx'), 'utf8');
-  assert.match(layout, /counters=\{\{ newLeads, todo, mailsToReview \}\}/);
+  assert.match(layout, /counters=\{\{ newLeads, todo, mailsToReview, tasks \}\}/);
 });

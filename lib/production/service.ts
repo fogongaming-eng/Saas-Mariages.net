@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { db } from '@/lib/db/drizzle';
@@ -269,11 +269,13 @@ export async function assignTask(actor: Actor, taskId: number, assigneeId: numbe
 }
 
 /** Tâches de l'espace (toutes, ou celles d'une personne), du plus urgent au plus lointain. */
-export async function listTasks(teamId: number, filter: { assigneeId?: number; leadId?: number; includeDone?: boolean; kind?: 'production' | 'tache' } = {}): Promise<TaskSummary[]> {
+export async function listTasks(teamId: number, filter: { assigneeId?: number; leadId?: number; includeDone?: boolean; doneSince?: Date; kind?: 'production' | 'tache' } = {}): Promise<TaskSummary[]> {
   const conditions = [eq(workTasks.teamId, teamId)];
   if (filter.assigneeId) conditions.push(eq(workTasks.assigneeId, filter.assigneeId));
   if (filter.leadId) conditions.push(eq(workTasks.leadId, filter.leadId));
-  if (!filter.includeDone) conditions.push(ne(workTasks.status, 'terminee'));
+  // Historique : les tâches ouvertes, plus celles terminées depuis `doneSince` (sans tout l'historique de l'espace).
+  if (filter.doneSince) conditions.push(or(ne(workTasks.status, 'terminee'), gte(workTasks.doneAt, filter.doneSince))!);
+  else if (!filter.includeDone) conditions.push(ne(workTasks.status, 'terminee'));
   if (filter.kind) conditions.push(eq(workTasks.kind, filter.kind));
   const rows = await db.select().from(workTasks).where(and(...conditions)).orderBy(asc(workTasks.scheduledStart), asc(workTasks.deadlineAt), asc(workTasks.id)).limit(500);
   return summarize(teamId, rows);
