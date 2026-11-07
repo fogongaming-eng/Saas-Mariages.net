@@ -14,6 +14,7 @@ import { aiConfigured } from '@/lib/ai/draft';
 import { ollamaConfig } from '@/lib/ai/ollama';
 import { answerFeedbackAction, markMessageRead } from './actions';
 import { STATE_LABEL, runDoctor } from '@/lib/integrations/doctor';
+import { adminListTickets } from '@/lib/support/service';
 
 export const metadata: Metadata = { title: 'Espace fondateur' };
 export const dynamic = 'force-dynamic';
@@ -60,6 +61,8 @@ export default async function FounderPage() {
     // Agent de connexion en lecture seule : vrais appels aux services, aucune modification.
     runDoctor({ env: { ...process.env }, repair: false }),
   ]);
+  // Demandes d'assistance qui attendent l'équipe (nouvelles, en attente, en cours).
+  const openTickets = (await adminListTickets()).filter((row) => ['nouveau', 'en_attente', 'en_cours'].includes(row.ticket.status)).length;
   const peak = Math.max(1, ...series.map((d) => d.value));
   const signups14 = series.reduce((total, d) => total + d.value, 0);
   const agentsOff = process.env.AGENTS_DISABLED === 'true';
@@ -68,7 +71,10 @@ export default async function FounderPage() {
   return (
     <>
       <PageHeader title="Espace fondateur" description="La plateforme d’un coup d’œil : prestataires, abonnements, IA et messages reçus. Visible seulement par les adresses de ADMIN_EMAILS." />
-      <div className="mb-4 flex justify-end"><Button asChild variant="outline"><Link href="/dashboard/fondateur/paperclip">Paperclip · agents développeurs</Link></Button></div>
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Button asChild variant={openTickets ? 'default' : 'outline'}><Link href="/dashboard/fondateur/support">Assistance{openTickets ? ` · ${openTickets} à traiter` : ''}</Link></Button>
+        <Button asChild variant="outline"><Link href="/dashboard/fondateur/paperclip">Paperclip · agents développeurs</Link></Button>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Store} label="Prestataires" value={String(stats.teamsTotal)} hint={`+${stats.teamsNew} ces 7 derniers jours`} />

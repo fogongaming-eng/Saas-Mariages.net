@@ -1121,3 +1121,49 @@ export const profileSuggestions = pgTable('profile_suggestions', {
 });
 
 export type ProfileSuggestion = typeof profileSuggestions.$inferSelect;
+
+// ── Assistance : demandes adressées à l'équipe Aumatly ──────────────────────────────────────
+
+export const SUPPORT_STATUSES = ['nouveau', 'en_attente', 'en_cours', 'attente_utilisateur', 'resolu'] as const;
+export type SupportStatus = (typeof SUPPORT_STATUSES)[number];
+export const SUPPORT_TOPICS = ['demarrer', 'demandes', 'emails', 'agenda', 'devis', 'fichiers', 'equipe', 'compte', 'autre'] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+
+/**
+ * Une demande d'assistance d'un prestataire, avec son état (nouveau → en cours → en attente de l'utilisateur → résolu).
+ * Lue et traitée depuis l'espace fondateur (ADMIN_EMAILS) ; prête pour un futur outil d'administration.
+ */
+export const supportTickets = pgTable(
+  'support_tickets',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    subject: varchar('subject', { length: 160 }).notNull(),
+    topic: varchar('topic', { length: 20 }).$type<SupportTopic>().notNull().default('autre'),
+    status: varchar('status', { length: 24 }).$type<SupportStatus>().notNull().default('nouveau'),
+    /** Page d'où la demande est partie (aide au diagnostic, jamais de contenu de page). */
+    page: varchar('page', { length: 200 }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('support_tickets_team_idx').on(t.teamId, t.updatedAt), index('support_tickets_status_idx').on(t.status, t.updatedAt)]
+);
+
+export const supportMessages = pgTable(
+  'support_messages',
+  {
+    id: serial('id').primaryKey(),
+    ticketId: integer('ticket_id').notNull().references(() => supportTickets.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    /** utilisateur : le prestataire ; support : l'équipe Aumatly ; assistant : la réponse de l'assistant d'aide. */
+    author: varchar('author', { length: 12 }).$type<'utilisateur' | 'support' | 'assistant'>().notNull(),
+    authorUserId: integer('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('support_messages_ticket_idx').on(t.ticketId, t.createdAt)]
+);
+
+export type SupportTicket = typeof supportTickets.$inferSelect;
+export type SupportMessage = typeof supportMessages.$inferSelect;

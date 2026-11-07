@@ -28,6 +28,9 @@ export const AGENT_DEFINITIONS = {
   // L0 (7 nov. 2026) : établit la liste des recettes et préparations d'un événement à partir du devis validé ; la
   // coordination la relit, la confie aux bonnes personnes et l'envoie.
   production: { name: 'production', role: 'Établit la liste des recettes et préparations d’un événement à partir du devis validé ; ne fait que proposer.', maxAutonomy: 'L0', promptVersion: 1 },
+  // L0 (7 nov. 2026) : répond aux questions d'aide à partir des seuls articles du centre d'aide ; n'agit sur rien, et
+  // passe la main à l'équipe Aumatly (demande d'assistance) quand les articles ne suffisent pas.
+  assistance: { name: 'assistance', role: 'Répond aux questions d’aide à partir des articles du centre d’aide ; n’agit sur rien.', maxAutonomy: 'L0', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 

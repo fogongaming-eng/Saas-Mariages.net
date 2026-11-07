@@ -232,6 +232,13 @@
       "when": 1794081491741,
       "tag": "0032_taches_proposees_devis_signe",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794082904348,
+      "tag": "0033_assistance_demandes",
+      "breakpoints": true
     }
   ]
 }

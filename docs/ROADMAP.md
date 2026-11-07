@@ -455,3 +455,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   jour ouvre sa répartition par catégorie puis ses e-mails. « Statistiques détaillées » ouvre la vue animée : chiffres
   clés qui défilent, barres par mois, par jour de la semaine et par heure, et les chiffres en tableau. Lecture seule de ce
   qu'Aumatly a déjà trié ; aucun accès Gmail supplémentaire.
+- 2026-11-07 — Centre d'aide et assistance (cahier Copilot §9). Aide et support (Paramètres › Aide) : une grande
+  recherche, les sujets, 24 articles écrits ; « Demander » trouve les articles les plus proches puis, si l'IA est
+  configurée, rédige une réponse à partir d'eux seuls (agent `assistance` sous `runAgent`, un article inventé n'est jamais
+  cité). « Écrire à l'équipe » crée une demande suivie avec ses états (Nouveau, En attente, En cours, En attente de votre
+  réponse, Résolu), la réponse de l'assistant et la page d'origine. Espace fondateur › Assistance : toutes les demandes,
+  à traiter d'abord, réponse et changement d'état. Dix demandes ouvertes au plus par espace. Migration 0033.
