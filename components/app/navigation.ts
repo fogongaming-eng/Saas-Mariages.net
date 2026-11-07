@@ -38,7 +38,7 @@ export const NAVIGATION: NavItem[] = [
   },
   {
     href: '/dashboard/tarifs', label: 'Devis et contrats', icon: FileSignature,
-    tabs: [{ href: '/dashboard/tarifs', label: 'Tarifs et devis' }, { href: '/dashboard/contrats', label: 'Contrats et paiements' }],
+    tabs: [{ href: '/dashboard/tarifs', label: 'Prestations' }, { href: '/dashboard/contrats', label: 'Contrats et paiements' }],
   },
   {
     href: '/dashboard/fichiers', label: 'Fichiers', icon: FolderOpen,

@@ -1,77 +1,62 @@
 import type { Metadata } from 'next';
-import { asc, eq } from 'drizzle-orm';
-import { AlertTriangle, Check, FileSpreadsheet } from 'lucide-react';
+import { AlertTriangle, Check } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { db } from '@/lib/db/drizzle';
-import { priceItems } from '@/lib/db/schema';
-import { googleSheetsForTeam } from '@/lib/google/sheets';
-import { pullPrices } from '@/lib/google/price-sync';
-import { requireTeam } from '@/lib/team';
-import { ensureGoogleFiles } from '@/lib/google/provision';
+import { PrestationLibrary } from '@/components/app/prestations/prestation-library';
 import { NewTableButton } from '@/components/app/tables/new-table-dialog';
+import { Button } from '@/components/ui/button';
+import { googleSheetsForTeam } from '@/lib/google/sheets';
+import { pullPrices, type PriceSyncState } from '@/lib/google/price-sync';
+import { categoriesOf, listPrestations } from '@/lib/prestations/service';
 import { listTemplates, prefillSources } from '@/lib/sheets/tables';
-import { PriceForm } from './price-forms';
+import { requireTeam } from '@/lib/team';
 
-export const metadata: Metadata = { title: 'Tarifs et devis' };
+export const metadata: Metadata = { title: 'Prestations' };
 export const dynamic = 'force-dynamic';
 
 const time = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(iso));
+const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
+/** L'onglet Tarifs du tableur Aumatly est relu à l'ouverture (1,2 s au plus : sinon la lecture finit en arrière-plan). */
+const PULL_WAIT_MS = 1200;
 
-export default async function PricesPage() {
+export default async function PrestationsPage() {
   const { team, role } = await requireTeam();
-  // Compte relié avant la création automatique du tableur Aumatly : il est créé maintenant, sans nouvelle liaison.
-  await ensureGoogleFiles(team.id);
-  // L'onglet Tarifs du tableur fait foi : il est relu à chaque ouverture, rien n'est à importer à la main.
-  const sync = await pullPrices(team.id);
-  const [items, [sheet], sources, sheetTemplates] = await Promise.all([
-    db.select().from(priceItems).where(eq(priceItems.teamId, team.id)).orderBy(asc(priceItems.name)),
+  const [sheets, sync] = await Promise.all([
     googleSheetsForTeam(team.id),
-    prefillSources(team.id),
-    listTemplates(team.id),
+    Promise.race<PriceSyncState | null>([pullPrices(team.id, { maxAgeMs: 60_000 }), wait(PULL_WAIT_MS)]),
   ]);
+  const [items, sources, templates] = await Promise.all([listPrestations(team.id), prefillSources(team.id), listTemplates(team.id)]);
+  const categories = categoriesOf(items);
+  const linked = sheets.length > 0;
 
   return (
     <>
-      <PageHeader title="Tarifs et devis" description="Les prix des devis viennent de ce catalogue, jamais de l’IA. Vérifiez chaque proposition avant de la transmettre." />
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Catalogue relié à Google Sheets</CardTitle>
-          <CardDescription>
-            Vos tarifs vivent dans l’onglet « Tarifs » de votre tableur Aumatly. Modifiez-les ici ou dans le tableur : les deux restent identiques, sans rien importer. Chaque devis prêt est ajouté à l’onglet « Devis ».
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {sheet ? (
-            <>
-              <div className="flex flex-wrap items-center gap-3">
-                {/* Un tableau des prestations, prérempli et tenu à jour si on le veut ; il rejoint les autres dans Tableaux. */}
-                <NewTableButton sources={sources} templates={sheetTemplates} initial="source:prestations" variant="outline" />
-                {sync.status === 'synced' && <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Check className="text-success size-4" aria-hidden /> Synchronisé avec l’onglet Tarifs à {time(sync.at)}</p>}
-              </div>
-              {sync.status === 'error' && (
-                <p role="alert" className="text-warning flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Onglet Tarifs illisible pour le moment : {sync.message} Le catalogue ci-dessous est celui enregistré dans Aumatly.</p>
-              )}
-              {sync.status === 'synced' && sync.problems.length > 0 && (
-                <div role="alert" className="bg-warning/10 space-y-1 rounded-lg px-3 py-2 text-sm">
-                  <p className="font-medium">Lignes à corriger dans l’onglet Tarifs : tant qu’elles restent illisibles, Aumatly garde les valeurs précédentes.</p>
-                  <ul className="list-disc space-y-0.5 pl-5">{sync.problems.slice(0, 8).map((problem) => <li key={problem}>{problem}</li>)}</ul>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3"><Badge variant="warning">Google Sheets non relié</Badge><Button asChild><a href="/api/google/start">Connecter Google</a></Button></div>
+      <PageHeader
+        title="Prestations"
+        description="Votre bibliothèque : chaque prestation avec son prix, son unité, sa TVA, ses formules et ses options. Les devis la reprennent telle quelle ; l’IA ne fixe jamais un prix."
+      />
+      {linked ? (
+        <div className="mb-5 space-y-2">
+          {sync?.status === 'synced' && <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Check className="text-success size-4" aria-hidden /> Prix synchronisés avec l’onglet Tarifs de votre tableur Aumatly à {time(sync.at)}</p>}
+          {sync?.status === 'error' && <p role="alert" className="text-warning flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Onglet Tarifs non relu : {sync.message} La bibliothèque ci-dessous est celle enregistrée dans Aumatly.</p>}
+          {sync?.status === 'synced' && sync.problems.length > 0 && (
+            <div role="alert" className="bg-warning/10 space-y-1 rounded-lg px-3 py-2 text-sm">
+              <p className="font-medium">Lignes à corriger dans l’onglet Tarifs : tant qu’elles restent illisibles, Aumatly garde les valeurs précédentes.</p>
+              <ul className="list-disc space-y-0.5 pl-5">{sync.problems.slice(0, 8).map((problem) => <li key={problem}>{problem}</li>)}</ul>
+            </div>
           )}
-        </CardContent>
-      </Card>
-      <section className="space-y-3" aria-label="Prestations et tarifs">
-        <h2 className="text-lg font-semibold">Prestations</h2>
-        {items.filter((item) => item.active).map((item) => <PriceForm key={`${item.id}:${item.priceCents}:${item.name}:${item.vatRate}:${item.unit}:${item.description ?? ''}`} item={item} canEdit={role === 'owner'} />)}
-        {items.every((item) => !item.active) && <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-8 text-center text-sm">Ajoutez les prix de vos prestations. Ils ne seront jamais calculés par l’IA.</p>}
-        {role === 'owner' && <PriceForm canEdit />}
-      </section>
+        </div>
+      ) : (
+        <p className="text-muted-foreground mb-5 flex flex-wrap items-center gap-2 text-sm">
+          Reliez Google pour retrouver vos prix dans Google Sheets et en faire des tableaux.
+          <Button asChild size="sm" variant="outline"><a href="/api/google/start">Connecter Google</a></Button>
+        </p>
+      )}
+      <PrestationLibrary
+        items={items}
+        categories={categories}
+        canEdit={role === 'owner'}
+        actions={linked ? <NewTableButton sources={sources} templates={templates} initial="source:prestations" variant="outline" size="default" label="Nouveau tableau" /> : null}
+      />
     </>
   );
 }

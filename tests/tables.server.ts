@@ -204,7 +204,7 @@ test('tableaux : nouveau tableau vide ou prérempli, propositions validées, mis
     const prices = await createTable(teamA.id, { name: 'Mes prix', prefill: { kind: 'source', source: 'prestations', keepUpdated: false } });
     const priceSheet = drive.sheets.get(prices)!;
     const rows = priceSheet.values('Prestations');
-    assert.deepEqual(rows[0], ['Prestation', 'Catégorie', 'Prix HT (€)', 'Unité', 'TVA (%)', 'Durée', 'Description']);
+    assert.deepEqual(rows[0], ['Prestation', 'Catégorie', 'Prix HT (€)', 'Unité', 'TVA (%)', 'Durée', 'Description', 'Formules', 'Options', 'Conditions']);
     assert.deepEqual(rows.find((row) => row[0] === 'Reportage photo'), ['Reportage photo', 'Photo', 1200.5, 'forfait', 20, '8 h']);
     assert.equal(priceSheet.sheet('Prestations')!.protectedRanges.length, 0, 'pas tenu à jour : pas d’avertissement');
     assert.deepEqual(await managedTableSheetIds(teamA.id, prices), []);

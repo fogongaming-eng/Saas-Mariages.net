@@ -78,7 +78,8 @@ export async function sourceRows(teamId: number, source: SheetSource) {
   if (source === 'prestations') {
     const rows = await db.select({
       name: priceItems.name, category: priceItems.category, priceCents: priceItems.priceCents, unit: priceItems.unit, vatRate: priceItems.vatRate,
-      durationMinutes: priceItems.durationMinutes, description: priceItems.description,
+      durationMinutes: priceItems.durationMinutes, description: priceItems.description, variants: priceItems.variants, options: priceItems.options,
+      conditions: priceItems.conditions,
     }).from(priceItems).where(and(eq(priceItems.teamId, teamId), eq(priceItems.active, true))).orderBy(asc(priceItems.category), asc(priceItems.name)).limit(5000);
     return priceRows(rows);
   }

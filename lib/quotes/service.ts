@@ -15,7 +15,7 @@ export async function createQuote(args: {
   teamId: number;
   leadId: number;
   userId: number;
-  items: { priceItemId: number; quantity: number }[];
+  items: { priceItemId: number; quantity: number; variant?: string | null; options?: string[] }[];
   discountPercent: number;
   validityDays: number;
 }) {
@@ -36,19 +36,28 @@ export async function createQuote(args: {
   ));
   if (catalog.length !== requestedIds.length) throw new QuoteError('Une prestation sélectionnée n’existe plus dans votre catalogue.');
 
-  const lines: QuoteLine[] = args.items.map((item) => {
+  // Chaque prix vient de la bibliothèque : prix de base ou formule choisie, puis les options ajoutées, à la même quantité.
+  const lines: QuoteLine[] = args.items.flatMap((item) => {
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000) {
       throw new QuoteError('Chaque quantité doit être comprise entre 1 et 1 000.');
     }
     const product = catalog.find((entry) => entry.id === item.priceItemId)!;
-    return {
+    const variant = item.variant ? product.variants.find((entry) => entry.name === item.variant) : undefined;
+    if (item.variant && !variant) throw new QuoteError(`La formule « ${item.variant} » n’existe plus pour « ${product.name} ».`);
+    const main: QuoteLine = {
       priceItemId: product.id,
-      name: product.name,
+      name: variant ? `${product.name} — ${variant.name}` : product.name,
       unit: product.unit,
       quantity: item.quantity,
-      unitPriceCents: product.priceCents,
+      unitPriceCents: variant ? variant.priceCents : product.priceCents,
       vatRate: product.vatRate,
     };
+    const extras = [...new Set(item.options ?? [])].map((name): QuoteLine => {
+      const option = product.options.find((entry) => entry.name === name);
+      if (!option) throw new QuoteError(`L’option « ${name} » n’existe plus pour « ${product.name} ».`);
+      return { priceItemId: product.id, name: `${product.name} — option : ${option.name}`, unit: product.unit, quantity: item.quantity, unitPriceCents: option.priceCents, vatRate: product.vatRate };
+    });
+    return [main, ...extras];
   });
   const totals = calculateQuote(lines, args.discountPercent);
   const validUntil = new Date();

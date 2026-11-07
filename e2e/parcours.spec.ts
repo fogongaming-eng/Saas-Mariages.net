@@ -296,21 +296,34 @@ test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', as
   await expect(page.getByRole('button', { name: /Rédiger la (réponse|relance)|Réécrire avec l’IA/ })).toHaveCount(1);
 });
 
-test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi automatique', async ({ page }, info) => {
+test('prestations puis devis : « + Nouvelle prestation » avec formule et option, reprises dans le Word sans envoi automatique', async ({ page }, info) => {
   await login(page);
   const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
   if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   const priceName = `Prestation e2e ${info.project.name}`;
   await page.goto('/dashboard/tarifs');
-  // Plus d'import à la main : le catalogue suit l'onglet Tarifs du tableur Google tout seul.
+  await expect(page.getByRole('heading', { name: 'Prestations', level: 1 })).toBeVisible();
+  // Plus d'import à la main : la bibliothèque suit l'onglet Tarifs du tableur Google toute seule.
   await expect(page.getByRole('button', { name: /Importer depuis Google Sheets/ })).toHaveCount(0);
-  const addPriceForm = page.getByRole('button', { name: 'Ajouter au catalogue' }).locator('xpath=ancestor::form');
-  await addPriceForm.getByLabel('Prestation').fill(priceName);
-  await addPriceForm.getByLabel('Prix HT (€)').fill('1250');
-  await addPriceForm.getByLabel('Unité').fill('forfait');
-  await addPriceForm.getByLabel('TVA (%)').fill('20');
-  await addPriceForm.getByRole('button', { name: 'Ajouter au catalogue' }).click();
-  await expect(page.getByRole('status').getByText('Tarif enregistré.')).toBeVisible();
+  await page.getByRole('button', { name: 'Nouvelle prestation' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Nouvelle prestation' });
+  await sheet.getByLabel('Nom de la prestation').fill(priceName);
+  await sheet.getByLabel('Catégorie').fill('Photo');
+  await sheet.getByLabel('Prix HT (€)', { exact: true }).fill('1250');
+  await sheet.getByRole('button', { name: 'Ajouter une formule' }).click();
+  await sheet.getByLabel('Formule 1').fill('Journée complète');
+  await sheet.getByLabel('Prix HT (€) de formule 1').fill('1500');
+  await sheet.getByRole('button', { name: 'Ajouter une option' }).click();
+  await sheet.getByLabel('Option 1').fill('Drone');
+  await sheet.getByLabel('Prix HT (€) de option 1').fill('200');
+  await sheet.getByRole('button', { name: 'Ajouter à la bibliothèque' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Prestation ajoutée à la bibliothèque.' })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: priceName }) });
+  await expect(card.getByText('1 formule')).toBeVisible();
+  await expect(card.getByText('1 option')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'la bibliothèque ne déborde pas').toBeLessThanOrEqual(1);
 
   await page.goto('/dashboard/demandes');
   const lead = page.getByRole('link', { name: /Léa & Thomas/ }).first();
@@ -319,6 +332,9 @@ test('catalogue puis devis : les prix contrôlés alimentent le Word sans envoi 
   await page.goto(leadHref!);
   const priceRow = page.locator('label').filter({ hasText: priceName });
   await priceRow.locator('input[name="itemId"]').check();
+  // La formule et l'option viennent de la bibliothèque, avec leurs prix.
+  await page.getByLabel(`Formule de « ${priceName} »`).selectOption('Journée complète');
+  await page.getByRole('group', { name: `Options de « ${priceName} »` }).getByLabel(/Drone/).check();
   await page.getByRole('button', { name: 'Préparer le devis Word' }).click();
   // Première génération : le serveur de développement compile la route et le modèle Word.
   await expect(page.getByRole('status').getByText(/Devis prêt à relire/)).toBeVisible({ timeout: 30_000 });

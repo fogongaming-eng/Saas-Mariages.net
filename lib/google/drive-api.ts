@@ -158,3 +158,32 @@ export async function deleteDriveFile(
 ): Promise<void> {
   await driveRequest<void>(accessToken, `files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }, fetchImpl);
 }
+
+/** Envoie un fichier dans Google Drive (envoi en une fois, quelques mégaoctets au plus). */
+export async function uploadDriveFile(
+  accessToken: string,
+  file: { name: string; mimeType: string; data: ArrayBuffer; parentId?: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<DriveFile> {
+  const boundary = `aumatly-${crypto.randomUUID()}`;
+  const metadata = JSON.stringify({ name: file.name, mimeType: file.mimeType, ...(file.parentId ? { parents: [file.parentId] } : {}) });
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+    `--${boundary}\r\nContent-Type: ${file.mimeType}\r\n\r\n`,
+    file.data,
+    `\r\n--${boundary}--`,
+  ]);
+  let response: Response;
+  try {
+    response = await fetchImpl('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,mimeType,webViewLink', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': `multipart/related; boundary=${boundary}` },
+      body,
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch {
+    throw new GoogleDriveApiError('Google Drive est injoignable.');
+  }
+  if (!response.ok) throw new GoogleDriveApiError(`Google Drive a répondu ${response.status}.`, response.status);
+  return await response.json() as DriveFile;
+}

@@ -132,19 +132,22 @@ export function NewTableButton({ sources, templates: initialTemplates, initial =
                   </Option>
                   {sources.length > 0 && <p className="text-muted-foreground pt-2 text-[11px] font-semibold tracking-wide uppercase">Avec vos données Aumatly</p>}
                   {sources.map((source) => (
-                    <Option key={source.source} value={`source:${source.source}`} checked={choice === `source:${source.source}`} onSelect={select} title={source.tab} meta={countLabel(source)} icon={<Database className="text-[var(--tactile-green)] size-4" />}>
-                      {source.description}
-                    </Option>
+                    <div key={source.source} className="space-y-2">
+                      <Option value={`source:${source.source}`} checked={choice === `source:${source.source}`} onSelect={select} title={source.tab} meta={countLabel(source)} icon={<Database className="text-[var(--tactile-green)] size-4" />}>
+                        {source.description}
+                      </Option>
+                      {/* Juste sous la source choisie : le tableau reste-t-il à jour tout seul ? */}
+                      {selectedSource?.source === source.source && (
+                        <label className="ml-7 flex items-start gap-2 text-sm">
+                          <input type="checkbox" name="keepUpdated" checked={keepUpdated} onChange={(event) => setKeepUpdated(event.target.checked)} className="accent-[var(--tactile-green)] mt-0.5 size-4" />
+                          <span>
+                            Le tenir à jour automatiquement
+                            <span className="text-muted-foreground block text-xs">Aumatly réécrit l’onglet « {source.tab} » quand vos données changent ; ajoutez vos propres onglets à côté.</span>
+                          </span>
+                        </label>
+                      )}
+                    </div>
                   ))}
-                  {selectedSource && (
-                    <label className="ml-7 flex items-start gap-2 text-sm">
-                      <input type="checkbox" name="keepUpdated" checked={keepUpdated} onChange={(event) => setKeepUpdated(event.target.checked)} className="accent-[var(--tactile-green)] mt-0.5 size-4" />
-                      <span>
-                        Le tenir à jour automatiquement
-                        <span className="text-muted-foreground block text-xs">Aumatly réécrit l’onglet « {selectedSource.tab} » quand vos données changent ; ajoutez vos propres onglets à côté.</span>
-                      </span>
-                    </label>
-                  )}
                   <p className="text-muted-foreground pt-2 text-[11px] font-semibold tracking-wide uppercase">Vos modèles</p>
                   {templates.map((template) => (
                     <div key={template.id} className="flex items-start gap-1">
@@ -159,7 +162,7 @@ export function NewTableButton({ sources, templates: initialTemplates, initial =
                   <Button type="button" variant="outline" size="sm" onClick={() => setView('modele')}><Plus /> Créer un modèle de préremplissage</Button>
                 </fieldset>
                 {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
-                <div className="flex justify-end gap-2">
+                <div className="bg-card sticky bottom-0 -mx-5 flex justify-end gap-2 border-t px-5 pt-3 sm:-mx-6 sm:px-6">
                   <Button type="button" variant="ghost" onClick={() => show(false)}>Annuler</Button>
                   <SubmitButton pendingLabel="Création…">Créer le tableau</SubmitButton>
                 </div>

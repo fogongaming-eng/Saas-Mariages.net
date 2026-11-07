@@ -4,26 +4,15 @@ import type { QuoteLine } from '@/lib/db/schema';
 export const QuoteLineInputSchema = z.object({
   priceItemId: z.coerce.number().int().positive(),
   quantity: z.coerce.number().int().min(1).max(1000),
+  /** Formule choisie (son nom dans la bibliothèque) ; absente : le prix de base. */
+  variant: z.string().trim().max(120).nullish().transform((value) => value || null),
+  /** Options ajoutées (leurs noms dans la bibliothèque), facturées en plus, à la même quantité. */
+  options: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
 });
 
 export const QuoteOptionsSchema = z.object({
   discountPercent: z.coerce.number().int().min(0).max(15),
   validityDays: z.coerce.number().int().min(1).max(365),
-});
-
-const priceCentsInput = z.string()
-  .trim()
-  .regex(/^\d+(?:[.,]\d{1,2})?$/, 'Saisissez un prix avec au plus deux décimales.')
-  .transform((value) => Math.round(Number(value.replace(',', '.')) * 100))
-  .refine(Number.isSafeInteger, 'Le prix est invalide.')
-  .refine((value) => value <= 100_000_000, 'Le prix ne peut pas dépasser 1 000 000 €.');
-
-export const PriceItemInputSchema = z.object({
-  name: z.string().trim().min(1, 'Donnez un nom à cette prestation.').max(160),
-  description: z.string().trim().max(500),
-  priceCents: priceCentsInput,
-  unit: z.string().trim().min(1).max(40),
-  vatRate: z.coerce.number().int().min(0).max(100),
 });
 
 export type QuoteTotals = {

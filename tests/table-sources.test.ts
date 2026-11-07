@@ -22,8 +22,8 @@ test('contenu des tableaux : valeurs brutes, vraies dates et montants, liens ver
   assert.deepEqual(quote!.slice(0, 4), [{ number: 12, format: 'integer' }, { text: 'Léa & Thomas' }, { text: 'Signé' }, { number: 1234.56, format: 'euros' }]);
   assert.equal(quote!.length, SOURCE_COLUMNS.devis.length);
 
-  const [price] = priceRows([{ name: 'Reportage', category: null, priceCents: 120_050, unit: 'forfait', vatRate: 10, durationMinutes: 150, description: 'Toute la journée' }]);
-  assert.deepEqual(price, [{ text: 'Reportage' }, null, { number: 1200.5, format: 'euros' }, { text: 'forfait' }, { number: 10, format: 'integer' }, { text: '2 h 30' }, { text: 'Toute la journée' }]);
+  const [price] = priceRows([{ name: 'Reportage', category: null, priceCents: 120_050, unit: 'forfait', vatRate: 10, durationMinutes: 150, description: 'Toute la journée', variants: [{ name: 'Demi-journée', priceCents: 65_000 }, { name: 'Soirée', priceCents: 150_050 }], options: [], conditions: null }]);
+  assert.deepEqual(price, [{ text: 'Reportage' }, null, { number: 1200.5, format: 'euros' }, { text: 'forfait' }, { number: 10, format: 'integer' }, { text: '2 h 30' }, { text: 'Toute la journée' }, { text: 'Demi-journée : 650,00 € ; Soirée : 1500,50 €' }, null, null]);
 
   const [task] = taskRows([{ title: 'Foie gras', assignee: 'Léo', client: null, start: null, end: null, minutes: 45, status: 'en_cours', deadline: null }]);
   assert.deepEqual(task!.slice(5, 7), [{ text: '45 min' }, { text: 'En cours' }]);
@@ -37,14 +37,14 @@ test('mise à jour d’un onglet : une requête complète, bornée aux colonnes 
   assert.equal(kinds[0], 'updateSheetProperties');
   assert.equal(kinds.filter((kind) => kind === 'updateDimensionProperties').length, SOURCE_COLUMNS.prestations.length, 'largeurs posées à la création');
   const cells = requests.find((request) => 'updateCells' in request) as { updateCells: { range: Record<string, number>; rows: unknown[] } };
-  assert.deepEqual(cells.updateCells.range, { sheetId: 4, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: 7 }, 'les colonnes ajoutées à droite ne sont pas effacées');
+  assert.deepEqual(cells.updateCells.range, { sheetId: 4, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: 10 }, 'les colonnes ajoutées à droite ne sont pas effacées');
   assert.equal(cells.updateCells.rows.length, 2);
   assert.equal(kinds.filter((kind) => kind === 'repeatCell').length, 2, 'formats des colonnes prix et TVA');
   assert.equal(kinds.at(-1), 'addProtectedRange');
   const properties = (requests[0] as { updateSheetProperties: { properties: { title?: string; gridProperties: Record<string, number> }; fields: string } }).updateSheetProperties;
   assert.equal(properties.properties.title, 'Prestations');
   assert.match(properties.fields, /title/);
-  assert.deepEqual(properties.properties.gridProperties, { rowCount: 2, columnCount: 7, frozenRowCount: 1 });
+  assert.deepEqual(properties.properties.gridProperties, { rowCount: 2, columnCount: 10, frozenRowCount: 1 });
 
   const update = tableRequests({ sheetId: 4, columns: SOURCE_COLUMNS.prestations, rows: [], fresh: false, warning: null, minColumns: 30 });
   assert.ok(!update.some((request) => 'updateDimensionProperties' in request || 'addProtectedRange' in request || 'repeatCell' in request));

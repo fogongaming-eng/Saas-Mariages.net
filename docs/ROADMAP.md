@@ -427,3 +427,11 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   l'éditeur, recréé s'il est supprimé ; les autres onglets restent au prestataire). Ouverture rapide : liste lue dans
   l'index du Drive, tableau chargé en flux avec aperçu, plus d'attente de 4 s ni de liste Drive complète à chaque
   ouverture. Migration 0030 (`sheet_templates`, `managed_spreadsheets`, champs de prestation).
+- 2026-11-07 — Bibliothèque de prestations (demande du fondateur : « + nouvelle prestation… outil mal configuré et mal
+  placé »). Devis et contrats › Prestations remplace l'ancienne liste de formulaires : « + Nouvelle prestation » ouvre une
+  fiche en sections (nom, catégorie, description ; prix HT, unité de facturation, TVA, quantité proposée, durée ;
+  formules à un autre prix ; options payantes ; conditions ; images et documents envoyés dans le Drive, dossier
+  Aumatly › Prestations, ou liens). Cartes rangées par catégorie avec recherche, filtres, Modifier, Dupliquer, Retirer
+  (après confirmation). Les devis proposent la formule et les options de chaque prestation, aux prix de la bibliothèque
+  (jamais calculés par l'IA) ; l'onglet Tarifs du tableur Aumatly reste synchronisé (relu 1,2 s au plus à l'ouverture),
+  et « + Nouveau tableau » crée un tableau des prestations (formules, options et conditions comprises).

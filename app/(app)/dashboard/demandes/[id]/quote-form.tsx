@@ -10,7 +10,13 @@ import { Label } from '@/components/ui/label';
 import { SubmitButton } from '@/components/submit-button';
 import { createQuoteAction, type QuoteActionState } from './quote-actions';
 
-type Price = { id: number; name: string; description: string | null; priceCents: number; unit: string; vatRate: number };
+type Extra = { name: string; priceCents: number };
+type Price = {
+  id: number; name: string; description: string | null; priceCents: number; unit: string; vatRate: number;
+  category?: string | null; defaultQuantity?: number | null; variants?: Extra[]; options?: Extra[];
+};
+
+const euros = (cents: number) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
 function Notice({ state }: { state: QuoteActionState }) {
   return (
@@ -30,18 +36,44 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
       {prices.length ? (
         <div className="divide-y rounded-lg border">
           {prices.map((price) => (
-            <label key={price.id} className="grid gap-3 px-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_100px_90px] sm:items-center">
-              <span className="flex min-w-0 items-start gap-2">
-                <input type="checkbox" name="itemId" value={price.id} className="mt-1 accent-primary" />
-                <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{(price.priceCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} HT / {price.unit} · TVA {price.vatRate} %</span></span>
-              </span>
-              <span className="space-y-1"><Label htmlFor={`quantity-${price.id}`} className="text-muted-foreground text-xs">Quantité</Label><Input id={`quantity-${price.id}`} name={`quantity-${price.id}`} type="number" min="1" max="1000" defaultValue="1" /></span>
-              <span className="text-muted-foreground text-xs">Prix du catalogue</span>
-            </label>
+            <div key={price.id} className="space-y-2 px-3 py-3 text-sm">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_100px_90px] sm:items-center">
+                <label className="flex min-w-0 items-start gap-2">
+                  <input type="checkbox" name="itemId" value={price.id} className="mt-1 accent-primary" aria-label={price.name} />
+                  <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{euros(price.priceCents)} HT / {price.unit} · TVA {price.vatRate} %</span></span>
+                </label>
+                <span className="space-y-1"><Label htmlFor={`quantity-${price.id}`} className="text-muted-foreground text-xs">Quantité</Label><Input id={`quantity-${price.id}`} name={`quantity-${price.id}`} type="number" min="1" max="1000" defaultValue={price.defaultQuantity ?? 1} /></span>
+                <span className="text-muted-foreground text-xs">Prix de la bibliothèque</span>
+              </div>
+              {(price.variants?.length || price.options?.length) ? (
+                <div className="ml-6 grid gap-2 sm:grid-cols-2">
+                  {price.variants?.length ? (
+                    <span className="space-y-1">
+                      <Label htmlFor={`variant-${price.id}`} className="text-muted-foreground text-xs">Formule de « {price.name} »</Label>
+                      <select id={`variant-${price.id}`} name={`variant-${price.id}`} defaultValue="" className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm">
+                        <option value="">Prix de base — {euros(price.priceCents)} HT</option>
+                        {price.variants.map((variant) => <option key={variant.name} value={variant.name}>{variant.name} — {euros(variant.priceCents)} HT</option>)}
+                      </select>
+                    </span>
+                  ) : null}
+                  {price.options?.length ? (
+                    <fieldset className="space-y-1">
+                      <legend className="text-muted-foreground text-xs">Options de « {price.name} »</legend>
+                      {price.options.map((option) => (
+                        <label key={option.name} className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" name={`option-${price.id}`} value={option.name} className="accent-primary" />
+                          + {option.name} ({euros(option.priceCents)} HT / {price.unit})
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground rounded-md border border-dashed px-4 py-5 text-sm">Ajoutez d’abord vos prestations et tarifs dans <Link href="/dashboard/tarifs" className="text-primary underline">le catalogue</Link>. Aucun prix ne sera inventé.</p>
+        <p className="text-muted-foreground rounded-md border border-dashed px-4 py-5 text-sm">Ajoutez d’abord vos prestations dans <Link href="/dashboard/tarifs" className="text-primary underline">la bibliothèque</Link>. Aucun prix ne sera inventé.</p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5"><Label htmlFor="discountPercent">Remise (%) · maximum 15 %</Label><Input id="discountPercent" name="discountPercent" type="number" min="0" max="15" step="1" defaultValue="0" disabled={!prices.length} /></div>
@@ -56,7 +88,7 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
           <Button asChild variant="outline"><a href={`/api/quotes/${state.quoteId}/download`}><Download /> Télécharger Word</a></Button>
         </>}
       </div>
-      <p className="text-muted-foreground text-xs">Aumatly remplit le document avec les informations de cette demande et les prix choisis dans votre catalogue. Relisez-le avant de le transmettre : aucun message ne part automatiquement.</p>
+      <p className="text-muted-foreground text-xs">Aumatly remplit le document avec les informations de cette demande et les prix de votre bibliothèque (formules et options comprises). Relisez-le avant de le transmettre : aucun message ne part automatiquement.</p>
     </form>
   );
 }

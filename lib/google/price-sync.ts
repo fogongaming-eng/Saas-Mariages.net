@@ -73,7 +73,11 @@ async function applyTable(teamId: number, link: NonNullable<Awaited<ReturnType<t
   }
 }
 
-const describe = (error: unknown) => error instanceof Error && error.message ? error.message : 'Google Sheets est injoignable pour le moment.';
+/** Message lisible : celui d'Aumatly ou de Google ; une coupure réseau (« fetch failed ») devient une phrase claire. */
+const describe = (error: unknown) => {
+  const message = error instanceof Error && error.message && !(error instanceof TypeError) ? error.message.trim() : 'Google Sheets est injoignable pour le moment.';
+  return /[.!?]$/.test(message) ? message : `${message}.`;
+};
 
 /** Relit l'onglet Tarifs et met le catalogue à jour. `maxAgeMs` : réutilise une lecture plus récente que ce délai. */
 export function pullPrices(teamId: number, options: { maxAgeMs?: number } = {}): Promise<PriceSyncState> {
@@ -101,7 +105,7 @@ export class PriceSaveError extends Error {}
  * Enregistre une prestation : dans l'onglet Tarifs d'abord (la ligne existante, ou une nouvelle ligne), puis dans le
  * catalogue. Si Google Sheets refuse, rien n'est enregistré et le prestataire peut réessayer.
  */
-export async function savePrice(teamId: number, input: PriceInput & { id?: number }): Promise<void> {
+export async function savePrice(teamId: number, input: PriceInput & { id?: number }): Promise<number> {
   const link = await sheetLink(teamId);
   if (link) {
     const table = await readPriceTable(link.accessToken, link.spreadsheetId);
@@ -116,14 +120,30 @@ export async function savePrice(teamId: number, input: PriceInput & { id?: numbe
     else await appendPriceRows(link.accessToken, link.spreadsheetId, [input]);
   }
   const values = { name: input.name, description: input.description, priceCents: input.priceCents, unit: input.unit, vatRate: input.vatRate };
+  let id: number;
   if (input.id) {
     const [updated] = await db.update(priceItems).set({ ...values, active: true, updatedAt: new Date() })
       .where(and(eq(priceItems.id, input.id), eq(priceItems.teamId, teamId))).returning({ id: priceItems.id });
     if (!updated) throw new PriceSaveError('Cette prestation n’existe pas dans votre catalogue.');
+    id = updated.id;
   } else {
-    await db.insert(priceItems).values({ ...values, teamId });
+    // Sans tableur relié, deux prestations du même nom ne coexistent pas non plus.
+    const clash = link ? null : (await db.select({ name: priceItems.name }).from(priceItems)
+      .where(and(eq(priceItems.teamId, teamId), eq(priceItems.active, true)))).find((item) => keyOf(item.name) === keyOf(input.name));
+    if (clash) throw new PriceSaveError(`Une prestation « ${clash.name} » existe déjà : modifiez-la plutôt que d’en créer une seconde.`);
+    // Le passage par l'onglet Tarifs a pu l'ajouter au catalogue juste avant : on la reprend plutôt que de la doubler.
+    const [synced] = link ? (await db.select().from(priceItems).where(and(eq(priceItems.teamId, teamId), eq(priceItems.active, true))))
+      .filter((item) => keyOf(item.name) === keyOf(input.name)) : [];
+    if (synced) {
+      await db.update(priceItems).set({ ...values, updatedAt: new Date() }).where(and(eq(priceItems.id, synced.id), eq(priceItems.teamId, teamId)));
+      id = synced.id;
+    } else {
+      const [inserted] = await db.insert(priceItems).values({ ...values, teamId }).returning({ id: priceItems.id });
+      id = inserted!.id;
+    }
   }
   lastState.delete(teamId);
+  return id;
 }
 
 /** Retire une prestation : sa ligne de l'onglet Tarifs d'abord, puis du catalogue (les devis déjà faits la gardent). */

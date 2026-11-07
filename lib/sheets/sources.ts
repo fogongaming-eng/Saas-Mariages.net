@@ -32,7 +32,7 @@ export const SOURCE_COLUMNS: Record<SheetSource, TableColumn[]> = {
   prestations: [
     { header: 'Prestation', width: 220 }, { header: 'Catégorie', width: 140 }, { header: 'Prix HT (€)', width: 110, format: 'euros' },
     { header: 'Unité', width: 110 }, { header: 'TVA (%)', width: 80, format: 'percent' }, { header: 'Durée', width: 90 },
-    { header: 'Description', width: 360 },
+    { header: 'Description', width: 360 }, { header: 'Formules', width: 260 }, { header: 'Options', width: 260 }, { header: 'Conditions', width: 300 },
   ],
   taches: [
     { header: 'Tâche', width: 230 }, { header: 'Pour', width: 150 }, { header: 'Client', width: 180 },
@@ -52,7 +52,10 @@ export const NUMBER_PATTERNS: Record<ColumnFormat, { type: string; pattern: stri
 
 export type ClientRow = { id: number; name: string; eventDate: string | null; location: string | null; guests: number | null; budget: number | null; status: LeadStatus; email: string | null; phone: string | null; lastContact: Date | null };
 export type QuoteRow = { id: number; leadId: number; client: string | null; status: QuoteStatus; totalCents: number; createdAt: Date; validUntil: string | null };
-export type PriceRow = { name: string; category: string | null; priceCents: number; unit: string; vatRate: number; durationMinutes: number | null; description: string | null };
+export type PriceRow = {
+  name: string; category: string | null; priceCents: number; unit: string; vatRate: number; durationMinutes: number | null; description: string | null;
+  variants?: { name: string; priceCents: number }[]; options?: { name: string; priceCents: number }[]; conditions?: string | null;
+};
 export type TaskRow = { title: string; assignee: string | null; client: string | null; start: Date | null; end: Date | null; minutes: number | null; status: WorkTaskStatus; deadline: Date | null };
 
 const QUOTE_STATUS: Record<QuoteStatus, string> = { BROUILLON: 'Brouillon', ENVOYÉ: 'Envoyé', VU: 'Vu', SIGNÉ: 'Signé' };
@@ -95,10 +98,14 @@ export function quoteRows(rows: QuoteRow[], baseUrl: string): DataCell[][] {
   ]);
 }
 
+/** « Demi-journée : 650,00 € ; Journée : 1200,00 € » (texte : identique partout, quel que soit le réglage du tableur). */
+const extrasText = (extras: { name: string; priceCents: number }[] | undefined) =>
+  (extras ?? []).map((extra) => `${extra.name} : ${(extra.priceCents / 100).toFixed(2).replace('.', ',')} €`).join(' ; ');
+
 export function priceRows(rows: PriceRow[]): DataCell[][] {
   return rows.slice(0, MAX_TABLE_ROWS).map((row) => [
     text(row.name), text(row.category), number(row.priceCents / 100, 'euros'), text(row.unit), percent(row.vatRate),
-    text(durationLabel(row.durationMinutes)), text(row.description),
+    text(durationLabel(row.durationMinutes)), text(row.description), text(extrasText(row.variants)), text(extrasText(row.options)), text(row.conditions),
   ]);
 }
 

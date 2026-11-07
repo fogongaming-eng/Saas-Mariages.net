@@ -145,7 +145,7 @@ function TableTile({ table, now, canManage, onRename, onTrash }: {
           <SheetLogo className="h-14 w-11 transition-transform group-hover:scale-105" />
         </span>
         <span className="min-w-0 space-y-1 pr-1">
-          <span className="block truncate text-sm font-medium" title={table.name}>{table.name}</span>
+          <span className="line-clamp-2 text-sm font-medium break-words" title={table.name}>{table.name}</span>
           <span className="text-muted-foreground block truncate text-xs">{modifiedLabel(table, now)}</span>
           <span className="flex flex-wrap gap-1">
             {table.managed && (table.managed.error

@@ -13,7 +13,12 @@ export async function createQuoteAction(_: QuoteActionState, formData: FormData)
   if (!Number.isInteger(leadId) || leadId < 1) return { error: 'Demande invalide.' };
   const items = formData.getAll('itemId').map((raw) => {
     const priceItemId = Number(raw);
-    return QuoteLineInputSchema.safeParse({ priceItemId, quantity: formData.get(`quantity-${priceItemId}`) });
+    return QuoteLineInputSchema.safeParse({
+      priceItemId,
+      quantity: formData.get(`quantity-${priceItemId}`),
+      variant: formData.get(`variant-${priceItemId}`) || null,
+      options: formData.getAll(`option-${priceItemId}`).map(String),
+    });
   });
   const invalid = items.find((item) => !item.success);
   if (invalid && !invalid.success) return { error: invalid.error.issues[0]?.message ?? 'Vérifiez les prestations sélectionnées.' };
