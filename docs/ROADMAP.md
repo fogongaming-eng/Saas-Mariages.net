@@ -397,3 +397,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   `gemini-2.5-flash-lite` pour les données, `gemini-2.5-flash` pour les longs documents du Drive ; tri, préremplissage,
   tâches, rapports et documents passent par lui dès que GEMINI_API_KEY est dans .env, toujours via runAgent (coût compté
   et plafonné). L'agent de connexion vérifie la clé par un vrai appel.
+- 2026-11-07 — Profils et connexion par QR code (demande du fondateur : « on a plusieurs profils que l'on peut créer…
+  la limitation au nombre de profils, pas d'appareils… tu scannes un QR code et tu es connecté à un profil »). Migration
+  0029 (`users.kind`, `users.sessions_valid_after`, `profile_logins`). Le propriétaire crée un profil (nom, métier) dans la
+  limite de l'offre ; « Connecter un appareil » affiche un QR code à usage unique (10 min, seule l'empreinte est gardée)
+  vers l'adresse de l'ordinateur sur le Wi-Fi ; le téléphone qui le scanne est connecté au profil 30 jours (durée
+  glissante) et arrive sur ses tâches. « Déconnecter ses appareils » invalide toutes ses sessions ; retirer un profil
+  aussi. Paramètres > Profils remplace Équipe ; l'invitation par e-mail reste possible.

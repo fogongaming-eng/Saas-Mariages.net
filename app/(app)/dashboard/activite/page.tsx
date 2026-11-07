@@ -15,6 +15,8 @@ const LABELS: Record<ActivityType, string> = {
   DELETE_ACCOUNT: 'Compte supprimé', UPDATE_ACCOUNT: 'Informations du compte modifiées', CREATE_TEAM: 'Création de l’espace',
   REMOVE_TEAM_MEMBER: 'Membre retiré', INVITE_TEAM_MEMBER: 'Invitation envoyée', ACCEPT_INVITATION: 'Invitation acceptée',
   LEAD_RECEIVED: 'Nouvelle demande reçue', REPLY_SENT: 'Réponse envoyée', FOLLOW_UP_SENT: 'Relance envoyée', LEAD_WON: 'Contrat signé',
+  PROFILE_CREATED: 'Profil créé', PROFILE_REMOVED: 'Profil retiré', PROFILE_DEVICE_CONNECTED: 'Appareil connecté par QR code',
+  PROFILE_DEVICES_SIGNED_OUT: 'Appareils d’un profil déconnectés',
 };
 
 const CATEGORY: Record<string, string> = { demande: 'Demande', couple: 'Conversation avec un couple', administratif: 'Administratif', publicite: 'Publicité', autre: 'Autre' };

@@ -53,7 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     limits: [
       { label: 'Réponses rédigées par l’IA', used: usage.aiDrafts, max: plan.aiDraftsPerMonth, hint: 'Ce mois-ci ; le compteur repart à zéro le 1er.' },
       { label: 'Demandes reçues ce mois-ci', used: usage.leads, max: null },
-      { label: 'Utilisateurs', used: members, max: plan.maxMembers },
+      { label: 'Profils', used: members, max: plan.maxMembers },
     ],
     top: plan.key === 'pro' && plan.priceEur > 0,
   };

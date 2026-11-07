@@ -19,16 +19,22 @@ export async function comparePasswords(
   return compare(plainTextPassword, hashedPassword);
 }
 
-type SessionData = {
+export type SessionData = {
   user: { id: number };
   expires: string;
+  /** Début de la session (garde sa valeur quand le cookie est prolongé) : sert à déconnecter les appareils d'un profil. */
+  since?: string;
+  /** Durée de vie glissante, en jours (1 par défaut ; plus pour un appareil connecté à un profil par QR code). */
+  ttlDays?: number;
 };
+
+export const sessionTtlDays = (data: Pick<SessionData, 'ttlDays'>) => Math.min(Math.max(Math.round(data.ttlDays ?? 1), 1), 60);
 
 export async function signToken(payload: SessionData) {
   return await new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('1 day from now')
+    .setExpirationTime(`${sessionTtlDays(payload)}d`)
     .sign(key);
 }
 
@@ -45,17 +51,27 @@ export async function getSession() {
   return await verifyToken(session);
 }
 
-export async function setSession(user: NewUser) {
-  const expiresInOneDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+export async function setSession(user: NewUser, options: { ttlDays?: number } = {}) {
+  const ttlDays = sessionTtlDays(options);
+  const expires = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
   const session: SessionData = {
     user: { id: user.id! },
-    expires: expiresInOneDay.toISOString(),
+    expires: expires.toISOString(),
+    since: new Date().toISOString(),
+    ...(ttlDays > 1 ? { ttlDays } : {}),
   };
   const encryptedSession = await signToken(session);
   (await cookies()).set('session', encryptedSession, {
-    expires: expiresInOneDay,
+    expires,
     httpOnly: true,
     secure: cookieSecure(),
     sameSite: 'lax',
   });
+}
+
+/** Une session ouverte avant la déconnexion des appareils (ou sans date de début, quand une déconnexion existe) est refusée. */
+export function sessionRevoked(data: Pick<SessionData, 'since'>, validAfter: Date | null | undefined): boolean {
+  if (!validAfter) return false;
+  const since = data.since ? new Date(data.since).getTime() : Number.NaN;
+  return !Number.isFinite(since) || since < validAfter.getTime();
 }

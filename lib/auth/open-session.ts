@@ -18,7 +18,7 @@ import { authAccounts, type User } from '@/lib/db/schema';
  * `password` : mot de passe déjà vérifié par l'appelant ; sans lui (Google, démo), seule l'ancienne session
  * Better Auth est fermée.
  */
-export async function openSession(user: User, password?: string): Promise<void> {
+export async function openSession(user: User, password?: string, options: { ttlDays?: number } = {}): Promise<void> {
   const requestHeaders = await headers();
   const opened = password ? await openBetterAuthSession(user, password, requestHeaders) : false;
   if (!opened) {
@@ -28,7 +28,7 @@ export async function openSession(user: User, password?: string): Promise<void> 
       console.error('Fermeture de l’ancienne session impossible', errorCode(error));
     }
   }
-  await setSession(user);
+  await setSession(user, options);
 }
 
 /** Code d'erreur Better Auth (ex. INVALID_EMAIL_OR_PASSWORD), jamais de donnée personnelle ni de secret. */

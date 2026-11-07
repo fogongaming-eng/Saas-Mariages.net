@@ -24,10 +24,17 @@ export const users = pgTable('users', {
   googleSubject: varchar('google_subject', { length: 255 }).unique(),
   passwordHash: text('password_hash').notNull().default(''),
   role: varchar('role', { length: 20 }).notNull().default('member'),
+  /** « compte » : une personne avec son e-mail ; « profil » : créé par le propriétaire, ouvert sur un appareil par QR code. */
+  kind: varchar('kind', { length: 20 }).$type<UserKind>().notNull().default('compte'),
+  /** Appareils déconnectés : toute session ouverte avant cette date est refusée. */
+  sessionsValidAfter: timestamp('sessions_valid_after'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
 });
+
+export const USER_KINDS = ['compte', 'profil'] as const;
+export type UserKind = (typeof USER_KINDS)[number];
 
 export const authAccounts = pgTable('auth_accounts', {
   id: text('id').primaryKey(),
@@ -308,6 +315,23 @@ export const teamMembers = pgTable('team_members', {
   job: varchar('job', { length: 60 }),
   joinedAt: timestamp('joined_at').notNull().defaultNow(),
 });
+
+/** Connexion d'un appareil à un profil par QR code : un jeton à usage unique, valable quelques minutes (seule son empreinte est gardée). */
+export const profileLogins = pgTable(
+  'profile_logins',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdById: integer('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at').notNull(),
+    usedAt: timestamp('used_at'),
+    device: varchar('device', { length: 120 }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('profile_logins_team_user_idx').on(t.teamId, t.userId)],
+);
 
 export const activityLogs = pgTable('activity_logs', {
   id: serial('id').primaryKey(),
@@ -917,6 +941,10 @@ export enum ActivityType {
   REPLY_SENT = 'REPLY_SENT',
   FOLLOW_UP_SENT = 'FOLLOW_UP_SENT',
   LEAD_WON = 'LEAD_WON',
+  PROFILE_CREATED = 'PROFILE_CREATED',
+  PROFILE_REMOVED = 'PROFILE_REMOVED',
+  PROFILE_DEVICE_CONNECTED = 'PROFILE_DEVICE_CONNECTED',
+  PROFILE_DEVICES_SIGNED_OUT = 'PROFILE_DEVICES_SIGNED_OUT',
 }
 
 

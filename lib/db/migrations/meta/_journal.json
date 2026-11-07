@@ -204,6 +204,13 @@
       "when": 1794033170172,
       "tag": "0028_taches_production_equipe",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794056749630,
+      "tag": "0029_profils_connexion_qr",
+      "breakpoints": true
     }
   ]
 }

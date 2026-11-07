@@ -54,7 +54,7 @@ export const SETTINGS: NavItem = {
     { href: '/dashboard/profil', label: 'Mon activité' },
     { href: '/dashboard/automatisations', label: 'Connexions' },
     { href: '/dashboard/modeles', label: 'Modèles de réponse' },
-    { href: '/dashboard/equipe', label: 'Équipe' },
+    { href: '/dashboard/equipe', label: 'Profils' },
     { href: '/dashboard/abonnement', label: 'Abonnement' },
     { href: '/dashboard/export', label: 'Mes données' },
     { href: '/dashboard/activite', label: 'Journal' },

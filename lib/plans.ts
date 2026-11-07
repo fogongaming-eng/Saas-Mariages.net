@@ -35,7 +35,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     aiDraftsPerMonth: 300,
     autoFollowUp: true,
     maxMembers: 2,
-    features: ['Tout Découverte', '300 réponses IA par mois', 'Relances envoyées automatiquement', '2 utilisateurs'],
+    features: ['Tout Découverte', '300 réponses IA par mois', 'Relances envoyées automatiquement', '2 profils'],
   },
   pro: {
     key: 'pro',
@@ -45,7 +45,7 @@ export const PLANS: Record<PlanKey, Plan> = {
     aiDraftsPerMonth: 1500,
     autoFollowUp: true,
     maxMembers: 10,
-    features: ['Tout Essentiel', '1 500 réponses IA par mois', 'Jusqu’à 10 utilisateurs'],
+    features: ['Tout Essentiel', '1 500 réponses IA par mois', 'Jusqu’à 10 profils'],
   },
 };
 
@@ -55,7 +55,7 @@ export const LAUNCH_PLAN: Plan = {
   name: 'Lancement',
   priceEur: 0,
   description: 'Toutes les fonctions Essentiel, offertes pendant le lancement.',
-  features: ['Demandes illimitées', '300 réponses IA par mois', 'Relances envoyées automatiquement', 'Modèles, agenda et statistiques', '2 utilisateurs'],
+  features: ['Demandes illimitées', '300 réponses IA par mois', 'Relances envoyées automatiquement', 'Modèles, agenda et statistiques', '2 profils'],
 };
 
 const ACTIVE = ['active', 'trialing', 'past_due'];

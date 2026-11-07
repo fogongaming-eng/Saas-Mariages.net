@@ -38,7 +38,7 @@ export default async function SettingsPage() {
       status: googleToRenew ? { label: 'Google à reconnecter', variant: 'warning' } : googleToComplete ? { label: 'Google à compléter', variant: 'warning' } : google.length ? { label: google.length > 1 ? `${google.length} comptes Google` : 'Google relié', variant: 'success' } : { label: 'Google à relier', variant: 'muted' },
     },
     { href: '/dashboard/modeles', icon: FileText, title: 'Modèles de réponse', detail: 'Vos textes de réponse et de relance, repris par l’IA.', status: { label: `${models} modèle${models > 1 ? 's' : ''}`, variant: 'muted' } },
-    { href: '/dashboard/equipe', icon: Users, title: 'Équipe', detail: 'Inviter un associé ou un assistant dans votre espace.', status: { label: `${members} membre${members > 1 ? 's' : ''}`, variant: 'muted' } },
+    { href: '/dashboard/equipe', icon: Users, title: 'Profils', detail: 'Un profil par personne de l’équipe ; chaque appareil s’y connecte par QR code.', status: { label: `${members} profil${members > 1 ? 's' : ''}`, variant: 'muted' } },
     { href: '/dashboard/abonnement', icon: CreditCard, title: 'Abonnement', detail: 'Votre forfait, ses limites et la facturation.', status: { label: `Forfait ${plan.name}`, variant: 'muted' } },
     { href: '/dashboard/export', icon: Download, title: 'Mes données', detail: 'Télécharger toutes vos demandes et vos échanges (CSV).' },
     { href: '/dashboard/activite', icon: Activity, title: 'Journal', detail: 'Tout ce qui s’est passé dans votre espace, et qui l’a fait.' },

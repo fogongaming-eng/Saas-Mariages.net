@@ -441,14 +441,14 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await menu.getByRole('link', { name: 'Paramètres' }).click();
   await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
   await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
-  for (const entry of ['Mon activité', 'Connexions', 'Modèles de réponse', 'Équipe', 'Abonnement', 'Mes données', 'Journal', 'Compte']) {
+  for (const entry of ['Mon activité', 'Connexions', 'Modèles de réponse', 'Profils', 'Abonnement', 'Mes données', 'Journal', 'Compte']) {
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry}`) })).toBeVisible();
   }
   await page.getByRole('main').getByRole('link', { name: /^Connexions/ }).click();
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   const settings = page.getByRole('navigation', { name: 'Paramètres' });
   await expect(settings.getByRole('link', { name: 'Connexions' })).toHaveAttribute('aria-current', 'page');
-  await settings.getByRole('link', { name: 'Équipe' }).click();
+  await settings.getByRole('link', { name: 'Profils' }).click();
   await expect(page).toHaveURL(/\/dashboard\/equipe$/);
 
   await page.goto('/dashboard/documents');
@@ -518,43 +518,44 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   test.setTimeout(240_000);
   await login(page);
 
-  // Invitation : le lien porte l'adresse que le téléphone peut joindre (celle de l'ordinateur sur le réseau local).
+  // Profil du cuisinier, créé par la coordination ; son téléphone s'y connecte en scannant un QR code (ici : le lien du code).
   await page.goto('/dashboard/equipe');
-  await expect(page.getByRole('heading', { name: 'Sur vos autres appareils' })).toBeVisible();
-  const cookEmail = `cuisine-${Date.now()}@exemple.fr`;
-  await page.getByLabel('E-mail', { exact: true }).fill(cookEmail);
-  await page.getByRole('button', { name: /Inviter/ }).click();
-  const invitation = page.getByText(/Envoyez ce lien à votre collaborateur/);
-  await expect(invitation).toBeVisible();
-  const link = (await invitation.textContent())!.match(/https?:\/\/\S+inviteId=\d+/)![0];
+  await page.getByLabel('Nom', { exact: true }).fill('Léo');
+  await page.getByLabel('Métier', { exact: true }).fill('Cuisinier');
+  await page.getByRole('button', { name: /Créer le profil/ }).click();
+  await expect(page.getByText('Profil « Léo » créé')).toBeVisible();
+  await page.getByRole('listitem').filter({ hasText: 'Profil ouvert par QR code' }).getByRole('button', { name: 'Connecter un appareil' }).click();
+  const qr = page.getByRole('dialog');
+  await expect(qr.getByRole('img', { name: 'QR code de connexion au profil Léo' })).toBeVisible();
+  await qr.getByText('Pas d’appareil photo ? Ouvrir le lien').click();
+  const link = (await qr.getByTestId('lien-connexion').textContent())!.trim();
+  expect(link).toMatch(/\/connexion\/qr\/[A-Za-z0-9_-]{40,}$/);
   const origin = new URL(link).origin;
+  await qr.getByRole('button', { name: 'Fermer' }).click();
 
-  // Le cuisinier crée son accès depuis son téléphone.
+  // Le téléphone ouvre le lien du QR code : connecté au profil, directement sur ses tâches, sans rien taper.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const cook = await phone.newPage();
   await cook.goto(link);
-  await cook.getByLabel('Adresse e-mail').fill(cookEmail);
-  await cook.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
-  await cook.getByRole('button', { name: /créer mon espace/i }).click();
-  await cook.waitForURL(/\/dashboard/);
+  await cook.waitForURL(/\/dashboard\/agenda\/taches/);
+  await expect(cook.getByText('Aucune tâche pour vous')).toBeVisible();
+  // Le même code ne sert qu'une fois.
+  const stranger = await browser.newContext();
+  const intruder = await stranger.newPage();
+  await intruder.goto(link);
+  await expect(intruder.getByRole('alert')).toContainText('déjà servi');
+  await stranger.close();
   // L'ancienne adresse des tâches mène à l'espace des tâches de l'Agenda.
   await cook.goto(`${origin}/dashboard/taches`);
   await cook.waitForURL(/\/dashboard\/agenda\/taches/);
-  await expect(cook.getByText('Aucune tâche pour vous')).toBeVisible();
 
-  // La coordination lui donne son métier, puis lui envoie une tâche pour un couple.
-  await page.reload();
-  const member = page.getByRole('listitem').filter({ hasText: cookEmail });
-  await member.getByLabel(`Métier de ${cookEmail}`).fill('Cuisinier');
-  await member.getByRole('button', { name: 'OK' }).click();
-  await expect(member.getByText('Enregistré.')).toBeVisible();
   // « + Nouvelle tâche » depuis l'Agenda : un clic, la fiche, l'envoi.
   await page.goto('/dashboard/agenda');
   await page.getByRole('button', { name: /Nouvelle tâche/ }).click();
   const create = page.getByRole('dialog');
   await create.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
   await create.getByLabel('Description').fill('110 parts');
-  await create.getByLabel('Pour').selectOption({ label: `${cookEmail} — Cuisinier` });
+  await create.getByLabel('Pour', { exact: true }).selectOption({ label: 'Léo — Cuisinier' });
   await create.getByLabel('Client').selectOption({ label: 'Léa & Thomas — 14/06/2027' });
   await create.getByRole('button', { name: /Envoyer la tâche/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '« Foie gras mi-cuit » envoyée.' })).toBeVisible();

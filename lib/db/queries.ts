@@ -2,7 +2,7 @@ import { desc, and, eq, isNull } from 'drizzle-orm';
 import { db } from './drizzle';
 import { activityLogs, teamMembers, teams, users } from './schema';
 import { cookies, headers } from 'next/headers';
-import { verifyToken } from '@/lib/auth/session';
+import { sessionRevoked, verifyToken } from '@/lib/auth/session';
 import { betterAuthInstance } from '@/lib/auth/better-auth';
 
 export async function getUser() {
@@ -21,7 +21,8 @@ export async function getUser() {
       if (typeof sessionData.user?.id === 'number' && new Date(sessionData.expires) >= new Date()) {
         const [user] = await db.select().from(users)
           .where(and(eq(users.id, sessionData.user.id), isNull(users.deletedAt))).limit(1);
-        if (user) return user;
+        // Appareils déconnectés par le propriétaire (ou par le profil lui-même) : la session ne vaut plus.
+        if (user && !sessionRevoked(sessionData, user.sessionsValidAfter)) return user;
       }
     } catch {
       // Continue with the Better Auth session during the migration.
