@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
 import { SetupGuide } from '@/components/app/setup-guide';
+import { ProfileReview } from '@/components/app/profile-review';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { MainFrame } from '@/components/app/main-frame';
 import { IncomingCall } from '@/components/app/appel-entrant';
@@ -11,7 +12,7 @@ import { EditorBrowserNotice } from '@/components/app/environment-notices';
 import { FluxBell, TeamFluxProvider } from '@/components/app/team-flux';
 import { unreadCount } from '@/lib/production/service';
 import { db } from '@/lib/db/drizzle';
-import { destinations, deviceTokens, leads, mailItems, notifications, teamMembers, workTasks } from '@/lib/db/schema';
+import { businessProfiles, destinations, deviceTokens, leads, mailItems, notifications, teamMembers, workTasks } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
@@ -20,9 +21,12 @@ import { isAdminEmail } from '@/lib/admin/service';
 import { feedbackForTeam } from '@/lib/feedback';
 import { getUsage } from '@/lib/leads/service';
 import { ensureGoogleProfile } from '@/lib/google/profile';
+import { googleDestinationsForTeam } from '@/lib/google/connection';
+import { prefillProfile, profileSuggestionFor } from '@/lib/onboarding-ai/prefill';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, team, plan } = await requireTeam();
+  const { user, team, plan, role } = await requireTeam();
+  const owner = role === 'owner' && user.kind !== 'profil';
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
   const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread, [{ value: tasks }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
@@ -38,6 +42,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     unreadCount(team.id, user.id),
     db.select({ value: count() }).from(workTasks).where(and(eq(workTasks.teamId, team.id), eq(workTasks.assigneeId, user.id), ne(workTasks.status, 'terminee'))),
   ]);
+  // Fiche de l'entreprise : rassemblée pendant le chargement, validée en une fois dans une fenêtre (propriétaire seulement).
+  const [[profile], suggestion, gmail] = await Promise.all([
+    owner ? db.select().from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1) : Promise.resolve([]),
+    owner ? profileSuggestionFor(team.id) : Promise.resolve(null),
+    owner ? googleDestinationsForTeam(team.id, 'gmail') : Promise.resolve([]),
+  ]);
+  const profileEmpty = !profile?.trade?.trim() && !profile?.offers?.trim() && !profile?.description?.trim();
+  const collecting = owner && !suggestion && profileEmpty && gmail.some((row) => row.config.reconnect !== 'true');
+  if (collecting) after(() => prefillProfile(team.id, team.name, `auto:mise-en-place:${team.id}`).then(() => undefined));
+  const review = collecting || suggestion?.status === 'en_cours' ? 'en_cours' as const : suggestion?.status === 'pret' ? 'pret' as const : null;
   const fictional = process.env.SEED_DEMO === '1' || process.env.E2E_FIXTURES === '1';
   const google = googleRows.filter((row) => isOAuthGoogle(row.kind, row.config) && row.config.refreshTokenEnc);
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
@@ -109,7 +123,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}
-      <SetupGuide teamId={team.id} firstName={user.name?.split(' ')[0] ?? null} steps={setupSteps} />
+      {/* Une seule fenêtre à la fois : tant que la fiche attend d'être validée, le guide reste en pastille. */}
+      <SetupGuide teamId={team.id} firstName={user.name?.split(' ')[0] ?? null} steps={setupSteps} quiet={review !== null} />
+      {review && (
+        <ProfileReview
+          teamId={team.id}
+          teamName={team.name}
+          status={review}
+          profile={profile ? {
+            trade: profile.trade, city: profile.city, serviceArea: profile.serviceArea, description: profile.description, offers: profile.offers,
+            pricing: profile.pricing, tone: profile.tone, signature: profile.signature, replyEmail: profile.replyEmail, phone: profile.phone, website: profile.website,
+          } : null}
+          suggestion={suggestion && review === 'pret' ? {
+            data: suggestion.data, origins: suggestion.origins, sources: suggestion.sources, checks: suggestion.checks, collectedAt: suggestion.collectedAt?.toISOString() ?? null,
+          } : null}
+        />
+      )}
     </div>
     </TeamFluxProvider>
   );

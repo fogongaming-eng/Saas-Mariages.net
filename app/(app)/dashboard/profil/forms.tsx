@@ -10,22 +10,24 @@ import { SubmitButton } from '@/components/submit-button';
 import type { BusinessProfile, ProfileField, ProfileSuggestionData } from '@/lib/db/schema';
 import { addBlockedDateAction, prefillProfileAction, saveProfileAction } from '../actions';
 
-/** Repère d'un champ pré-rempli par l'IA : à relire avant d'enregistrer. */
-function Proposed() {
-  return <span className="text-primary ml-1.5 inline-flex items-center gap-1 text-[11px] font-normal"><Sparkles className="size-3" aria-hidden /> proposé par l’IA</span>;
+/** Repère d'un champ récupéré par Aumatly (signature Gmail, IA…) : à relire avant d'enregistrer. */
+function Proposed({ origin }: { origin?: string }) {
+  return <span className="text-primary ml-1.5 inline-flex items-center gap-1 text-[11px] font-normal"><Sparkles className="size-3" aria-hidden /> {origin ? `proposé · ${origin}` : 'proposé par l’IA'}</span>;
 }
 
-export function ProfileForm({ teamName, profile, canEdit, suggestion = null }: {
+export function ProfileForm({ teamName, profile, canEdit, suggestion = null, origins = {} }: {
   teamName: string;
   profile: BusinessProfile | null;
   canEdit: boolean;
-  /** Fiche proposée par l'IA : elle remplit seulement les champs encore vides. */
+  /** Fiche récupérée par Aumatly : elle remplit seulement les champs encore vides. */
   suggestion?: ProfileSuggestionData | null;
+  /** D'où vient chaque champ proposé (« Signature Gmail », « IA, d'après vos e-mails… »). */
+  origins?: Partial<Record<ProfileField, string>>;
 }) {
   const [state, action] = useActionState(saveProfileAction, {});
   const value = (field: ProfileField) => profile?.[field]?.trim() || suggestion?.[field]?.trim() || '';
   const proposed = (field: ProfileField) => !profile?.[field]?.trim() && Boolean(suggestion?.[field]?.trim());
-  const label = (field: ProfileField, text: string) => <Label htmlFor={field}>{text}{proposed(field) && <Proposed />}</Label>;
+  const label = (field: ProfileField, text: string) => <Label htmlFor={field}>{text}{proposed(field) && <Proposed origin={origins[field]} />}</Label>;
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <fieldset disabled={!canEdit} className="contents">
@@ -38,6 +40,8 @@ export function ProfileForm({ teamName, profile, canEdit, suggestion = null }: {
         <div className="space-y-1.5 sm:col-span-2">{label('pricing', 'Tarifs')}<Textarea id="pricing" name="pricing" rows={3} defaultValue={value('pricing')} placeholder={'Essentielle : à partir de 1 600 €\nSignature : à partir de 2 400 €'} /></div>
         <div className="space-y-1.5">{label('tone', 'Ton des réponses')}<Select id="tone" name="tone" defaultValue={value('tone') || 'chaleureux'}><option value="chaleureux">Chaleureux</option><option value="professionnel">Professionnel</option><option value="decontracte">Décontracté</option></Select></div>
         <div className="space-y-1.5">{label('replyEmail', 'Adresse de réponse')}<Input id="replyEmail" name="replyEmail" type="email" defaultValue={value('replyEmail')} placeholder="Les clients vous répondront ici" /></div>
+        <div className="space-y-1.5">{label('phone', 'Téléphone')}<Input id="phone" name="phone" type="tel" maxLength={40} defaultValue={value('phone')} placeholder="06 12 34 56 78" /></div>
+        <div className="space-y-1.5">{label('website', 'Site web')}<Input id="website" name="website" inputMode="url" maxLength={255} defaultValue={value('website')} placeholder="https://www.votre-site.fr" /></div>
         <div className="space-y-1.5 sm:col-span-2">{label('signature', 'Signature')}<Textarea id="signature" name="signature" rows={3} defaultValue={value('signature')} placeholder={'Camille Martin\nAtelier Lumière — 06 12 34 56 78'} /></div>
         <div className="space-y-3 sm:col-span-2">
           {state.error && <p className="text-destructive text-sm">{state.error}</p>}
@@ -63,13 +67,13 @@ export function BlockedDateForm() {
   );
 }
 
-/** « Pré-remplir avec l'IA » : lit vos e-mails envoyés, vos demandes et vos tarifs, puis propose la fiche. */
+/** « Récupérer mes informations » : signature et adresse Gmail, e-mails envoyés, demandes, tarifs ; l'IA complète si elle est là. */
 export function PrefillProfileButton({ again }: { again: boolean }) {
   const [state, action] = useActionState(prefillProfileAction, {});
   return (
     <form action={action} className="space-y-2">
-      <SubmitButton variant={again ? 'outline' : 'default'} pendingLabel="Lecture de vos e-mails et de vos tarifs…">
-        <Sparkles /> {again ? 'Relancer le pré-remplissage' : 'Pré-remplir avec l’IA'}
+      <SubmitButton variant={again ? 'outline' : 'default'} pendingLabel="Lecture de Gmail, de vos e-mails et de vos tarifs…">
+        <Sparkles /> {again ? 'Relancer la récupération' : 'Récupérer mes informations'}
       </SubmitButton>
       {state.error && <p role="alert" className="text-destructive text-sm">{state.error}</p>}
       {state.success && <p role="status" className="text-success text-sm">{state.success}</p>}

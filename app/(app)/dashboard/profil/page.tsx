@@ -33,9 +33,9 @@ export default async function ProfilePage() {
   ]);
   const current = profile[0] ?? null;
   const empty = !current?.trade?.trim() && !current?.offers?.trim() && !current?.description?.trim();
-  const ai = aiConfigured();
-  // Google relié, fiche vide, jamais préparée : l'IA la prépare d'elle-même, le prestataire n'aura qu'à valider.
-  const autoStart = role === 'owner' && ai && empty && !suggestion && gmail.some((row) => row.config.reconnect !== 'true');
+  const linked = gmail.some((row) => row.config.reconnect !== 'true');
+  // Google relié, fiche vide, jamais préparée : Aumatly la prépare de lui-même, le prestataire n'aura qu'à valider.
+  const autoStart = role === 'owner' && empty && !suggestion && linked;
   if (autoStart) after(() => prefillProfile(team.id, team.name, `auto:mise-en-place:${team.id}`).then(() => undefined));
   const preparing = autoStart || suggestion?.status === 'en_cours';
   const ready = suggestion?.status === 'pret' ? suggestion : null;
@@ -50,13 +50,13 @@ export default async function ProfilePage() {
               <div role="status" className="bg-muted/40 flex items-start gap-3 rounded-lg px-4 py-3 text-sm">
                 <AutoRefresh />
                 <Loader2 className="text-primary mt-0.5 size-4 shrink-0 animate-spin" aria-hidden />
-                <span>L’IA prépare votre fiche à partir de vos e-mails envoyés, de vos demandes et de vos tarifs. Elle s’affichera ici, prête à vérifier.</span>
+                <span>Aumatly rassemble vos informations : signature et adresse Gmail, e-mails envoyés, demandes et tarifs{aiConfigured() ? ' (l’IA complète la présentation et les offres)' : ''}. La fiche s’affichera ici, prête à vérifier.</span>
               </div>
             )}
             {ready && (
               <div role="status" className="border-primary/40 bg-primary/5 space-y-2 rounded-lg border px-4 py-3 text-sm">
-                <p className="flex items-center gap-2 font-medium"><Sparkles className="text-primary size-4" aria-hidden /> Fiche pré-remplie par l’IA : relisez, corrigez, puis enregistrez.</p>
-                {ready.sources.length > 0 && <p className="text-muted-foreground">D’après {ready.sources.join(', ')}. Les champs repérés « proposé par l’IA » ne sont enregistrés que lorsque vous cliquez sur « Enregistrer le profil ».</p>}
+                <p className="flex items-center gap-2 font-medium"><Sparkles className="text-primary size-4" aria-hidden /> Fiche pré-remplie par Aumatly : relisez, corrigez, puis enregistrez.</p>
+                {ready.sources.length > 0 && <p className="text-muted-foreground">D’après {ready.sources.join(', ')}. Les champs repérés « proposé » ne sont enregistrés que lorsque vous cliquez sur « Enregistrer le profil ».</p>}
                 {ready.checks.map((check) => <p key={check} className="text-warning flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {check}</p>)}
                 {role === 'owner' && <form action={dismissProfileSuggestionAction}><button type="submit" className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline">Écarter la proposition</button></form>}
               </div>
@@ -64,8 +64,14 @@ export default async function ProfilePage() {
             {suggestion?.status === 'echec' && suggestion.error && (
               <p role="alert" className="text-warning flex items-start gap-2 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Pré-remplissage impossible : {suggestion.error}</p>
             )}
-            {role === 'owner' && ai && !preparing && <PrefillProfileButton again={Boolean(ready) || !empty} />}
-            <ProfileForm key={ready ? `suggestion-${ready.updatedAt.toISOString()}` : 'profil'} teamName={team.name} profile={current} canEdit={role === 'owner'} suggestion={ready?.data ?? null} />
+            {suggestion?.collectedAt && !preparing && (
+              <p className="text-muted-foreground text-xs">
+                Informations récupérées le {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(suggestion.collectedAt)}
+                {suggestion.sources.length ? ` · d’après ${suggestion.sources.join(', ')}` : ''}.
+              </p>
+            )}
+            {role === 'owner' && linked && !preparing && <PrefillProfileButton again={Boolean(suggestion?.collectedAt) || !empty} />}
+            <ProfileForm key={ready ? `suggestion-${ready.updatedAt.toISOString()}` : 'profil'} teamName={team.name} profile={current} canEdit={role === 'owner'} suggestion={ready?.data ?? null} origins={ready?.origins ?? {}} />
           </CardContent>
         </Card>
         <div className="space-y-6">

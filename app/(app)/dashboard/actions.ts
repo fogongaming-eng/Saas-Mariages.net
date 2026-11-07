@@ -13,7 +13,6 @@ import { db } from '@/lib/db/drizzle';
 import { aiInstructions, blockedDates, businessProfiles, LEAD_STATUSES, leadMessages, leads, profileSuggestions, teams, templates, type LeadStatus } from '@/lib/db/schema';
 import { requireTeam } from '@/lib/team';
 import { saveInstruction } from '@/lib/messaging/telegram';
-import { aiConfigured } from '@/lib/ai/draft';
 import { emailConfigured } from '@/lib/email';
 import { parseLeadEmail, parseFrenchDate } from '@/lib/leads/parse-email';
 import { parseLeadsCsv } from '@/lib/leads/csv';
@@ -238,6 +237,11 @@ const profileSchema = z.object({
   tone: z.enum(['chaleureux', 'professionnel', 'decontracte']),
   signature: optionalText(500),
   replyEmail: z.string().trim().toLowerCase().email('Adresse de réponse invalide.').max(255).optional().or(z.literal('')).transform((value) => value || null),
+  phone: z.string().trim().max(40, 'Téléphone trop long.').regex(/^[+\d][\d\s().-]{5,}$|^$/, 'Téléphone invalide.').optional().transform((value) => value || null),
+  website: z.string().trim().max(255).optional()
+    .transform((value) => (value ? (/^https?:\/\//i.test(value) ? value : `https://${value}`) : ''))
+    .refine((value) => !value || /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(value), 'Site web invalide.')
+    .transform((value) => value || null),
 });
 
 export async function saveProfileAction(_: FormState, formData: FormData): Promise<FormState> {
@@ -260,12 +264,11 @@ export async function saveProfileAction(_: FormState, formData: FormData): Promi
 export async function prefillProfileAction(_: FormState, _formData: FormData): Promise<FormState> {
   const { team, role } = await requireTeam();
   if (role !== 'owner') return { error: 'Seul un propriétaire peut préparer le profil.' };
-  if (!aiConfigured()) return { error: 'L’IA n’est pas configurée sur ce serveur : remplissez la fiche à la main.' };
   const { prefillProfile } = await import('@/lib/onboarding-ai/prefill');
   const result = await prefillProfile(team.id, team.name, `manuel:mise-en-place:${team.id}:${crypto.randomUUID()}`);
   revalidatePath('/dashboard', 'layout');
   return result.ok
-    ? { success: 'Fiche pré-remplie : relisez chaque champ, corrigez si besoin, puis enregistrez.' }
+    ? { success: 'Informations récupérées : relisez chaque champ, corrigez si besoin, puis enregistrez.' }
     : { error: result.error };
 }
 

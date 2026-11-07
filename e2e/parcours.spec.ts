@@ -311,10 +311,10 @@ test('prestations puis devis : « + Nouvelle prestation » avec formule et optio
   await sheet.getByLabel('Catégorie').fill('Photo');
   await sheet.getByLabel('Prix HT (€)', { exact: true }).fill('1250');
   await sheet.getByRole('button', { name: 'Ajouter une formule' }).click();
-  await sheet.getByLabel('Formule 1').fill('Journée complète');
+  await sheet.getByLabel('Formule 1', { exact: true }).fill('Journée complète');
   await sheet.getByLabel('Prix HT (€) de formule 1').fill('1500');
   await sheet.getByRole('button', { name: 'Ajouter une option' }).click();
-  await sheet.getByLabel('Option 1').fill('Drone');
+  await sheet.getByLabel('Option 1', { exact: true }).fill('Drone');
   await sheet.getByLabel('Prix HT (€) de option 1').fill('200');
   await sheet.getByRole('button', { name: 'Ajouter à la bibliothèque' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Prestation ajoutée à la bibliothèque.' })).toBeVisible();
@@ -579,7 +579,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   // « + Nouvelle tâche » depuis l'Agenda : un clic, la fiche, l'envoi.
   await page.goto('/dashboard/agenda');
   await page.getByRole('button', { name: /Nouvelle tâche/ }).click();
-  const create = page.getByRole('dialog');
+  const create = page.getByRole('dialog', { name: 'Nouvelle tâche' });
   await create.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
   await create.getByLabel('Description').fill('110 parts');
   await create.getByLabel('Pour', { exact: true }).selectOption({ label: 'Léo — Cuisinier' });

@@ -15,7 +15,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     label: 'Vous et votre entreprise',
     items: [
       { href: '/dashboard/compte', title: 'Mon compte', description: 'Nom, e-mail, mot de passe, déconnexion, suppression du compte.', keywords: ['compte', 'mot de passe', 'e-mail', 'email', 'nom', 'photo', 'déconnexion', 'supprimer', 'sécurité'], icon: UserRound },
-      { href: '/dashboard/profil', title: 'Profil de l’entreprise', description: 'Activité, prestations, zone et ton : ce que l’IA utilise pour répondre comme vous.', keywords: ['entreprise', 'activité', 'nom commercial', 'zone', 'ton', 'signature', 'présentation', 'mise en place', 'informations'], icon: Store },
+      { href: '/dashboard/profil', title: 'Profil de l’entreprise', description: 'Activité, coordonnées, zone et ton, récupérés pour vous puis validés : ce que l’IA utilise pour répondre comme vous.', keywords: ['entreprise', 'activité', 'nom commercial', 'zone', 'ton', 'signature', 'présentation', 'mise en place', 'informations', 'téléphone', 'site web', 'coordonnées', 'récupérer', 'relancer'], icon: Store },
     ],
   },
   {

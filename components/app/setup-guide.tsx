@@ -82,7 +82,11 @@ function Bubble({ children, className }: { children: React.ReactNode; className?
   );
 }
 
-export function SetupGuide({ teamId, firstName, steps }: { teamId: number; firstName: string | null; steps: SetupStep[] }) {
+export function SetupGuide({ teamId, firstName, steps, quiet = false }: {
+  teamId: number; firstName: string | null; steps: SetupStep[];
+  /** Une autre fenêtre de mise en place est ouverte (fiche à valider) : le guide reste en pastille. */
+  quiet?: boolean;
+}) {
   const key = `aumatly.mise-en-place.${teamId}`;
   const [memory, setMemory] = useState<Memory | null>(null);
   const [revealed, setRevealed] = useState(0);
@@ -102,7 +106,7 @@ export function SetupGuide({ teamId, firstName, steps }: { teamId: number; first
   }, []);
   // Sur téléphone, le guide déplié couvrirait les boutons des formulaires : hors de l'accueil, il reste en pastille
   // tant que la personne ne l'ouvre pas sur cette page.
-  const tucked = narrow && pathname !== '/dashboard' && openedOn !== pathname;
+  const tucked = quiet || (narrow && pathname !== '/dashboard' && openedOn !== pathname);
 
   const doneCount = steps.filter((s) => s.done).length;
   const remaining = useMemo(() => steps.filter((s) => !s.done && !(memory?.skipped ?? []).includes(s.id)), [steps, memory?.skipped]);

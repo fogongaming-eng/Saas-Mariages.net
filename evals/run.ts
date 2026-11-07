@@ -38,7 +38,7 @@ function modelLabel(): string {
 function generator(cas: EvalCase, correction?: string) {
   const now = new Date();
   const profile: BusinessProfile = {
-    teamId: 1, ...cas.prestataire.profil, replyEmail: null, evaluation: {}, updatedAt: now,
+    teamId: 1, ...cas.prestataire.profil, replyEmail: null, phone: null, website: null, evaluation: {}, updatedAt: now,
   };
   const lead: Lead = {
     id: 1, teamId: 1, email: 'couple@example.com', phone: null, source: 'evaluation', externalId: null,

@@ -218,6 +218,13 @@
       "when": 1794059706913,
       "tag": "0030_tableaux_prestations",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794080284197,
+      "tag": "0031_fiche_validee_en_un_clic",
+      "breakpoints": true
     }
   ]
 }

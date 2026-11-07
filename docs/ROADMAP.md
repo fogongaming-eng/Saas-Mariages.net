@@ -435,3 +435,13 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (après confirmation). Les devis proposent la formule et les options de chaque prestation, aux prix de la bibliothèque
   (jamais calculés par l'IA) ; l'onglet Tarifs du tableur Aumatly reste synchronisé (relu 1,2 s au plus à l'ouverture),
   et « + Nouveau tableau » crée un tableau des prestations (formules, options et conditions comprises).
+- 2026-11-07 — Mise en place validée en une fenêtre (demande du fondateur : « l'utilisateur n'est pas embêté à remplir
+  tout lui-même, il valide juste ce que l'agent a récupéré pendant le chargement… en un pop-up, et les corrections se font
+  dans les paramètres »). Dès la liaison Google (et à la première entrée dans l'espace), Aumatly rassemble la fiche sans
+  attendre de clic : signature et nom d'expéditeur réglés dans Gmail (téléphone, site, ville et métier lus par règles
+  écrites), adresse Gmail reliée, puis, si l'IA est configurée, présentation, offres, tarifs, zone et ton (sous
+  `runAgent`, montants absents des sources retirés). Une fenêtre « Votre fiche est prête » s'ouvre alors : chaque champ
+  indique sa provenance (« Signature Gmail », « IA… », « Déjà enregistré ») ou « À compléter » ; « Valider ma fiche »
+  enregistre tout, « Plus tard » la referme pour 24 h. Paramètres › Profil de l'entreprise montre la date de récupération,
+  ses sources et « Relancer la récupération » (sans IA aussi). Migration 0031 (téléphone et site du profil, provenance et
+  date de récupération).

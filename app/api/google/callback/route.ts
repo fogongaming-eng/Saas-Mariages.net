@@ -10,7 +10,6 @@ import { syncDriveIndex } from '@/lib/drive/index-service';
 import { buildGoogleConfig, googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { googleLinkResponse } from '@/lib/google/link';
 import { fetchGoogleProfile, saveGoogleProfile } from '@/lib/google/profile';
-import { aiConfigured } from '@/lib/ai/draft';
 import { businessProfiles, profileSuggestions } from '@/lib/db/schema';
 import { prefillProfile } from '@/lib/onboarding-ai/prefill';
 import {
@@ -136,8 +135,9 @@ export async function GET(request: NextRequest) {
     else destinationId = (await db.insert(destinations).values({ teamId: owner.team.id, kind: 'google', label: `Google — ${identity.email}`.slice(0, 100), config }).returning({ id: destinations.id }))[0]?.id;
     // Gmail accordé : le tri démarre tout de suite, sans autre clic.
     if (services.includes('gmail') && destinationId) await startMailboxSorting(owner.team.id, destinationId, (task) => after(task));
-    // Fiche d'activité encore vide : l'IA la prépare à partir des e-mails envoyés et des tarifs ; le prestataire validera.
-    if (services.includes('gmail') && aiConfigured()) {
+    // Fiche d'activité encore vide : Aumatly la rassemble pendant le retour dans l'application (signature et adresse Gmail,
+    // e-mails envoyés, tarifs ; l'IA complète si elle est configurée). Le prestataire validera en une fois.
+    if (services.includes('gmail')) {
       const team = owner.team;
       const [[profile], [suggestion]] = await Promise.all([
         db.select({ trade: businessProfiles.trade, offers: businessProfiles.offers }).from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),

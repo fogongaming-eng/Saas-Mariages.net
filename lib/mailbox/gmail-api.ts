@@ -201,6 +201,10 @@ export function gmailClient(accessToken: string, fetchFn: Fetch = fetch, options
       } while (pageToken);
       return { ids: [...ids], historyId: latest };
     },
+    /** Adresses d'envoi du compte : nom affiché et signature (lecture seule, comprise dans l'accès Gmail accordé). */
+    async sendAs(): Promise<{ sendAsEmail: string; displayName?: string; signature?: string; isPrimary?: boolean; isDefault?: boolean }[]> {
+      return (await call<{ sendAs?: { sendAsEmail: string; displayName?: string; signature?: string; isPrimary?: boolean; isDefault?: boolean }[] }>('signature', '/settings/sendAs')).sendAs ?? [];
+    },
     async get(id: string): Promise<GmailMessage> {
       return parseGmailMessage(await call('message', `/messages/${encodeURIComponent(id)}?format=full`));
     },

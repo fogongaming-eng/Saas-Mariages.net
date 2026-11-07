@@ -46,6 +46,8 @@ function profileText(teamName: string, profile: BusinessProfile | null): string 
     profile.description && `Présentation : ${profile.description}`,
     profile.offers && `Offres et prestations :\n${profile.offers}`,
     profile.pricing && `Tarifs :\n${profile.pricing}`,
+    profile.phone && `Téléphone : ${profile.phone}`,
+    profile.website && `Site web : ${profile.website}`,
     profile.signature && `Signature à utiliser :\n${profile.signature}`,
   ].filter(Boolean).join('\n');
 }

@@ -228,6 +228,8 @@ export const businessProfiles = pgTable('business_profiles', {
   tone: varchar('tone', { length: 20 }).notNull().default('chaleureux'),
   signature: text('signature'),
   replyEmail: varchar('reply_email', { length: 255 }),
+  phone: varchar('phone', { length: 40 }),
+  website: varchar('website', { length: 255 }),
   // Critères d'évaluation fixés par le pro : objectifs chiffrés + consignes libres pour l'IA.
   evaluation: jsonb('evaluation').$type<{ targets?: Record<string, number>; notes?: string }>().notNull().default({}),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -1089,7 +1091,7 @@ export type DriveSuggestion = typeof driveSuggestions.$inferSelect;
 
 // ── Mise en place pré-remplie par l'IA ───────────────────────────────────────────────────────
 
-export const PROFILE_FIELDS = ['trade', 'city', 'serviceArea', 'description', 'offers', 'pricing', 'tone', 'signature', 'replyEmail'] as const;
+export const PROFILE_FIELDS = ['trade', 'city', 'serviceArea', 'description', 'offers', 'pricing', 'tone', 'signature', 'replyEmail', 'phone', 'website'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 export type ProfileSuggestionData = Partial<Record<ProfileField, string>>;
 
@@ -1104,6 +1106,10 @@ export const profileSuggestions = pgTable('profile_suggestions', {
   sources: jsonb('sources').$type<string[]>().notNull().default([]),
   /** Points à vérifier (montant retiré faute de source, etc.). */
   checks: jsonb('checks').$type<string[]>().notNull().default([]),
+  /** Provenance de chaque champ proposé (« Signature Gmail », « IA, d'après vos e-mails envoyés »…). */
+  origins: jsonb('origins').$type<Partial<Record<ProfileField, string>>>().notNull().default({}),
+  /** Dernière récupération terminée (affichée dans Paramètres › Profil de l'entreprise). */
+  collectedAt: timestamp('collected_at'),
   // en_cours | pret | applique | ecarte | echec
   status: varchar('status', { length: 12 }).notNull().default('en_cours'),
   error: varchar('error', { length: 200 }),

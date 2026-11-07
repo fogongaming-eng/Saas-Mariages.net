@@ -15,7 +15,7 @@ describe("Mon activité : fiche pré-remplie par l’IA", () => {
       <ProfileForm
         teamName="Atelier Lumière"
         canEdit
-        profile={{ teamId: 1, trade: "Vidéaste", city: null, serviceArea: null, description: null, offers: null, pricing: null, tone: "chaleureux", signature: null, replyEmail: null, evaluation: {}, updatedAt: new Date() }}
+        profile={{ teamId: 1, trade: "Vidéaste", city: null, serviceArea: null, description: null, offers: null, pricing: null, tone: "chaleureux", signature: null, replyEmail: null, phone: null, website: null, evaluation: {}, updatedAt: new Date() }}
         suggestion={{ trade: "Photographe de mariage", offers: "Formule Signature : 2 400 €", replyEmail: "camille@atelier.fr", tone: "professionnel" }}
       />,
     );
@@ -29,6 +29,6 @@ describe("Mon activité : fiche pré-remplie par l’IA", () => {
   it("sans proposition : le formulaire habituel, et le bouton pour la demander", () => {
     render(<><ProfileForm teamName="Atelier" canEdit profile={null} /><PrefillProfileButton again={false} /></>);
     expect(screen.queryByText("proposé par l’IA")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Pré-remplir avec l’IA/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Récupérer mes informations/ })).toBeInTheDocument();
   });
 });
