@@ -23,7 +23,7 @@ test('récapitulatif : champs présents seulement, date en français, alerte de 
   assert.equal(formatDateFr('2027-06-14'), '14 juin 2027');
   assert.equal(formatDateFr(null), null);
   const recap = buildRecap({ coupleName: 'Léa & Thomas', email: 'l@x.fr', phone: null, weddingDate: '2027-06-14', location: null, guests: 120, budget: 2500, message: 'Bonjour,\n  êtes-vous libre ?', source: 'mariages_net', dateConflict: true });
-  assert.match(recap, /Couple : Léa & Thomas/);
+  assert.match(recap, /Client : Léa & Thomas/);
   assert.match(recap, /Mariage : 14 juin 2027 \(⚠ date déjà réservée\)/);
   assert.match(recap, /Invités : 120/);
   assert.match(recap, /Origine : Mariages\.net/);

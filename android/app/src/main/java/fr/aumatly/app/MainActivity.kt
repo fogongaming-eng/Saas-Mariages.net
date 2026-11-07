@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (manual) Toast.makeText(this@MainActivity, "Synchronisation impossible pour le moment.", Toast.LENGTH_SHORT).show()
             }
-            result.onSuccess { count -> if (manual) Toast.makeText(this@MainActivity, "$count couples à jour.", Toast.LENGTH_SHORT).show() }
+            result.onSuccess { count -> if (manual) Toast.makeText(this@MainActivity, "$count clients à jour.", Toast.LENGTH_SHORT).show() }
             refresh()
         }
     }
@@ -152,7 +152,7 @@ class MainActivity : AppCompatActivity() {
     private fun confirmUnpair() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Délier ce téléphone ?")
-            .setMessage("Les noms des couples ne s’afficheront plus lors des appels. Vous pourrez le relier à nouveau avec un nouveau QR code.")
+            .setMessage("Les noms des clients ne s’afficheront plus lors des appels. Vous pourrez le relier à nouveau avec un nouveau QR code.")
             .setNegativeButton("Annuler", null)
             .setPositiveButton("Délier") { _, _ ->
                 prefs.clear()
@@ -181,7 +181,7 @@ class MainActivity : AppCompatActivity() {
             Permission("Identification des appels", "Permet à Aumatly de reconnaître le numéro qui appelle. Aucun appel n’est bloqué.", screeningRoleHeld()) {
                 getSystemService(RoleManager::class.java)?.let { roleRequest.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
             },
-            Permission("Affichage par-dessus l’appel", "Pour montrer le nom du couple sur l’écran d’appel.", Settings.canDrawOverlays(this)) {
+            Permission("Affichage par-dessus l’appel", "Pour montrer le nom du client sur l’écran d’appel.", Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             },
             Permission("Suivi de l’appel", "Garde le nom affiché pendant l’appel et le retire quand vous raccrochez.", granted(Manifest.permission.READ_PHONE_STATE)) {
@@ -189,7 +189,7 @@ class MainActivity : AppCompatActivity() {
             },
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            rows += Permission("Notifications", "Retrouvez la fiche du couple après l’appel.", granted(Manifest.permission.POST_NOTIFICATIONS), optional = true) {
+            rows += Permission("Notifications", "Retrouvez la fiche du client après l’appel.", granted(Manifest.permission.POST_NOTIFICATIONS), optional = true) {
                 permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -211,12 +211,12 @@ class MainActivity : AppCompatActivity() {
         val missing = rows.count { !it.ok && !it.optional }
         findViewById<TextView>(R.id.ready_title).text = "Relié à ${prefs.teamName?.takeIf { it.isNotBlank() } ?: "Aumatly"}"
         findViewById<TextView>(R.id.ready_status).text =
-            if (missing == 0) "Tout est prêt : les noms des couples s’afficheront lors de leurs appels."
+            if (missing == 0) "Tout est prêt : les noms des clients s’afficheront lors de leurs appels."
             else "Encore $missing réglage${if (missing > 1) "s" else ""} à activer ci-dessous."
 
         val count = Directory.size(this)
         val last = prefs.lastSync
         val since = if (last > 0) Ago.format(last) else "jamais"
-        findViewById<TextView>(R.id.directory_status).text = "$count couple${if (count > 1) "s" else ""} reconnu${if (count > 1) "s" else ""} · mis à jour $since"
+        findViewById<TextView>(R.id.directory_status).text = "$count client${if (count > 1) "s" else ""} reconnu${if (count > 1) "s" else ""} · mis à jour $since"
     }
 }

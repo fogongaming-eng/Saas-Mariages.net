@@ -234,7 +234,7 @@ export async function revokeToken(token: string, fetchImpl: Fetch = fetch): Prom
 const DATA_SHEET_HEADERS: Record<string, readonly string[]> = { [DATA_TABS.leads]: LEAD_HEADERS, [DATA_TABS.mails]: MAIL_HEADERS };
 export const QUOTE_SHEET_HEADERS = {
   Tarifs: ['Prestation', 'Description', 'Prix HT (€)', 'Unité', 'TVA (%)'],
-  Devis: ['N° devis', 'Créé le', 'Couple', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'],
+  Devis: ['N° devis', 'Créé le', 'Client', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'],
 } as const;
 
 export type Provisioned = { calendarId?: string; spreadsheetId?: string; documentId?: string; errors: string[] };

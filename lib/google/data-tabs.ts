@@ -7,7 +7,7 @@ import type { LeadStatus, MailCategory } from '@/lib/db/schema';
 export const DATA_TABS = { leads: 'Demandes', mails: 'E-mails' } as const;
 export type DataTab = keyof typeof DATA_TABS;
 
-export const LEAD_HEADERS = ['Reçue le', 'Couple', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget (€)', 'Statut', 'Source', 'Message', 'Fiche Aumatly'] as const;
+export const LEAD_HEADERS = ['Reçue le', 'Client', 'E-mail', 'Téléphone', 'Date du mariage', 'Lieu', 'Invités', 'Budget (€)', 'Statut', 'Source', 'Message', 'Fiche Aumatly'] as const;
 export const MAIL_HEADERS = ['Reçu le', 'Expéditeur', 'Objet', 'Catégorie', 'Rangé par', 'Raison du tri', 'Libellé Gmail', 'Demande liée', 'Ouvrir dans Gmail'] as const;
 
 /** Au-delà, les plus anciennes lignes restent dans Aumatly (export complet dans Paramètres › Mes données). */

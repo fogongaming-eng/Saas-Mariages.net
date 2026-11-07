@@ -87,7 +87,7 @@ class DetailActivity : AppCompatActivity() {
         val token = prefs.token
         if (leadId <= 0 || server == null || token == null) {
             progress.visibility = View.GONE
-            info.text = "Démonstration : la fiche complète s’affiche ici quand un couple appelle."
+            info.text = "Démonstration : la fiche complète s’affiche ici quand un client appelle."
             return
         }
         info.text = ""
@@ -154,7 +154,7 @@ class DetailActivity : AppCompatActivity() {
         val calls = card.optJSONArray("calls")?.length() ?: 0
         findViewById<TextView>(R.id.detail_info).text = when {
             count == 0 -> "Aucun message échangé pour l’instant."
-            calls > 1 -> "Ce couple vous a déjà appelé ${calls - 1} fois."
+            calls > 1 -> "Ce client vous a déjà appelé ${calls - 1} fois."
             else -> ""
         }
 
@@ -194,7 +194,7 @@ class DetailActivity : AppCompatActivity() {
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         box.addView(TextView(this).apply {
-            text = listOfNotNull(if (mine) "Vous" else "Le couple", moment(message.optStringOrNull("at"))).joinToString(" · ")
+            text = listOfNotNull(if (mine) "Vous" else "Le client", moment(message.optStringOrNull("at"))).joinToString(" · ")
             setTextColor(getColor(R.color.muted))
             textSize = 12f
         })

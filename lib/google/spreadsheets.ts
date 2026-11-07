@@ -3,7 +3,7 @@ import 'server-only';
 export const PRICE_SHEET = 'Tarifs';
 export const QUOTE_SHEET = 'Devis';
 export const PRICE_HEADERS = ['Prestation', 'Description', 'Prix HT (€)', 'Unité', 'TVA (%)'];
-export const QUOTE_HEADERS = ['N° devis', 'Créé le', 'Couple', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'];
+export const QUOTE_HEADERS = ['N° devis', 'Créé le', 'Client', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'];
 
 export class GoogleSheetsError extends Error {
   constructor(message: string) { super(message); }
@@ -164,6 +164,12 @@ export async function appendQuoteToSheet(
   values: (string | number)[],
 ) {
   await ensureQuoteSheets(accessToken, spreadsheetId);
+  // En-tête d'avant le 7 nov. 2026 (« Couple ») : remplacé par « Client », seulement s'il n'a pas été modifié depuis.
+  const header = `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${QUOTE_SHEET}!C1`)}`;
+  const current = await sheetsRequest<{ values?: unknown[][] }>(accessToken, header).catch(() => null);
+  if (current?.values?.[0]?.[0] === 'Couple') {
+    await sheetsRequest(accessToken, `${header}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [['Client']] }) }).catch(() => null);
+  }
   await sheetsRequest(accessToken, `${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${QUOTE_SHEET}!A:F`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
     method: 'POST',
     body: JSON.stringify({ values: [values] }),

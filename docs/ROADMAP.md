@@ -461,3 +461,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   cité). « Écrire à l'équipe » crée une demande suivie avec ses états (Nouveau, En attente, En cours, En attente de votre
   réponse, Résolu), la réponse de l'assistant et la page d'origine. Espace fondateur › Assistance : toutes les demandes,
   à traiter d'abord, réponse et changement d'état. Dix demandes ouvertes au plus par espace. Migration 0033.
+- 2026-11-07 — « Client » au lieu de « couple » hors de l'interface aussi : en-têtes des onglets Google (Demandes,
+  Devis ; l'ancien en-tête « Couple » d'un onglet Devis devient « Client » au prochain devis, s'il n'a pas été modifié),
+  récapitulatifs envoyés aux outils reliés et application téléphone (fiche d'appel, réglages, notifications).

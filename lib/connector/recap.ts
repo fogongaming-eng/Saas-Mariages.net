@@ -27,7 +27,7 @@ const SOURCES: Record<string, string> = { mariages_net: 'Mariages.net', email: '
 
 export function buildRecap(lead: RecapLead, options: { maxMessage?: number } = {}): string {
   const max = options.maxMessage ?? 400;
-  const lines: string[] = [`Couple : ${lead.coupleName}`];
+  const lines: string[] = [`Client : ${lead.coupleName}`];
   const date = formatDateFr(lead.weddingDate);
   if (date) lines.push(`Mariage : ${date}${lead.dateConflict ? ' (⚠ date déjà réservée)' : ''}`);
   if (lead.location) lines.push(`Lieu : ${lead.location}`);

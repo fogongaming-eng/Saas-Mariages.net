@@ -204,6 +204,27 @@ test('crée un devis contrôlé, refuse les données hors équipe et produit un 
     assert.equal(appendedValues[0]?.[2], '=HYPERLINK("https://example.test")');
   });
 
+  await t.test('Devis : l’ancien en-tête « Couple » devient « Client », un en-tête modifié est laissé tel quel', async (sub) => {
+    const previousFetch = globalThis.fetch;
+    sub.after(() => { globalThis.fetch = previousFetch; });
+    for (const [header, expected] of [['Couple', ['Client']], ['Mariés', null]] as const) {
+      const writes: { url: string; body: { values?: unknown[][] } }[] = [];
+      globalThis.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if ((init?.method ?? 'GET') === 'GET') {
+          if (url.includes(encodeURIComponent('Devis!C1'))) return new Response(JSON.stringify({ values: [[header]] }), { status: 200 });
+          return new Response(JSON.stringify({ sheets: [{ properties: { title: 'Tarifs' } }, { properties: { title: 'Devis' } }] }), { status: 200 });
+        }
+        writes.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+        return new Response(JSON.stringify({}), { status: 200 });
+      };
+      await appendQuoteToSheet('access-token', 'sheet-id', ['DEV-1-3', '2026-11-07', 'Léa & Thomas', '', '', '2026-12-07']);
+      const renamed = writes.find((write) => write.url.includes(encodeURIComponent('Devis!C1')));
+      assert.deepEqual(renamed?.body.values?.[0] ?? null, expected);
+      assert.ok(writes.some((write) => write.url.includes(':append')), 'le devis est ajouté dans tous les cas');
+    }
+  });
+
   await t.test('Google Sheets choisit le compte avec un tableur provisionné', async (sub) => {
     const envNames = ['AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'] as const;
     const previousEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
