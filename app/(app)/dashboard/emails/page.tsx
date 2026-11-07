@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, count, desc, eq, gte, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { ArrowRight, Inbox, Mail, Search } from 'lucide-react';
 import { MailboxRefreshButton } from '@/components/app/mailbox-refresh-button';
 import { PageHeader } from '@/components/app/page-header';
@@ -13,6 +13,7 @@ import { LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { EmailsTable } from '@/components/app/emails-table';
 import { EmailStats } from '@/components/app/email-stats';
+import { mailActivity, parisDay } from '@/lib/mailbox/activity';
 
 export const metadata: Metadata = { title: 'E-mails triés' };
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,6 @@ const CATEGORY_LABELS: Record<MailCategory, string> = {
   publicite: 'Publicités',
   autre: 'Autres',
 };
-const formatDay = (date: Date) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date);
 
 export default async function EmailsPage({ searchParams }: {
   searchParams: Promise<{ categorie?: string; q?: string; page?: string; jour?: string; verifier?: string; tri?: string }>;
@@ -41,7 +41,8 @@ export default async function EmailsPage({ searchParams }: {
   const toReview = params.verifier === '1';
   const decidedBy = params.tri === 'regle' || params.tri === 'ia' ? params.tri : null;
   const receivedAt = sql<Date>`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`;
-  const receivedDay = sql<string>`to_char(date_trunc('day', ${receivedAt}), 'YYYY-MM-DD')`;
+  // Jour de réception à l'heure de Paris : le même que dans le calendrier d'activité.
+  const receivedDay = parisDay;
   const filters: SQL[] = [eq(mailItems.teamId, team.id)];
   if (category) filters.push(eq(mailItems.category, category));
   if (query) filters.push(or(ilike(mailItems.sender, `%${query}%`), ilike(mailItems.subject, `%${query}%`))!);
@@ -49,10 +50,7 @@ export default async function EmailsPage({ searchParams }: {
   if (toReview) filters.push(or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false))!);
   if (decidedBy) filters.push(eq(mailItems.decidedBy, decidedBy));
 
-  const now = new Date();
-  const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13));
-
-  const [categories, [{ value: total }], [{ value: matching }], rows, daily, decisions, [{ value: needsReview }], [connection]] = await Promise.all([
+  const [categories, [{ value: total }], [{ value: matching }], rows, activity, decisions, [{ value: needsReview }], [connection]] = await Promise.all([
     db.select({ category: mailItems.category, value: count() })
       .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
     db.select({ value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)),
@@ -76,11 +74,7 @@ export default async function EmailsPage({ searchParams }: {
       .orderBy(desc(receivedAt), desc(mailItems.id))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
-    db.select({ day: receivedDay, category: mailItems.category, value: count() })
-      .from(mailItems)
-      .where(and(eq(mailItems.teamId, team.id), gte(receivedAt, firstDay)))
-      .groupBy(receivedDay, mailItems.category)
-      .orderBy(receivedDay),
+    mailActivity(team.id),
     db.select({ decision: mailItems.decidedBy, value: count() })
       .from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.decidedBy),
     db.select({ value: count() }).from(mailItems)
@@ -91,20 +85,6 @@ export default async function EmailsPage({ searchParams }: {
 
   const countFor = (value: MailCategory) => categories.find((row) => row.category === value)?.value ?? 0;
   const longDay = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const trend = Array.from({ length: 14 }, (_, index) => {
-    const date = new Date(firstDay);
-    date.setUTCDate(firstDay.getUTCDate() + index);
-    const key = date.toISOString().slice(0, 10);
-    const rowsOfDay = daily.filter((row) => row.day === key);
-    return {
-      day: key,
-      label: formatDay(date),
-      longLabel: longDay.format(date),
-      value: rowsOfDay.reduce((sum, row) => sum + row.value, 0),
-      byCategory: MAIL_CATEGORIES.map((value) => ({ label: CATEGORY_LABELS[value], count: rowsOfDay.find((row) => row.category === value)?.value ?? 0 })),
-      href: `/dashboard/emails?jour=${key}`,
-    };
-  });
   const pages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const pageHref = (target: number) => {
     const search = new URLSearchParams();
@@ -150,7 +130,7 @@ export default async function EmailsPage({ searchParams }: {
             { key: 'ia', label: 'Classés avec l’IA', count: decisions.find((item) => item.decision === 'ia')?.value ?? 0, href: '/dashboard/emails?tri=ia' },
             { key: 'verifier', label: 'À vérifier', count: needsReview, href: '/dashboard/emails?verifier=1' },
           ]}
-          trend={trend}
+          activity={activity}
         />
       )}
 

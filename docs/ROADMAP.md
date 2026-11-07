@@ -450,3 +450,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Léa & Thomas : voulez-vous préparer les tâches ? » : « Préparer les tâches » ouvre la préparation par l'IA (liste lue
   dans le devis sous `runAgent`, relue, chaque tâche confiée puis envoyée), « Non merci » ne revient pas. La proposition
   s'arrête d'elle-même dès qu'une tâche cite le devis. Migration 0032 (`quotes.tasks_declined_at`).
+- 2026-11-07 — Statistiques des e-mails façon GitHub (cahier Copilot §5). Un calendrier de l'année (une case par jour,
+  heure de Paris, une seule teinte de plus en plus claire avec l'activité, survol qui donne le détail) ; un clic sur un
+  jour ouvre sa répartition par catégorie puis ses e-mails. « Statistiques détaillées » ouvre la vue animée : chiffres
+  clés qui défilent, barres par mois, par jour de la semaine et par heure, et les chiffres en tableau. Lecture seule de ce
+  qu'Aumatly a déjà trié ; aucun accès Gmail supplémentaire.

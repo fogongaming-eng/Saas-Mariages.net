@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import {
   TactileDialog, TactileDialogContent, TactileDialogDescription, TactileDialogHeader, TactileDialogTitle,
 } from '@/components/ui/tactile-dialog';
+import { EmailActivity } from '@/components/app/email-activity';
+import type { MailActivity } from '@/lib/mailbox/activity';
+import type { HeatCell } from '@/lib/mailbox/heatmap';
 import { cn } from '@/lib/utils';
 
 export type CategoryStat = { key: string; label: string; gmailLabel: string; count: number; href: string };
@@ -42,10 +45,22 @@ function useGrown() {
 const percent = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
 
 /** Statistiques de la boîte : animées au survol, et chaque chiffre s'explique au clic. */
-export function EmailStats({ total, categories, decisions, trend }: { total: number; categories: CategoryStat[]; decisions: DecisionStat[]; trend: DayStat[] }) {
+export function EmailStats({ total, categories, decisions, activity }: { total: number; categories: CategoryStat[]; decisions: DecisionStat[]; activity: MailActivity }) {
   const grown = useGrown();
   const [detail, setDetail] = useState<Detail | null>(null);
-  const maxDay = Math.max(1, ...trend.map((day) => day.value));
+  const labels = Object.fromEntries(categories.map((stat) => [stat.key, stat.label]));
+  // Une case du calendrier ouvre le même détail qu'un jour : répartition par catégorie, puis les e-mails du jour.
+  const openDay = (cell: HeatCell) => setDetail({
+    kind: 'day',
+    stat: {
+      day: cell.day,
+      label: cell.day,
+      longLabel: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${cell.day}T00:00:00Z`)),
+      value: cell.total,
+      byCategory: categories.map((stat) => ({ label: stat.label, count: cell.byCategory[stat.key] ?? 0 })),
+      href: `/dashboard/emails?jour=${cell.day}`,
+    },
+  });
 
   return (
     <>
@@ -97,32 +112,7 @@ export function EmailStats({ total, categories, decisions, trend }: { total: num
         ))}
       </section>
 
-      <section aria-labelledby="mail-trend-title" className="mb-8 rounded-lg border bg-card p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="mail-trend-title" className="font-medium">Activité des 14 derniers jours</h2>
-          <p className="text-muted-foreground text-xs">Cliquez sur un jour pour voir son détail</p>
-        </div>
-        <div className="grid grid-cols-7 gap-2 sm:grid-cols-14">
-          {trend.map((day) => (
-            <button
-              key={day.day}
-              type="button"
-              onClick={() => setDetail({ kind: 'day', stat: day })}
-              aria-label={`${day.longLabel} : ${day.value} e-mail${day.value === 1 ? '' : 's'}. Voir le détail`}
-              className="group min-w-0 rounded-md text-center focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <p className="text-muted-foreground group-hover:text-foreground mb-1 text-[10px] tabular-nums transition-colors">{day.value}</p>
-              <div className="bg-muted/50 group-hover:bg-muted flex h-20 items-end justify-center rounded-sm transition-colors">
-                <div
-                  className="bg-primary/80 group-hover:bg-primary w-full origin-bottom rounded-sm transition-[height,transform,background-color] duration-700 ease-out group-hover:scale-x-110 motion-reduce:transition-none"
-                  style={{ height: grown ? `${day.value ? Math.max(8, (day.value / maxDay) * 100) : 2}%` : '0%' }}
-                />
-              </div>
-              <p className="text-muted-foreground mt-1 truncate text-[10px]">{day.label}</p>
-            </button>
-          ))}
-        </div>
-      </section>
+      <EmailActivity activity={activity} categoryLabels={labels} onDay={openDay} />
 
       <TactileDialog open={detail !== null} onOpenChange={(open) => { if (!open) setDetail(null); }}>
         <TactileDialogContent className="bg-card w-[calc(100vw-2rem)] max-w-md space-y-4 rounded-2xl p-5 sm:p-6">
