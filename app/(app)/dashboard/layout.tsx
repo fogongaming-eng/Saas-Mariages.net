@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 import { and, count, eq, ne, or } from 'drizzle-orm';
-import { AlertTriangle, Search } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
 import { SetupGuide } from '@/components/app/setup-guide';
@@ -63,6 +63,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-dvh">
       <Sidebar
         mobileExtra={<FluxBell />}
+        hiddenSettings={user.kind === 'profil' ? ['/dashboard/compte'] : []}
         teamName={team.name}
         userLabel={user.name || user.email}
         userImage={user.image}
@@ -75,16 +76,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       />
       <div className="lg:pl-64">
         <header className="bg-background/80 sticky top-0 z-20 hidden h-14 items-center gap-4 border-b px-6 backdrop-blur sm:flex lg:px-8">
-          <form action="/dashboard/demandes" method="get" role="search" className="relative w-full max-w-sm">
-            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
-            <input
-              name="q"
-              type="search"
-              placeholder="Rechercher un couple, un e-mail, un lieu…"
-              aria-label="Rechercher dans les demandes"
-              className="border-input bg-card h-9 w-full rounded-xl border pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </form>
           <div className="ml-auto flex items-center gap-3">
             <FluxBell />
             <PlanButton plan={planSummary} />

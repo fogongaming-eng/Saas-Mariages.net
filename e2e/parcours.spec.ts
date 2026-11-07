@@ -441,15 +441,26 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await menu.getByRole('link', { name: 'Paramètres' }).click();
   await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
   await expect(page.getByText('Réponses IA ce mois')).toBeVisible();
-  for (const entry of ['Mon activité', 'Connexions', 'Modèles de réponse', 'Profils', 'Abonnement', 'Mes données', 'Journal', 'Compte']) {
+  for (const entry of ['Mon compte', 'Profil de l’entreprise', 'Profils', 'Connexions et intégrations', 'Intelligence artificielle', 'Modèles de réponse', 'Facturation et abonnement', 'Mes données', 'Journal', 'Aide et support']) {
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry}`) })).toBeVisible();
   }
-  await page.getByRole('main').getByRole('link', { name: /^Connexions/ }).click();
+  // La grande recherche des réglages, dans les paramètres.
+  const settingsSearch = page.getByRole('searchbox', { name: 'Rechercher dans les paramètres' });
+  await settingsSearch.fill('qr');
+  await expect(page.getByText('1 réglage')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /^Profils/ })).toBeVisible();
+  await settingsSearch.fill('');
+  await page.getByRole('main').getByRole('link', { name: /^Connexions et intégrations/ }).click();
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
+  // Comme dans ChatGPT : la barre latérale montre les catégories de réglages à la place du menu.
+  if (await openMenu.isVisible()) await openMenu.click();
   const settings = page.getByRole('navigation', { name: 'Paramètres' });
-  await expect(settings.getByRole('link', { name: 'Connexions' })).toHaveAttribute('aria-current', 'page');
+  await expect(settings.getByRole('link', { name: 'Connexions et intégrations' })).toHaveAttribute('aria-current', 'page');
   await settings.getByRole('link', { name: 'Profils' }).click();
   await expect(page).toHaveURL(/\/dashboard\/equipe$/);
+  if (await openMenu.isVisible()) await openMenu.click();
+  await page.getByRole('link', { name: /Retour à l’espace/ }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto('/dashboard/documents');
   const files = page.getByRole('navigation', { name: 'Fichiers' });

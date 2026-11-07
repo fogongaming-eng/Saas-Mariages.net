@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { matches, sectionOf } from '@/components/app/navigation';
+import { SETTINGS, matches, sectionOf } from '@/components/app/navigation';
 import { cn } from '@/lib/utils';
 
 /**
@@ -13,7 +13,8 @@ export function SectionTabs() {
   const pathname = usePathname() ?? '';
   const section = sectionOf(pathname);
   const tabs = section?.tabs ?? [];
-  if (tabs.length < 2 || (section?.tabsHiddenOnHome && pathname === section.href)) return null;
+  // Paramètres : leurs catégories sont dans la barre latérale (mode Paramètres), pas en onglets.
+  if (section === SETTINGS || tabs.length < 2 || (section?.tabsHiddenOnHome && pathname === section.href)) return null;
   // L'onglet le plus précis gagne (« Tous les réglages » ne s'allume que sur sa propre page).
   const active = tabs.filter((tab) => matches(pathname, tab.href)).sort((a, b) => b.href.length - a.href.length)[0];
 

@@ -48,3 +48,12 @@ describe("Pastille Abonnement", () => {
     expect(screen.getByRole("link", { name: /Voir les offres/ })).toHaveAttribute("href", "/dashboard/abonnement");
   });
 });
+
+describe("Barre latérale : recherche en haut, mode Paramètres façon ChatGPT", () => {
+  it("d’ordinaire : la recherche est en haut du menu et mène à la recherche de l’espace", () => {
+    render(<Sidebar {...base} />);
+    const search = screen.getByRole("searchbox", { name: "Rechercher dans votre espace" });
+    expect(search.closest("form")).toHaveAttribute("action", "/dashboard/recherche");
+    expect(screen.getByRole("navigation", { name: "Navigation de l’espace" })).toBeInTheDocument();
+  });
+});

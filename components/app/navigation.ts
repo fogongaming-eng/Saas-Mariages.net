@@ -25,7 +25,7 @@ export const NAVIGATION: NavItem[] = [
   {
     href: '/dashboard', label: 'Accueil', icon: LayoutDashboard, counter: 'todo',
     tabs: [{ href: '/dashboard', label: 'Vue d’ensemble' }, { href: '/dashboard/rapports', label: 'Rapports' }],
-    also: ['/dashboard/notifications'],
+    also: ['/dashboard/notifications', '/dashboard/recherche'],
   },
   {
     href: '/dashboard/demandes', label: 'Demandes', icon: Inbox, counter: 'newLeads',
@@ -60,6 +60,7 @@ export const SETTINGS: NavItem = {
     { href: '/dashboard/activite', label: 'Journal' },
     { href: '/dashboard/compte', label: 'Compte' },
   ],
+  also: ['/dashboard/parametres/ia', '/dashboard/aide'],
 };
 
 const EXACT = new Set(['/dashboard', '/dashboard/parametres']);

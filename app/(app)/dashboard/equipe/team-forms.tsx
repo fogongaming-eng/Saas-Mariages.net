@@ -82,7 +82,7 @@ export function NewProfileForm({ disabled, limitNote }: { disabled: boolean; lim
  * « Connecter un appareil » : un QR code à scanner avec le téléphone ou la tablette (même Wi-Fi que cet ordinateur).
  * Le code sert une seule fois et expire au bout de quelques minutes ; « Nouveau code » en refait un.
  */
-export function ProfileQrButton({ userId, name, self }: { userId: number; name: string; self: boolean }) {
+export function ProfileQrButton({ userId, name, self, offline = false }: { userId: number; name: string; self: boolean; offline?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [code, setCode] = React.useState<LoginCode | null>(null);
   const [left, setLeft] = React.useState(0);
@@ -108,6 +108,7 @@ export function ProfileQrButton({ userId, name, self }: { userId: number; name: 
             <TactileDialogTitle>Connecter un appareil à {self ? 'votre profil' : `« ${name} »`}</TactileDialogTitle>
             <TactileDialogDescription>Scannez ce code avec l’appareil photo du téléphone ou de la tablette, sur le même Wi-Fi que cet ordinateur. Rien à taper.</TactileDialogDescription>
           </TactileDialogHeader>
+          {offline && <p role="note" className="bg-warning/10 rounded-lg px-3 py-2 text-sm">Cet ordinateur n’est relié à aucun réseau local : ce code ne s’ouvrira que sur cet ordinateur. Connectez-le au Wi-Fi pour les téléphones.</p>}
           {!code || loading ? (
             <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden /> Préparation du code…</p>
           ) : !code.ok ? (

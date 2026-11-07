@@ -404,3 +404,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   vers l'adresse de l'ordinateur sur le Wi-Fi ; le téléphone qui le scanne est connecté au profil 30 jours (durée
   glissante) et arrive sur ses tâches. « Déconnecter ses appareils » invalide toutes ses sessions ; retirer un profil
   aussi. Paramètres > Profils remplace Équipe ; l'invitation par e-mail reste possible.
+- 2026-11-07 — Paramètres façon ChatGPT (demande du fondateur, cahier des charges §5) : en mode Paramètres, la barre
+  latérale remplace le menu par les catégories de réglages (retour vers l'espace, recherche des réglages en haut) ;
+  l'accueil des Paramètres affiche une grande recherche et les catégories avec leur état réel. Une seule recherche
+  globale, en haut de la barre latérale (clients, devis, tâches, prestations, réglages) : la recherche de l'en-tête
+  disparaît. Nouvelle page Paramètres > Intelligence artificielle (IA en service vérifiée en direct, consommation du mois,
+  étapes pour brancher Gemini ; la clé n'est jamais affichée).

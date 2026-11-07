@@ -52,7 +52,7 @@ export default async function ProfilesPage() {
               {sorted.map((member) => {
                 const label = member.name || (isProfileEmail(member.email) ? 'Profil sans nom' : member.email);
                 const self = member.userId === user.id;
-                const canConnect = reachable && (self || (isOwner && member.role !== 'owner'));
+                const canConnect = self || (isOwner && member.role !== 'owner');
                 return (
                   <li key={member.id} className="space-y-3 py-4">
                     <div className="flex flex-wrap items-center gap-3">
@@ -68,7 +68,7 @@ export default async function ProfilesPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pl-[3.25rem]">
                       {isOwner && <MemberJobForm userId={member.userId} job={member.job} name={label} />}
-                      {canConnect && <ProfileQrButton userId={member.userId} name={label} self={self} />}
+                      {canConnect && <ProfileQrButton userId={member.userId} name={label} self={self} offline={!reachable} />}
                       {(self || (isOwner && member.role !== 'owner')) && <SignOutDevicesButton userId={member.userId} />}
                       {isOwner && !self && member.role !== 'owner' && <RemoveProfileButton userId={member.userId} name={label} />}
                     </div>

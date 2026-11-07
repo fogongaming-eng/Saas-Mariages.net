@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Crown, LogOut, Menu, Sparkles, X } from 'lucide-react';
+import { Crown, LogOut, Menu, Search, Sparkles, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { HelpMenu } from '@/components/app/help-menu';
 import { NAVIGATION, SETTINGS, sectionOf, type Counter, type NavItem } from '@/components/app/navigation';
+import { SettingsNav } from '@/components/app/settings-nav';
 import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
 import type { RecentFeedback } from '@/lib/feedback';
@@ -39,10 +40,12 @@ export type SidebarProps = {
   feedback?: RecentFeedback[];
   /** Placé dans la barre du haut sur téléphone (la cloche des indications de l'équipe). */
   mobileExtra?: React.ReactNode;
+  /** Réglages sans objet pour la personne connectée (un profil ouvert par QR code n'a pas de compte e-mail). */
+  hiddenSettings?: string[];
 };
 
 /** Menu de l'espace : six entrées claires, puis Paramètres. Les pages sœurs sont des onglets en haut des pages. */
-export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback, mobileExtra = null }: SidebarProps) {
+export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback, mobileExtra = null, hiddenSettings = [] }: SidebarProps) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -93,13 +96,29 @@ export function Sidebar({ teamName, userLabel, userImage = null, planName, upgra
         )}
       >
         <div className="flex h-16 shrink-0 items-center px-5"><Brand href="/dashboard" /></div>
-        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Navigation de l’espace">
-          <div className="space-y-1">{NAVIGATION.map((item) => link(item, current === item))}</div>
-          <div className="mt-auto space-y-1 border-t pt-3">
-            {link(SETTINGS, current === SETTINGS)}
-            {isAdmin && link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown }, pathname.startsWith('/dashboard/fondateur'))}
-          </div>
-        </nav>
+        {current === SETTINGS ? (
+          // Mode Paramètres : les catégories de réglages remplacent le menu, comme dans ChatGPT.
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3"><SettingsNav pathname={pathname} hidden={hiddenSettings} /></div>
+        ) : (
+          <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Navigation de l’espace">
+            {/* Une seule recherche, en haut du menu : clients, devis, tâches, prestations et réglages. */}
+            <form action="/dashboard/recherche" method="get" role="search" className="relative mb-3">
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
+              <input
+                name="q"
+                type="search"
+                placeholder="Rechercher…"
+                aria-label="Rechercher dans votre espace"
+                className="border-input bg-card h-9 w-full rounded-xl border pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </form>
+            <div className="space-y-1">{NAVIGATION.map((item) => link(item, current === item))}</div>
+            <div className="mt-auto space-y-1 border-t pt-3">
+              {link(SETTINGS, false)}
+              {isAdmin && link({ href: '/dashboard/fondateur', label: 'Espace fondateur', icon: Crown }, pathname.startsWith('/dashboard/fondateur'))}
+            </div>
+          </nav>
+        )}
         {/* Profil, comme dans les assistants d'IA : photo Google, nom, offre en petit, et l'offre à saisir juste dessous. */}
         <div className="shrink-0 space-y-3 border-t p-3" aria-label="Votre profil">
           <div className="flex items-center gap-2.5 pl-1" title={teamName}>
