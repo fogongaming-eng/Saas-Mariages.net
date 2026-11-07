@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { BusinessProfile, Lead, Quote, QuoteLine, Team } from '@/lib/db/schema';
+import { formatVatRate } from './vat';
 
 const euro = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 const date = (day: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
@@ -43,7 +44,7 @@ export async function renderQuotePdf(input: {
   push('Detail des prestations');
   push('Prestation | Qte | Prix unitaire HT | TVA | Total HT');
   for (const line of lines) {
-    push(`${line.name} | ${line.quantity} ${line.unit} | ${euro(line.unitPriceCents)} | ${line.vatRate} % | ${euro(line.quantity * line.unitPriceCents)}`);
+    push(`${line.name} | ${line.quantity} ${line.unit} | ${euro(line.unitPriceCents)} | ${formatVatRate(line.vatRate)} | ${euro(line.quantity * line.unitPriceCents)}`);
   }
   push('');
   push(`Total HT : ${euro(quote.subtotalCents)}`);
@@ -54,7 +55,7 @@ export async function renderQuotePdf(input: {
     const discount = Math.round(net * quote.discountPercent / 100);
     taxRateLines.set(line.vatRate, (taxRateLines.get(line.vatRate) ?? 0) + Math.round(((net - discount) * line.vatRate) / 100));
   }
-  for (const [rate, cents] of taxRateLines) push(`TVA ${rate} % : ${euro(cents)}`);
+  for (const [rate, cents] of taxRateLines) push(`TVA ${formatVatRate(rate)} : ${euro(cents)}`);
   push(`Total TTC : ${euro(quote.totalCents)}`);
   push('');
   push('Ce document est un devis a relire et a valider avant transmission au client.');

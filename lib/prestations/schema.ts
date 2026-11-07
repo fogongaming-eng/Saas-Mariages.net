@@ -2,6 +2,7 @@
 // Les montants viennent toujours du prestataire : ni l'IA ni Aumatly ne fixent un prix.
 import { z } from 'zod';
 import type { PriceAttachment, PriceExtra } from '@/lib/db/schema';
+import { parseVatRate, VAT_SUGGESTIONS } from '@/lib/quotes/vat';
 
 /** Prix saisi en euros (« 1200 », « 1 200,50 ») → centimes. */
 export const PriceCentsSchema = z.string()
@@ -32,7 +33,7 @@ const optionalInt = (min: number, max: number, message: string) => z.union([z.st
   .refine((value) => value === null || (value >= min && value <= max), message);
 
 export const UNITS = ['forfait', 'par personne', 'par heure', 'par jour', 'par pièce', 'par séance', 'par kilomètre'] as const;
-export const VAT_RATES = [20, 10, 0] as const;
+export const VAT_RATES = VAT_SUGGESTIONS;
 
 export const PrestationInputSchema = z.object({
   name: z.string().trim().min(1, 'Donnez un nom à cette prestation.').max(160, 'Nom trop long (160 caractères au plus).'),
@@ -40,7 +41,11 @@ export const PrestationInputSchema = z.object({
   description: optionalText(2000, 'Description trop longue (2 000 caractères au plus).'),
   price: PriceCentsSchema,
   unit: z.string().trim().min(1, 'Indiquez l’unité de facturation (forfait, par personne…).').max(40, 'Unité trop longue (40 caractères au plus).'),
-  vatRate: z.coerce.number({ error: 'TVA invalide.' }).int('La TVA est un nombre entier (20, 10…).').min(0, 'TVA invalide.').max(100, 'TVA invalide.'),
+  vatRate: z.union([z.string(), z.number()]).transform((value, context) => {
+    const rate = parseVatRate(value);
+    if (rate === null) context.addIssue({ code: 'custom', message: 'TVA invalide : un pourcentage entre 0 et 100, deux décimales au plus (20, 10, 5,5…).' });
+    return rate ?? 0;
+  }),
   durationHours: optionalInt(0, 168, 'Durée invalide (heures).'),
   durationMinutes: optionalInt(0, 59, 'Durée invalide (minutes entre 0 et 59).'),
   defaultQuantity: optionalInt(1, 1000, 'La quantité proposée doit être comprise entre 1 et 1 000.'),

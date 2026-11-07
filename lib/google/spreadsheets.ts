@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { parseVatRate } from '@/lib/quotes/vat';
+
 export const PRICE_SHEET = 'Tarifs';
 export const QUOTE_SHEET = 'Devis';
 export const PRICE_HEADERS = ['Prestation', 'Description', 'Prix HT (€)', 'Unité', 'TVA (%)'];
@@ -76,14 +78,7 @@ function parseSheetMoney(value: Cell): number | null {
 
 /** TVA saisie (« 20 », « 20 % », ou 0,2 dans une cellule au format pourcentage) en pourcentage entier. */
 function parseVat(value: Cell): number | null {
-  if (typeof value === 'number') {
-    const percent = value > 0 && value < 1 ? Math.round(value * 1000) / 10 : value;
-    return Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : null;
-  }
-  const text = cellText(value).replace('%', '').replace(',', '.').trim();
-  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
-  const percent = Number(text);
-  return Number.isInteger(percent) && percent <= 100 ? percent : null;
+  return parseVatRate(value);
 }
 
 /** Onglet Tarifs relu tel qu'il est (valeurs brutes, sans la mise en forme du tableur) : rien n'est écrit. */
@@ -113,7 +108,7 @@ export async function readPriceTable(accessToken: string, spreadsheetId: string)
     if (seen.has(key)) problem = `Ligne ${row} : « ${name} » figure déjà plus haut, seule la première ligne compte.`;
     else if (name.length > 160) problem = `Ligne ${row} : le nom de la prestation dépasse 160 caractères.`;
     else if (priceCents === null) problem = `Ligne ${row} : le prix HT de « ${name} » est illisible.`;
-    else if (vatRate === null) problem = `Ligne ${row} : la TVA de « ${name} » doit être un pourcentage entier (20, 10, 0…).`;
+    else if (vatRate === null) problem = `Ligne ${row} : la TVA de « ${name} » doit être un pourcentage, deux décimales au plus (20, 10, 5,5, 0…).`;
     seen.add(key);
     table.rows.push({
       row, name, problem,

@@ -166,10 +166,12 @@ export function tableRequests(input: {
   if (rows.length) {
     columns.forEach((column, index) => {
       if (!column.format) return;
+      // Un taux à virgule (5,5 %) garde sa décimale ; sinon « 20 % », sans zéro inutile.
+      const decimal = column.format === 'percent' && rows.some((row) => { const cell = row[index]; return Boolean(cell && 'number' in cell && !Number.isInteger(cell.number)); });
       requests.push({
         repeatCell: {
           range: { sheetId, startRowIndex: 1, endRowIndex: rows.length + 1, startColumnIndex: index, endColumnIndex: index + 1 },
-          cell: { userEnteredFormat: { numberFormat: NUMBER_PATTERNS[column.format] } },
+          cell: { userEnteredFormat: { numberFormat: decimal ? { type: 'NUMBER', pattern: '0.0# "%"' } : NUMBER_PATTERNS[column.format] } },
           fields: 'userEnteredFormat.numberFormat',
         },
       });

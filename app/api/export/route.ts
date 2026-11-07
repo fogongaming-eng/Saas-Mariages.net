@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { blockedDates, businessProfiles, leads, mailItems, priceItems, quotes, teams } from '@/lib/db/schema';
 import { renderCsv } from '@/lib/export/csv';
+import { formatVatRate } from '@/lib/quotes/vat';
 import { requireTeam } from '@/lib/team';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export async function GET() {
       `Décision : ${mail.decidedBy}`, mail.reason, mail.labeled ? 'Libellé appliqué' : 'Sans libellé',
     ].filter(Boolean).join(' | ')]),
     ...priceRows.map((price) => ['Tarif', price.id, date(price.updatedAt), price.name, '', '', price.active ? 'Actif' : 'Inactif', '', '', price.priceCents / 100, [
-      price.description, `Unité : ${price.unit}`, `TVA : ${price.vatRate} %`,
+      price.description, `Unité : ${price.unit}`, `TVA : ${formatVatRate(price.vatRate)}`,
     ].filter(Boolean).join(' | ')]),
     ...quoteRows.map((quote) => ['Devis', quote.id, date(quote.createdAt), `Demande #${quote.leadId}`, '', '', 'À relire', '', '', quote.totalCents / 100, [
       `Valable jusqu’au ${quote.validUntil}`, `Remise : ${quote.discountPercent} %`, JSON.stringify(quote.lines),

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SubmitButton } from '@/components/submit-button';
 import { createQuoteAction, type QuoteActionState } from './quote-actions';
+import { formatVatRate } from '@/lib/quotes/vat';
 
 type Extra = { name: string; priceCents: number };
 type Price = {
@@ -40,7 +41,7 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_100px_90px] sm:items-center">
                 <label className="flex min-w-0 items-start gap-2">
                   <input type="checkbox" name="itemId" value={price.id} className="mt-1 accent-primary" aria-label={price.name} />
-                  <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{euros(price.priceCents)} HT / {price.unit} · TVA {price.vatRate} %</span></span>
+                  <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{euros(price.priceCents)} HT / {price.unit} · TVA {formatVatRate(price.vatRate)}</span></span>
                 </label>
                 <span className="space-y-1"><Label htmlFor={`quantity-${price.id}`} className="text-muted-foreground text-xs">Quantité</Label><Input id={`quantity-${price.id}`} name={`quantity-${price.id}`} type="number" min="1" max="1000" defaultValue={price.defaultQuantity ?? 1} /></span>
                 <span className="text-muted-foreground text-xs">Prix de la bibliothèque</span>

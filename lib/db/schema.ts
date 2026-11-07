@@ -10,6 +10,7 @@ import {
   boolean,
   date,
   jsonb,
+  numeric,
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
@@ -260,7 +261,8 @@ export const priceItems = pgTable(
     category: varchar('category', { length: 80 }),
     priceCents: integer('price_cents').notNull(),
     unit: varchar('unit', { length: 40 }).notNull().default('forfait'),
-    vatRate: integer('vat_rate').notNull().default(20),
+    /** Taux de TVA en pour cent, deux décimales au plus (20, 10, 5,5, 2,1…). */
+    vatRate: numeric('vat_rate', { precision: 5, scale: 2, mode: 'number' }).notNull().default(20),
     /** Durée de la prestation, si elle compte (séance, animation…). */
     durationMinutes: integer('duration_minutes'),
     /** Quantité proposée par défaut dans un devis. */

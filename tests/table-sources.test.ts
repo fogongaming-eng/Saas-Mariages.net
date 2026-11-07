@@ -51,6 +51,18 @@ test('mise à jour d’un onglet : une requête complète, bornée aux colonnes 
   assert.equal((update[0] as { updateSheetProperties: { properties: { gridProperties: { columnCount: number } } } }).updateSheetProperties.properties.gridProperties.columnCount, 30, 'les colonnes du prestataire sont gardées');
 });
 
+test('TVA à virgule : la colonne garde la décimale (5,5 %), sinon « 20 % »', () => {
+  const vatFormat = (rates: number[]) => {
+    const rows = priceRows(rates.map((vatRate, index) => ({ name: `P${index}`, category: null, priceCents: 1000, unit: 'forfait', vatRate, durationMinutes: null, description: null })));
+    const requests = tableRequests({ sheetId: 4, columns: SOURCE_COLUMNS.prestations, rows, fresh: false, warning: null });
+    const column = SOURCE_COLUMNS.prestations.findIndex((entry) => entry.format === 'percent');
+    const repeat = requests.find((request) => 'repeatCell' in request && (request as { repeatCell: { range: { startColumnIndex: number } } }).repeatCell.range.startColumnIndex === column) as { repeatCell: { cell: { userEnteredFormat: { numberFormat: { pattern: string } } } } };
+    return repeat.repeatCell.cell.userEnteredFormat.numberFormat.pattern;
+  };
+  assert.equal(vatFormat([20, 10]), '0 "%"');
+  assert.equal(vatFormat([20, 5.5]), '0.0# "%"');
+});
+
 test('colonnes d’un modèle : une par ligne ou séparées par des virgules, sans doublon ni vide', () => {
   assert.deepEqual(parseColumns('Table\n Invité , Menu;\n\ninvité\nAllergies'), ['Table', 'Invité', 'Menu', 'Allergies']);
   assert.deepEqual(parseColumns(' , ; '), []);

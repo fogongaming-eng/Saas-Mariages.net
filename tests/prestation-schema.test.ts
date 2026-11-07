@@ -40,7 +40,12 @@ test('erreurs claires : nom, prix, unité, TVA, durée, doublons, liens', () => 
   assert.match(message({ name: '  ' })!, /nom/);
   assert.match(message({ price: '' })!, /prix/);
   assert.match(message({ unit: '' })!, /unité/);
-  assert.match(message({ vatRate: '5.5' })!, /entier/);
+  assert.match(message({ vatRate: '5,555' })!, /deux décimales/);
+  assert.match(message({ vatRate: '120' })!, /TVA invalide/);
+  assert.match(message({ vatRate: 'vingt' })!, /TVA invalide/);
+  // Taux réduits français : saisis avec la virgule ou le point.
+  assert.equal(PrestationInputSchema.parse({ ...base, vatRate: '5,5' }).vatRate, 5.5);
+  assert.equal(PrestationInputSchema.parse({ ...base, vatRate: '2.1' }).vatRate, 2.1);
   assert.match(message({ durationMinutes: '75' })!, /minutes/);
   assert.match(message({ defaultQuantity: '0' })!, /quantité/);
   assert.match(message({ variants: [{ name: 'Journée', price: '1' }, { name: 'journée', price: '2' }] })!, /deux fois/);

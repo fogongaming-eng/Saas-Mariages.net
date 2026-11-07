@@ -464,3 +464,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-07 — « Client » au lieu de « couple » hors de l'interface aussi : en-têtes des onglets Google (Demandes,
   Devis ; l'ancien en-tête « Couple » d'un onglet Devis devient « Client » au prochain devis, s'il n'a pas été modifié),
   récapitulatifs envoyés aux outils reliés et application téléphone (fiche d'appel, réglages, notifications).
+- 2026-11-07 — TVA à virgule (taux réduits 5,5 % et 2,1 %, outre-mer 8,5 %) : saisie « 5,5 » ou « 5.5 » dans « Nouvelle
+  prestation » (taux proposés : 20, 10, 5,5, 2,1, 0), lecture de l'onglet Tarifs (« 5,5 % » compris), calcul du devis,
+  Word et PDF (« TVA 5,5 % »), export et tableaux (la colonne garde la décimale). Migration 0034 (`price_items.vat_rate`
+  en numeric(5,2), sans perte : 20 reste 20).

@@ -239,6 +239,13 @@
       "when": 1794082904348,
       "tag": "0033_assistance_demandes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794085014497,
+      "tag": "0034_tva_decimale",
+      "breakpoints": true
     }
   ]
 }

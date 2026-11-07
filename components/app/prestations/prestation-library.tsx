@@ -10,6 +10,7 @@ import {
   TactileDialog, TactileDialogContent, TactileDialogDescription, TactileDialogHeader, TactileDialogTitle,
 } from '@/components/ui/tactile-dialog';
 import { duplicatePrestationAction, removePrestationAction, type PrestationActionState } from '@/app/(app)/dashboard/tarifs/actions';
+import { formatVatRate } from '@/lib/quotes/vat';
 import { cn } from '@/lib/utils';
 import { PrestationDialog, type PrestationValue } from './prestation-dialog';
 
@@ -77,7 +78,7 @@ function PrestationCard({ item, canEdit, onEdit, onRemove, onDuplicated }: {
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-semibold" title={item.name}>{item.name}</h3>
-          <p className="text-sm"><span className="font-medium">{euros(item.priceCents)} HT</span> <span className="text-muted-foreground">/ {item.unit} · TVA {item.vatRate} %</span></p>
+          <p className="text-sm"><span className="font-medium">{euros(item.priceCents)} HT</span> <span className="text-muted-foreground">/ {item.unit} · TVA {formatVatRate(item.vatRate)}</span></p>
         </div>
         {item.defaultQuantity && item.defaultQuantity > 1 ? <Badge variant="muted">× {item.defaultQuantity}</Badge> : null}
       </div>

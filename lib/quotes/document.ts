@@ -1,5 +1,6 @@
 import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { BusinessProfile, Lead, Quote, QuoteLine, Team } from '@/lib/db/schema';
+import { formatVatRate } from './vat';
 
 const euro = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 const date = (day: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
@@ -49,7 +50,7 @@ export async function renderQuoteDocument(input: {
         cell(line.name),
         cell(`${line.quantity} ${line.unit}`, { right: true }),
         cell(euro(line.unitPriceCents), { right: true }),
-        cell(`${line.vatRate} %`, { right: true }),
+        cell(formatVatRate(line.vatRate), { right: true }),
         cell(euro(line.quantity * line.unitPriceCents), { right: true }),
       ],
     })),
@@ -92,7 +93,7 @@ export async function renderQuoteDocument(input: {
         new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }),
         new Paragraph({ text: `Total HT : ${euro(quote.subtotalCents)}`, alignment: AlignmentType.RIGHT, spacing: { before: 220 } }),
         ...(quote.discountCents > 0 ? [new Paragraph({ text: `Remise (${quote.discountPercent} %) : − ${euro(quote.discountCents)}`, alignment: AlignmentType.RIGHT })] : []),
-        ...[...taxRateLines].map(([rate, cents]) => new Paragraph({ text: `TVA ${rate} % : ${euro(cents)}`, alignment: AlignmentType.RIGHT })),
+        ...[...taxRateLines].map(([rate, cents]) => new Paragraph({ text: `TVA ${formatVatRate(rate)} : ${euro(cents)}`, alignment: AlignmentType.RIGHT })),
         new Paragraph({
           alignment: AlignmentType.RIGHT,
           spacing: { before: 100, after: 240 },

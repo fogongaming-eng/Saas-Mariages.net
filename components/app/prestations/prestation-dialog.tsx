@@ -158,8 +158,8 @@ export function PrestationDialog({ open, onOpenChange, item, categories, onSaved
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={field('tva')}>TVA (%)</Label>
-                <Input id={field('tva')} name="vatRate" type="number" min="0" max="100" step="1" defaultValue={item?.vatRate ?? 20} required list={field('tvas')} />
-                <datalist id={field('tvas')}>{VAT_RATES.map((rate) => <option key={rate} value={rate} />)}</datalist>
+                <Input id={field('tva')} name="vatRate" type="text" inputMode="decimal" pattern="\d{1,3}([.,]\d{1,2})?" defaultValue={String(item?.vatRate ?? 20).replace('.', ',')} required list={field('tvas')} />
+                <datalist id={field('tvas')}>{VAT_RATES.map((rate) => <option key={rate} value={String(rate).replace('.', ',')} />)}</datalist>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor={field('quantite')}>Quantité proposée</Label>
