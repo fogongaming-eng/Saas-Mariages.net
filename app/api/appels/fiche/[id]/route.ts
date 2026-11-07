@@ -6,7 +6,7 @@ import { baseUrl } from '@/lib/http/site';
 
 export const dynamic = 'force-dynamic';
 
-/** « Voir plus » : la fiche complète du couple (informations, notes, conversation, appels précédents). */
+/** « Voir plus » : la fiche complète du client (informations, notes, conversation, appels précédents). */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const teamId = await teamForCallRequest(request);
   if (!teamId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

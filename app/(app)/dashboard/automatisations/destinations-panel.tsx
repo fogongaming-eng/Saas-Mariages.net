@@ -120,7 +120,7 @@ function GoogleServicesLine({ google }: { google: GoogleInfo }) {
 
 
 const GOOGLE_HINTS: Record<GoogleService, string> = {
-  gmail: 'Vos e-mails triés automatiquement (Demandes, Couples, Administratif, Publicités) et les demandes ajoutées à Aumatly.',
+  gmail: 'Vos e-mails triés automatiquement (Demandes, Clients, Administratif, Publicités) et les demandes ajoutées à Aumatly.',
   calendar: 'Une date bloquée dans votre agenda pour chaque demande.',
   sheets: 'Une ligne de suivi par demande, dans un tableur créé pour vous.',
   docs: 'Un compte rendu par demande, dans un document créé pour vous.',

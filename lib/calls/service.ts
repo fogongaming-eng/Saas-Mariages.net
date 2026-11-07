@@ -159,7 +159,7 @@ export async function leadCard(db: Db, teamId: number, leadId: number, base: str
   };
 }
 
-/** Appel signalé par le téléphone : enregistré avec le couple reconnu, pour l'ordinateur et la fiche. */
+/** Appel signalé par le téléphone : enregistré avec le client reconnu, pour l'ordinateur et la fiche. */
 export async function recordCallEvent(db: Db, teamId: number, deviceId: number | null, raw: string, state: CallState, base: string) {
   const { number, leads: found } = await findLeadsByPhone(db, teamId, raw);
   if (!number) return null;

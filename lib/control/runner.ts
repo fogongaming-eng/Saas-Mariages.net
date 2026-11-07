@@ -16,7 +16,7 @@ export const AGENT_DEFINITIONS = {
   // L2 au maximum : envoyer un e-mail est irréversible, mais plafonné à un message sans point à vérifier.
   // v2 (21 oct. 2026) : règles durcies après la 1re évaluation (vouvoiement, montants, consignes cachées, date inconnue).
   // v3 (21 oct. 2026) : consignes permanentes du prestataire ajoutées aux consignes de rédaction.
-  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux couples.', maxAutonomy: 'L2', promptVersion: 3 },
+  redaction: { name: 'redaction', role: 'Rédige les réponses et relances aux clients.', maxAutonomy: 'L2', promptVersion: 3 },
   // L1 : poser un libellé Gmail est réversible et n'envoie rien. Appelé seulement quand aucune règle du code ne tranche.
   tri: { name: 'tri', role: 'Classe les e-mails du prestataire quand les règles du code ne suffisent pas.', maxAutonomy: 'L1', promptVersion: 1 },
   'tri-drive': { name: 'tri-drive', role: 'Propose un dossier de rangement aux fichiers Drive, sans rien deplacer sans validation humaine.', maxAutonomy: 'L1', promptVersion: 1 },

@@ -4,7 +4,7 @@
  * personne : il ne doit jamais devenir une demande de mariage.
  *
  * Les notifications des plateformes de mariage (Mariages.net…) ne passent pas par ici : elles relaient la demande
- * d'une vraie personne (le couple) et sont reconnues avant ce filtre, dans `ruleDecision`.
+ * d'une vraie personne (le client) et sont reconnues avant ce filtre, dans `ruleDecision`.
  */
 
 export type PersonCheckInput = {

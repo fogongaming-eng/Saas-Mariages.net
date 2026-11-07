@@ -40,7 +40,7 @@ export function AiPanel({ leadId, templates, aiReady, mode, hasDraft }: { leadId
             {hasDraft ? 'Réécrire avec l’IA' : mode === 'relance' ? 'Rédiger la relance' : 'Rédiger la réponse'}
           </SubmitButton>
           <p className="text-muted-foreground text-xs">
-            {mode === 'relance' ? 'Le couple n’a pas répondu à votre dernier message : l’IA prépare une relance.' : 'L’IA prépare une réponse à leur dernier message.'}
+            {mode === 'relance' ? 'Le client n’a pas répondu à votre dernier message : l’IA prépare une relance.' : 'L’IA prépare une réponse à leur dernier message.'}
           </p>
         </div>
         {!aiReady && <p className="text-muted-foreground text-xs">L’IA de rédaction n’est pas disponible pour le moment : appliquez un modèle de réponse ci-dessous ou écrivez votre réponse.</p>}
@@ -92,11 +92,11 @@ export function DraftComposer({ leadId, draft, canSendDirect, hasEmail, mariages
 export function ReceivedForm({ leadId }: { leadId: number }) {
   const [state, action] = useActionState(addReceivedMessageAction, {});
   const [open, setOpen] = useState(false);
-  if (!open) return <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>+ Ajouter une réponse du couple</Button>;
+  if (!open) return <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>+ Ajouter une réponse du client</Button>;
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="leadId" value={leadId} />
-      <Textarea name="body" rows={5} placeholder="Collez la réponse reçue du couple" required />
+      <Textarea name="body" rows={5} placeholder="Collez la réponse reçue du client" required />
       <Feedback state={state} />
       <div className="flex gap-2"><SubmitButton size="sm">Ajouter</SubmitButton><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button></div>
     </form>
@@ -127,7 +127,7 @@ export function LeadInfoForm({ lead }: { lead: Lead }) {
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="leadId" value={lead.id} />
-      {field('coupleName', 'Couple', { required: true })}
+      {field('coupleName', 'Client', { required: true })}
       {field('email', 'E-mail', { type: 'email' })}
       {field('phone', 'Téléphone', { type: 'tel' })}
       {field('weddingDate', 'Date du mariage', { type: 'date' })}

@@ -1,7 +1,7 @@
 import type { Lead } from '@/lib/db/schema';
 
 export const TEMPLATE_VARIABLES = [
-  ['{{prenoms}}', 'Prénoms du couple'],
+  ['{{prenoms}}', 'Prénoms du client'],
   ['{{date}}', 'Date du mariage'],
   ['{{lieu}}', 'Lieu'],
   ['{{invites}}', 'Nombre d’invités'],
@@ -33,7 +33,7 @@ export function renderTemplate(
 
 /**
  * Réponse ou relance ? Décidé par le code, pas par un bouton : si le dernier message de la conversation vient du
- * prestataire (le couple n'a pas répondu), c'est une relance ; sinon (message du couple, ou rien encore), une réponse.
+ * prestataire (le client n'a pas répondu), c'est une relance ; sinon (message du client, ou rien encore), une réponse.
  */
 export function nextDraftMode(conversation: { kind: string; createdAt: Date }[]): 'reponse' | 'relance' {
   const last = conversation.filter((m) => m.kind !== 'draft').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).at(-1);

@@ -17,7 +17,7 @@ export default async function FichierDocPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[A-Za-z0-9_-]{10,200}$/.test(id)) notFound();
   const { team } = await requireTeam();
-  // Demandes proposées à l'IA (devis, contrat, compte rendu pour un couple précis).
+  // Demandes proposées à l'IA (devis, contrat, compte rendu pour un client précis).
   const leadOptions = await db.select({ id: leads.id, coupleName: leads.coupleName, weddingDate: leads.weddingDate })
     .from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)).limit(100);
   let title = 'Document';

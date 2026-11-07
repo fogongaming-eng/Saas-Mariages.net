@@ -75,7 +75,7 @@ export function LeadKanban({ leads }: { leads: KanbanLead[] }) {
                   )}
                 >
                   <Link
-                    href={`/dashboard/couples/${lead.id}`}
+                    href={`/dashboard/clients/${lead.id}`}
                     className="font-medium text-foreground hover:underline"
                   >
                     {lead.coupleName}

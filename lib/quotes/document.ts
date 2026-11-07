@@ -98,7 +98,7 @@ export async function renderQuoteDocument(input: {
           spacing: { before: 100, after: 240 },
           children: [new TextRun({ text: `Total TTC : ${euro(quote.totalCents)}`, bold: true, size: 28, color: '111827' })],
         }),
-        new Paragraph({ children: [new TextRun({ text: 'Ce document est un devis à relire et à valider avant transmission au couple.', italics: true })], spacing: { before: 240 } }),
+        new Paragraph({ children: [new TextRun({ text: 'Ce document est un devis à relire et à valider avant transmission au client.', italics: true })], spacing: { before: 240 } }),
       ],
     }],
   });

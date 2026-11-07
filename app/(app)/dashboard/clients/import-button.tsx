@@ -25,7 +25,7 @@ export function CouplesImport() {
       if (result.error) {
         setMessage(result.error);
       } else {
-        setMessage(`${result.imported} couple${result.imported > 1 ? "s" : ""} importé${result.imported > 1 ? "s" : ""}.`);
+        setMessage(`${result.imported} client${result.imported > 1 ? "s" : ""} importé${result.imported > 1 ? "s" : ""}.`);
         router.refresh();
       }
     } catch (error) {

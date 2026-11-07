@@ -168,7 +168,7 @@ export async function addReceivedMessageAction(_: FormState, formData: FormData)
   const { team, lead } = await leadFromForm(formData);
   if (!lead) return { error: 'Demande introuvable.' };
   const body = String(formData.get('body') ?? '').trim().slice(0, 20000);
-  if (!body) return { error: 'Collez la réponse du couple.' };
+  if (!body) return { error: 'Collez la réponse du client.' };
   await recordReceivedMessage(team, lead, body);
   revalidatePath(`/dashboard/demandes/${lead.id}`);
   return { success: 'Réponse ajoutée : la relance est suspendue.' };
@@ -351,8 +351,8 @@ export async function updateLeadStatus(leadId: string, newStatus: string) {
   await persistLeadStatus(team, lead, newStatus as LeadStatus, null, user.id);
   revalidatePath('/dashboard');
   revalidatePath(`/dashboard/demandes/${lead.id}`);
-  revalidatePath('/dashboard/couples');
-  revalidatePath(`/dashboard/couples/${lead.id}`);
+  revalidatePath('/dashboard/clients');
+  revalidatePath(`/dashboard/clients/${lead.id}`);
   return { ok: true as const };
 }
 
@@ -369,7 +369,7 @@ export async function sendReplyToLead(leadId: string, replyText: string): Promis
   if (!text) return { ok: false, error: 'Le message est vide.' };
   if (text.length > 20_000) return { ok: false, error: 'Le message est trop long.' };
 
-  // Double clic ou nouvel essai après un envoi réussi : le même texte n’est jamais envoyé deux fois au couple.
+  // Double clic ou nouvel essai après un envoi réussi : le même texte n’est jamais envoyé deux fois au client.
   const [recent] = await db.select({ id: leadMessages.id }).from(leadMessages).where(and(
     eq(leadMessages.teamId, team.id), eq(leadMessages.leadId, lead.id), eq(leadMessages.kind, 'sent'),
     eq(leadMessages.body, text), gte(leadMessages.createdAt, new Date(Date.now() - 15 * 60_000)),
@@ -386,8 +386,8 @@ export async function sendReplyToLead(leadId: string, replyText: string): Promis
   const refresh = () => {
     revalidatePath('/dashboard');
     revalidatePath(`/dashboard/demandes/${lead.id}`);
-    revalidatePath('/dashboard/couples');
-    revalidatePath(`/dashboard/couples/${lead.id}`);
+    revalidatePath('/dashboard/clients');
+    revalidatePath(`/dashboard/clients/${lead.id}`);
   };
 
   if (!emailConfigured() || !lead.email) {
@@ -400,5 +400,5 @@ export async function sendReplyToLead(leadId: string, replyText: string): Promis
   }
   const sent = await sendLeadEmail(team, lead, message, user.id);
   refresh();
-  return sent.ok ? { ok: true, success: 'Réponse envoyée au couple. La relance est programmée.' } : { ok: false, error: sent.error };
+  return sent.ok ? { ok: true, success: 'Réponse envoyée au client. La relance est programmée.' } : { ok: false, error: sent.error };
 }

@@ -16,7 +16,7 @@ export default async function TemplatesPage() {
   const rows = await db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name));
   return (
     <>
-      <PageHeader title="Modèles de réponse" description="Vos réponses types, complétées automatiquement avec les informations du couple. Le dernier modèle de relance sert aux relances automatiques." />
+      <PageHeader title="Modèles de réponse" description="Vos réponses types, complétées automatiquement avec les informations du client. Le dernier modèle de relance sert aux relances automatiques." />
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <TemplateList templates={rows} />
         <Card className="h-fit gap-4">

@@ -128,7 +128,7 @@ export default async function LeadsPage({
           <Input
             name="q"
             defaultValue={q}
-            placeholder="Rechercher un couple, un lieu…"
+            placeholder="Rechercher un client, un lieu…"
             className="pl-9 bg-[#0c0c0e] border-[#242429] text-[#f5f5f5] placeholder:text-[#71717a] rounded-xl focus-visible:ring-[#875bff]"
           />
         </form>
@@ -157,7 +157,7 @@ export default async function LeadsPage({
           <table className="w-full text-sm">
             <thead className="bg-[#131316] text-[#a1a1aa] text-left text-xs uppercase tracking-wider">
               <tr>
-                <th className="px-5 py-3 font-medium">Couple</th>
+                <th className="px-5 py-3 font-medium">Client</th>
                 <th className="hidden px-3 py-3 font-medium md:table-cell">Mariage</th>
                 <th className="hidden px-3 py-3 font-medium lg:table-cell">Source</th>
                 <th className="px-3 py-3 font-medium">Statut</th>

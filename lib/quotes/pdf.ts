@@ -57,7 +57,7 @@ export async function renderQuotePdf(input: {
   for (const [rate, cents] of taxRateLines) push(`TVA ${rate} % : ${euro(cents)}`);
   push(`Total TTC : ${euro(quote.totalCents)}`);
   push('');
-  push('Ce document est un devis a relire et a valider avant transmission au couple.');
+  push('Ce document est un devis a relire et a valider avant transmission au client.');
 
   // Build a minimal valid PDF.
   const content: string[] = [];

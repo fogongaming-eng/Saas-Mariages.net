@@ -1,4 +1,4 @@
-// Lecture d'un e-mail de demande (notification Mariages.net ou message direct d'un couple).
+// Lecture d'un e-mail de demande (notification Mariages.net ou message direct d'un client).
 // Le format exact des notifications peut changer : chaque champ est cherché sous plusieurs
 // libellés, et le texte complet est toujours conservé dans `message`.
 
@@ -115,7 +115,7 @@ export function parseLeadEmail(email: InboundEmail): ParsedLead {
   const replyTo = senderParts(email.replyTo);
   const fromMariagesNet = PLATFORM_SENDER.test(`${email.from ?? ''} ${email.subject ?? ''} ${text.slice(0, 2000)}`);
 
-  const nameField = field(text, ['nom(?: et pr[ée]nom)?', 'pr[ée]nom(?: et nom)?', 'nom du couple', 'de la part de', 'contact', 'mari[ée]s?']);
+  const nameField = field(text, ['nom(?: et pr[ée]nom)?', 'pr[ée]nom(?: et nom)?', 'nom du couple', 'nom du client', 'de la part de', 'contact', 'mari[ée]s?']);
   const rawSubjectName = email.subject?.match(/(?:demande|message|contact)\s+(?:de|d['’])\s*([^\-–|:]+)/i)?.[1]?.trim();
   const subjectName = rawSubjectName && !GENERIC_SUBJECT.test(rawSubjectName) ? rawSubjectName : undefined;
   const platformSender = sender.email && PLATFORM_SENDER.test(sender.email);

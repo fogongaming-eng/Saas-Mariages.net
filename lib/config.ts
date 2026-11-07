@@ -3,7 +3,7 @@ export const siteConfig = {
   name: 'Aumatly',
   tagline: 'Le copilote des pros du mariage',
   description:
-    'Aumatly centralise vos demandes Mariages.net, prépare des réponses personnalisées avec l’IA et relance les couples au bon moment.',
+    'Aumatly centralise vos demandes Mariages.net, prépare des réponses personnalisées avec l’IA et relance les clients au bon moment.',
   supportEmail: process.env.SUPPORT_EMAIL || 'contact@exemple.fr',
 };
 

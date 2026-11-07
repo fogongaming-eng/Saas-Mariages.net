@@ -22,7 +22,7 @@ function SignalsCard() {
     <Card className="mb-4 min-w-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><KeyRound className="size-4" /> Signaux réels pour l’équipe d’agents</CardTitle>
-        <CardDescription>Le Décisionnaire et l’équipe produit décident à partir de l’usage réel : demandes, délais de réponse, comptes Google à reconnecter, erreurs du tri, retours des prestataires. Agrégats seulement : aucun nom de couple, aucun contenu Gmail.</CardDescription>
+        <CardDescription>Le Décisionnaire et l’équipe produit décident à partir de l’usage réel : demandes, délais de réponse, comptes Google à reconnecter, erreurs du tri, retours des prestataires. Agrégats seulement : aucun nom de client, aucun contenu Gmail.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">

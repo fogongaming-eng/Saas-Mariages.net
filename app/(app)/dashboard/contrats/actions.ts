@@ -14,10 +14,10 @@ function refresh(leadId: number) {
   revalidatePath('/dashboard');
   revalidatePath('/dashboard/rapports');
   revalidatePath(`/dashboard/demandes/${leadId}`);
-  revalidatePath(`/dashboard/couples/${leadId}`);
+  revalidatePath(`/dashboard/clients/${leadId}`);
 }
 
-/** Le couple a signé ce devis : la demande passe « signée » (relances arrêtées) avec le montant du devis. */
+/** Le client a signé ce devis : la demande passe « signée » (relances arrêtées) avec le montant du devis. */
 export async function createContractAction(_: ContractActionState, formData: FormData): Promise<ContractActionState> {
   const { team, user } = await requireTeam();
   const leadId = Number(formData.get('leadId'));

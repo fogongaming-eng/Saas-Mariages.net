@@ -115,7 +115,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
         <div className="space-y-6">
           <Card id="devis">
-            <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="size-4" /> Devis Word</CardTitle><CardDescription>Les informations du couple sont reprises automatiquement. Les prix viennent uniquement de votre catalogue ; le document reste à relire avant envoi.</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><FileText className="size-4" /> Devis Word</CardTitle><CardDescription>Les informations du client sont reprises automatiquement. Les prix viennent uniquement de votre catalogue ; le document reste à relire avant envoi.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <QuoteForm leadId={lead.id} prices={catalog.filter((item) => item.active)} />
               <QuoteHistory quotes={quoteHistory} teamId={team.id} />

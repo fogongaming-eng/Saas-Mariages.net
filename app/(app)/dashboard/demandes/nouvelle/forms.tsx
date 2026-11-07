@@ -29,14 +29,14 @@ export function ManualLeadForm() {
   const [state, action] = useActionState(createLeadAction, {});
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-2 sm:col-span-2"><Label htmlFor="coupleName">Couple *</Label><Input id="coupleName" name="coupleName" required placeholder="Léa & Thomas" /></div>
+      <div className="space-y-2 sm:col-span-2"><Label htmlFor="coupleName">Client *</Label><Input id="coupleName" name="coupleName" required placeholder="Léa & Thomas" /></div>
       <div className="space-y-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" /></div>
       <div className="space-y-2"><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" type="tel" /></div>
       <div className="space-y-2"><Label htmlFor="weddingDate">Date du mariage</Label><Input id="weddingDate" name="weddingDate" type="date" /></div>
       <div className="space-y-2"><Label htmlFor="location">Lieu</Label><Input id="location" name="location" /></div>
       <div className="space-y-2"><Label htmlFor="guests">Invités</Label><Input id="guests" name="guests" inputMode="numeric" /></div>
       <div className="space-y-2"><Label htmlFor="budget">Budget (€)</Label><Input id="budget" name="budget" inputMode="numeric" /></div>
-      <div className="space-y-2 sm:col-span-2"><Label htmlFor="message">Message du couple</Label><Textarea id="message" name="message" rows={6} /></div>
+      <div className="space-y-2 sm:col-span-2"><Label htmlFor="message">Message du client</Label><Textarea id="message" name="message" rows={6} /></div>
       <div className="sm:col-span-2 space-y-3"><Feedback state={state} /><SubmitButton>Créer la demande</SubmitButton></div>
     </form>
   );

@@ -122,7 +122,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         )}
         <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
         <Integrations id="appels" className="max-w-none scroll-mt-6" title="Appels entrants (Android)"
-          description="Quand un couple vous appelle, son nom s’affiche en gris sous le numéro, avec « Voir plus » pour toute la conversation, et l’appel apparaît aussi ici sur l’ordinateur.">
+          description="Quand un client vous appelle, son nom s’affiche en gris sous le numéro, avec « Voir plus » pour toute la conversation, et l’appel apparaît aussi ici sur l’ordinateur.">
           <div className="rounded-lg border bg-card p-3 sm:p-4">
             <CallsPanel devices={devices.map((device) => ({ id: device.id, label: device.label, lastUsedAt: device.lastUsedAt?.toISOString() ?? null }))} reachable={server.startsWith('https://')} server={server} />
           </div>

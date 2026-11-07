@@ -3,7 +3,7 @@ import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { Resend } from 'resend';
 
-// Envoi des e-mails, au nom du prestataire ; les réponses du couple vont à son adresse (reply-to).
+// Envoi des e-mails, au nom du prestataire ; les réponses du client vont à son adresse (reply-to).
 // Trois fournisseurs, par ordre de priorité :
 // - Resend : une fois un nom de domaine vérifié (meilleure délivrabilité) ;
 // - Gmail (gratuit, ~500 e-mails/jour) : la boîte du projet envoie via SMTP avec un mot de passe

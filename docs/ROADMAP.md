@@ -410,3 +410,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   globale, en haut de la barre latérale (clients, devis, tâches, prestations, réglages) : la recherche de l'en-tête
   disparaît. Nouvelle page Paramètres > Intelligence artificielle (IA en service vérifiée en direct, consommation du mois,
   étapes pour brancher Gemini ; la clé n'est jamais affichée).
+- 2026-11-07 — « Client » à la place de « couple » dans toute l'interface (demande du fondateur). Onglet et pages
+  `/dashboard/clients` (les anciennes adresses `/dashboard/couples` redirigent) ; libellés, messages, documents (devis
+  Word et PDF) et pages publiques. Gardés tels quels : les identifiants techniques (`coupleName`, catégorie de tri
+  `couple`), la reconnaissance des e-mails et des fichiers importés (« Nom du couple », colonne « Couple ») et le dossier
+  Drive existant « Aumatly - Couples ».

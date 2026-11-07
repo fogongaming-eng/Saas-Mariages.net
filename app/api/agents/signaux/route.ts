@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Lu par le Décisionnaire et l'équipe produit (Paperclip) : usage réel d'Aumatly, retours des prestataires, erreurs
- * serveur. Agrégats uniquement : aucune donnée de couple, aucun contenu Gmail. Jeton : AGENTS_API_TOKEN.
+ * serveur. Agrégats uniquement : aucune donnée de client, aucun contenu Gmail. Jeton : AGENTS_API_TOKEN.
  */
 export async function GET(request: NextRequest) {
   if (!agentsAuthorized(request.headers.get('authorization'))) {

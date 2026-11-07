@@ -76,7 +76,7 @@ export async function requestMariagesSend(p: { teamId: number; leadId: number; u
     await retrySend(db as never, p.teamId, draft.id);
   }
   const input: MariagesSendInput = { teamId: p.teamId, leadId: p.leadId, draftId: draft.id };
-  // Avec Temporal : la validation est un signal au cycle de vie de la demande, qui envoie puis attend le couple.
+  // Avec Temporal : la validation est un signal au cycle de vie de la demande, qui envoie puis attend le client.
   try {
     if (await signalLead(p.teamId, p.leadId, 'valider', ['mariages'])) return { ok: true as const, engine: 'temporal' as const };
   } catch (error) {

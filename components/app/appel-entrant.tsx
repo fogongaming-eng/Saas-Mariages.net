@@ -15,7 +15,7 @@ type Call = {
 };
 
 /**
- * Quand un téléphone relié sonne, l'espace web ouvert sur l'ordinateur affiche l'appel : le numéro, le nom du couple
+ * Quand un téléphone relié sonne, l'espace web ouvert sur l'ordinateur affiche l'appel : le numéro, le nom du client
  * en gris et « Voir plus ». Rien n'est affiché tant qu'aucun appel réel n'a été signalé. Vérifié toutes les 4 secondes,
  * seulement quand l'onglet est visible.
  */

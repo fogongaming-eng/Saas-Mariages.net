@@ -24,7 +24,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
         <div className="space-y-3">
           <span className="bg-muted inline-flex size-12 items-center justify-center rounded-xl"><Smartphone className="size-6" aria-hidden /></span>
           <h1 className="text-3xl font-semibold">Relier ce téléphone</h1>
-          <p className="text-muted-foreground">Quand un couple vous appellera, son nom s’affichera en gris sous le numéro, avec « Voir plus » pour toute la conversation.</p>
+          <p className="text-muted-foreground">Quand un client vous appellera, son nom s’affichera en gris sous le numéro, avec « Voir plus » pour toute la conversation.</p>
         </div>
         <ol className="space-y-5">
           <li className="bg-card rounded-2xl border p-5">

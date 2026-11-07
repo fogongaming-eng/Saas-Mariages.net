@@ -22,7 +22,7 @@ export function AutomationSettings({ autoDraft, autoReply, autoFollowUp, days, f
       <label className="flex items-start justify-between gap-6 border-t pt-6">
         <span>
           <span className="font-medium">Envoyer aussi la première réponse automatiquement</span>
-          <span className="text-muted-foreground mt-1 block text-sm">Par e-mail, au couple, dès l’arrivée de la demande — uniquement quand l’IA est sûre d’elle (adresse connue, date libre, rien à vérifier). Dans les autres cas, le brouillon attend votre relecture.</span>
+          <span className="text-muted-foreground mt-1 block text-sm">Par e-mail, au client, dès l’arrivée de la demande — uniquement quand l’IA est sûre d’elle (adresse connue, date libre, rien à vérifier). Dans les autres cas, le brouillon attend votre relecture.</span>
           {!emailReady && <span className="text-muted-foreground mt-2 block text-xs">L’envoi d’e-mails doit être configuré sur le serveur (Brevo, gratuit) pour activer cette option.</span>}
           {emailReady && !autoSendAllowed && <span className="text-muted-foreground mt-2 block text-xs">Pendant la phase de lancement, vous validez chaque réponse rédigée par l’IA avant son envoi. Cette option s’ouvrira ensuite.</span>}
         </span>
@@ -31,7 +31,7 @@ export function AutomationSettings({ autoDraft, autoReply, autoFollowUp, days, f
       <label className="flex items-start justify-between gap-6 border-t pt-6">
         <span>
           <span className="font-medium">Envoyer les relances automatiquement</span>
-          <span className="text-muted-foreground mt-1 block text-sm">Sans réponse du couple, la relance part seule aux délais ci-dessous, et s’arrête dès qu’il répond ou que la demande est clôturée.</span>
+          <span className="text-muted-foreground mt-1 block text-sm">Sans réponse du client, la relance part seule aux délais ci-dessous, et s’arrête dès qu’il répond ou que la demande est clôturée.</span>
           {!followUpAllowed && <span className="text-accent-foreground bg-accent mt-2 inline-block rounded-md px-2 py-1 text-xs">Disponible avec Essentiel et Pro — <Link href="/dashboard/abonnement" className="underline">voir les forfaits</Link></span>}
           {followUpAllowed && !emailReady && <span className="text-muted-foreground mt-2 block text-xs">L’envoi d’e-mails doit être configuré sur le serveur (Brevo, gratuit) pour activer cette option.</span>}
           {followUpAllowed && emailReady && !autoSendAllowed && <span className="text-muted-foreground mt-2 block text-xs">Seules les relances écrites à partir de vos modèles partent seules ; celles rédigées par l’IA attendent votre validation.</span>}

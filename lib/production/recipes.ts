@@ -36,7 +36,7 @@ export async function proposeProduction(
   if (!quote.lines.length) return { ok: false, error: 'Ce devis n’a aucune ligne : rien à préparer.' };
   const [lead] = await db.select({ id: leads.id, coupleName: leads.coupleName, weddingDate: leads.weddingDate, guests: leads.guests, location: leads.location })
     .from(leads).where(and(eq(leads.teamId, teamId), eq(leads.id, quote.leadId))).limit(1);
-  if (!lead) return { ok: false, error: 'Le couple de ce devis n’existe plus.' };
+  if (!lead) return { ok: false, error: 'Le client de ce devis n’existe plus.' };
   const ids = [...new Set(quote.lines.map((line) => line.priceItemId))];
   const catalog = ids.length ? await db.select({ id: priceItems.id, name: priceItems.name, description: priceItems.description }).from(priceItems)
     .where(and(eq(priceItems.teamId, teamId), inArray(priceItems.id, ids))) : [];

@@ -75,7 +75,7 @@ export function ruleDecision(email: TriageEmail, knownCouples: Set<string>, lead
   if (WEDDING_SENDERS.test(senderText) || WEDDING_KEYWORDS.test(`${email.subject ?? ''} ${body}`)) {
     return { category: 'demande', decidedBy: 'regle', reason: 'Demande de mariage détectée' };
   }
-  // Demande directe d'un couple (formulaire du site, e-mail spontané) : il parle de mariage et donne une date ou un nombre d'invités.
+  // Demande directe d'un client (formulaire du site, e-mail spontané) : il parle de mariage et donne une date ou un nombre d'invités.
   if (WEDDING.test(`${email.subject ?? ''} ${body}`)) {
     const parsed = parseLeadEmail(email);
     if (parsed.weddingDate || parsed.guests || DATE_OR_GUESTS.test(body)) return { category: 'demande', decidedBy: 'regle', reason: 'Message parlant d’un mariage avec une date ou des invités' };
@@ -94,8 +94,8 @@ export type AiClassifier = (email: TriageEmail) => Promise<z.infer<typeof AiTria
 /** Consignes du tri par l'IA (version : AGENT_DEFINITIONS.tri.promptVersion). */
 export const TRIAGE_PROMPT = `Tu tries la boîte e-mail d'un professionnel du mariage (photographe, traiteur, lieu…).
 Catégories :
-- "demande" : un couple ou une plateforme demande une prestation, un devis, une disponibilité.
-- "couple" : un couple poursuit une conversation déjà engagée avec le professionnel.
+- "demande" : un client ou une plateforme demande une prestation, un devis, une disponibilité.
+- "couple" : un client poursuit une conversation déjà engagée avec le professionnel.
 - "administratif" : factures, paiements, banque, impôts, fournisseurs, contrats.
 - "publicite" : lettres d'information, promotions, notifications automatiques.
 - "autre" : tout le reste.

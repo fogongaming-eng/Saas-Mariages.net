@@ -22,7 +22,7 @@ export function NewContractDialog({ leads, quotes }: { leads: LeadOption[]; quot
   const [open, setOpen] = React.useState(false);
   const [leadId, setLeadId] = React.useState('');
   const [state, action] = useActionState(createContractAction, {} as ContractActionState);
-  // Seuls les devis du couple choisi sont proposés.
+  // Seuls les devis du client choisi sont proposés.
   const leadQuotes = quotes.filter((quote) => String(quote.leadId) === leadId);
   React.useEffect(() => {
     if (state.success) setOpen(false);
@@ -49,14 +49,14 @@ export function NewContractDialog({ leads, quotes }: { leads: LeadOption[]; quot
               Nouveau contrat
             </TactileDialogTitle>
             <TactileDialogDescription className="text-muted-foreground text-base">
-              Le couple a accepté un devis : la demande passe « signée » avec son montant.
+              Le client a accepté un devis : la demande passe « signée » avec son montant.
             </TactileDialogDescription>
           </TactileDialogHeader>
 
           <form action={action} className="space-y-8">
             <label className="block">
               <span className="block text-sm font-medium text-foreground mb-2">
-                Demande / couple
+                Demande / client
               </span>
               <select
                 name="leadId"

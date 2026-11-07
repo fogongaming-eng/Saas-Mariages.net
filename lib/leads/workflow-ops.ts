@@ -31,7 +31,7 @@ export async function leadSnapshot(teamId: number, leadId: number): Promise<Lead
   const draft = messages.find((m) => m.kind === 'draft');
   const conversation = messages.filter((m) => m.kind !== 'draft').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const plan = planForTeam(team);
-  // Un brouillon écrit avant le dernier message du couple est périmé : on en prépare un nouveau.
+  // Un brouillon écrit avant le dernier message du client est périmé : on en prépare un nouveau.
   const last = conversation.at(-1);
   const staleDraft = Boolean(draft && last?.kind === 'received' && last.createdAt > draft.createdAt);
   return {

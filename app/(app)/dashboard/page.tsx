@@ -76,7 +76,7 @@ export default async function DashboardPage() {
             // Google déjà relié en entier (par exemple à la connexion avec Google) : l'étape disparaît.
             ...(googleLinked ? [] : [{ icon: Plug, title: 'Connecter Google', text: 'Une seule autorisation : Gmail trie vos e-mails et récupère les demandes ; Agenda, Drive, Docs et Sheets sont utilisables ici aussitôt.', href: '/api/google/start', cta: 'Connecter Google' }]),
             { icon: Tags, title: 'Renseigner vos tarifs', text: 'Les prix des devis viennent de votre catalogue, jamais de l’IA.', href: '/dashboard/tarifs', cta: 'Ajouter mes tarifs' },
-            { icon: Inbox, title: 'Ajouter une demande', text: 'Collez un e-mail de Mariages.net ou d’un couple : la réponse se prépare aussitôt.', href: '/dashboard/demandes/nouvelle', cta: 'Ajouter une demande' },
+            { icon: Inbox, title: 'Ajouter une demande', text: 'Collez un e-mail de Mariages.net ou d’un client : la réponse se prépare aussitôt.', href: '/dashboard/demandes/nouvelle', cta: 'Ajouter une demande' },
           ].map((step, index) => (
             <li key={step.href} className="bg-card flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center">
               <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">{index + 1}</span>
@@ -131,8 +131,8 @@ export default async function DashboardPage() {
           <h2>
             {firstName ? `Bonjour ${firstName}, ` : ''}
             {newDemands.length
-              ? `${newDemands.length} couple${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
-              : 'aucun couple n’attend de réponse.'}
+              ? `${newDemands.length} client${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
+              : 'aucun client n’attend de réponse.'}
           </h2>
         </div>
         <div className="refonte-row">
@@ -218,10 +218,10 @@ export default async function DashboardPage() {
           <small>{newDemands.length} à traiter</small>
           <u>+</u>
         </Link>
-        <Link href="/dashboard/couples" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#e9d6f5,#875BFF55 50%,#f6e8ee)' } as React.CSSProperties}>
+        <Link href="/dashboard/clients" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#e9d6f5,#875BFF55 50%,#f6e8ee)' } as React.CSSProperties}>
           <i className="s a" /><i className="s b" /><i className="s" />
           <div className="c" />
-          <em>Couples</em>
+          <em>Clients</em>
           <small>{allLeads.length} dossier{allLeads.length > 1 ? 's' : ''}</small>
           <u>+</u>
         </Link>

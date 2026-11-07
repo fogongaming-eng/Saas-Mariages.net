@@ -687,7 +687,7 @@ function ComposeModal({
         )}
         <p className="text-xs text-[#a1a1aa]">
           {kind === 'reserve'
-            ? 'La date est bloquée dans Aumatly : elle n’est plus proposée aux couples.'
+            ? 'La date est bloquée dans Aumatly : elle n’est plus proposée aux clients.'
             : `L’événement est écrit dans Google Agenda${calendars.length === 1 ? ` (${calendars[0]!.email})` : ''}.`}
           {!calendars.length && <> Pour créer des rendez-vous, <Link href="/dashboard/automatisations" className="underline">connectez Google Agenda</Link>.</>}
         </p>

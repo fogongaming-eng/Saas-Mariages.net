@@ -43,7 +43,7 @@ function adapt(table: string, row: Record<string, unknown>): Record<string, unkn
 export const DEMO_EMAIL = 'demo@aumatly.fr';
 
 /**
- * Le compte de démonstration (identifiants publics, couples inventés) n'est jamais repris dans la vraie base, ni son
+ * Le compte de démonstration (identifiants publics, clients inventés) n'est jamais repris dans la vraie base, ni son
  * équipe quand il en est le seul membre, ni rien de ce qui leur appartient.
  */
 export function withoutDemo(file: RepriseFile): RepriseFile {

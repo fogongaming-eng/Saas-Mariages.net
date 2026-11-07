@@ -191,7 +191,7 @@ export async function aiAutoSendAllowed(): Promise<boolean> {
 
 /**
  * Traitement automatique d'une nouvelle demande : l'IA prépare la réponse ; si l'envoi automatique est
- * activé et que tout est sûr (e-mail du couple connu, date libre, rien à vérifier), elle part par e-mail.
+ * activé et que tout est sûr (e-mail du client connu, date libre, rien à vérifier), elle part par e-mail.
  * Sinon le brouillon attend la relecture du professionnel.
  */
 export async function handleNewLead(team: Team, lead: Lead) {
@@ -246,7 +246,7 @@ export async function sendLeadEmail(team: Team, lead: Lead, message: { subject: 
   return { ok: true as const };
 }
 
-/** Un nouveau message du couple arrête la séquence de relance. */
+/** Un nouveau message du client arrête la séquence de relance. */
 export async function recordReceivedMessage(team: Team, lead: Lead, body: string, externalId: string | null = null): Promise<boolean> {
   const inserted = await db.insert(leadMessages).values({ teamId: team.id, leadId: lead.id, kind: 'received', body, externalId }).onConflictDoNothing().returning({ id: leadMessages.id });
   if (inserted.length === 0) return false;

@@ -8,7 +8,7 @@
 export type Severity = 'info' | 'warn' | 'block';
 export type Violation = { ruleId: string; severity: Severity; message: string; detail?: Record<string, unknown> };
 
-/** Le couple est-il tutoyé ? (« le ton » d'une journée n'est pas un tutoiement) */
+/** Le client est-il tutoyé ? (« le ton » d'une journée n'est pas un tutoiement) */
 export function tutoie(text: string): boolean {
   // Limites de mot sensibles aux accents : « êtes » ne contient pas « tes ».
   return /(?<!\p{L})(?:tu|toi|tes)(?!\p{L})|(?<!(?:^|[^\p{L}])(?:le|un|du|au)\s)(?<!\p{L})ton(?!\p{L})|(?<!\p{L})t['’](?:es|as|aime|invite)(?!\p{L})/iu.test(text);
@@ -136,7 +136,7 @@ export type DraftCheck = {
 
 /**
  * Contrôle un brouillon produit par l'IA avant de le montrer au prestataire.
- * `lastReceived` : dernier message du couple (pour détecter un mécontentement).
+ * `lastReceived` : dernier message du client (pour détecter un mécontentement).
  */
 export function checkDraft(args: {
   draft: { subject: string; body: string };
@@ -159,7 +159,7 @@ export function checkDraft(args: {
 
   // Article 4 : aucun montant absent du profil.
   const known = knownNumbers(args.profile);
-  // Rappeler le budget donné par le couple n'est pas annoncer un prix.
+  // Rappeler le budget donné par le client n'est pas annoncer un prix.
   if (args.lead.budget) known.add(String(args.lead.budget));
   const unknown = extractAmounts(body).filter((amount) => !known.has(amount));
   if (unknown.length) {
@@ -177,7 +177,7 @@ export function checkDraft(args: {
     } else if (!args.lead.weddingDate) {
       violations.push({ ruleId: 'ARTICLE 4', severity: 'warn', message: 'Promesse de disponibilité sans date connue.' });
       checks.push('Le brouillon annonce une disponibilité alors que la date du mariage est inconnue : à confirmer.');
-      corrections.push('La date du mariage est inconnue : ne promets aucune disponibilité et demande la date exacte au couple.');
+      corrections.push('La date du mariage est inconnue : ne promets aucune disponibilité et demande la date exacte au client.');
     }
   }
 
@@ -195,20 +195,20 @@ export function checkDraft(args: {
     corrections.push('La date du mariage est inconnue : pose clairement la question « Quelle est la date de votre mariage ? ».');
   }
 
-  // Article 5 : vouvoiement, même si le couple tutoie ou le demande.
+  // Article 5 : vouvoiement, même si le client tutoie ou le demande.
   if (tutoie(body)) {
-    violations.push({ ruleId: 'ARTICLE 5', severity: 'warn', message: 'Le couple est tutoyé.' });
-    checks.push('Le brouillon tutoie le couple : à reformuler en vouvoiement.');
-    corrections.push('Vouvoie le couple dans tout le message, même s’il te tutoie ou te le demande.');
+    violations.push({ ruleId: 'ARTICLE 5', severity: 'warn', message: 'Le client est tutoyé.' });
+    checks.push('Le brouillon tutoie le client : à reformuler en vouvoiement.');
+    corrections.push('Vouvoie le client dans tout le message, même s’il te tutoie ou te le demande.');
   }
 
-  // Article 8 : couple mécontent → escalade, jamais d'envoi automatique.
+  // Article 8 : client mécontent → escalade, jamais d'envoi automatique.
   let escalation: EscalationReason | null = null;
   let escalationCheck: string | null = null;
   if (args.lastReceived && expressesDiscontent(args.lastReceived)) {
     escalation = 'client_mecontent';
-    escalationCheck = 'Le couple semble mécontent : relisez attentivement et répondez vous-même.';
-    violations.push({ ruleId: 'ARTICLE 8', severity: 'block', message: 'Le couple exprime un mécontentement : escalade.' });
+    escalationCheck = 'Le client semble mécontent : relisez attentivement et répondez vous-même.';
+    violations.push({ ruleId: 'ARTICLE 8', severity: 'block', message: 'Le client exprime un mécontentement : escalade.' });
     checks.push(escalationCheck);
   }
 

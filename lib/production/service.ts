@@ -86,7 +86,7 @@ async function busyOf(teamId: number, assigneeId: number | null, exceptTaskId: n
 async function leadOf(teamId: number, leadId: number | null | undefined) {
   if (!leadId) return null;
   const [lead] = await db.select().from(leads).where(and(eq(leads.teamId, teamId), eq(leads.id, leadId))).limit(1);
-  if (!lead) throw new ProductionError('Ce couple n’existe pas dans votre espace.');
+  if (!lead) throw new ProductionError('Ce client n’existe pas dans votre espace.');
   return lead;
 }
 
@@ -112,7 +112,7 @@ export const BatchInputSchema = z.object({
   })).min(1, 'Ajoutez au moins une tâche.').max(60),
 });
 
-/** Échéance : celle donnée, sinon le jour de l'événement du couple (midi), sinon aucune. */
+/** Échéance : celle donnée, sinon le jour de l'événement du client (midi), sinon aucune. */
 function deadlineFor(given: Date | null | undefined, lead: { weddingDate: string | null } | null): Date | null {
   if (given) return given;
   return lead?.weddingDate ? defaultDeadline(lead.weddingDate) : null;
@@ -122,7 +122,7 @@ async function validateQuote(teamId: number, quoteId: number | null | undefined,
   if (!quoteId) return null;
   const [quote] = await db.select({ id: quotes.id, leadId: quotes.leadId }).from(quotes).where(and(eq(quotes.teamId, teamId), eq(quotes.id, quoteId))).limit(1);
   if (!quote) throw new ProductionError('Ce devis n’existe pas dans votre espace.');
-  if (leadId && quote.leadId !== leadId) throw new ProductionError('Ce devis n’appartient pas à ce couple.');
+  if (leadId && quote.leadId !== leadId) throw new ProductionError('Ce devis n’appartient pas à ce client.');
   return quote;
 }
 
@@ -153,7 +153,7 @@ export async function createTask(actor: Actor, input: TaskInput) {
   return { task: task!, placement };
 }
 
-/** Le devis le plus récent du couple (signé de préférence) : l'onglet « Devis » de la tâche. */
+/** Le devis le plus récent du client (signé de préférence) : l'onglet « Devis » de la tâche. */
 async function signedQuoteOf(teamId: number, leadId: number): Promise<number | null> {
   const rows = await db.select({ id: quotes.id, status: quotes.status }).from(quotes)
     .where(and(eq(quotes.teamId, teamId), eq(quotes.leadId, leadId))).orderBy(desc(quotes.createdAt)).limit(10);

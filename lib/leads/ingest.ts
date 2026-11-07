@@ -17,7 +17,7 @@ export { tokenFromRecipients };
 
 /**
  * Traite un e-mail reçu, quelle que soit sa source (webhook Postmark/Mailgun, relève Gmail) :
- * doublon ignoré, réponse d'un couple rattachée à sa demande, sinon nouvelle demande.
+ * doublon ignoré, réponse d'un client rattachée à sa demande, sinon nouvelle demande.
  */
 export async function ingestEmail(email: IncomingEmail): Promise<IngestResult> {
   const token = tokenFromRecipients(email.to);
@@ -36,7 +36,7 @@ export async function ingestForTeam(team: Team, email: InboundEmail & { messageI
   const seen = await db.select({ id: leadMessages.id }).from(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.externalId, externalId))).limit(1);
   if (seen.length > 0) return { status: 'duplicate' };
 
-  // Réponse d'un couple déjà suivi : on l'ajoute à sa conversation et la relance s'arrête.
+  // Réponse d'un client déjà suivi : on l'ajoute à sa conversation et la relance s'arrête.
   if (parsed.email) {
     const existing = (await db.select().from(leads)
       .where(and(eq(leads.teamId, team.id), eq(leads.email, parsed.email), notInArray(leads.status, ['gagne', 'perdu'])))

@@ -16,7 +16,7 @@ export type DayStat = { day: string; label: string; longLabel: string; value: nu
 // Ce que veut dire chaque chiffre, en clair : affiché au clic sur la statistique.
 const CATEGORY_HELP: Record<string, string> = {
   demande: 'Les demandes de mariage reçues : Mariages.net, formulaires de votre site, e-mails directs. Chacune devient une fiche dans Demandes, avec une réponse préparée.',
-  couple: 'Les échanges avec des couples déjà en contact : leurs réponses, leurs questions, leurs documents.',
+  couple: 'Les échanges avec des clients déjà en contact : leurs réponses, leurs questions, leurs documents.',
   administratif: 'Factures, banque, impôts, assurances, fournisseurs : rangés à part pour ne pas encombrer votre journée.',
   publicite: 'Lettres d’information, promotions et notifications automatiques : écartées du travail du jour.',
   autre: 'Ce qui n’entre dans aucune catégorie. Un e-mail mal rangé se reclasse en un clic depuis sa fiche.',

@@ -37,7 +37,7 @@ export async function importCouples(formData: FormData) {
     parsed = parseLeadsCsv(csv);
   }
 
-  if (parsed.length === 0) return { imported: 0, error: "Aucun couple reconnu : la première ligne doit contenir les noms de colonnes (Nom, E-mail, Date…)." };
+  if (parsed.length === 0) return { imported: 0, error: "Aucun client reconnu : la première ligne doit contenir les noms de colonnes (Nom, E-mail, Date…)." };
   let imported = 0;
   // Même clé que l'import CSV des demandes : réimporter le même fichier ne crée pas de doublon.
   for (const lead of parsed.slice(0, 1000)) {
@@ -46,6 +46,6 @@ export async function importCouples(formData: FormData) {
     if (created) imported += 1;
   }
 
-  revalidatePath("/dashboard/couples");
+  revalidatePath("/dashboard/clients");
   return { imported };
 }

@@ -17,7 +17,7 @@ type Db = PgDatabase<any, any>;
 
 /** Ce que la synchronisation déclenche dans le reste d'Aumatly (création de la demande, brouillon…). */
 export type MailHandlers = {
-  /** Nouvelle demande ou réponse d'un couple : renvoie la demande concernée. */
+  /** Nouvelle demande ou réponse d'un client : renvoie la demande concernée. */
   ingest(teamId: number, message: GmailMessage, category: 'demande' | 'couple'): Promise<{ leadId: number | null }>;
 };
 

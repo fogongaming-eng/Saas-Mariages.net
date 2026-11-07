@@ -29,7 +29,7 @@ const days = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
 async function seed() {
   const db = getDb();
   const existing = await db.select().from(users).where(eq(users.email, DEMO_EMAIL)).limit(1);
-  // Le vrai produit ne contient aucune donnée fictive : le compte de démonstration (identifiants publics, couples
+  // Le vrai produit ne contient aucune donnée fictive : le compte de démonstration (identifiants publics, clients
   // inventés) n'existe que si on le demande pour une présentation ou les tests de bout en bout (SEED_DEMO=1).
   if (process.env.SEED_DEMO !== '1') {
     console.log('Compte de démonstration non créé (données fictives) : SEED_DEMO=1 pour une présentation.');

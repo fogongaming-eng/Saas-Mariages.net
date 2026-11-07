@@ -47,8 +47,8 @@ export function documentChecks(text: string, input: Pick<DocumentWriteInput, 'co
     checks.push(`Remise de ${discount} % annoncée : à valider par vous.`);
   }
   if (tutoie(text)) {
-    violations.push({ ruleId: 'ARTICLE 5', severity: 'warn', message: 'Le couple est tutoyé.' });
-    checks.push('Le texte tutoie le couple : à reformuler en vouvoiement.');
+    violations.push({ ruleId: 'ARTICLE 5', severity: 'warn', message: 'Le client est tutoyé.' });
+    checks.push('Le texte tutoie le client : à reformuler en vouvoiement.');
   }
   return { violations, checks };
 }

@@ -136,8 +136,8 @@ const byKey = (rows: { key: string | null; value: unknown }[]) =>
   Object.fromEntries(rows.map((row) => [row.key ?? 'inconnu', Number(row.value)]));
 
 /**
- * Ce qui se passe dans Aumatly, en chiffres : de quoi décider des priorités sans rien voir des couples. Uniquement des
- * agrégats, les retours écrits par les prestataires (nettoyés) et les erreurs serveur ; aucun nom de couple, aucune
+ * Ce qui se passe dans Aumatly, en chiffres : de quoi décider des priorités sans rien voir des clients. Uniquement des
+ * agrégats, les retours écrits par les prestataires (nettoyés) et les erreurs serveur ; aucun nom de client, aucune
  * adresse, aucun contenu Gmail, aucun jeton (même la configuration Google n'est lue que champ par champ).
  */
 export async function productSignals(db: Db, now = new Date(), env: Env = process.env) {

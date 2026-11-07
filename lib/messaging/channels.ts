@@ -16,7 +16,7 @@ export type Channel = {
 export const CHANNELS: Channel[] = [
   {
     key: 'demandes', label: 'Demandes', discordName: 'demandes', events: ['lead.created'],
-    welcome: 'Chaque nouvelle demande de couple arrive ici, avec son récapitulatif et un lien pour préparer la réponse.',
+    welcome: 'Chaque nouvelle demande de client arrive ici, avec son récapitulatif et un lien pour préparer la réponse.',
   },
   {
     key: 'reponses', label: 'Réponses prêtes', discordName: 'reponses-pretes', events: ['draft.ready', 'reply.sent'],
@@ -24,7 +24,7 @@ export const CHANNELS: Channel[] = [
   },
   {
     key: 'relances', label: 'Relances', discordName: 'relances', events: ['followup.due'],
-    welcome: 'Les couples qui n’ont pas répondu : Aumatly vous prévient ici quand une relance est due.',
+    welcome: 'Les clients qui n’ont pas répondu : Aumatly vous prévient ici quand une relance est due.',
   },
   {
     key: 'rapports', label: 'Rapports', discordName: 'rapports', events: ['report.ready'],

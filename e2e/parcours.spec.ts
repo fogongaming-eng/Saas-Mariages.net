@@ -89,7 +89,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
     '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
-    '/dashboard/couples', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
+    '/dashboard/clients', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
   ]) {
     await checkPage(page, path);
   }
@@ -128,7 +128,7 @@ test('document : la rédaction par l’IA se lance d’un clic sur un modèle, s
   await checkPage(page, '/dashboard/fichiers/doc/essai-e2e-document-aumatly');
   const panel = page.getByRole('region', { name: 'Rédiger avec l’IA' });
   const presets = panel.getByRole('radiogroup', { name: 'Modèle de rédaction' });
-  for (const name of ['Continuer', 'Améliorer', 'Devis', 'Contrat', 'Compte rendu', 'Lettre au couple', 'Sur mesure']) {
+  for (const name of ['Continuer', 'Améliorer', 'Devis', 'Contrat', 'Compte rendu', 'Lettre au client', 'Sur mesure']) {
     await expect(presets.getByRole('radio', { name })).toBeVisible();
   }
   // Document déjà commencé : l'IA propose d'en écrire la suite.
@@ -261,7 +261,7 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   // Aucune demande d'exemple : la première demande est une vraie saisie.
   await expect(page.getByRole('link', { name: /Ajouter une demande/ }).first()).toBeVisible();
   await page.goto('/dashboard/demandes/nouvelle?mode=manuel');
-  await page.getByLabel('Couple *').fill('Léa et Tom');
+  await page.getByLabel('Client *').fill('Léa et Tom');
   await page.getByRole('button', { name: 'Créer la demande' }).click();
   await page.waitForURL(/\/dashboard\/demandes\/\d+/);
   await expect(page.getByRole('heading', { name: 'Léa et Tom' })).toBeVisible();
@@ -382,7 +382,7 @@ test('appels : téléphone relié par code, annuaire, appel signalé affiché su
   const couple = info.project.name === 'telephone' ? 'Chloé et Bastien' : 'Julie et Hugo';
   const phone = info.project.name === 'telephone' ? '06 98 76 54 32' : '06 11 22 33 44';
   await page.goto('/dashboard/demandes/nouvelle?mode=manuel');
-  await page.getByLabel('Couple *').fill(couple);
+  await page.getByLabel('Client *').fill(couple);
   await page.getByLabel('Téléphone').fill(phone);
   await page.getByRole('button', { name: 'Créer la demande' }).click();
   await page.waitForURL(/\/dashboard\/demandes\/\d+$/);

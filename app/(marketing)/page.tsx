@@ -11,9 +11,9 @@ import { paidPlansEnabled, siteConfig } from '@/lib/config';
 const features = [
   { icon: Inbox, title: 'Capture automatique', body: 'Ajoutez votre adresse Aumatly dans votre compte Mariages.net : chaque nouvelle demande devient une fiche, sans copier-coller ni doublon.' },
   { icon: Sparkles, title: 'Réponses à votre image', body: 'L’IA rédige une réponse personnalisée à partir de vos offres, de vos tarifs et de votre ton. Vous relisez, ajustez, envoyez.' },
-  { icon: Repeat, title: 'Relances automatiques', body: 'Sans nouvelles du couple après 3 jours ? Aumatly relance pour vous, et s’arrête dès qu’il répond.' },
+  { icon: Repeat, title: 'Relances automatiques', body: 'Sans nouvelles du client après 3 jours ? Aumatly relance pour vous, et s’arrête dès qu’il répond.' },
   { icon: CalendarCheck, title: 'Dates déjà prises signalées', body: 'Bloquez vos dates réservées : une demande sur une date prise est signalée et la réponse le mentionne avec tact.' },
-  { icon: MessageSquareText, title: 'Toutes vos conversations', body: 'Demandes, réponses et relances réunies par couple, avec le statut : nouveau, rendez-vous, devis, signé.' },
+  { icon: MessageSquareText, title: 'Toutes vos conversations', body: 'Demandes, réponses et relances réunies par client, avec le statut : nouveau, rendez-vous, devis, signé.' },
   { icon: BarChart3, title: 'Vos chiffres clés', body: 'Délai de réponse, taux de signature, chiffre d’affaires signé : vous savez ce qui marche, mois après mois.' },
 ];
 
@@ -87,7 +87,7 @@ export default function HomePage() {
               Répondez à chaque demande de mariage <em className="text-primary font-medium">en deux minutes</em>.
             </h1>
             <p className="text-muted-foreground mt-6 max-w-xl text-lg leading-relaxed">
-              {siteConfig.name} reçoit vos demandes Mariages.net, prépare une réponse à votre image et relance les couples au bon moment. Vous signez plus de contrats, sans y passer vos soirées.
+              {siteConfig.name} reçoit vos demandes Mariages.net, prépare une réponse à votre image et relance les clients au bon moment. Vous signez plus de contrats, sans y passer vos soirées.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg"><Link href="/inscription">Essayer gratuitement <ArrowRight /></Link></Button>
@@ -111,9 +111,9 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-5 py-24">
         <div className="grid gap-10 md:grid-cols-3">
           {[
-            { icon: Clock, title: 'Le premier qui répond marque des points', body: 'Les couples écrivent à plusieurs prestataires le même soir. Une réponse rapide et personnelle fait souvent la différence.' },
+            { icon: Clock, title: 'Le premier qui répond marque des points', body: 'Les clients écrivent à plusieurs prestataires le même soir. Une réponse rapide et personnelle fait souvent la différence.' },
             { icon: Mail, title: 'Les demandes s’empilent en saison', body: 'Entre deux mariages, impossible de répondre à tout le monde avec soin. Les meilleures demandes se perdent dans la boîte mail.' },
-            { icon: Users, title: 'Une relance oubliée, un contrat perdu', body: 'Beaucoup de couples ne répondent pas au premier message. Sans relance, ils signent ailleurs.' },
+            { icon: Users, title: 'Une relance oubliée, un contrat perdu', body: 'Beaucoup de clients ne répondent pas au premier message. Sans relance, ils signent ailleurs.' },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title}>
               <Icon className="text-muted-foreground size-6" />

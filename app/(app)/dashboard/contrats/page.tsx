@@ -31,7 +31,7 @@ export default async function ContractsPage() {
   const latestQuoteByLead = new Map<number, Quote>();
   for (const quote of quoteRows) if (!latestQuoteByLead.has(quote.leadId)) latestQuoteByLead.set(quote.leadId, quote);
 
-  // Une ligne par couple qui a un devis ou un contrat signé. Les montants viennent du devis (centimes) ou du montant
+  // Une ligne par client qui a un devis ou un contrat signé. Les montants viennent du devis (centimes) ou du montant
   // signé saisi (euros) ; aucun pourcentage d'acompte ni échéance n'est supposé.
   const rows = leadRows.flatMap((lead) => {
     const quote = latestQuoteByLead.get(lead.id) ?? null;
@@ -61,7 +61,7 @@ export default async function ContractsPage() {
 
       {rows.length === 0 ? (
         <EmptyState icon={FileSignature} title="Aucun devis ni contrat pour le moment">
-          Préparez un devis depuis une demande : il apparaîtra ici, puis passera « signé » quand le couple l’aura accepté.
+          Préparez un devis depuis une demande : il apparaîtra ici, puis passera « signé » quand le client l’aura accepté.
         </EmptyState>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
@@ -69,7 +69,7 @@ export default async function ContractsPage() {
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Couple</th>
+                  <th className="px-5 py-3 font-medium">Client</th>
                   <th className="hidden px-3 py-3 font-medium sm:table-cell">Mariage</th>
                   <th className="px-3 py-3 font-medium">État</th>
                   <th className="px-3 py-3 font-medium">Montant</th>

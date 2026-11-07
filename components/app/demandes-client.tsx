@@ -46,7 +46,7 @@ export function DemandesClient({
         {/* Search */}
         <div className="flex-1">
           <Input
-            placeholder="Rechercher un couple, un lieu…"
+            placeholder="Rechercher un client, un lieu…"
             value={filterQ}
             onChange={(e) => setFilterQ(e.target.value)}
             className="bg-card border border-border rounded-2xl focus-visible:ring-2 focus-visible:ring-ring"

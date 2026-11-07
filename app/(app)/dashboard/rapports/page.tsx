@@ -25,7 +25,7 @@ export default async function ReportsPage() {
   const targets = normalizeTargets(evaluation.targets);
   const metrics = report?.metrics as unknown as Metrics | undefined;
   const conversionReceived = leadRows.length;
-  // Devis préparés : chaque couple qui a reçu au moins un devis d'Aumatly (l'envoi au couple n'est pas suivi).
+  // Devis préparés : chaque client qui a reçu au moins un devis d'Aumatly (l'envoi au client n'est pas suivi).
   const conversionQuotesSent = new Set(quoteRows.map((quote) => quote.leadId)).size;
   const conversionSigned = leadRows.filter((lead) => lead.status === 'gagne').length;
   const responseDelays = leadRows
@@ -47,7 +47,7 @@ export default async function ReportsPage() {
       <PageHeader title="Rapports" description="Chaque semaine, l’IA analyse vos échanges : ce qui fonctionne, ce qui ne fonctionne pas, et ce qu’il faut améliorer. Le rapport est aussi envoyé à vos destinations (Discord, Telegram, Google Docs…)."><GenerateButton /></PageHeader>
 
       <Card className="mb-6">
-        <CardHeader><CardTitle>Entonnoir de conversion</CardTitle><CardDescription>Demandes reçues → couples avec un devis → signés.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Entonnoir de conversion</CardTitle><CardDescription>Demandes reçues → clients avec un devis → signés.</CardDescription></CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div><p className="text-muted-foreground text-sm">Demandes reçues</p><p className="text-2xl font-semibold">{conversionReceived}</p></div>
           <div><p className="text-muted-foreground text-sm">Avec un devis</p><p className="text-2xl font-semibold">{conversionQuotesSent}</p></div>

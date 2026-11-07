@@ -19,7 +19,7 @@ const LABELS: Record<ActivityType, string> = {
   PROFILE_DEVICES_SIGNED_OUT: 'Appareils d’un profil déconnectés',
 };
 
-const CATEGORY: Record<string, string> = { demande: 'Demande', couple: 'Conversation avec un couple', administratif: 'Administratif', publicite: 'Publicité', autre: 'Autre' };
+const CATEGORY: Record<string, string> = { demande: 'Demande', couple: 'Conversation avec un client', administratif: 'Administratif', publicite: 'Publicité', autre: 'Autre' };
 const DECIDED_BY: Record<string, string> = { regle: 'Règle', ia: 'IA', defaut: 'À vérifier' };
 
 export default async function ActivityPage() {

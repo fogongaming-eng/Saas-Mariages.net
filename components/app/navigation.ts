@@ -18,7 +18,7 @@ export type NavItem = {
 };
 
 /**
- * Le menu : six entrées, une par besoin du prestataire. Les pages sœurs (tâches et rapports de l'accueil, couples des
+ * Le menu : six entrées, une par besoin du prestataire. Les pages sœurs (tâches et rapports de l'accueil, clients des
  * demandes, contrats des devis, documents et tableur des fichiers) sont des onglets en haut de la page.
  */
 export const NAVIGATION: NavItem[] = [
@@ -29,7 +29,7 @@ export const NAVIGATION: NavItem[] = [
   },
   {
     href: '/dashboard/demandes', label: 'Demandes', icon: Inbox, counter: 'newLeads',
-    tabs: [{ href: '/dashboard/demandes', label: 'Demandes' }, { href: '/dashboard/couples', label: 'Couples' }],
+    tabs: [{ href: '/dashboard/demandes', label: 'Demandes' }, { href: '/dashboard/clients', label: 'Clients' }],
   },
   { href: '/dashboard/emails', label: 'E-mails', icon: Mail, counter: 'mailsToReview' },
   {

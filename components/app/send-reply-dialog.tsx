@@ -69,7 +69,7 @@ export function SendReplyDialog({
         <TactileDialogHeader>
           <TactileDialogTitle>Relire & envoyer</TactileDialogTitle>
           <TactileDialogDescription>
-            Réponse à {coupleName ?? 'ce couple'} — modifiez le texte avant
+            Réponse à {coupleName ?? 'ce client'} — modifiez le texte avant
             l’envoi.
           </TactileDialogDescription>
         </TactileDialogHeader>
