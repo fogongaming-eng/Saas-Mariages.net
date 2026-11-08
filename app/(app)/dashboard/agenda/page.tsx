@@ -86,7 +86,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       </PageHeader>
       {failed.length > 0 && (
         <p role="alert" className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
-          {failed.map((calendar) => `${calendar.email} : ${calendar.error}`).join(' · ')} <Link href="/dashboard/automatisations" className="underline">Vérifier la connexion</Link>.
+          {failed.map((calendar) => `${calendar.email} : ${calendar.error}`).join(' ; ')} <Link href="/dashboard/automatisations" className="underline">Vérifier la connexion</Link>.
         </p>
       )}
       {!accounts.length && (
@@ -118,7 +118,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                 <div key={`${event.destinationId}-${event.id}`} className="grid min-w-0 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center">
                   <div className="min-w-0 text-sm">
                     <p className="truncate font-medium">{event.summary}</p>
-                    <p className="text-muted-foreground truncate text-xs">{event.day}{event.startTime ? ` · ${event.startTime}` : ''} · {event.email}{event.location ? ` · ${event.location}` : ''}</p>
+                    <p className="text-muted-foreground truncate text-xs">{[event.startTime ? `${event.day}, ${event.startTime}` : event.day, event.email, event.location].filter(Boolean).join(', ')}</p>
                   </div>
                   <GoogleCalendarEventEditor event={{ id: event.id, destinationId: event.destinationId, summary: event.summary, day: event.day, location: event.location, startTime: event.startTime, endTime: event.endTime }} />
                 </div>

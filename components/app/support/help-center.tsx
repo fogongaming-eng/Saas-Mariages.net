@@ -123,7 +123,7 @@ export function HelpCenter({ tickets }: { tickets: TicketRow[] }) {
 
       {(asking || answer) && (
         <section aria-label="Réponse de l’assistant" aria-live="polite" className="bg-card space-y-3 rounded-2xl border p-5">
-          <p className="text-muted-foreground flex items-center gap-2 text-xs font-semibold tracking-wide uppercase"><Sparkles className="size-3.5" aria-hidden /> Assistant Aumatly</p>
+          <p className="text-muted-foreground flex items-center gap-2 text-sm font-medium"><Sparkles className="size-3.5" aria-hidden /> Assistant Aumatly</p>
           {asking ? (
             <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden /> Recherche dans l’aide…</p>
           ) : answer && (
@@ -154,7 +154,7 @@ export function HelpCenter({ tickets }: { tickets: TicketRow[] }) {
 
       {query.trim() && !answer && !asking && (
         <section aria-label="Articles trouvés" className="space-y-2">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{results.length ? `Articles · ${results.length}` : 'Aucun article'}</h2>
+          <h2 className="text-muted-foreground text-sm font-medium">{results.length ? `${results.length} article${results.length > 1 ? 's' : ''}` : 'Aucun article'}</h2>
           {results.length ? (
             <ul className="grid gap-2 md:grid-cols-2">
               {results.map((article) => (

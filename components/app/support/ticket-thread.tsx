@@ -44,7 +44,7 @@ export function TicketThread({ ticket, messages }: { ticket: { id: number; statu
           return (
             <li key={message.id} className={cn('rounded-2xl border px-4 py-3', message.author === 'utilisateur' ? 'bg-muted/40' : 'bg-card')}>
               <p className="text-muted-foreground mb-1 flex items-center gap-2 text-xs">
-                <Icon className="size-3.5" aria-hidden /> {author.label} · {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(message.createdAt))}
+                <Icon className="size-3.5" aria-hidden /> {author.label}, {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(message.createdAt))}
               </p>
               <p className="text-sm leading-relaxed whitespace-pre-line">{message.body}</p>
             </li>

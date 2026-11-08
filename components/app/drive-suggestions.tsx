@@ -110,7 +110,7 @@ export function DriveSuggestions({ parentId, parentName, onChanged }: Props) {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {item.reason ?? "Aucune raison fournie."}
-                  {item.confidence !== null ? ` · confiance ${item.confidence} %` : ""}
+                  {item.confidence !== null ? `, confiance ${item.confidence} %` : ""}
                 </p>
               </div>
               <div className="flex shrink-0 gap-3">

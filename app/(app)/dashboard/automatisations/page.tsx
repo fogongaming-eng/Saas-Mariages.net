@@ -102,7 +102,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient, remplit votre agenda et vos tableurs, et prépare les réponses." />
+      <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient et remplit agenda et tableurs." />
       {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <div id="connexions" className="min-w-0 scroll-mt-6">
@@ -122,13 +122,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         )}
         <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
         <Integrations id="appels" className="max-w-none scroll-mt-6" title="Appels entrants (Android)"
-          description="Quand un client vous appelle, son nom s’affiche en gris sous le numéro, avec « Voir plus » pour toute la conversation, et l’appel apparaît aussi ici sur l’ordinateur.">
+          description="Quand un client appelle, son nom s’affiche sur le téléphone et ici.">
           <div className="rounded-lg border bg-card p-3 sm:p-4">
             <CallsPanel devices={devices.map((device) => ({ id: device.id, label: device.label, lastUsedAt: device.lastUsedAt?.toISOString() ?? null }))} reachable={server.startsWith('https://')} server={server} />
           </div>
         </Integrations>
         <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
-          description="Ajoutez cette adresse dans votre compte Mariages.net : chaque demande reçue y est aussi envoyée, et Aumatly crée la fiche.">
+          description="Ajoutez cette adresse dans Mariages.net pour recevoir chaque demande ici.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">
             {address ? <CopyField value={address} /> : (
               <p className="rounded-md bg-muted px-4 py-3 text-sm">L’adresse de réception n’est pas encore disponible{isAdminEmail(user.email) ? ' (INBOUND_EMAIL_ADDRESS à renseigner sur le serveur)' : ''}. En attendant, utilisez <Link href="/dashboard/demandes/nouvelle" className="underline">Coller un e-mail</Link>.</p>

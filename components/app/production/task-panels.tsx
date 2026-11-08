@@ -89,7 +89,7 @@ export function TaskThread({ taskId, feedback, me, onSent }: { taskId: number; f
           <ul ref={list} className="max-h-[22rem] space-y-2 overflow-y-auto pr-1">
             {feedback.map((row) => (
               <li key={row.id} className={cn('max-w-[85%] rounded-xl px-3 py-2 text-sm', row.authorId === me ? 'bg-primary/10 ml-auto' : 'bg-muted')}>
-                <p className="text-muted-foreground text-xs">{row.authorId === me ? 'Vous' : row.author} · {moment(row.createdAt)}</p>
+                <p className="text-muted-foreground text-xs">{row.authorId === me ? 'Vous' : row.author}, {moment(row.createdAt)}</p>
                 <p className="whitespace-pre-wrap break-words">{row.body}</p>
               </li>
             ))}

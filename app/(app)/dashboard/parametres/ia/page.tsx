@@ -43,7 +43,7 @@ export default async function AiSettingsPage() {
   const state = STATE[check.state] ?? STATE.facultative!;
   return (
     <>
-      <PageHeader title="Intelligence artificielle" description="L’IA qui trie vos e-mails, préremplit votre espace, prépare les tâches et rédige vos réponses. Chaque appel est tracé et plafonné." />
+      <PageHeader title="Intelligence artificielle" description="L’IA qui trie vos e-mails et rédige vos réponses, tracée et plafonnée." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -52,10 +52,10 @@ export default async function AiSettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <dl className="grid gap-3 sm:grid-cols-2">
-              <div><dt className="text-muted-foreground text-xs">Tâches de données (tri, préremplissage, tâches)</dt><dd className="mt-0.5 font-medium">{providers.data ? `${providers.data.label} · ${providers.data.model}` : 'Aucune'}</dd></div>
-              <div><dt className="text-muted-foreground text-xs">Drive et longs documents</dt><dd className="mt-0.5 font-medium">{providers.drive ? `${providers.drive.label} · ${providers.drive.model}` : 'Aucune'}</dd></div>
+              <div><dt className="text-muted-foreground text-xs">Tâches de données (tri, préremplissage, tâches)</dt><dd className="mt-0.5 font-medium">{providers.data ? `${providers.data.label}, ${providers.data.model}` : 'Aucune'}</dd></div>
+              <div><dt className="text-muted-foreground text-xs">Drive et longs documents</dt><dd className="mt-0.5 font-medium">{providers.drive ? `${providers.drive.label}, ${providers.drive.model}` : 'Aucune'}</dd></div>
               <div><dt className="text-muted-foreground text-xs">Clé du fournisseur</dt><dd className="mt-0.5">{cloud ? <span className="text-success flex items-center gap-1.5"><CheckCircle2 className="size-4" aria-hidden /> Présente (jamais affichée)</span> : <span className="text-muted-foreground flex items-center gap-1.5"><CircleAlert className="size-4" aria-hidden /> Aucune clé</span>}</dd></div>
-              <div><dt className="text-muted-foreground text-xs">Ce mois-ci</dt><dd className="mt-0.5">{runs?.count ?? 0} exécution{(runs?.count ?? 0) > 1 ? 's' : ''} · {(runs?.tokens ?? 0).toLocaleString('fr-FR')} jetons · {((runs?.cents ?? 0) / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'USD' })}</dd></div>
+              <div><dt className="text-muted-foreground text-xs">Ce mois-ci</dt><dd className="mt-0.5">{runs?.count ?? 0} exécution{(runs?.count ?? 0) > 1 ? 's' : ''}, {(runs?.tokens ?? 0).toLocaleString('fr-FR')} jetons, {((runs?.cents ?? 0) / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'USD' })}</dd></div>
               <div><dt className="text-muted-foreground text-xs">Réponses IA ce mois</dt><dd className="mt-0.5">{usage.aiDrafts} / {plan.aiDraftsPerMonth}</dd></div>
             </dl>
             {check.todo && (

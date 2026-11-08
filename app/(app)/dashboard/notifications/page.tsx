@@ -28,7 +28,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="À traiter" description="Chaque nouvelle demande, réponse prête ou relance arrive ici. Générez une réponse avec l’IA, répondez, ou fermez avec ✕ pour y revenir plus tard." />
+      <PageHeader title="À traiter" description="Vos nouvelles demandes, réponses prêtes et relances, au même endroit." />
       {erreur && <p className="bg-destructive/10 text-destructive mb-6 rounded-lg px-3 py-2.5 text-sm" role="alert">{erreur}</p>}
       {open.length === 0 ? (
         <EmptyState icon={Bell} title="Rien à traiter pour le moment">Les nouvelles demandes et les relances à faire apparaîtront ici.</EmptyState>

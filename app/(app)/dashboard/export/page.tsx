@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'Exporter mes données' };
 export default function ExportPage() {
   return (
     <>
-      <PageHeader title="Exporter mes données" description="Téléchargez les informations clés de votre espace au format CSV, lisible dans Excel, Numbers ou Google Sheets." />
+      <PageHeader title="Exporter mes données" description="Téléchargez vos données en CSV, lisible dans Excel, Numbers ou Sheets." />
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Export complet de l’espace</CardTitle>

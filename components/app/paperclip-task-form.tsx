@@ -121,7 +121,7 @@ export function PaperclipTaskForm({
             <option value="">Tâche principale</option>
             {openIssues.map((issue) => (
               <option key={issue.id} value={issue.id}>
-                {issue.identifier ? `${issue.identifier} · ` : ''}
+                {issue.identifier ? `${issue.identifier} : ` : ''}
                 {issue.title}
               </option>
             ))}
@@ -141,7 +141,7 @@ export function PaperclipTaskForm({
                     className="mt-1 accent-primary"
                   />
                   <span className="break-words">
-                    {issue.identifier ? `${issue.identifier} · ` : ''}
+                    {issue.identifier ? `${issue.identifier} : ` : ''}
                     {issue.title}
                   </span>
                 </label>

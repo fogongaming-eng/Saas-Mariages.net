@@ -86,12 +86,7 @@ export function NewContractDialog({ leads, quotes }: { leads: LeadOption[]; quot
                 <option value="">Choisir…</option>
                 {leadQuotes.map((quote) => (
                   <option key={quote.id} value={quote.id}>
-                    #{quote.id} ·{' '}
-                    {(quote.totalCents / 100).toLocaleString('fr-FR', {
-                      style: 'currency',
-                      currency: 'EUR',
-                    })}{' '}
-                    · {quote.status === 'BROUILLON' ? 'préparé' : quote.status.toLowerCase()}
+                    {`Devis n° ${quote.id}, ${(quote.totalCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}, ${quote.status === 'BROUILLON' ? 'préparé' : quote.status.toLowerCase()}`}
                   </option>
                 ))}
               </select>

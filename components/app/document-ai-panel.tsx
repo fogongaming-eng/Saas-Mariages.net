@@ -140,7 +140,7 @@ export function DocumentAiPanel({ target, content, leads, aiReady, onInsert }: {
               className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
             >
               <option value="">Aucune en particulier</option>
-              {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.coupleName}{lead.weddingDate ? ` · ${lead.weddingDate}` : ''}</option>)}
+              {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.coupleName}{lead.weddingDate ? `, ${lead.weddingDate}` : ''}</option>)}
             </select>
           </div>
         )}

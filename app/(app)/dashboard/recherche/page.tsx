@@ -41,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const section = (title: string, rows: React.ReactNode[]) => rows.length ? (
     <section aria-label={title} className="space-y-2">
-      <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{title}</h2>
+      <h2 className="text-muted-foreground text-sm font-medium">{title}</h2>
       <ul className="bg-card divide-y overflow-hidden rounded-xl border">{rows}</ul>
     </section>
   ) : null;
@@ -69,7 +69,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </form>
       {query && total === 0 && <p className="text-muted-foreground text-sm">Rien ne correspond. Essayez un autre mot (sans accents, ça marche aussi pour les réglages).</p>}
       <div className="space-y-8">
-        {section('Clients', clients.map((client) => row(`c-${client.id}`, `/dashboard/demandes/${client.id}`, client.name, [client.date ? formatWeddingDate(client.date) : null, client.location, client.email].filter(Boolean).join(' · ') || null)))}
+        {section('Clients', clients.map((client) => row(`c-${client.id}`, `/dashboard/demandes/${client.id}`, client.name, [client.date ? formatWeddingDate(client.date) : null, client.location, client.email].filter(Boolean).join(', ') || null)))}
         {section('Devis', quoteRows.map((quote) => row(`d-${quote.id}`, quote.leadId ? `/dashboard/demandes/${quote.leadId}` : '/dashboard/tarifs', `Devis n° ${quote.id}${quote.client ? ` — ${quote.client}` : ''}`, euros(quote.total), quote.status === 'SIGNÉ' ? 'Signé' : quote.status.toLowerCase())))}
         {section('Tâches', taskRows.map((task) => row(`t-${task.id}`, `/dashboard/taches?portee=equipe&tache=${task.id}`, task.title, null, task.status === 'terminee' ? 'Terminée' : 'À faire')))}
         {section('Prestations', items.map((item) => row(`p-${item.id}`, '/dashboard/tarifs', item.name, `${euros(item.price)} / ${item.unit}`)))}

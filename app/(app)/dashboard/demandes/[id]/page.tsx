@@ -62,11 +62,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">{lead.coupleName}</h1>
-          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span>{formatWeddingDate(lead.weddingDate) || 'Date inconnue'}</span>
-            {lead.location && <span>· {lead.location}</span>}
-            {lead.guests && <span>· {lead.guests} invités</span>}
-            <span>· {SOURCE_LABELS[lead.source] ?? lead.source}</span>
+          <p className="text-muted-foreground mt-1 text-sm">
+            {[formatWeddingDate(lead.weddingDate) || 'Date inconnue', lead.location, lead.guests ? `${lead.guests} invités` : null, SOURCE_LABELS[lead.source] ?? lead.source].filter(Boolean).join(', ')}
           </p>
         </div>
         <Badge variant={STATUS_META[lead.status].variant} className="self-start text-sm sm:self-auto">{STATUS_META[lead.status].label}</Badge>

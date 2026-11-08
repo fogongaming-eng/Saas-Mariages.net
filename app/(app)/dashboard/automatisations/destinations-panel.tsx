@@ -137,7 +137,7 @@ function GoogleConnect({ entry, ready, onBack }: { entry: Connection; ready: boo
         <BrandIcon kind={entry.kind} />
         <div>
           <h3 className="text-lg font-semibold">Connecter Google</h3>
-          <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
+          <p className="text-muted-foreground text-sm">{entry.tagline} <span className="font-medium">{entry.cost}.</span></p>
         </div>
       </div>
       {/* Plus rien à cocher : une seule autorisation relie toutes les applications, prêtes dès le retour. */}
@@ -191,7 +191,7 @@ function ConnectHeader({ entry, title, onBack }: { entry: Connection; title: str
         <BrandIcon kind={entry.kind} />
         <div>
           <h3 className="text-lg font-semibold">{title}</h3>
-          <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
+          <p className="text-muted-foreground text-sm">{entry.tagline} <span className="font-medium">{entry.cost}.</span></p>
         </div>
       </div>
     </>
@@ -473,7 +473,7 @@ function ConnectForm({ entry, onBack }: { entry: Connection; onBack: () => void 
         <BrandIcon kind={entry.kind} />
         <div>
           <h3 className="text-lg font-semibold">Connecter {entry.label}</h3>
-          <p className="text-muted-foreground text-sm">{entry.tagline} · <span className="font-medium">{entry.cost}</span></p>
+          <p className="text-muted-foreground text-sm">{entry.tagline} <span className="font-medium">{entry.cost}.</span></p>
         </div>
       </div>
       <ol className="bg-muted/50 list-decimal space-y-1.5 rounded-lg py-3 pr-4 pl-8 text-sm">{entry.steps.map((step) => <li key={step}>{step}</li>)}</ol>
@@ -513,7 +513,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, showTechnica
     <TechnicalContext.Provider value={showTechnical}>
     <Integrations
       title="Vos intégrations"
-      description="Reliez vos outils en un clic : Aumatly vous prévient au bon endroit à chaque demande, réponse prête ou relance."
+      description="Reliez vos outils : Aumatly vous prévient au bon endroit, à chaque demande."
       className="max-w-none"
     >
       {!connectorReady && (

@@ -16,7 +16,7 @@ export default async function TemplatesPage() {
   const rows = await db.select().from(templates).where(eq(templates.teamId, team.id)).orderBy(asc(templates.kind), asc(templates.name));
   return (
     <>
-      <PageHeader title="Modèles de réponse" description="Vos réponses types, complétées automatiquement avec les informations du client. Le dernier modèle de relance sert aux relances automatiques." />
+      <PageHeader title="Modèles de réponse" description="Vos réponses types, complétées avec les informations de chaque client." />
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <TemplateList templates={rows} />
         <Card className="h-fit gap-4">
@@ -25,6 +25,7 @@ export default async function TemplatesPage() {
             <ul className="space-y-2 text-sm">
               {TEMPLATE_VARIABLES.map(([token, label]) => <li key={token} className="flex justify-between gap-2"><code className="bg-muted rounded px-1.5 py-0.5 text-xs">{token}</code><span className="text-muted-foreground text-right">{label}</span></li>)}
             </ul>
+            <p className="text-muted-foreground mt-4 text-xs">Les relances automatiques reprennent votre dernier modèle de type Relance.</p>
           </CardContent>
         </Card>
       </div>

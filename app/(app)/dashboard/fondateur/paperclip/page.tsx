@@ -85,7 +85,7 @@ export default async function PaperclipPage() {
         <Card className="min-w-0">
           <CardHeader><CardTitle className="flex items-center gap-2"><Network className="size-4" /> Agents ({agents.length})</CardTitle><CardDescription>État renvoyé par Paperclip; aucune configuration d’agent n’est inventée ici.</CardDescription></CardHeader>
           <CardContent className="px-0">
-            {agents.length ? <ul className="divide-y">{agents.map((agent) => <li key={agent.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{agent.name}</p><p className="text-muted-foreground truncate text-xs">{agent.title ?? 'Agent'} · {agent.id}</p></div><Badge variant={agent.status === 'active' || agent.status === 'ready' ? 'success' : 'muted'}>{agent.status ?? 'État indisponible'}</Badge></li>)}</ul> : <p className="text-muted-foreground px-6 py-5 text-sm">Paperclip n’a renvoyé aucun agent actif.</p>}
+            {agents.length ? <ul className="divide-y">{agents.map((agent) => <li key={agent.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{agent.name}</p><p className="text-muted-foreground truncate text-xs">{agent.title ?? 'Agent'}, {agent.id}</p></div><Badge variant={agent.status === 'active' || agent.status === 'ready' ? 'success' : 'muted'}>{agent.status ?? 'État indisponible'}</Badge></li>)}</ul> : <p className="text-muted-foreground px-6 py-5 text-sm">Paperclip n’a renvoyé aucun agent actif.</p>}
           </CardContent>
         </Card>
       </div>}

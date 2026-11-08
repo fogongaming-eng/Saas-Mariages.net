@@ -42,7 +42,7 @@ export default async function ActivityPage() {
             {mailRows.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun e-mail analysé.</li>}
             {mailRows.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
-                <span className="min-w-0"><span className="font-medium">{CATEGORY[item.category] ?? item.category}</span>{item.subject ? <span className="text-muted-foreground"> · {item.subject}</span> : null}{item.reason ? <span className="text-muted-foreground block text-xs">{item.reason}</span> : null}</span>
+                <span className="min-w-0"><span className="font-medium">{CATEGORY[item.category] ?? item.category}</span>{item.subject ? <span className="text-muted-foreground"> : {item.subject}</span> : null}{item.reason ? <span className="text-muted-foreground block text-xs">{item.reason}</span> : null}</span>
                 <span className="text-muted-foreground text-xs">{DECIDED_BY[item.decidedBy] ?? item.decidedBy}</span>
               </li>
             ))}
@@ -82,7 +82,7 @@ export default async function ActivityPage() {
           {rows.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun événement.</li>}
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
-              <span><span className="font-medium">{LABELS[row.action as ActivityType] ?? row.action}</span>{(row.name || row.email) && <span className="text-muted-foreground"> · {row.name || row.email}</span>}</span>
+              <span><span className="font-medium">{LABELS[row.action as ActivityType] ?? row.action}</span>{(row.name || row.email) && <span className="text-muted-foreground"> : {row.name || row.email}</span>}</span>
               <span className="text-muted-foreground text-xs">{format.format(row.timestamp)}</span>
             </li>
           ))}

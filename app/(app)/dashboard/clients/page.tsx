@@ -23,7 +23,7 @@ export default async function CouplesPage({ searchParams }: { searchParams?: Pro
 
   return (
     <>
-      <PageHeader title="Clients" description="Annuaire CRM de vos clients : événement, lieu, budget, statut et dernier contact.">
+      <PageHeader title="Clients" description="Vos clients : événement, lieu, budget, statut et dernier contact.">
         <div className="flex flex-wrap items-center gap-2">
           <CouplesImport />
           <Button asChild><Link href="/dashboard/demandes/nouvelle">+ Ajouter un client</Link></Button>

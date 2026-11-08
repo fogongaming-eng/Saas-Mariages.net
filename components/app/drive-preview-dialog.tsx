@@ -96,7 +96,7 @@ export function DrivePreviewDialog({ item, onClose, onRename, onDelete }: {
                 <span className="min-w-0">{item.name}</span>
               </TactileDialogTitle>
               <TactileDialogDescription className="text-left">
-                {[KIND_LABELS[item.kind] ?? 'Fichier', item.size ? formatSize(item.size) : null, `Propriétaire : ${authorLabel(item)}`].filter(Boolean).join(' · ')}
+                {`${[KIND_LABELS[item.kind] ?? 'Fichier', item.size ? formatSize(item.size) : null].filter(Boolean).join(', ')}. Propriétaire : ${authorLabel(item)}`}
                 {item.modifiedAt ? <><br />Modifié le {dateTime(item.modifiedAt)}{item.modifiedBy ? ` par ${item.modifiedBy}` : ''}</> : null}
               </TactileDialogDescription>
             </TactileDialogHeader>

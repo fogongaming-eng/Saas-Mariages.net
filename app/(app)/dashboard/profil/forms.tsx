@@ -12,7 +12,7 @@ import { addBlockedDateAction, prefillProfileAction, saveProfileAction } from '.
 
 /** Repère d'un champ récupéré par Aumatly (signature Gmail, IA…) : à relire avant d'enregistrer. */
 function Proposed({ origin }: { origin?: string }) {
-  return <span className="text-primary ml-1.5 inline-flex items-center gap-1 text-[11px] font-normal"><Sparkles className="size-3" aria-hidden /> {origin ? `proposé · ${origin}` : 'proposé par l’IA'}</span>;
+  return <span className="text-primary ml-1.5 inline-flex items-center gap-1 text-[11px] font-normal"><Sparkles className="size-3" aria-hidden /> {origin ? `proposé d’après ${origin}` : 'proposé par l’IA'}</span>;
 }
 
 export function ProfileForm({ teamName, profile, canEdit, suggestion = null, origins = {} }: {

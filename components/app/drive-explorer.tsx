@@ -99,12 +99,12 @@ function sizeLabel(item: DriveIndexItem) {
 function folderSummary(item: DriveIndexItem) {
   const files = item.childCount ?? 0;
   const count = files ? `${files} fichier${files > 1 ? "s" : ""}` : "Vide";
-  return item.size ? `${count} · ${formatSize(item.size)}` : count;
+  return item.size ? `${count}, ${formatSize(item.size)}` : count;
 }
 
 function metaLine(item: DriveIndexItem) {
   if (item.kind === "folder") return folderSummary(item);
-  return [authorLabel(item), formatDate(item.modifiedAt), item.size ? formatSize(item.size) : null].filter(Boolean).join(" · ");
+  return [authorLabel(item), formatDate(item.modifiedAt), item.size ? formatSize(item.size) : null].filter(Boolean).join(", ");
 }
 
 export function DriveExplorer() {

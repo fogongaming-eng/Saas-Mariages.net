@@ -32,7 +32,7 @@ export default async function PrestationsPage() {
     <>
       <PageHeader
         title="Prestations"
-        description="Votre bibliothèque : chaque prestation avec son prix, son unité, sa TVA, ses formules et ses options. Les devis la reprennent telle quelle ; l’IA ne fixe jamais un prix."
+        description="Vos prestations et leurs prix, repris tels quels dans vos devis."
       />
       {linked ? (
         <div className="mb-5 space-y-2">

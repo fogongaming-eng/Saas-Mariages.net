@@ -16,7 +16,7 @@ describe("Tâches proposées après un devis signé", () => {
   it("propose de préparer les tâches avec l’IA, et « Non merci » ne revient pas", async () => {
     const user = userEvent.setup();
     render(<TaskProposals data={data} proposals={[{ quoteId: 12, leadId: 7, client: "Léa & Thomas", eventDate: "2027-06-14", totalCents: 110_000 }]} />);
-    expect(screen.getByText("Devis signé · Léa & Thomas (14/06/2027) : voulez-vous préparer les tâches ?")).toBeInTheDocument();
+    expect(screen.getByText("Devis signé pour Léa & Thomas (14/06/2027) : voulez-vous préparer les tâches ?")).toBeInTheDocument();
     const prepare = screen.getByRole("button", { name: "Préparer les tâches" });
     expect(prepare).toHaveAttribute("data-mode", "devis");
     expect(prepare).toHaveAttribute("data-client", "7");

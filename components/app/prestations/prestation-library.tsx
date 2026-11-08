@@ -78,7 +78,7 @@ function PrestationCard({ item, canEdit, onEdit, onRemove, onDuplicated }: {
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-semibold" title={item.name}>{item.name}</h3>
-          <p className="text-sm"><span className="font-medium">{euros(item.priceCents)} HT</span> <span className="text-muted-foreground">/ {item.unit} · TVA {formatVatRate(item.vatRate)}</span></p>
+          <p className="text-sm"><span className="font-medium">{euros(item.priceCents)} HT</span> <span className="text-muted-foreground">/ {item.unit}, TVA {formatVatRate(item.vatRate)}</span></p>
         </div>
         {item.defaultQuantity && item.defaultQuantity > 1 ? <Badge variant="muted">× {item.defaultQuantity}</Badge> : null}
       </div>
@@ -178,7 +178,7 @@ export function PrestationLibrary({ items, categories, canEdit, actions }: {
         <div className="space-y-6">
           {groups.map(([name, group]) => (
             <section key={name} aria-label={name} className="space-y-2">
-              <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{name} · {group.length}</h2>
+              <h2 className="text-muted-foreground text-sm font-medium">{name} ({group.length})</h2>
               <ul className="grid gap-3 md:grid-cols-2">
                 {group.map((item) => (
                   <PrestationCard key={item.id} item={item} canEdit={canEdit} onEdit={() => setEditing(item)} onRemove={() => setRemoving(item)} onDuplicated={setNotice} />

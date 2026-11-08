@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
-import { HELP_ARTICLES, articleBySlug, topicTitle } from '@/lib/support/articles';
+import { HELP_ARTICLES, articleBySlug } from '@/lib/support/articles';
 import { requireTeam } from '@/lib/team';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -20,7 +20,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const related = HELP_ARTICLES.filter((entry) => entry.topic === article.topic && entry.slug !== article.slug).slice(0, 3);
   return (
     <article className="mx-auto max-w-2xl">
-      <Link href="/dashboard/aide" className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" aria-hidden /> Aide · {topicTitle(article.topic)}</Link>
+      <Link href="/dashboard/aide" className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" aria-hidden /> Aide</Link>
       <PageHeader title={article.title} description={article.summary} />
       {article.steps && (
         <ol className="mb-6 space-y-2">
@@ -36,7 +36,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
       {article.action && <Button asChild className="mt-6"><Link href={article.action.href}>{article.action.label} <ArrowRight /></Link></Button>}
       {related.length > 0 && (
         <section aria-label="Dans le même sujet" className="mt-10 space-y-2 border-t pt-6">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Dans le même sujet</h2>
+          <h2 className="text-muted-foreground text-sm font-medium">Dans le même sujet</h2>
           <ul className="space-y-1">
             {related.map((entry) => <li key={entry.slug}><Link href={`/dashboard/aide/${entry.slug}`} className="text-sm underline-offset-4 hover:underline">{entry.title}</Link></li>)}
           </ul>

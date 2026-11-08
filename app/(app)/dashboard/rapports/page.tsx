@@ -44,7 +44,7 @@ export default async function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Rapports" description="Chaque semaine, l’IA analyse vos échanges : ce qui fonctionne, ce qui ne fonctionne pas, et ce qu’il faut améliorer. Le rapport est aussi envoyé à vos destinations (Discord, Telegram, Google Docs…)."><GenerateButton /></PageHeader>
+      <PageHeader title="Rapports" description="Chaque semaine, ce qui marche dans vos échanges et ce qu’il faut améliorer."><GenerateButton /></PageHeader>
 
       <Card className="mb-6">
         <CardHeader><CardTitle>Entonnoir de conversion</CardTitle><CardDescription>Demandes reçues → clients avec un devis → signés.</CardDescription></CardHeader>
@@ -67,7 +67,7 @@ export default async function ReportsPage() {
       ) : (
         <div className="grid gap-6">
           <Card>
-            <CardHeader><CardTitle>Du {metrics.periodStart} au {metrics.periodEnd}</CardTitle><CardDescription>{metrics.received} demande(s) reçue(s) · {metrics.answered} répondue(s) · {metrics.won} signée(s) · {metrics.lost} perdue(s){metrics.signedTotal > 0 ? ` · ${metrics.signedTotal.toLocaleString('fr-FR')} € signés` : ''}</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Du {metrics.periodStart} au {metrics.periodEnd}</CardTitle><CardDescription>{metrics.received} demande(s) reçue(s), {metrics.answered} répondue(s), {metrics.won} signée(s), {metrics.lost} perdue(s){metrics.signedTotal > 0 ? `, ${metrics.signedTotal.toLocaleString('fr-FR')} € signés` : ''}</CardDescription></CardHeader>
             <CardContent className="space-y-6">
               {report.narrative && <pre className="font-sans text-sm whitespace-pre-wrap">{report.narrative}</pre>}
               <ul className="divide-y rounded-lg border">
@@ -75,7 +75,7 @@ export default async function ReportsPage() {
                   <li key={criterion.key} className="flex items-center gap-3 px-4 py-3 text-sm">
                     {criterion.status === 'ok' ? <Check className="text-success size-4" /> : criterion.status === 'ko' ? <X className="text-destructive size-4" /> : <CircleHelp className="text-muted-foreground size-4" />}
                     <span className="flex-1">{criterion.label}</span>
-                    <span className="text-muted-foreground">{criterion.actual ?? 'n/d'}{criterion.unit ? ` ${criterion.unit}` : ''} · objectif {criterion.direction === 'max' ? '≤' : '≥'} {criterion.target}{criterion.unit ? ` ${criterion.unit}` : ''}</span>
+                    <span className="text-muted-foreground">{criterion.actual ?? 'n/d'}{criterion.unit ? ` ${criterion.unit}` : ''}, objectif {criterion.direction === 'max' ? '≤' : '≥'} {criterion.target}{criterion.unit ? ` ${criterion.unit}` : ''}</span>
                   </li>
                 ))}
               </ul>

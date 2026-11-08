@@ -29,7 +29,7 @@ describe("Prestations", () => {
     const card = within(photoGroup).getByRole("heading", { name: "Reportage photo" }).closest("li")!;
     expect(within(card).getByText("Reportage photo")).toBeInTheDocument();
     expect(card.textContent).toMatch(/1\s200,00\s€ HT/);
-    expect(card.textContent).toContain("/ forfait · TVA 20 %");
+    expect(card.textContent).toContain("/ forfait, TVA 20 %");
     expect(within(card).getByText("8 h")).toBeInTheDocument();
     expect(within(card).getByText("1 formule")).toBeInTheDocument();
     expect(within(card).getByText("2 options")).toBeInTheDocument();

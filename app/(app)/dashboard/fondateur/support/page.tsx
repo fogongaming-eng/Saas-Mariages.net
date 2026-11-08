@@ -30,7 +30,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
                 <Link href={`/dashboard/fondateur/support?demande=${row.ticket.id}`} aria-current={row.ticket.id === selected ? 'page' : undefined}
                   className={`block px-4 py-3 transition-colors ${row.ticket.id === selected ? 'bg-muted' : 'hover:bg-muted/40'}`}>
                   <span className="block truncate text-sm font-medium">{row.ticket.subject}</span>
-                  <span className="text-muted-foreground block truncate text-xs">{row.team} · {STATUS_LABELS[row.ticket.status]}</span>
+                  <span className="text-muted-foreground block truncate text-xs">{row.team}, {STATUS_LABELS[row.ticket.status]}</span>
                 </Link>
               </li>
             ))}

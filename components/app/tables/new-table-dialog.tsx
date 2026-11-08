@@ -130,7 +130,7 @@ export function NewTableButton({ sources, templates: initialTemplates, initial =
                   <Option value="vide" checked={choice === 'vide'} onSelect={select} title="Vide" icon={<SheetLogo className="h-5 w-4" />}>
                     Un tableau vierge, à remplir vous-même.
                   </Option>
-                  {sources.length > 0 && <p className="text-muted-foreground pt-2 text-[11px] font-semibold tracking-wide uppercase">Avec vos données Aumatly</p>}
+                  {sources.length > 0 && <p className="text-muted-foreground pt-2 text-xs font-medium">Avec vos données Aumatly</p>}
                   {sources.map((source) => (
                     <div key={source.source} className="space-y-2">
                       <Option value={`source:${source.source}`} checked={choice === `source:${source.source}`} onSelect={select} title={source.tab} meta={countLabel(source)} icon={<Database className="text-[var(--tactile-green)] size-4" />}>
@@ -148,12 +148,12 @@ export function NewTableButton({ sources, templates: initialTemplates, initial =
                       )}
                     </div>
                   ))}
-                  <p className="text-muted-foreground pt-2 text-[11px] font-semibold tracking-wide uppercase">Vos modèles</p>
+                  <p className="text-muted-foreground pt-2 text-xs font-medium">Vos modèles</p>
                   {templates.map((template) => (
                     <div key={template.id} className="flex items-start gap-1">
                       <div className="min-w-0 flex-1">
                         <Option value={`modele:${template.id}`} checked={choice === `modele:${template.id}`} onSelect={select} title={template.name} meta={`${template.columns.length} colonne${template.columns.length > 1 ? 's' : ''}`} icon={<LayoutTemplate className="text-[var(--tactile-green)] size-4" />}>
-                          <span className="block truncate">{template.columns.join(' · ')}</span>
+                          <span className="block truncate">{template.columns.join(', ')}</span>
                         </Option>
                       </div>
                       <Button type="button" variant="ghost" size="icon" disabled={deleting} onClick={() => removeTemplate(template)} aria-label={`Supprimer le modèle ${template.name}`}><Trash2 className="size-4" /></Button>

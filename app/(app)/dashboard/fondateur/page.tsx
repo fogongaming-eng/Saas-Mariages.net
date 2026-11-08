@@ -70,17 +70,17 @@ export default async function FounderPage() {
 
   return (
     <>
-      <PageHeader title="Espace fondateur" description="La plateforme d’un coup d’œil : prestataires, abonnements, IA et messages reçus. Visible seulement par les adresses de ADMIN_EMAILS." />
+      <PageHeader title="Espace fondateur" description="Prestataires, abonnements, IA et messages de la plateforme, d’un coup d’œil." />
       <div className="mb-4 flex flex-wrap justify-end gap-2">
-        <Button asChild variant={openTickets ? 'default' : 'outline'}><Link href="/dashboard/fondateur/support">Assistance{openTickets ? ` · ${openTickets} à traiter` : ''}</Link></Button>
-        <Button asChild variant="outline"><Link href="/dashboard/fondateur/paperclip">Paperclip · agents développeurs</Link></Button>
+        <Button asChild variant={openTickets ? 'default' : 'outline'}><Link href="/dashboard/fondateur/support">Assistance{openTickets ? `, ${openTickets} à traiter` : ''}</Link></Button>
+        <Button asChild variant="outline"><Link href="/dashboard/fondateur/paperclip">Agents développeurs (Paperclip)</Link></Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi icon={Store} label="Prestataires" value={String(stats.teamsTotal)} hint={`+${stats.teamsNew} ces 7 derniers jours`} />
         <Kpi icon={CreditCard} label="Abonnés payants" value={String(stats.paying)} hint={stats.teamsTotal ? `${Math.round((stats.paying / stats.teamsTotal) * 100)} % des prestataires` : 'Aucun prestataire'} />
-        <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.leadsWeek)} hint={`7 derniers jours · ${stats.leadsMonth} sur 30 jours`} />
-        <Kpi icon={Euro} label="Coût IA" value={euros(stats.costMonth)} hint={`30 jours · ${stats.runsMonth} exécution${stats.runsMonth > 1 ? 's' : ''}, ${stats.failedMonth} en échec`} />
+        <Kpi icon={Inbox} label="Demandes reçues" value={String(stats.leadsWeek)} hint={`7 derniers jours, ${stats.leadsMonth} sur 30 jours`} />
+        <Kpi icon={Euro} label="Coût IA" value={euros(stats.costMonth)} hint={`30 jours, ${stats.runsMonth} exécution${stats.runsMonth > 1 ? 's' : ''}, ${stats.failedMonth} en échec`} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
@@ -95,7 +95,7 @@ export default async function FounderPage() {
                 <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${dayFmt.format(new Date(d.day))} : ${d.value}`}>
                   <div className="bg-foreground/80 group-hover:bg-foreground w-full rounded-t-[4px]" style={{ height: d.value ? `${(d.value / peak) * 100}%` : '1px', opacity: d.value ? 1 : 0.25 }} />
                   <span className="bg-popover text-popover-foreground pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-sm group-hover:block">
-                    {dayFmt.format(new Date(d.day))} · {d.value}
+                    {dayFmt.format(new Date(d.day))} : {d.value}
                   </span>
                 </div>
               ))}
@@ -154,11 +154,11 @@ export default async function FounderPage() {
                 <li key={team.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3">
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="truncate text-sm font-medium">{team.name}</p>
-                    <p className="text-muted-foreground truncate text-xs">{team.ownerEmail ?? 'Sans propriétaire'} · inscrit le {dateFmt.format(team.createdAt)}</p>
+                    <p className="text-muted-foreground truncate text-xs">{team.ownerEmail ?? 'Sans propriétaire'}, inscrit le {dateFmt.format(team.createdAt)}</p>
                   </div>
-                  <span className="text-muted-foreground text-xs tabular-nums">{team.leads} demande{team.leads > 1 ? 's' : ''}{team.lastLead ? ` · dernière le ${dateFmt.format(team.lastLead)}` : ''}</span>
+                  <span className="text-muted-foreground text-xs tabular-nums">{team.leads} demande{team.leads > 1 ? 's' : ''}{team.lastLead ? `, dernière le ${dateFmt.format(team.lastLead)}` : ''}</span>
                   {isPaying(team.status)
-                    ? <Badge variant="success">{team.planName ?? 'Payant'}{team.status === 'trialing' ? ' · essai' : ''}</Badge>
+                    ? <Badge variant="success">{team.planName ?? 'Payant'}{team.status === 'trialing' ? ', essai' : ''}</Badge>
                     : <Badge variant="muted">Gratuit</Badge>}
                 </li>
               ))}
@@ -170,7 +170,7 @@ export default async function FounderPage() {
       <Card className="mt-6 min-w-0">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Mail className="size-4" /> Messages du site</CardTitle>
-          <CardDescription>{stats.unread} non lu{stats.unread > 1 ? 's' : ''} · formulaire de contact de la page d’accueil.</CardDescription>
+          <CardDescription>{stats.unread} non lu{stats.unread > 1 ? 's' : ''}, venus du formulaire de contact de la page d’accueil.</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           {messages.length === 0 ? (
@@ -215,7 +215,7 @@ export default async function FounderPage() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p className="text-sm font-medium">{retour.teamName}</p>
                     <Badge variant="muted">{retour.kind === 'idee' ? 'Idée' : 'Problème'}</Badge>
-                    <span className="text-muted-foreground text-xs">{dateTimeFmt.format(retour.createdAt)}{retour.page ? ` · ${retour.page}` : ''}</span>
+                    <span className="text-muted-foreground text-xs">{dateTimeFmt.format(retour.createdAt)}{retour.page ? `, ${retour.page}` : ''}</span>
                     <Badge variant={FEEDBACK_STATUS[retour.status].variant} className="ml-auto">{FEEDBACK_STATUS[retour.status].label}</Badge>
                   </div>
                   <p className="text-muted-foreground mt-2 text-sm break-words whitespace-pre-line">{retour.message}</p>

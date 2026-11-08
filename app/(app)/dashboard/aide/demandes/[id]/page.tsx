@@ -21,7 +21,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   return (
     <div className="mx-auto max-w-2xl">
       <Link href="/dashboard/aide" className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" aria-hidden /> Aide et support</Link>
-      <PageHeader title={detail.ticket.subject} description={`Demande n° ${detail.ticket.id} · ${topicTitle(detail.ticket.topic)}`} />
+      <PageHeader title={detail.ticket.subject} description={`Demande n° ${detail.ticket.id}, ${topicTitle(detail.ticket.topic)}`} />
       <TicketThread
         ticket={{ id: detail.ticket.id, status: detail.ticket.status }}
         messages={detail.messages.map((message) => ({ id: message.id, author: message.author, body: message.body, createdAt: message.createdAt.toISOString() }))}

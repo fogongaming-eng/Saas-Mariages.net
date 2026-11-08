@@ -26,7 +26,7 @@ export function AdminTicket({ ticket, messages }: {
     <section aria-label={`Demande n° ${ticket.id}`} className="min-w-0 space-y-4">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">{ticket.subject}</h2>
-        <p className="text-muted-foreground text-xs break-words">N° {ticket.id} · {ticket.team}{ticket.email ? ` · ${ticket.email}` : ''}{ticket.page ? ` · depuis ${ticket.page}` : ''}</p>
+        <p className="text-muted-foreground text-xs break-words">N° {ticket.id}, {ticket.team}{ticket.email ? `, ${ticket.email}` : ''}{ticket.page ? `, depuis ${ticket.page}` : ''}</p>
       </div>
       <form action={adminStatusAction} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="ticketId" value={ticket.id} />
@@ -39,7 +39,7 @@ export function AdminTicket({ ticket, messages }: {
       <ol className="space-y-3" aria-label="Conversation">
         {messages.map((message) => (
           <li key={message.id} className={`rounded-2xl border px-4 py-3 ${message.author === 'support' ? 'bg-muted/40' : 'bg-card'}`}>
-            <p className="text-muted-foreground mb-1 text-xs">{AUTHORS[message.author]} · {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(message.createdAt))}</p>
+            <p className="text-muted-foreground mb-1 text-xs">{AUTHORS[message.author]}, {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(new Date(message.createdAt))}</p>
             <p className="text-sm whitespace-pre-line">{message.body}</p>
           </li>
         ))}

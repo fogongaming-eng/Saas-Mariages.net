@@ -46,7 +46,7 @@ export default async function ContractsPage() {
 
   return (
     <>
-      <PageHeader title="Contrats et paiements" description="Les devis signés, leur montant et l’acompte reçu, tels que vous les avez enregistrés.">
+      <PageHeader title="Contrats et paiements" description="Vos devis signés, leur montant et l’acompte reçu.">
         <NewContractDialog
           leads={leadRows.filter((lead) => latestQuoteByLead.has(lead.id)).map((lead) => ({ id: lead.id, coupleName: lead.coupleName }))}
           quotes={quoteRows.map((quote) => ({ id: quote.id, leadId: quote.leadId, totalCents: quote.totalCents, status: quote.status }))}

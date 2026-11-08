@@ -308,7 +308,7 @@ export function DriveGalaxy({ items, total, highlight = '', onOpen, onOpenFolder
             )}
             <div className="px-3 py-2">
               <p className="truncate font-medium text-foreground">{tip.node.name}</p>
-              <p>{tip.node.kind === 'root' ? 'Racine de votre Drive' : KIND_LABELS[tip.node.kind] ?? 'Fichier'}{tip.node.kind === 'folder' ? ` · ${tip.node.children} élément${tip.node.children > 1 ? 's' : ''}` : ''}</p>
+              <p>{tip.node.kind === 'root' ? 'Racine de votre Drive' : KIND_LABELS[tip.node.kind] ?? 'Fichier'}{tip.node.kind === 'folder' ? `, ${tip.node.children} élément${tip.node.children > 1 ? 's' : ''}` : ''}</p>
               {tip.node.size ? <p>{formatSize(tip.node.size)}</p> : null}
               {date(tip.node.modifiedAt) ? <p>Modifié le {date(tip.node.modifiedAt)}</p> : null}
               {tip.node.kind !== 'root' && <p className="mt-1 text-muted-foreground">{tip.node.kind === 'folder' ? 'Clic : ouvrir le dossier' : 'Clic : voir le fichier'}</p>}
@@ -320,7 +320,7 @@ export function DriveGalaxy({ items, total, highlight = '', onOpen, onOpenFolder
         {Object.entries(KIND_LABELS).map(([kind, label]) => (
           <span key={kind} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: kindColor(kind) }} aria-hidden />{label}</span>
         ))}
-        {hidden && <span>· Les dossiers et les fichiers les plus récents sont dessinés ; la vue Liste montre tout.</span>}
+        {hidden && <span>Les dossiers et les fichiers les plus récents sont dessinés ; la vue Liste montre tout.</span>}
       </div>
     </div>
   );

@@ -102,7 +102,7 @@ describe("Tableaux", () => {
     await user.click(within(dialog).getByRole("button", { name: "Enregistrer le modèle" }));
     const back = await screen.findByRole("dialog", { name: "Nouveau tableau" });
     expect(within(back).getByRole("radio", { name: /Plan de table/ })).toBeChecked();
-    expect(within(back).getByText("Table · Invité · Menu")).toBeInTheDocument();
+    expect(within(back).getByText("Table, Invité, Menu")).toBeInTheDocument();
     expect(within(back).getByLabelText("Nom du tableau")).toHaveValue("Plan de table");
     await user.click(within(back).getByRole("button", { name: "Supprimer le modèle Plan de table" }));
     expect(actions.deleteTemplateAction).toHaveBeenCalledWith(41);

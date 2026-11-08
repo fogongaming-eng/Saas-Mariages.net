@@ -41,7 +41,7 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_100px_90px] sm:items-center">
                 <label className="flex min-w-0 items-start gap-2">
                   <input type="checkbox" name="itemId" value={price.id} className="mt-1 accent-primary" aria-label={price.name} />
-                  <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{euros(price.priceCents)} HT / {price.unit} · TVA {formatVatRate(price.vatRate)}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-medium">{price.name}</span>{price.description && <span className="text-muted-foreground block truncate text-xs">{price.description}</span>}<span className="text-muted-foreground text-xs">{euros(price.priceCents)} HT / {price.unit}, TVA {formatVatRate(price.vatRate)}</span></span>
                 </label>
                 <span className="space-y-1"><Label htmlFor={`quantity-${price.id}`} className="text-muted-foreground text-xs">Quantité</Label><Input id={`quantity-${price.id}`} name={`quantity-${price.id}`} type="number" min="1" max="1000" defaultValue={price.defaultQuantity ?? 1} /></span>
                 <span className="text-muted-foreground text-xs">Prix de la bibliothèque</span>
@@ -77,7 +77,7 @@ export function QuoteForm({ leadId, prices }: { leadId: number; prices: Price[] 
         <p className="text-muted-foreground rounded-md border border-dashed px-4 py-5 text-sm">Ajoutez d’abord vos prestations dans <Link href="/dashboard/tarifs" className="text-primary underline">la bibliothèque</Link>. Aucun prix ne sera inventé.</p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="discountPercent">Remise (%) · maximum 15 %</Label><Input id="discountPercent" name="discountPercent" type="number" min="0" max="15" step="1" defaultValue="0" disabled={!prices.length} /></div>
+        <div className="space-y-1.5"><Label htmlFor="discountPercent">Remise en %, jusqu’à 15 %</Label><Input id="discountPercent" name="discountPercent" type="number" min="0" max="15" step="1" defaultValue="0" disabled={!prices.length} /></div>
         <div className="space-y-1.5"><Label htmlFor="validityDays">Validité (jours)</Label><Input id="validityDays" name="validityDays" type="number" min="1" max="365" defaultValue="30" disabled={!prices.length} /></div>
       </div>
       <Notice state={state} />
@@ -102,7 +102,7 @@ export function QuoteHistory({ quotes, teamId }: { quotes: { id: number; created
     <ul className="divide-y rounded-lg border">
       {quotes.map((quote) => (
         <li key={quote.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
-          <span>DEV-{teamId}-{quote.id} · {(quote.totalCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} TTC <Badge variant={quote.status === 'SIGNÉ' ? 'success' : 'muted'}>{QUOTE_STATUS[quote.status ?? 'BROUILLON'] ?? quote.status}</Badge></span>
+          <span>DEV-{teamId}-{quote.id}, {(quote.totalCents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })} TTC <Badge variant={quote.status === 'SIGNÉ' ? 'success' : 'muted'}>{QUOTE_STATUS[quote.status ?? 'BROUILLON'] ?? quote.status}</Badge></span>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline"><a href={`/api/quotes/${quote.id}/pdf`} target="_blank" rel="noreferrer"><Eye /> Aperçu</a></Button>
             <Button asChild size="sm" variant="outline"><a href={`/api/quotes/${quote.id}/pdf?download=1`}><Download /> PDF</a></Button>

@@ -32,7 +32,7 @@ export function TaskProposals({ proposals, data, className }: { proposals: TaskP
           <li key={proposal.quoteId} className="border-primary/30 bg-primary/5 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center">
             <Sparkles className="text-primary size-5 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Devis signé · {proposal.client}{proposal.eventDate ? ` (${shortDate(proposal.eventDate)})` : ''} : voulez-vous préparer les tâches ?</p>
+              <p className="text-sm font-medium">Devis signé pour {proposal.client}{proposal.eventDate ? ` (${shortDate(proposal.eventDate)})` : ''} : voulez-vous préparer les tâches ?</p>
               <p className="text-muted-foreground text-sm">L’IA lit le devis n° {proposal.quoteId} et propose la liste ; vous la relisez et confiez chaque tâche avant l’envoi.</p>
             </div>
             <div className="flex shrink-0 gap-2">

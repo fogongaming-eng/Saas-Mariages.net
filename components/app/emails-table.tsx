@@ -114,7 +114,7 @@ export function EmailsTable({ rows }: { rows: Row[] }) {
                     <p className="truncate font-medium">{email.subject || "(sans objet)"}</p>
                     <p className="text-muted-foreground mt-1 truncate text-xs">
                       {email.sender || "Expéditeur inconnu"}
-                      {email.leadId && email.coupleName ? <> · Demande de {email.coupleName}</> : null}
+                      {email.leadId && email.coupleName ? <>, demande de {email.coupleName}</> : null}
                     </p>
                     {email.reason && <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{email.reason}</p>}
                   </td>

@@ -52,11 +52,8 @@ export default async function CouplePage({ params }: { params: Promise<{ id: str
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-foreground tracking-tight">{lead.coupleName}</h1>
-            <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span>{formatWeddingDate(lead.weddingDate) || 'Date à confirmer'}</span>
-              {lead.location && <span>· {lead.location}</span>}
-              {lead.guests && <span>· {lead.guests} invités</span>}
-              {lead.budget ? <span>· {lead.budget.toLocaleString('fr-FR')} €</span> : null}
+            <p className="text-muted-foreground mt-1 text-sm">
+              {[formatWeddingDate(lead.weddingDate) || 'Date à confirmer', lead.location, lead.guests ? `${lead.guests} invités` : null, lead.budget ? `${lead.budget.toLocaleString('fr-FR')} €` : null].filter(Boolean).join(', ')}
             </p>
           </div>
           <Badge variant={STATUS_META[lead.status].variant}>{STATUS_META[lead.status].label}</Badge>

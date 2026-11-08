@@ -41,7 +41,7 @@ export default async function ProfilePage() {
   const ready = suggestion?.status === 'pret' ? suggestion : null;
   return (
     <>
-      <PageHeader title="Mon activité" description="L’IA s’appuie uniquement sur ces informations : plus elles sont précises, meilleures sont les réponses." />
+      <PageHeader title="Mon activité" description="Plus ces informations sont précises, meilleures sont vos réponses." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
           <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>
@@ -67,7 +67,7 @@ export default async function ProfilePage() {
             {suggestion?.collectedAt && !preparing && (
               <p className="text-muted-foreground text-xs">
                 Informations récupérées le {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).format(suggestion.collectedAt)}
-                {suggestion.sources.length ? ` · d’après ${suggestion.sources.join(', ')}` : ''}.
+                {suggestion.sources.length ? `, d’après ${suggestion.sources.join(', ')}` : ''}.
               </p>
             )}
             {role === 'owner' && linked && !preparing && <PrefillProfileButton again={Boolean(suggestion?.collectedAt) || !empty} />}
