@@ -31,10 +31,13 @@ const props = { tables, proposals: [], sources, templates: [], canManage: true, 
 describe("Tableaux", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("chaque tableau s’affiche comme un fichier : logo, nom, date, et ce qu’Aumatly en fait", () => {
+  it("une ligne par tableau, l’une au-dessus de l’autre : logo, nom, date, et ce qu’Aumatly en fait", () => {
     render(<TablesBrowser {...props} />);
-    const files = within(screen.getByRole("region", { name: "Vos tableaux" })).getAllByRole("listitem");
+    const list = within(screen.getByRole("region", { name: "Vos tableaux" })).getByRole("list");
+    expect(list.className, "liste verticale, pas une grille de tuiles").not.toMatch(/grid/);
+    const files = within(list).getAllByRole("listitem");
     expect(files).toHaveLength(3);
+    expect(files.map((file) => file.getAttribute("aria-labelledby") && document.getElementById(file.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["Aumatly — Entreprise", "Suivi des clients", "Budget mariage"]);
     expect(within(files[0]!).getByRole("link", { name: /Aumatly — Entreprise/ })).toHaveAttribute("href", "/dashboard/tableur?id=aumatly-entreprise-0001");
     expect(within(files[0]!).getByText("Modifié aujourd’hui à 09:05 par Camille")).toBeInTheDocument();
     expect(within(files[0]!).getByText("Rempli par Aumatly")).toBeInTheDocument();

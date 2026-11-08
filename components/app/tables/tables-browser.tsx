@@ -2,8 +2,10 @@
 
 import { useActionState, useEffect, useMemo, useState, useSyncExternalStore, useTransition } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ExternalLink, MoreVertical, Pencil, RefreshCw, Search, Sparkles, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, ExternalLink, MoreVertical, Pencil, RefreshCw, Search, Sparkles, Table2, Trash2, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListRow } from '@/components/app/list-row';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,7 +20,6 @@ import {
   acceptProposalAction, declineProposalAction, renameTableAction, trashTableAction, type TableActionState,
 } from '@/app/(app)/dashboard/tableur/actions';
 import type { SheetTemplate, TableEntry, TableProposal } from '@/lib/sheets/tables';
-import { cn } from '@/lib/utils';
 import { NewTableButton, type PrefillSource } from './new-table-dialog';
 import { SheetLogo } from './sheet-logo';
 
@@ -57,15 +58,15 @@ function ProposalCard({ proposal, onDone }: { proposal: TableProposal; onDone: (
     if (!outcome.error) onDone(outcome);
   });
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-[var(--tactile-green)]/30 bg-[var(--tactile-green)]/[0.05] p-4 sm:flex-row sm:items-center">
-      <Sparkles className="text-[var(--tactile-green)] size-5 shrink-0" aria-hidden />
+    <li className="bg-card flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center">
+      <Sparkles className="text-muted-foreground size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">Voulez-vous créer le tableau « {proposal.title} » ?</p>
-        <p className="text-muted-foreground text-sm">{proposal.description} Aumatly le remplit avec vos {proposal.countLabel} et le tient à jour tout seul.</p>
+        <p className="text-muted-foreground text-xs">{proposal.description} Aumatly le remplit avec vos {proposal.countLabel} et le tient à jour tout seul.</p>
         {result?.error && <p role="alert" className="text-destructive mt-1 text-sm">{result.error}</p>}
       </div>
       <div className="flex shrink-0 gap-2">
-        <Button type="button" size="sm" disabled={pending} onClick={() => run(true)}>{pending ? 'Création…' : 'Créer le tableau'}</Button>
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(true)}>{pending ? 'Création…' : 'Créer le tableau'}</Button>
         <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => run(false)}>Non merci</Button>
       </div>
     </li>
@@ -124,43 +125,38 @@ function TrashDialog({ table, onClose, onDone }: { table: TableEntry; onClose: (
   );
 }
 
-function TableTile({ table, now, canManage, onRename, onTrash }: {
+function TableRow({ table, now, canManage, onRename, onTrash }: {
   table: TableEntry; now: Date; canManage: boolean; onRename: () => void; onTrash: () => void;
 }) {
   // Le menu n'existe qu'une fois la page chargée (identifiants Radix identiques au serveur et à l'écran).
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const trigger = (
-    <Button variant="ghost" size="icon" className="absolute top-2 right-2 size-8 rounded-xl" aria-label={`Actions pour ${table.name}`}>
+    <Button variant="ghost" size="icon" className="size-8" aria-label={`Actions pour ${table.name}`}>
       <MoreVertical className="size-4" aria-hidden />
     </Button>
   );
   const synced = table.managed?.syncedAt ? new Date(table.managed.syncedAt) : null;
+  const marks = (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {table.managed && (table.managed.error
+        ? <Badge variant="warning" title={table.managed.error}><AlertTriangle aria-hidden /> Mise à jour en attente</Badge>
+        : <Badge variant="success" title={synced ? `Mis à jour ${dayKey(synced) === dayKey(now) ? `à ${hour(synced)}` : `le ${new Intl.DateTimeFormat('fr-FR', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' }).format(synced)}`}` : undefined}><RefreshCw aria-hidden /> Tenu à jour</Badge>)}
+      {table.aumatly && <Badge variant="secondary"><Sparkles aria-hidden /> Rempli par Aumatly</Badge>}
+      {table.owner && <Badge variant="muted" title={`Partagé par ${table.owner}`}><Users aria-hidden /> Partagé</Badge>}
+    </span>
+  );
   return (
-    <li className="group relative min-w-0">
-      <Link
-        href={href(table.id)}
-        className="bg-card hover:border-[var(--tactile-green)]/50 focus-visible:ring-ring flex h-full min-w-0 flex-col gap-3 rounded-2xl border p-3 transition-colors outline-none focus-visible:ring-2"
-      >
-        <span className="flex h-24 items-center justify-center rounded-xl bg-[var(--tactile-green)]/[0.07]">
-          <SheetLogo className="h-14 w-11 transition-transform group-hover:scale-105" />
-        </span>
-        <span className="min-w-0 space-y-1 pr-1">
-          <span className="line-clamp-2 text-sm font-medium break-words" title={table.name}>{table.name}</span>
-          <span className="text-muted-foreground block truncate text-xs">{modifiedLabel(table, now)}</span>
-          <span className="flex flex-wrap gap-1">
-            {table.managed && (table.managed.error
-              ? <Badge variant="warning" title={table.managed.error}><AlertTriangle aria-hidden /> Mise à jour en attente</Badge>
-              : <Badge variant="success" title={synced ? `Mis à jour ${dayKey(synced) === dayKey(now) ? `à ${hour(synced)}` : `le ${new Intl.DateTimeFormat('fr-FR', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' }).format(synced)}`}` : undefined}><RefreshCw aria-hidden /> Tenu à jour</Badge>)}
-            {table.aumatly && <Badge variant="secondary"><Sparkles aria-hidden /> Rempli par Aumatly</Badge>}
-            {table.owner && <Badge variant="muted" title={`Partagé par ${table.owner}`}><Users aria-hidden /> Partagé</Badge>}
-          </span>
-        </span>
-      </Link>
-      {mounted ? (
+    <ListRow
+      id={`tableau-${table.id}`}
+      href={href(table.id)}
+      title={table.name}
+      leading={<SheetLogo className="h-7 w-6" />}
+      meta={<>{modifiedLabel(table, now)}{(table.managed || table.aumatly || table.owner) && marks}</>}
+      actions={mounted ? (
         // Non modal : un dialogue (renommer, supprimer) peut s'ouvrir juste après, sans bloquer la page.
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="bg-card min-w-48 rounded-xl p-1">
+          <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuItem asChild><Link href={href(table.id)}>Ouvrir</Link></DropdownMenuItem>
             <DropdownMenuItem asChild>
               <a href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(table.id)}/edit`} target="_blank" rel="noreferrer">
@@ -175,7 +171,7 @@ function TableTile({ table, now, canManage, onRename, onTrash }: {
           </DropdownMenuContent>
         </DropdownMenu>
       ) : trigger}
-    </li>
+    />
   );
 }
 
@@ -226,21 +222,24 @@ export function TablesBrowser({ tables, proposals, sources, templates, canManage
       )}
 
       {tables.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center">
-          <SheetLogo className="h-14 w-11" />
-          <p className="font-display text-lg">Aucun tableau pour l’instant</p>
-          <p className="text-muted-foreground max-w-sm text-sm">Créez-en un vide, ou prérempli avec vos clients, vos devis, vos prestations ou les tâches de l’équipe.</p>
-          <NewTableButton sources={sources} templates={templates} label="Créer un tableau" variant="outline" />
-        </div>
+        <EmptyState
+          icon={Table2}
+          title="Aucun tableau pour l’instant"
+          action={<NewTableButton sources={sources} templates={templates} label="Créer un tableau" variant="outline" />}
+        >
+          Créez-en un vide, ou prérempli avec vos clients, vos devis, vos prestations ou les tâches de l’équipe.
+        </EmptyState>
       ) : (
         <section aria-label="Vos tableaux" className="space-y-2">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Vos tableaux · {tables.length}</h2>
+          <h2 className="text-muted-foreground flex items-center gap-2 px-1 text-sm font-medium">
+            Vos tableaux <span className="text-subtle-foreground tabular-nums">{tables.length}</span>
+          </h2>
           {found.length === 0
-            ? <p className="text-muted-foreground rounded-2xl border border-dashed px-4 py-8 text-center text-sm">Aucun tableau ne correspond à « {query} ».</p>
+            ? <p className="text-muted-foreground rounded-xl border px-4 py-8 text-center text-sm">Aucun tableau ne correspond à « {query} ».</p>
             : (
-              <ul className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5')}>
+              <ul className="bg-card divide-border-subtle divide-y overflow-hidden rounded-xl border">
                 {found.map((table) => (
-                  <TableTile key={table.id} table={table} now={now} canManage={canManage} onRename={() => setRenaming(table)} onTrash={() => setTrashing(table)} />
+                  <TableRow key={table.id} table={table} now={now} canManage={canManage} onRename={() => setRenaming(table)} onTrash={() => setTrashing(table)} />
                 ))}
               </ul>
             )}
