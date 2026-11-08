@@ -1,0 +1,137 @@
+/*
+ * Cadre « Activité » des e-mails. Chaque case est un jour, placée par des variables posées sur elle : --c (semaine) et
+ * --r (jour) pour le calendrier ; --m (mois), --y0 (départ) et --h (hauteur, en fraction de la plus haute barre) pour les
+ * statistiques. Changer data-mode suffit : les transitions déplacent les cases, en deux étapes (glisser, puis empiler ;
+ * au retour, dépiler, puis glisser). Mouvement réduit : aucune transition, le composant fait un fondu.
+ */
+
+.figure {
+  container-type: inline-size;
+  margin: 0;
+  transition: opacity 150ms ease-out;
+}
+.figure[data-fading] { opacity: 0; }
+
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+.figure[data-mode='bars'] .scroller { overflow-x: hidden; }
+
+.canvas {
+  /* Cases de 11 px sur téléphone (le calendrier défile), jusqu'à 16 px pour occuper un grand écran. */
+  --cell: clamp(11px, calc((100cqw - 28px) / var(--weeks) - 3px), 16px);
+  --step: calc(var(--cell) + 3px);
+  --chart: calc(16px + 7 * var(--cell) + 18px);
+  --base: calc(var(--chart) - 18px);
+  --bar-max: calc(var(--base) - 8px);
+  --col: calc(100cqw / 12);
+  --bar: clamp(8px, calc(var(--col) * 0.5), 32px);
+  position: relative;
+  width: calc(28px + var(--weeks) * var(--step) - 3px);
+  min-width: 100%;
+  height: var(--chart);
+}
+
+.weekdays {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  width: 28px;
+  height: 100%;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 16px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  transition: opacity 200ms ease-out 400ms;
+}
+.weekdays > span { height: var(--cell); line-height: var(--cell); }
+.figure[data-mode='bars'] .weekdays {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.month {
+  position: absolute;
+  top: 0;
+  left: calc(28px + var(--c) * var(--step));
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: top 250ms ease-out, left 250ms ease-out 250ms;
+}
+.month > span {
+  display: inline-block;
+  transition: transform 250ms ease-out 250ms;
+}
+.figure[data-mode='bars'] .month {
+  top: calc(var(--base) + 2px);
+  left: calc(var(--scroll, 0px) + (var(--m) + 0.5) * var(--col));
+  transition: left 250ms ease-out, top 250ms ease-out 400ms;
+}
+.figure[data-mode='bars'] .month > span {
+  transform: translateX(-50%);
+  transition: transform 250ms ease-out;
+}
+
+.cell {
+  position: absolute;
+  left: calc(28px + var(--c) * var(--step));
+  top: calc(16px + var(--r) * var(--step));
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 3px;
+  background: var(--fill);
+  outline: none;
+  /* Retour au calendrier : les barres se défont, puis chaque case regagne sa semaine. */
+  transition:
+    top 250ms ease-out, height 250ms ease-out, width 250ms ease-out, border-radius 250ms ease-out,
+    background-color 250ms ease-out, transform 150ms ease-out,
+    left 250ms ease-out calc(250ms + var(--c) * 3ms);
+}
+.cell:hover { transform: scale(1.25); }
+.cell:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.figure[data-mode='bars'] .cell {
+  left: calc(var(--scroll, 0px) + var(--m) * var(--col) + (var(--col) - var(--bar)) / 2);
+  top: calc(var(--base) - (var(--y0) + var(--h)) * var(--bar-max));
+  width: var(--bar);
+  height: calc(var(--h) * var(--bar-max));
+  border-radius: 0;
+  background: color-mix(in srgb, var(--primary) 80%, var(--card));
+  pointer-events: none;
+  /* Aller : chaque case glisse vers la colonne de son mois, puis les cases s'empilent en barres. */
+  transition:
+    left 250ms ease-out calc(var(--c) * 3ms),
+    top 250ms ease-out 400ms, height 250ms ease-out 400ms, width 250ms ease-out 400ms,
+    border-radius 250ms ease-out 400ms, background-color 250ms ease-out 400ms;
+}
+.figure[data-mode='bars'] .cell[data-top] { border-radius: 4px 4px 0 0; }
+
+/* Vue Statistiques : une zone par mois (survol, clic) ; les autres mois s'atténuent quand l'un est choisi. */
+.hit {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: calc(var(--scroll, 0px) + var(--m) * var(--col));
+  width: var(--col);
+  height: var(--chart);
+  border-radius: 6px;
+  outline: none;
+  transition: background-color 150ms ease-out;
+}
+.hit[data-dim] { background: color-mix(in srgb, var(--card) 60%, transparent); }
+.hit:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cell, .month, .month > span, .weekdays,
+  .figure[data-mode='bars'] .cell, .figure[data-mode='bars'] .month,
+  .figure[data-mode='bars'] .month > span, .figure[data-mode='bars'] .weekdays { transition: none; }
+}

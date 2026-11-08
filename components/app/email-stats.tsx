@@ -7,14 +7,10 @@ import { Button } from '@/components/ui/button';
 import {
   TactileDialog, TactileDialogContent, TactileDialogDescription, TactileDialogHeader, TactileDialogTitle,
 } from '@/components/ui/tactile-dialog';
-import { EmailActivity } from '@/components/app/email-activity';
+import { EmailActivity, type CategoryStat, type DecisionStat } from '@/components/app/email-activity';
 import type { MailActivity } from '@/lib/mailbox/activity';
-import type { HeatCell } from '@/lib/mailbox/heatmap';
 import { cn } from '@/lib/utils';
 
-export type CategoryStat = { key: string; label: string; gmailLabel: string; count: number; href: string };
-export type DecisionStat = { key: 'regle' | 'ia' | 'verifier'; label: string; count: number; href: string | null };
-export type DayStat = { day: string; label: string; longLabel: string; value: number; byCategory: { label: string; count: number }[]; href: string };
 
 // Ce que veut dire chaque chiffre, en clair : affiché au clic sur la statistique.
 const CATEGORY_HELP: Record<string, string> = {
@@ -32,8 +28,7 @@ const DECISION_HELP: Record<DecisionStat['key'], string> = {
 
 type Detail =
   | { kind: 'category'; stat: CategoryStat }
-  | { kind: 'decision'; stat: DecisionStat }
-  | { kind: 'day'; stat: DayStat };
+  | { kind: 'decision'; stat: DecisionStat };
 
 /** Barres qui se remplissent à l'affichage (sauf si l'animation est désactivée dans le système). */
 function useGrown() {
@@ -48,20 +43,6 @@ const percent = (part: number, total: number) => (total ? Math.round((part / tot
 export function EmailStats({ total, categories, decisions, activity }: { total: number; categories: CategoryStat[]; decisions: DecisionStat[]; activity: MailActivity }) {
   const grown = useGrown();
   const [detail, setDetail] = useState<Detail | null>(null);
-  const labels = Object.fromEntries(categories.map((stat) => [stat.key, stat.label]));
-  // Une case du calendrier ouvre le même détail qu'un jour : répartition par catégorie, puis les e-mails du jour.
-  const openDay = (cell: HeatCell) => setDetail({
-    kind: 'day',
-    stat: {
-      day: cell.day,
-      label: cell.day,
-      longLabel: new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${cell.day}T00:00:00Z`)),
-      value: cell.total,
-      byCategory: categories.map((stat) => ({ label: stat.label, count: cell.byCategory[stat.key] ?? 0 })),
-      href: `/dashboard/emails?jour=${cell.day}`,
-    },
-  });
-
   return (
     <>
       <section aria-labelledby="mail-summary-title" className="mb-8">
@@ -112,7 +93,7 @@ export function EmailStats({ total, categories, decisions, activity }: { total: 
         ))}
       </section>
 
-      <EmailActivity activity={activity} categoryLabels={labels} onDay={openDay} />
+      <EmailActivity activity={activity} categories={categories} decisions={decisions} total={total} />
 
       <TactileDialog open={detail !== null} onOpenChange={(open) => { if (!open) setDetail(null); }}>
         <TactileDialogContent className="bg-card w-[calc(100vw-2rem)] max-w-md space-y-4 rounded-2xl p-5 sm:p-6">
@@ -137,26 +118,6 @@ export function EmailStats({ total, categories, decisions, activity }: { total: 
               {detail.stat.href && detail.stat.count > 0 && (
                 <Button asChild className="w-full sm:w-auto"><Link href={detail.stat.href} onClick={() => setDetail(null)}>Voir ces e-mails <ArrowRight /></Link></Button>
               )}
-            </>
-          )}
-          {detail?.kind === 'day' && (
-            <>
-              <TactileDialogHeader>
-                <TactileDialogTitle className="first-letter:uppercase">{detail.stat.longLabel}</TactileDialogTitle>
-                <TactileDialogDescription>{detail.stat.value} e-mail{detail.stat.value === 1 ? '' : 's'} reçu{detail.stat.value === 1 ? '' : 's'} ce jour-là.</TactileDialogDescription>
-              </TactileDialogHeader>
-              {detail.stat.byCategory.some((item) => item.count > 0) ? (
-                <ul className="space-y-2" aria-label="Par catégorie">
-                  {detail.stat.byCategory.filter((item) => item.count > 0).map((item) => (
-                    <li key={item.label} className="flex items-center gap-3 text-sm">
-                      <span className="w-28 shrink-0 truncate">{item.label}</span>
-                      <span className="bg-muted h-2 flex-1 overflow-hidden rounded-full"><span className="bg-primary block h-full rounded-full" style={{ width: `${percent(item.count, detail.stat.value)}%` }} /></span>
-                      <span className="w-6 text-right tabular-nums">{item.count}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-muted-foreground text-sm">Aucun e-mail ce jour-là.</p>}
-              {detail.stat.value > 0 && <Button asChild className="w-full sm:w-auto"><Link href={detail.stat.href} onClick={() => setDetail(null)}>Voir les e-mails de ce jour <ArrowRight /></Link></Button>}
             </>
           )}
         </TactileDialogContent>
