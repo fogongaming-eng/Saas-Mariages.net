@@ -940,7 +940,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
       else next.add(kind);
       return next;
     });
-  const filterKinds: AgendaKind[] = [...(showGoogle ? ['mariage', 'rdv', 'reserve', 'google'] as AgendaKind[] : ['mariage', 'rdv', 'reserve'] as AgendaKind[]), 'production'];
+  const filterKinds: AgendaKind[] = showGoogle ? ['mariage', 'rdv', 'reserve', 'google'] : ['mariage', 'rdv', 'reserve'];
 
   return (
     <MotionConfig reducedMotion="user">

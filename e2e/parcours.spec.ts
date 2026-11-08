@@ -594,13 +594,14 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await intruder.goto(link);
   await expect(intruder.getByRole('alert').filter({ hasText: 'déjà servi' })).toBeVisible();
   await stranger.close();
-  // L'ancienne adresse des tâches mène à l'espace des tâches de l'Agenda.
+  // L'ancienne adresse des tâches (sous l'Agenda) affiche la même page.
+  await cook.goto(`${origin}/dashboard/agenda/taches`);
+  await expect(cook.getByRole('heading', { level: 1, name: 'Tâches' })).toBeVisible();
   await cook.goto(`${origin}/dashboard/taches`);
-  await cook.waitForURL(/\/dashboard\/taches/);
 
-  // « + Nouvelle tâche » depuis l'Agenda : un clic, la fiche, l'envoi.
-  await page.goto('/dashboard/agenda');
-  await page.getByRole('button', { name: /Nouvelle tâche/ }).click();
+  // « Nouvelle tâche » depuis la page des tâches : un clic, la fiche, l'envoi.
+  await page.goto('/dashboard/taches?portee=equipe');
+  await page.getByRole('button', { name: /Nouvelle tâche/ }).first().click();
   const create = page.getByRole('dialog', { name: 'Nouvelle tâche' });
   await create.getByLabel('Tâche', { exact: true }).fill('Foie gras mi-cuit');
   await create.getByLabel('Description').fill('110 parts');
@@ -609,40 +610,51 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await create.getByRole('button', { name: /Envoyer la tâche/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '« Foie gras mi-cuit » envoyée.' })).toBeVisible();
   await expect(create).toBeHidden();
-  await page.goto('/dashboard/taches?portee=equipe');
 
-  // Sur le téléphone, sans recharger : la bulle, puis la tâche affichée en grand, qui demande son temps.
+  // Sur le téléphone, sans recharger : la bulle, puis la tâche dans la liste ; elle s'ouvre dans son panneau.
   await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' }).first()).toBeVisible({ timeout: 20_000 });
-  const current = cook.getByRole('region', { name: 'Tâche sélectionnée' });
-  await expect(current.getByRole('heading', { name: 'Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
-  await current.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
-  await current.getByRole('button', { name: /Planifier/ }).click();
+  const cookRow = cook.getByRole('listitem', { name: 'Foie gras mi-cuit' });
+  await expect(cookRow).toBeVisible({ timeout: 20_000 });
+  await cookRow.getByRole('button', { name: /^Foie gras mi-cuit/ }).click();
+  const panel = cook.getByRole('dialog', { name: 'Foie gras mi-cuit' });
+  await panel.getByRole('tab', { name: 'Planning' }).click();
+  await panel.getByLabel('Temps nécessaire, marge comprise').fill('2 h 30');
+  await panel.getByRole('button', { name: /Planifier/ }).click();
   await expect(cook.getByRole('status').filter({ hasText: '2 h 30, prévue lundi 14 juin, 09:30 → 12:00.' }).first()).toBeVisible();
-  const history = cook.getByRole('complementary', { name: 'Historique des tâches' });
-  await expect(history.getByText('À venir')).toBeVisible();
-  await expect(history.getByRole('button', { name: /Foie gras mi-cuit/ })).toBeVisible();
 
   // Sur l'ordinateur, en direct : le temps donné par le cuisinier.
   await expect(page.getByRole('status').filter({ hasText: 'Foie gras mi-cuit : 2 h 30' }).first()).toBeVisible({ timeout: 20_000 });
 
-  // Le cuisinier consulte le client, puis écrit dans la discussion : la coordination le reçoit en direct et répond.
-  await current.getByRole('tab', { name: 'Client' }).click();
-  await expect(current.getByText('Domaine de Rochevieille', { exact: true })).toBeVisible();
-  await current.getByRole('tab', { name: /Discussion/ }).click();
-  await current.getByLabel('Écrire un message').fill('Le client annonce 110 invités : je pars sur 110 parts ?');
-  await current.getByRole('button', { name: /Envoyer/ }).click();
-  await expect(current.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible();
+  // Le cuisinier consulte le client (Détails), puis écrit dans Échanges : la coordination le reçoit en direct et répond.
+  await panel.getByRole('tab', { name: 'Détails' }).click();
+  await expect(panel.getByText('Domaine de Rochevieille', { exact: true })).toBeVisible();
+  await panel.getByRole('tab', { name: /Échanges/ }).click();
+  await panel.getByLabel('Écrire un message').fill('Le client annonce 110 invités : je pars sur 110 parts ?');
+  await panel.getByRole('button', { name: /Envoyer/ }).click();
+  await expect(panel.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Retour sur Foie gras mi-cuit' }).first()).toBeVisible({ timeout: 20_000 });
-  const desk = page.getByRole('region', { name: 'Tâche sélectionnée' });
-  await desk.getByRole('tab', { name: /Discussion/ }).click();
+  await page.getByRole('listitem', { name: 'Foie gras mi-cuit' }).getByRole('button', { name: /^Foie gras mi-cuit/ }).click();
+  const desk = page.getByRole('dialog', { name: 'Foie gras mi-cuit' });
+  await desk.getByRole('tab', { name: /Échanges/ }).click();
   await expect(desk.getByText('Le client annonce 110 invités : je pars sur 110 parts ?')).toBeVisible({ timeout: 20_000 });
   await desk.getByLabel('Écrire un message').fill('Oui, 110 parts.');
   await desk.getByRole('button', { name: /Envoyer/ }).click();
   await expect(cook.getByRole('status').filter({ hasText: 'Oui, 110 parts.' }).first()).toBeVisible({ timeout: 20_000 });
 
-  // L'agenda montre la liste des tâches restantes.
+  // La coordination supprime la tâche puis se ravise : « Annuler » la rétablit.
+  await desk.getByRole('button', { name: 'Supprimer' }).click();
+  const deleted = page.getByRole('status').filter({ hasText: 'Tâche supprimée.' });
+  await expect(deleted).toBeVisible();
+  await expect(page.getByRole('listitem', { name: 'Foie gras mi-cuit' })).toHaveCount(0);
+  await deleted.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByRole('listitem', { name: 'Foie gras mi-cuit' })).toBeVisible({ timeout: 20_000 });
+
+  // L'Agenda ne montre plus que des événements : ni tâche, ni « Nouvelle tâche », ni liste des tâches restantes.
   await page.goto('/dashboard/agenda');
-  await expect(page.getByRole('link', { name: 'Foie gras mi-cuit' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Foie gras mi-cuit/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Nouvelle tâche/ })).toHaveCount(0);
+  await expect(page.getByText('Tâches restantes')).toHaveCount(0);
   const overflow = await cook.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'téléphone : rien ne déborde').toBeLessThanOrEqual(1);
   await phone.close();
