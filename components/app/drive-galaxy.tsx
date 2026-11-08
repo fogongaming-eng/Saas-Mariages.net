@@ -241,7 +241,7 @@ export function DriveGalaxy({ items, total, highlight = '', onOpen, onOpenFolder
 
   return (
     <div className="space-y-3">
-      <div ref={wrapper} className="relative overflow-hidden rounded-xl border border-white/10">
+      <div ref={wrapper} className="relative overflow-hidden rounded-xl border border-border">
         <canvas
           ref={canvas}
           role="img"
@@ -293,13 +293,13 @@ export function DriveGalaxy({ items, total, highlight = '', onOpen, onOpenFolder
           onWheel={(event) => zoom(event.deltaY < 0 ? 1.12 : 1 / 1.12)}
         />
         <div className="absolute top-3 right-3 flex flex-col gap-1">
-          <button type="button" aria-label="Zoomer" onClick={() => zoom(1.25)} className="rounded-md border border-white/10 bg-black/60 p-1.5 text-white/80 hover:text-white"><Plus className="size-4" /></button>
-          <button type="button" aria-label="Dézoomer" onClick={() => zoom(0.8)} className="rounded-md border border-white/10 bg-black/60 p-1.5 text-white/80 hover:text-white"><Minus className="size-4" /></button>
-          <button type="button" aria-label="Recentrer" onClick={() => { camera.current = { x: 0, y: 0, k: 1 }; draw(); }} className="rounded-md border border-white/10 bg-black/60 p-1.5 text-white/80 hover:text-white"><Scan className="size-4" /></button>
+          <button type="button" aria-label="Zoomer" onClick={() => zoom(1.25)} className="rounded-md border border-border bg-black/60 p-1.5 text-foreground/80 hover:text-foreground"><Plus className="size-4" /></button>
+          <button type="button" aria-label="Dézoomer" onClick={() => zoom(0.8)} className="rounded-md border border-border bg-black/60 p-1.5 text-foreground/80 hover:text-foreground"><Minus className="size-4" /></button>
+          <button type="button" aria-label="Recentrer" onClick={() => { camera.current = { x: 0, y: 0, k: 1 }; draw(); }} className="rounded-md border border-border bg-black/60 p-1.5 text-foreground/80 hover:text-foreground"><Scan className="size-4" /></button>
         </div>
         {tip && (
           <div
-            className="pointer-events-none absolute z-10 w-56 overflow-hidden rounded-lg border border-white/10 bg-black/85 text-xs text-white/80 shadow-xl"
+            className="pointer-events-none absolute z-10 w-56 overflow-hidden rounded-lg border border-border bg-black/85 text-xs text-foreground/80 shadow-xl"
             style={{ left: Math.max(8, Math.min(tip.x + 14, (wrapper.current?.clientWidth ?? 300) - 232)), top: Math.min(tip.y + 14, (wrapper.current?.clientHeight ?? 400) - 150) }}
           >
             {tip.node.thumb && (
@@ -307,16 +307,16 @@ export function DriveGalaxy({ items, total, highlight = '', onOpen, onOpenFolder
               <img src={`/api/drive/miniature/${encodeURIComponent(tip.node.id)}`} alt="" className="h-24 w-full object-cover" />
             )}
             <div className="px-3 py-2">
-              <p className="truncate font-medium text-white">{tip.node.name}</p>
+              <p className="truncate font-medium text-foreground">{tip.node.name}</p>
               <p>{tip.node.kind === 'root' ? 'Racine de votre Drive' : KIND_LABELS[tip.node.kind] ?? 'Fichier'}{tip.node.kind === 'folder' ? ` · ${tip.node.children} élément${tip.node.children > 1 ? 's' : ''}` : ''}</p>
               {tip.node.size ? <p>{formatSize(tip.node.size)}</p> : null}
               {date(tip.node.modifiedAt) ? <p>Modifié le {date(tip.node.modifiedAt)}</p> : null}
-              {tip.node.kind !== 'root' && <p className="mt-1 text-white/50">{tip.node.kind === 'folder' ? 'Clic : ouvrir le dossier' : 'Clic : voir le fichier'}</p>}
+              {tip.node.kind !== 'root' && <p className="mt-1 text-muted-foreground">{tip.node.kind === 'folder' ? 'Clic : ouvrir le dossier' : 'Clic : voir le fichier'}</p>}
             </div>
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60" aria-label="Légende">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Légende">
         {Object.entries(KIND_LABELS).map(([kind, label]) => (
           <span key={kind} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: kindColor(kind) }} aria-hidden />{label}</span>
         ))}

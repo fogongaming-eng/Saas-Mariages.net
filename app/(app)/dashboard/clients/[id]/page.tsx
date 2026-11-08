@@ -51,7 +51,7 @@ export default async function CouplePage({ params }: { params: Promise<{ id: str
       <div className="mb-6 rounded-2xl border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">{lead.coupleName}</h1>
+            <h1 className="text-2xl font-bold text-foreground tracking-tight">{lead.coupleName}</h1>
             <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span>{formatWeddingDate(lead.weddingDate) || 'Date à confirmer'}</span>
               {lead.location && <span>· {lead.location}</span>}

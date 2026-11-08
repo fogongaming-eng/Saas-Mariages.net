@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, count, desc, eq, ilike, ne, or, type SQL } from 'drizzle-orm';
-import { AlertTriangle, Inbox, Plus, Search } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Plus, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Hint } from '@/components/app/hint';
-import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
+import { ListRow } from '@/components/app/list-row';
+import { PageHeader } from '@/components/app/page-header';
+import { STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
 import { destinations, LEAD_STATUSES, leads, type LeadStatus } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
@@ -88,149 +90,108 @@ export default async function LeadsPage({
         className={cn(
           'rounded-full px-3 py-1.5 text-sm whitespace-nowrap transition-colors',
           status === value
-            ? 'bg-[#1e1e24] text-[#f5f5f5] border border-[#2f2f36]'
-            : 'text-[#a1a1aa] hover:bg-[#141416] hover:text-[#f5f5f5]'
+            ? 'bg-muted text-foreground'
+            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
         )}
       >
-        {label} <span className="opacity-70 text-xs ml-1">{n}</span>
+        {label} <span className="text-muted-foreground ml-1 text-xs tabular-nums">{n}</span>
       </Link>
     );
   };
 
   return (
-    <div className="space-y-6">
-      {/* En-tête avec titre visible et boutons tactiles */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Demandes</h1>
-          <p className="text-sm text-[#a1a1aa]">Toutes les demandes reçues, par e-mail, import ou saisie.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" className="border-[#242429] bg-[#0c0c0e] text-[#f5f5f5] hover:bg-[#18181b]">
-            <Link href="/dashboard/demandes/nouvelle?mode=import">Importer</Link>
-          </Button>
-          <Button asChild className="bg-[#f5f5f5] text-[#050505] hover:bg-white font-medium">
-            <Link href="/dashboard/demandes/nouvelle">
-              <Plus className="mr-1.5 size-4" /> Ajouter
-            </Link>
-          </Button>
-        </div>
-      </div>
+    <div>
+      <PageHeader title="Demandes" description="Toutes les demandes reçues, par e-mail, import ou saisie.">
+        <Button asChild variant="outline">
+          <Link href="/dashboard/demandes/nouvelle?mode=import">Importer</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/dashboard/demandes/nouvelle"><Plus aria-hidden /> Ajouter</Link>
+        </Button>
+      </PageHeader>
 
       {owner && total > 0 && alertLinks === 0 && (
-        <Hint
-          id="alertes-telephone"
-          title="Être prévenu à chaque nouvelle demande"
-          action={{ label: 'Choisir une application', href: '/dashboard/automatisations#connexions' }}
-        >
-          Un message sur Telegram, Discord ou WhatsApp dès qu’une demande arrive.
-        </Hint>
+        <div className="mb-6">
+          <Hint
+            id="alertes-telephone"
+            title="Être prévenu à chaque nouvelle demande"
+            action={{ label: 'Choisir une application', href: '/dashboard/automatisations#connexions' }}
+          >
+            Un message sur Telegram, Discord ou WhatsApp dès qu’une demande arrive.
+          </Hint>
+        </div>
       )}
 
-      {/* Barre de filtrage et recherche Dark Tactile */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Filtrer par statut">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]" aria-label="Filtrer par statut">
           {tab(null, 'Toutes', total)}
-          {LEAD_STATUSES.map((value) =>
-            tab(
-              value,
-              STATUS_META[value].label,
-              counts.find((row) => row.status === value)?.value ?? 0
-            )
-          )}
+          {LEAD_STATUSES.map((value) => tab(value, STATUS_META[value].label, counts.find((row) => row.status === value)?.value ?? 0))}
         </nav>
-        <form className="relative lg:w-72">
+        <form className="relative lg:w-72" role="search">
           {status && <input type="hidden" name="statut" value={status} />}
-          <Search className="text-[#71717a] absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-          <Input
-            name="q"
-            defaultValue={q}
-            placeholder="Rechercher un client, un lieu…"
-            className="pl-9 bg-[#0c0c0e] border-[#242429] text-[#f5f5f5] placeholder:text-[#71717a] rounded-xl focus-visible:ring-[#875bff]"
-          />
+          <Search aria-hidden className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+          <Input name="q" defaultValue={q} placeholder="Rechercher un client, un lieu…" aria-label="Rechercher une demande" className="pl-9" />
         </form>
       </div>
 
-      {/* État vide ou tableau */}
       {rows.length === 0 ? (
-        <EmptyState icon={Inbox} title={total === 0 ? 'Aucune demande pour l’instant' : 'Aucun résultat'}>
-          {total === 0 ? (
-            <>
-              <span className="block text-[#a1a1aa]">
-                Collez l’e-mail d’une demande reçue : Aumatly la lit et prépare la réponse.
-              </span>
-              <Button asChild className="mt-4 bg-[#18181b] border border-[#2f2f36] text-[#f5f5f5] hover:bg-[#27272a]">
-                <Link href="/dashboard/demandes/nouvelle">
-                  <Plus className="mr-1.5 size-4" /> Ajouter une demande
-                </Link>
+        total === 0 ? (
+          <EmptyState
+            icon={Inbox}
+            title="Aucune demande pour l’instant"
+            action={
+              <Button asChild variant="outline">
+                <Link href="/dashboard/demandes/nouvelle"><Plus aria-hidden /> Ajouter une demande</Link>
               </Button>
-            </>
-          ) : (
-            <span className="text-[#a1a1aa]">Essayez un autre filtre ou une autre recherche.</span>
-          )}
-        </EmptyState>
+            }
+          >
+            Collez l’e-mail d’une demande reçue : Aumatly la lit et prépare la réponse.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={Search} title="Aucun résultat">Essayez un autre filtre ou une autre recherche.</EmptyState>
+        )
       ) : (
-        <div className="bg-[#0c0c0e] border border-[#1f1f23] overflow-hidden rounded-xl">
-          <table className="w-full text-sm">
-            <thead className="bg-[#131316] text-[#a1a1aa] text-left text-xs uppercase tracking-wider">
-              <tr>
-                <th className="px-5 py-3 font-medium">Client</th>
-                <th className="hidden px-3 py-3 font-medium md:table-cell">Mariage</th>
-                <th className="hidden px-3 py-3 font-medium lg:table-cell">Source</th>
-                <th className="px-3 py-3 font-medium">Statut</th>
-                <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Reçue</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#1f1f23]">
-              {rows.map((lead) => (
-                <tr key={lead.id} className="hover:bg-[#131316]/50 transition-colors relative">
-                  <td className="px-5 py-3.5">
-                    <Link href={`/dashboard/demandes/${lead.id}`} className="font-medium text-[#f5f5f5] after:absolute after:inset-0">
-                      {lead.coupleName}
-                    </Link>
-                    <p className="text-[#a1a1aa] truncate text-xs">{lead.email ?? lead.phone ?? '—'}</p>
-                  </td>
-                  <td className="hidden px-3 py-3.5 md:table-cell">
-                    <span className="flex items-center gap-1.5 text-[#f5f5f5]">
-                      {formatWeddingDate(lead.weddingDate) || '—'}
-                      {lead.dateConflict && (
-                        <AlertTriangle className="text-amber-500 size-3.5" aria-label="Date déjà réservée" />
-                      )}
-                    </span>
-                    <p className="text-[#a1a1aa] truncate text-xs">{lead.location ?? ''}</p>
-                  </td>
-                  <td className="text-[#a1a1aa] hidden px-3 py-3.5 lg:table-cell">
-                    {SOURCE_LABELS[lead.source] ?? lead.source}
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <Badge variant={STATUS_META[lead.status].variant}>{STATUS_META[lead.status].label}</Badge>
-                  </td>
-                  <td className="text-[#a1a1aa] hidden px-5 py-3.5 text-right sm:table-cell">
-                    {shortDate(lead.createdAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="bg-card divide-border-subtle divide-y overflow-hidden rounded-xl border" aria-label="Demandes">
+          {rows.map((lead) => (
+            <ListRow
+              key={lead.id}
+              href={`/dashboard/demandes/${lead.id}`}
+              title={lead.coupleName}
+              meta={
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {lead.dateConflict && <AlertTriangle className="text-warning size-3.5 shrink-0" aria-label="Date déjà réservée" />}
+                  <span className="truncate">
+                    {formatWeddingDate(lead.weddingDate) || 'Date à confirmer'}
+                    {lead.location ? `, ${lead.location}` : ''}
+                  </span>
+                </span>
+              }
+              trailing={
+                <span className="flex items-center gap-4">
+                  <Badge variant={STATUS_META[lead.status].variant}>{STATUS_META[lead.status].label}</Badge>
+                  <span className="hidden w-14 text-right tabular-nums sm:inline">{shortDate(lead.createdAt)}</span>
+                </span>
+              }
+            />
+          ))}
+        </ul>
       )}
 
-      {/* Pagination */}
       {pages > 1 && (
-        <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pages">
+        <nav className="mt-4 flex items-center justify-between gap-3 text-sm" aria-label="Pages">
           {page > 1 ? (
-            <Link href={pageHref(page - 1)} className="text-[#875bff] font-medium hover:underline">
-              ← Précédentes
+            <Link href={pageHref(page - 1)} className="text-foreground inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
+              <ChevronLeft aria-hidden className="size-4" /> Précédentes
             </Link>
           ) : (
             <span />
           )}
-          <span className="text-[#a1a1aa]">
-            Page {page} sur {pages} · {matching} demandes
+          <span className="text-muted-foreground">
+            Page {page} sur {pages}, {matching} demandes
           </span>
           {page < pages ? (
-            <Link href={pageHref(page + 1)} className="text-[#875bff] font-medium hover:underline">
-              Suivantes →
+            <Link href={pageHref(page + 1)} className="text-foreground inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
+              Suivantes <ChevronRight aria-hidden className="size-4" />
             </Link>
           ) : (
             <span />

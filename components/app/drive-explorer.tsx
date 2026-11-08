@@ -364,13 +364,13 @@ export function DriveExplorer() {
       : "Ce dossier est vide.";
 
   return (
-    <div className="tactile-stage min-h-screen px-4 py-8 text-white/80 sm:px-6 lg:px-8">
+    <div className="tactile-stage min-h-screen px-4 py-8 text-foreground/80 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-white/60">Espace fichiers</p>
-            <h1 className="text-2xl font-bold tracking-tight text-white">Fichiers & Dossiers</h1>
-            <p className="text-sm text-white/60">
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Espace fichiers</p>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Fichiers & Dossiers</h1>
+            <p className="text-sm text-muted-foreground">
               {status
                 ? `${status.count} élément${status.count > 1 ? "s" : ""} dans votre Drive${status.lastSyncAt ? ` · ${syncedAgo(status.lastSyncAt)}` : ""}`
                 : "Chargement de l'index…"}
@@ -405,11 +405,11 @@ export function DriveExplorer() {
         {creating ? (
           <form
             onSubmit={submitCreate}
-            className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 sm:flex-row sm:items-center"
+            className="flex flex-col gap-3 rounded-xl border border-border bg-muted/50 p-4 sm:flex-row sm:items-center"
           >
-            <span className="text-sm font-semibold text-white">
+            <span className="text-sm font-semibold text-foreground">
               {CREATE_LABELS[creating].title}
-              <span className="font-normal text-white/60"> dans « {current.name} »</span>
+              <span className="font-normal text-muted-foreground"> dans « {current.name} »</span>
             </span>
             <input
               autoFocus
@@ -417,7 +417,7 @@ export function DriveExplorer() {
               onChange={(event) => setNewName(event.target.value)}
               placeholder={CREATE_LABELS[creating].placeholder}
               aria-label={CREATE_LABELS[creating].placeholder}
-              className="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-white/50 focus:border-white/30"
+              className="flex-1 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
             />
             <div className="flex gap-2">
               <TactileButton type="submit" variant="primary" size="md" loading={busy} loadingText="Création…">
@@ -442,7 +442,7 @@ export function DriveExplorer() {
           <div role="alert" className="flex flex-col gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200 sm:flex-row sm:items-center sm:justify-between">
             <span>{error}</span>
             {notConnected ? (
-              <a href="/api/google/start" className="shrink-0 font-medium text-white underline-offset-4 hover:underline">
+              <a href="/api/google/start" className="shrink-0 font-medium text-foreground underline-offset-4 hover:underline">
                 Relier Google Drive
               </a>
             ) : null}
@@ -456,17 +456,17 @@ export function DriveExplorer() {
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/60" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={view === "galaxie" ? "Repérer un fichier dans la galaxie…" : "Rechercher par nom ou contenu…"}
               aria-label="Rechercher un fichier"
-              className="w-full rounded-lg border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white outline-none placeholder:text-white/50 focus:border-white/30"
+              className="w-full rounded-lg border border-border bg-muted/50 py-2.5 pl-10 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div role="radiogroup" aria-label="Affichage" className="inline-flex rounded-lg border border-white/10 bg-white/5 p-1">
+            <div role="radiogroup" aria-label="Affichage" className="inline-flex rounded-lg border border-border bg-muted/50 p-1">
               {VIEWS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
@@ -475,7 +475,7 @@ export function DriveExplorer() {
                   aria-checked={view === key}
                   onClick={() => setView(key)}
                   className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition ${
-                    view === key ? "bg-white/15 text-white" : "text-white/60 hover:text-white"
+                    view === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Icon className="size-4" aria-hidden />
@@ -484,12 +484,12 @@ export function DriveExplorer() {
               ))}
             </div>
             {view !== "galaxie" ? (
-              <label className="flex items-center gap-2 text-sm text-white/60">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 Trier par
                 <select
                   value={sort}
                   onChange={(event) => setSort(event.target.value as DriveSort)}
-                  className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white outline-none focus:border-white/30"
+                  className="rounded-lg border border-border bg-muted/50 px-2 py-1.5 text-sm text-foreground outline-none focus:border-ring"
                 >
                   {DRIVE_SORTS.map((key) => (
                     <option key={key} value={key} className="bg-[var(--tactile-l1)]">
@@ -507,11 +507,11 @@ export function DriveExplorer() {
             <nav aria-label="Chemin du dossier" className="flex flex-wrap items-center gap-1 text-sm">
               {trail.map((crumb, index) => (
                 <React.Fragment key={`${crumb.id ?? "root"}-${index}`}>
-                  {index > 0 ? <ChevronRight className="size-4 text-white/60" /> : null}
+                  {index > 0 ? <ChevronRight className="size-4 text-muted-foreground" /> : null}
                   <button
                     type="button"
                     onClick={() => goTo(index)}
-                    className={index === trail.length - 1 ? "font-semibold text-white" : "text-white/60 hover:text-white"}
+                    className={index === trail.length - 1 ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}
                   >
                     {crumb.name}
                   </button>
@@ -519,7 +519,7 @@ export function DriveExplorer() {
               ))}
             </nav>
           ) : (
-            <p className="text-sm text-white/60">
+            <p className="text-sm text-muted-foreground">
               {list.length} résultat{list.length > 1 ? "s" : ""} pour « {query.trim()} »
             </p>
           )
@@ -536,19 +536,19 @@ export function DriveExplorer() {
                 onOpenFolder={(item) => void openFolderAnywhere(item)}
               />
             ) : (
-              <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">{emptyMessage}</p>
+              <p className="rounded-xl border border-border bg-muted/50 px-4 py-6 text-sm text-muted-foreground">{emptyMessage}</p>
             )
           ) : (
-            <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">
+            <p role="status" className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-6 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden /> La galaxie se forme…
             </p>
           )
         ) : loading && !searching ? (
-          <p role="status" className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">
+          <p role="status" className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-4 py-6 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden /> {firstRead ? emptyMessage : "Chargement…"}
           </p>
         ) : list.length === 0 ? (
-          <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-6 text-sm text-white/60">{emptyMessage}</p>
+          <p className="rounded-xl border border-border bg-muted/50 px-4 py-6 text-sm text-muted-foreground">{emptyMessage}</p>
         ) : view === "galerie" ? (
           <ul aria-label="Fichiers" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {list.map((item) => (
@@ -556,23 +556,23 @@ export function DriveExplorer() {
                 <button
                   type="button"
                   onClick={() => open(item)}
-                  className="group flex w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] text-left transition hover:border-white/25"
+                  className="group flex w-full flex-col overflow-hidden rounded-xl border border-border bg-muted/50 text-left transition hover:border-input"
                 >
                   <span className="block aspect-[4/3] w-full overflow-hidden">
                     <DriveThumb item={item} iconClassName="size-10" className="transition duration-300 group-hover:scale-105" />
                   </span>
                   <span className="block min-w-0 p-3">
-                    <span className="block truncate text-sm text-white">{item.name}</span>
-                    <span className="block truncate text-xs text-white/50">{metaLine(item)}</span>
+                    <span className="block truncate text-sm text-foreground">{item.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{metaLine(item)}</span>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
-            <div className="hidden items-center gap-3 border-b border-white/10 px-4 py-2 text-xs text-white/50 sm:flex">
-              <button type="button" onClick={() => setSort("nom")} className="flex flex-1 items-center gap-1 pl-12 text-left hover:text-white" aria-pressed={sort === "nom"}>
+          <div className="overflow-hidden rounded-xl border border-border bg-muted/50">
+            <div className="hidden items-center gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:flex">
+              <button type="button" onClick={() => setSort("nom")} className="flex flex-1 items-center gap-1 pl-12 text-left hover:text-foreground" aria-pressed={sort === "nom"}>
                 Nom {sort === "nom" ? <ArrowDown className="size-3" aria-hidden /> : null}
               </button>
               {COLUMNS.map((column) => (
@@ -581,30 +581,30 @@ export function DriveExplorer() {
                   type="button"
                   onClick={() => setSort(column.sort)}
                   aria-pressed={sort === column.sort}
-                  className={`${column.className} items-center gap-1 hover:text-white`}
+                  className={`${column.className} items-center gap-1 hover:text-foreground`}
                 >
                   {column.label} {sort === column.sort ? <ArrowDown className="size-3" aria-hidden /> : null}
                 </button>
               ))}
               <span className="w-[4.5rem]" aria-hidden />
             </div>
-            <ul aria-label="Fichiers" className="divide-y divide-white/5">
+            <ul aria-label="Fichiers" className="divide-y divide-border-subtle">
               {list.map((item) => {
                 const isFolder = item.kind === "folder";
                 return (
-                  <li key={item.id} className="group flex items-center hover:bg-white/5">
+                  <li key={item.id} className="group flex items-center hover:bg-primary/90/5">
                     <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left text-sm sm:px-4" onClick={() => open(item)}>
-                      <span className="size-9 shrink-0 overflow-hidden rounded-md border border-white/10">
+                      <span className="size-9 shrink-0 overflow-hidden rounded-md border border-border">
                         <DriveThumb item={item} iconClassName="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-white">{item.name}</span>
-                        <span className="block truncate text-xs text-white/50 sm:hidden">{metaLine(item)}</span>
+                        <span className="block truncate text-foreground">{item.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground sm:hidden">{metaLine(item)}</span>
                       </span>
-                      <span className="hidden w-32 truncate text-xs text-white/60 md:block">{isFolder ? "" : authorLabel(item)}</span>
-                      <span className="hidden w-24 text-xs text-white/60 sm:block">{formatDate(item.modifiedAt)}</span>
-                      <span className="hidden w-24 text-right text-xs text-white/60 sm:block">{sizeLabel(item)}</span>
-                      {isFolder ? <ChevronRight className="size-4 shrink-0 text-white/60" aria-hidden /> : <span className="w-4 shrink-0" aria-hidden />}
+                      <span className="hidden w-32 truncate text-xs text-muted-foreground md:block">{isFolder ? "" : authorLabel(item)}</span>
+                      <span className="hidden w-24 text-xs text-muted-foreground sm:block">{formatDate(item.modifiedAt)}</span>
+                      <span className="hidden w-24 text-right text-xs text-muted-foreground sm:block">{sizeLabel(item)}</span>
+                      {isFolder ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : <span className="w-4 shrink-0" aria-hidden />}
                     </button>
                     <div className="flex shrink-0 items-center gap-1 pr-2 opacity-60 transition-opacity group-hover:opacity-100">
                       <button
@@ -612,7 +612,7 @@ export function DriveExplorer() {
                         title="Renommer"
                         aria-label={`Renommer ${item.name}`}
                         onClick={() => void renameItem(item)}
-                        className="rounded-md p-2 text-white/60 hover:bg-white/10 hover:text-white"
+                        className="rounded-md p-2 text-muted-foreground hover:bg-primary/90/10 hover:text-foreground"
                       >
                         <Pencil className="size-4" />
                       </button>
@@ -621,7 +621,7 @@ export function DriveExplorer() {
                         title="Supprimer"
                         aria-label={`Supprimer ${item.name}`}
                         onClick={() => void deleteItem(item)}
-                        className="rounded-md p-2 text-white/60 hover:bg-red-500/20 hover:text-red-200"
+                        className="rounded-md p-2 text-muted-foreground hover:bg-red-500/20 hover:text-red-200"
                       >
                         <Trash2 className="size-4" />
                       </button>

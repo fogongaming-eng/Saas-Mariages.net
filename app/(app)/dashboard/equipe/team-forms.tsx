@@ -116,7 +116,7 @@ export function ProfileQrButton({ userId, name, self, offline = false }: { userI
           ) : (
             <div className="space-y-3">
               <div
-                className={cn('mx-auto size-60 overflow-hidden rounded-xl bg-white p-2 [&>svg]:size-full', left === 0 && 'opacity-20')}
+                className={cn('mx-auto size-60 overflow-hidden rounded-xl bg-paper p-2 [&>svg]:size-full', left === 0 && 'opacity-20')}
                 role="img"
                 aria-label={`QR code de connexion au profil ${code.name}`}
                 dangerouslySetInnerHTML={{ __html: code.svg }}

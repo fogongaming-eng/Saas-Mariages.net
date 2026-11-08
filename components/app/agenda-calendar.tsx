@@ -113,11 +113,11 @@ const CREATE_KINDS: NewAgendaEvent['kind'][] = ['rdv', 'mariage', 'reserve'];
 
 const CONFLICT = 'bg-orange-500/10 ring-2 ring-inset ring-orange-500/50';
 const BTN =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-[#2e2e35] px-3 text-sm text-[#f5f5f5] transition-colors hover:bg-[#1f1f24] focus-visible:outline-2 focus-visible:outline-[#438BFF]';
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
 const BTN_ICON =
-  'inline-flex size-8 items-center justify-center rounded-md border border-[#2e2e35] text-[#f5f5f5] transition-colors hover:bg-[#1f1f24] focus-visible:outline-2 focus-visible:outline-[#438BFF]';
+  'inline-flex size-8 items-center justify-center rounded-md border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
 const INPUT =
-  'w-full rounded-lg border border-[#2e2e35] bg-[#0e0e11] px-3 py-2 text-sm text-[#f5f5f5] outline-none transition-colors placeholder:text-[#6b6b73] focus:border-[#438BFF] [color-scheme:dark]';
+  'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring [color-scheme:dark]';
 
 /* ───────────────────────────── Utilitaires ───────────────────────────── */
 
@@ -202,7 +202,7 @@ function ItemChip({ item, index, onOpen }: { item: AgendaItem; index: number; on
       transition={{ duration: 0.18, delay: Math.min(index, 6) * 0.025 }}
       whileHover={{ x: 2 }}
       whileTap={{ scale: 0.98 }}
-      className="flex w-full min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] leading-4 outline-none focus-visible:ring-2 focus-visible:ring-[#438BFF]"
+      className="flex w-full min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] leading-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ backgroundColor: c.bg, color: c.text }}
     >
       {item.startTime && <span className="shrink-0 tabular-nums opacity-70">{item.startTime}</span>}
@@ -237,7 +237,7 @@ function TimedBlock({ placed, index, onOpen }: { placed: Placed; index: number; 
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 30, delay: Math.min(index, 8) * 0.03 }}
       whileHover={{ scale: 1.015, zIndex: 20 }}
-      className="absolute cursor-pointer overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-[#438BFF]"
+      className="absolute cursor-pointer overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{
         top,
         height,
@@ -317,7 +317,7 @@ function TimeGrid({
     <div className="overflow-x-auto">
       <div ref={initScroll} className="h-[min(640px,calc(100vh-21rem))] min-w-[640px] overflow-y-auto">
         {/* En-tête collant : jours puis bande « Journée » */}
-        <div className="sticky top-0 z-20 border-b border-[#242429] bg-[#131316]">
+        <div className="sticky top-0 z-20 border-b border-border bg-card">
           <div className="grid" style={{ gridTemplateColumns: columns }}>
             <div />
             {days.map((day) => (
@@ -325,13 +325,13 @@ function TimeGrid({
                 key={day}
                 type="button"
                 onClick={() => onPickDay(day)}
-                className="group flex flex-col items-center gap-0.5 border-l border-[#242429] py-2 outline-none"
+                className="group flex flex-col items-center gap-0.5 border-l border-border py-2 outline-none"
               >
-                <span className="text-[11px] capitalize text-[#a1a1aa]">{fmt(day, { weekday: 'short' })}</span>
+                <span className="text-[11px] capitalize text-muted-foreground">{fmt(day, { weekday: 'short' })}</span>
                 <span
                   className={cn(
-                    'grid size-8 place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors group-hover:bg-[#2a2a30]',
-                    today === day && 'bg-[#438BFF] text-white group-hover:bg-[#438BFF]',
+                    'grid size-8 place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors group-hover:bg-muted',
+                    today === day && 'bg-ring text-foreground group-hover:bg-ring',
                   )}
                 >
                   {Number(day.slice(8))}
@@ -342,12 +342,12 @@ function TimeGrid({
               </button>
             ))}
           </div>
-          <div className="grid border-t border-[#242429]" style={{ gridTemplateColumns: columns }}>
-            <div className="px-1 py-1.5 text-right text-[10px] text-[#6b6b73]">Journée</div>
+          <div className="grid border-t border-border" style={{ gridTemplateColumns: columns }}>
+            <div className="px-1 py-1.5 text-right text-[10px] text-muted-foreground">Journée</div>
             {days.map((day) => {
               const { allDay } = splitDay(itemsOf(day));
               return (
-                <div key={day} className="min-h-8 space-y-0.5 border-l border-[#242429] p-1">
+                <div key={day} className="min-h-8 space-y-0.5 border-l border-border p-1">
                   {allDay.map((item, index) => (
                     <ItemChip key={itemKey(item, index)} item={item} index={index} onOpen={(i) => onOpen(i, day)} />
                   ))}
@@ -363,7 +363,7 @@ function TimeGrid({
             {hours.slice(1).map((hour) => (
               <span
                 key={hour}
-                className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums text-[#6b6b73]"
+                className="absolute right-2 -translate-y-1/2 text-[10px] tabular-nums text-muted-foreground"
                 style={{ top: (hour - START_H) * HOUR_H }}
               >
                 {pad(hour)}:00
@@ -379,8 +379,8 @@ function TimeGrid({
               <div
                 key={day}
                 className={cn(
-                  'relative cursor-crosshair touch-pan-y select-none border-l border-[#242429]',
-                  today === day && 'bg-white/[0.02]',
+                  'relative cursor-crosshair touch-pan-y select-none border-l border-border',
+                  today === day && 'bg-muted/40',
                   conflicts.has(day) && 'bg-orange-500/[0.05]',
                 )}
                 style={{ height: gridHeight, backgroundImage: lines }}
@@ -417,7 +417,7 @@ function TimeGrid({
 
                 {ghost && (
                   <div
-                    className="pointer-events-none absolute inset-x-1 z-10 rounded-md border border-dashed border-[#438BFF] bg-[#438BFF]/15 px-1.5 py-1 text-[11px] text-[#A9C8FF]"
+                    className="pointer-events-none absolute inset-x-1 z-10 rounded-md border border-dashed border-ring bg-ring/15 px-1.5 py-1 text-[11px] text-foreground"
                     style={{
                       top: ((ghost.start - START_H * 60) / 60) * HOUR_H,
                       height: ((ghost.end - ghost.start) / 60) * HOUR_H - 2,
@@ -462,17 +462,17 @@ function MiniMonth({
   return (
     <div className="w-60 shrink-0">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-sm font-medium capitalize text-[#f5f5f5]">{fmt(`${month}-01`, { month: 'long', year: 'numeric' })}</span>
+        <span className="text-sm font-medium capitalize text-foreground">{fmt(`${month}-01`, { month: 'long', year: 'numeric' })}</span>
         <div className="flex gap-1">
-          <button type="button" aria-label="Mois précédent" onClick={() => onNav(-1)} className="grid size-6 place-items-center rounded text-[#a1a1aa] hover:bg-[#1f1f24] hover:text-[#f5f5f5]">
+          <button type="button" aria-label="Mois précédent" onClick={() => onNav(-1)} className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
             <ChevronLeft className="size-4" />
           </button>
-          <button type="button" aria-label="Mois suivant" onClick={() => onNav(1)} className="grid size-6 place-items-center rounded text-[#a1a1aa] hover:bg-[#1f1f24] hover:text-[#f5f5f5]">
+          <button type="button" aria-label="Mois suivant" onClick={() => onNav(1)} className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
             <ChevronRight className="size-4" />
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 text-center text-[10px] text-[#6b6b73]">
+      <div className="grid grid-cols-7 text-center text-[10px] text-muted-foreground">
         {WEEKDAYS.map((day) => (
           <span key={day} className="py-1">
             {day[0]}
@@ -491,19 +491,19 @@ function MiniMonth({
               aria-label={fmt(key, { weekday: 'long', day: 'numeric', month: 'long' })}
               aria-current={selected ? 'date' : undefined}
               className={cn(
-                'relative grid h-8 place-items-center rounded-full text-xs tabular-nums outline-none transition-colors hover:bg-[#1f1f24] focus-visible:ring-2 focus-visible:ring-[#438BFF]',
-                key.slice(0, 7) === month ? 'text-[#f5f5f5]' : 'text-[#6b6b73]',
-                today === key && !selected && 'font-semibold text-[#438BFF]',
+                'relative grid h-8 place-items-center rounded-full text-xs tabular-nums outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+                key.slice(0, 7) === month ? 'text-foreground' : 'text-muted-foreground',
+                today === key && !selected && 'font-semibold text-ring',
               )}
             >
               {selected && (
                 <motion.span
                   layoutId="mini-selected"
-                  className="absolute inset-0.5 rounded-full bg-[#f5f5f5]"
+                  className="absolute inset-0.5 rounded-full bg-primary"
                   transition={{ type: 'spring', stiffness: 500, damping: 36 }}
                 />
               )}
-              <span className={cn('relative', selected && 'font-semibold text-[#131316]')}>{Number(key.slice(8))}</span>
+              <span className={cn('relative', selected && 'font-semibold text-primary-foreground')}>{Number(key.slice(8))}</span>
               {kinds.length > 0 && (
                 <span className="absolute bottom-0.5 flex gap-0.5">
                   {kinds.map((kind) => (
@@ -607,25 +607,25 @@ function ComposeModal({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        className="relative w-full max-w-lg space-y-4 rounded-2xl border border-[#242429] bg-[#131316] p-5 text-[#f5f5f5] shadow-2xl"
+        className="relative w-full max-w-lg space-y-4 rounded-2xl border border-border bg-card p-5 text-foreground shadow-2xl"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold">Nouvel événement</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="grid size-8 place-items-center rounded-md text-[#a1a1aa] hover:bg-[#1f1f24] hover:text-[#f5f5f5]">
+          <button type="button" onClick={onClose} aria-label="Fermer" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
             <X className="size-4" />
           </button>
         </div>
 
         <input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre (ex. Rendez-vous Camille et Alexandre)" className={cn(INPUT, 'text-base')} />
 
-        <div role="group" aria-label="Type d’événement" className="flex gap-1 rounded-lg border border-[#2e2e35] bg-[#0e0e11] p-1">
+        <div role="group" aria-label="Type d’événement" className="flex gap-1 rounded-lg border border-border bg-card p-1">
           {kinds.map((option) => (
             <button
               key={option}
               type="button"
               aria-pressed={kind === option}
               onClick={() => pickKind(option)}
-              className={cn('relative flex-1 rounded-md px-3 py-1.5 text-sm transition-colors', kind === option ? 'text-[#f5f5f5]' : 'text-[#a1a1aa] hover:text-[#f5f5f5]')}
+              className={cn('relative flex-1 rounded-md px-3 py-1.5 text-sm transition-colors', kind === option ? 'text-foreground' : 'text-muted-foreground hover:text-foreground')}
             >
               {kind === option && (
                 <motion.span
@@ -641,22 +641,22 @@ function ComposeModal({
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <label className="col-span-2 space-y-1 text-xs text-[#a1a1aa] sm:col-span-1">
+          <label className="col-span-2 space-y-1 text-xs text-muted-foreground sm:col-span-1">
             Date
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={INPUT} />
           </label>
-          <label className="space-y-1 text-xs text-[#a1a1aa]">
+          <label className="space-y-1 text-xs text-muted-foreground">
             Début
             <input type="time" step={SNAP * 60} value={start} disabled={allDay} onChange={(e) => setStart(e.target.value)} className={cn(INPUT, allDay && 'opacity-40')} />
           </label>
-          <label className="space-y-1 text-xs text-[#a1a1aa]">
+          <label className="space-y-1 text-xs text-muted-foreground">
             Fin
             <input type="time" step={SNAP * 60} value={end} disabled={allDay} onChange={(e) => setEnd(e.target.value)} className={cn(INPUT, allDay && 'opacity-40')} />
           </label>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-[#d4d4d8]">
-          <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-4 accent-[#438BFF]" />
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-4 accent-ring" />
           Toute la journée
         </label>
 
@@ -678,14 +678,14 @@ function ComposeModal({
         </AnimatePresence>
 
         {kind !== 'reserve' && calendars.length > 1 && (
-          <label className="block space-y-1 text-xs text-[#a1a1aa]">
+          <label className="block space-y-1 text-xs text-muted-foreground">
             Compte Google Agenda
             <select value={destinationId ?? ''} onChange={(e) => setDestinationId(Number(e.target.value))} className={INPUT}>
               {calendars.map((calendar) => <option key={calendar.id} value={calendar.id}>{calendar.email}</option>)}
             </select>
           </label>
         )}
-        <p className="text-xs text-[#a1a1aa]">
+        <p className="text-xs text-muted-foreground">
           {kind === 'reserve'
             ? 'La date est bloquée dans Aumatly : elle n’est plus proposée aux clients.'
             : `L’événement est écrit dans Google Agenda${calendars.length === 1 ? ` (${calendars[0]!.email})` : ''}.`}
@@ -699,7 +699,7 @@ function ComposeModal({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f5f5f5] px-4 text-sm font-medium text-[#131316] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}
             Créer
@@ -748,38 +748,38 @@ function DetailDrawer({
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-        className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-[#242429] bg-[#131316] p-5 text-[#f5f5f5] shadow-2xl"
+        className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-border bg-card p-5 text-foreground shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: c.bg, color: c.text }}>
             {c.label}
           </span>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="grid size-8 place-items-center rounded-md text-[#a1a1aa] hover:bg-[#1f1f24] hover:text-[#f5f5f5]">
+          <button type="button" onClick={onClose} aria-label="Fermer" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
             <X className="size-4" />
           </button>
         </div>
 
         <h3 className="mt-4 text-xl font-semibold leading-snug">{item.label}</h3>
 
-        <dl className="mt-5 space-y-3 text-sm text-[#d4d4d8]">
+        <dl className="mt-5 space-y-3 text-sm text-foreground">
           <div className="flex items-center gap-2.5">
-            <CalendarDays className="size-4 shrink-0 text-[#6b6b73]" />
+            <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
             <dd className="capitalize">{fmt(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</dd>
           </div>
           <div className="flex items-center gap-2.5">
-            <Clock className="size-4 shrink-0 text-[#6b6b73]" />
+            <Clock className="size-4 shrink-0 text-muted-foreground" />
             <dd>{item.startTime ? `${item.startTime}${item.endTime ? ` – ${item.endTime}` : ''}` : 'Toute la journée'}</dd>
           </div>
           {item.location && (
             <div className="flex items-center gap-2.5">
-              <MapPin className="size-4 shrink-0 text-[#6b6b73]" />
+              <MapPin className="size-4 shrink-0 text-muted-foreground" />
               <dd>{item.location}</dd>
             </div>
           )}
           {item.notes && (
             <div className="flex items-start gap-2.5">
-              <StickyNote className="mt-0.5 size-4 shrink-0 text-[#6b6b73]" />
-              <dd className="whitespace-pre-wrap text-[#a1a1aa]">{item.notes}</dd>
+              <StickyNote className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <dd className="whitespace-pre-wrap text-muted-foreground">{item.notes}</dd>
             </div>
           )}
         </dl>
@@ -951,10 +951,10 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-[#438BFF]/20"
+              className="absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-muted"
             >
               <motion.div
-                className="h-full w-1/3 bg-[#438BFF]"
+                className="h-full w-1/3 bg-foreground/60"
                 animate={{ x: ['-100%', '300%'] }}
                 transition={{ duration: 1, repeat: Infinity, ease: 'easeInOut' }}
               />
@@ -963,7 +963,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
         </AnimatePresence>
 
         {/* Barre d’outils */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#242429] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={BTN} title="Raccourci : T" onClick={() => go(today ?? localTodayKey(), view)}>
               Aujourd’hui
@@ -981,7 +981,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.14 }}
-                className="ml-1 text-lg font-semibold capitalize text-[#f5f5f5]"
+                className="ml-1 text-lg font-semibold capitalize text-foreground"
               >
                 {title}
               </motion.h2>
@@ -989,7 +989,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
           </div>
 
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="Changer de vue" className="flex rounded-lg border border-[#2e2e35] bg-[#0e0e11] p-0.5">
+            <div role="group" aria-label="Changer de vue" className="flex rounded-lg border border-border bg-card p-0.5">
               {VIEWS.map((option) => {
                 const active = view === option.id;
                 return (
@@ -999,12 +999,12 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                     aria-pressed={active}
                     title={`Raccourci : ${option.shortcut}`}
                     onClick={() => go(cursor, option.id)}
-                    className={cn('relative rounded-md px-3 py-1 text-sm transition-colors', active ? 'text-[#131316]' : 'text-[#a1a1aa] hover:text-[#f5f5f5]')}
+                    className={cn('relative rounded-md px-3 py-1 text-sm transition-colors', active ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
                   >
                     {active && (
                       <motion.span
                         layoutId="view-pill"
-                        className="absolute inset-0 rounded-md bg-[#f5f5f5]"
+                        className="absolute inset-0 rounded-md bg-primary"
                         transition={{ type: 'spring', stiffness: 500, damping: 38 }}
                       />
                     )}
@@ -1019,7 +1019,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                 title="Raccourci : C"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => openComposer(cursor)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#438BFF] px-3 text-sm font-medium text-white transition-colors hover:bg-[#5a9aff]"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 <Plus className="size-4" />
                 Nouvel événement
@@ -1029,7 +1029,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
         </div>
 
         {/* Filtres par type */}
-        <div className="flex flex-wrap gap-2 border-b border-[#242429] px-4 py-2.5">
+        <div className="flex flex-wrap gap-2 border-b border-border px-4 py-2.5">
           {filterKinds.map((kind) => {
             const on = !hidden.has(kind);
             return (
@@ -1040,7 +1040,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                 onClick={() => toggleKind(kind)}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
-                  on ? 'border-transparent' : 'border-[#2e2e35] text-[#6b6b73] hover:text-[#a1a1aa]',
+                  on ? 'border-transparent' : 'border-border text-muted-foreground hover:text-muted-foreground',
                 )}
                 style={on ? { backgroundColor: KIND[kind].bg, color: KIND[kind].text } : undefined}
               >
@@ -1048,7 +1048,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                   <AnimatePresence initial={false}>
                     {on && (
                       <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ duration: 0.12 }}>
-                        <Check className="size-2.5 text-[#131316]" strokeWidth={3} />
+                        <Check className="size-2.5 text-primary-foreground" strokeWidth={3} />
                       </motion.span>
                     )}
                   </AnimatePresence>
@@ -1060,7 +1060,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
         </div>
 
         <div className="flex">
-          <div className="hidden border-r border-[#242429] p-4 lg:block">
+          <div className="hidden border-r border-border p-4 lg:block">
             <MiniMonth cursor={cursor} today={today} itemsOf={itemsOf} onPick={pickDay} onNav={(dir) => go(addMonths(cursor, dir), view, dir)} />
           </div>
 
@@ -1076,9 +1076,9 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                 transition={{ duration: 0.16, ease: 'easeOut' }}
               >
                 {view === 'mois' && (
-                  <div className="grid grid-cols-7 gap-px bg-[#242429]">
+                  <div className="grid grid-cols-7 gap-px bg-muted">
                     {WEEKDAYS.map((day) => (
-                      <div key={day} className="bg-[#1a1a1f] px-2 py-2 text-center text-xs font-medium text-[#a1a1aa]">
+                      <div key={day} className="bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground">
                         {day}
                       </div>
                     ))}
@@ -1090,7 +1090,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                           key={key}
                           className={cn(
                             'group relative min-h-28 min-w-0 p-1.5',
-                            inMonth ? 'bg-[#131316] text-[#f5f5f5]' : 'bg-[#0e0e11] text-[#6b6b73]',
+                            inMonth ? 'bg-card text-foreground' : 'bg-card text-muted-foreground',
                             conflicts.has(key) && CONFLICT,
                           )}
                         >
@@ -1100,7 +1100,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                                 type="button"
                                 aria-label={`Créer un événement le ${fmt(key, { day: 'numeric', month: 'long' })}`}
                                 onClick={() => openComposer(key)}
-                                className="grid size-6 place-items-center rounded-full text-[#a1a1aa] opacity-0 transition-opacity hover:bg-[#2a2a30] hover:text-[#f5f5f5] focus-visible:opacity-100 group-hover:opacity-100"
+                                className="grid size-6 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
                               >
                                 <Plus className="size-3.5" />
                               </button>
@@ -1110,8 +1110,8 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                               onClick={() => pickDay(key)}
                               aria-label={`Voir le ${fmt(key, { weekday: 'long', day: 'numeric', month: 'long' })}`}
                               className={cn(
-                                'size-6 rounded-full text-xs tabular-nums transition-colors hover:bg-[#2a2a30]',
-                                today === key && 'bg-[#438BFF] font-semibold text-white hover:bg-[#438BFF]',
+                                'size-6 rounded-full text-xs tabular-nums transition-colors hover:bg-muted',
+                                today === key && 'bg-ring font-semibold text-foreground hover:bg-ring',
                               )}
                             >
                               {Number(key.slice(8))}
@@ -1125,7 +1125,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
                             ))}
                             {list.length > 3 && (
                               <li>
-                                <button type="button" onClick={() => pickDay(key)} className="px-1.5 text-[11px] text-[#a1a1aa] hover:underline">
+                                <button type="button" onClick={() => pickDay(key)} className="px-1.5 text-[11px] text-muted-foreground hover:underline">
                                   +{list.length - 3} autres
                                 </button>
                               </li>
@@ -1167,7 +1167,7 @@ export function AgendaCalendar({ monthKey, initialView, initialDate, items, conf
           </div>
         </div>
 
-        <p className="hidden border-t border-[#242429] px-4 py-3 text-xs text-[#a1a1aa] sm:block">
+        <p className="hidden border-t border-border px-4 py-3 text-xs text-muted-foreground sm:block">
           {canCreate
             ? 'Raccourcis : T aujourd’hui, M mois, W semaine, D jour, C créer, flèches gauche et droite pour naviguer. Dans les vues Semaine et Jour, glissez sur la grille pour créer un créneau.'
             : 'Raccourcis : T aujourd’hui, M mois, W semaine, D jour, flèches gauche et droite pour naviguer.'}

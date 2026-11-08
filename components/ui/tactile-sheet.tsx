@@ -34,7 +34,7 @@ const TactileSheet = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed right-0 top-0 z-[60] h-full w-[580px] max-w-full bg-[#121214] border border-[#292929] shadow-2xl",
+          "fixed right-0 top-0 z-[60] h-full w-[580px] max-w-full bg-popover border shadow-2xl",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
           className,

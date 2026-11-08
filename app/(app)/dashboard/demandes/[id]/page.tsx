@@ -61,7 +61,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <Link href="/dashboard/demandes" className="text-muted-foreground hover:text-foreground mb-5 inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="size-4" /> Demandes</Link>
       <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">{lead.coupleName}</h1>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">{lead.coupleName}</h1>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span>{formatWeddingDate(lead.weddingDate) || 'Date inconnue'}</span>
             {lead.location && <span>· {lead.location}</span>}

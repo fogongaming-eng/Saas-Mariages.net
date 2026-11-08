@@ -46,19 +46,19 @@ function PdfPreview({ item }: { item: DriveIndexItem }) {
   if (state.error) return <PreviewMessage item={item} message={state.error} />;
   if (!state.url) {
     return (
-      <div className="flex h-[55vh] items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/30 text-sm text-white/60" role="status">
+      <div className="flex h-[55vh] items-center justify-center gap-2 rounded-xl border border-border bg-black/30 text-sm text-muted-foreground" role="status">
         <Loader2 className="size-4 animate-spin" aria-hidden /> Préparation de l’aperçu…
       </div>
     );
   }
-  return <iframe src={state.url} title={`Aperçu de ${item.name}`} className="h-[60vh] w-full rounded-xl border border-white/10 bg-white" />;
+  return <iframe src={state.url} title={`Aperçu de ${item.name}`} className="h-[60vh] w-full rounded-xl border border-border bg-paper" />;
 }
 
 function PreviewMessage({ item, message }: { item: DriveIndexItem; message: string }) {
   return (
-    <div className="flex h-56 flex-col items-center justify-center gap-3 rounded-xl border border-white/10 bg-black/30 px-6 text-center">
+    <div className="flex h-56 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-black/30 px-6 text-center">
       <DriveKindIcon kind={item.kind} className="size-12" />
-      <p className="text-sm text-white/70">{message}</p>
+      <p className="text-sm text-foreground/80">{message}</p>
     </div>
   );
 }
@@ -72,7 +72,7 @@ function ImagePreview({ item }: { item: DriveIndexItem }) {
       src={`/api/drive/miniature/${encodeURIComponent(item.googleId)}?taille=grande`}
       alt={`Aperçu de ${item.name}`}
       onError={() => setFailed(true)}
-      className="max-h-[60vh] w-full rounded-xl border border-white/10 bg-black/30 object-contain"
+      className="max-h-[60vh] w-full rounded-xl border border-border bg-black/30 object-contain"
     />
   );
 }
@@ -109,18 +109,18 @@ export function DrivePreviewDialog({ item, onClose, onRename, onDelete }: {
 
             <div className="flex flex-wrap items-center gap-2">
               {editor && (
-                <Link href={editor} className="inline-flex items-center gap-2 rounded-lg bg-[var(--tactile-blue)] px-3 py-2 text-sm font-medium text-white hover:opacity-90">
+                <Link href={editor} className="inline-flex items-center gap-2 rounded-lg bg-[var(--tactile-blue)] px-3 py-2 text-sm font-medium text-foreground hover:opacity-90">
                   <PenLine className="size-4" aria-hidden /> Modifier dans Aumatly
                 </Link>
               )}
-              <a href={driveHref(item)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-white hover:bg-white/10">
+              <a href={driveHref(item)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-primary/90/10">
                 <ExternalLink className="size-4" aria-hidden /> Ouvrir dans Drive
               </a>
               <span className="flex-1" />
-              <button type="button" onClick={() => onRename(item)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
+              <button type="button" onClick={() => onRename(item)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-foreground/80 hover:bg-primary/90/10 hover:text-foreground">
                 <Pencil className="size-4" aria-hidden /> Renommer
               </button>
-              <button type="button" onClick={() => onDelete(item)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-white/70 hover:bg-red-500/20 hover:text-red-200">
+              <button type="button" onClick={() => onDelete(item)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-foreground/80 hover:bg-red-500/20 hover:text-red-200">
                 <Trash2 className="size-4" aria-hidden /> Supprimer
               </button>
             </div>

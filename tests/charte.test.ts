@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 
 // Charte sombre (spécification de la refonte, 8 nov. 2026) : surfaces étagées, trois niveaux de texte, un seul accent.
 const css = readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf8');
@@ -60,4 +60,22 @@ test('charte : le texte principal et le texte secondaire restent lisibles (≥ 4
 test('charte : les nouveaux jetons sont utilisables en classes Tailwind', () => {
   assert.match(css, /--color-border-subtle:\s*var\(--border-subtle\)/);
   assert.match(css, /--color-subtle-foreground:\s*var\(--subtle-foreground\)/);
+});
+
+test('charte : aucune couleur écrite en dur dans les pages et composants de l’espace', () => {
+  const root = process.cwd();
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.tsx')) {
+        const hits = readFileSync(path, 'utf8').match(/\[#[0-9a-fA-F]{3,8}\]|\b(?:text|bg|border|divide|ring|outline)-white\b/g);
+        if (hits) offenders.push(`${relative(root, path)} (${hits.length})`);
+      }
+    }
+  };
+  walk(resolve(root, 'app/(app)'));
+  walk(resolve(root, 'components/app'));
+  assert.deepEqual(offenders, []);
 });
