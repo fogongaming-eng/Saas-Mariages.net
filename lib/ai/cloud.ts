@@ -12,9 +12,12 @@ export type CloudResult =
 
 type Env = Record<string, string | undefined>;
 
-/** Modèles par défaut : le moins cher pour les données ; un cran au-dessus pour lire de longs documents du Drive. */
+/**
+ * Modèles par défaut : un modèle léger et sans date d'arrêt pour les données ; un cran au-dessus pour lire de longs
+ * documents du Drive. (Les modèles 2.5 ne sont plus ouverts aux nouvelles clés depuis l'automne 2026.)
+ */
 export const DEFAULT_MODELS: Record<CloudName, Record<CloudPurpose, string>> = {
-  gemini: { data: 'gemini-2.5-flash-lite', drive: 'gemini-2.5-flash' },
+  gemini: { data: 'gemini-3.5-flash-lite', drive: 'gemini-3.8-flash' },
   xai: { data: 'grok-4-1-fast-non-reasoning', drive: 'grok-4-1-fast-reasoning' },
 };
 
@@ -40,8 +43,12 @@ export function cloudPriceCents(name: CloudName, model: string, env: Env = proce
   const output = Number(env[`${prefix}_PRICE_OUTPUT_CENTS_PER_MTOK`]);
   if (Number.isFinite(input) && Number.isFinite(output) && input > 0 && output > 0) return { input, output };
   if (name === 'gemini') {
-    if (/flash-lite/.test(model)) return { input: 10, output: 40 };
-    if (/flash/.test(model)) return { input: 30, output: 250 };
+    // Tarifs publics de Google (novembre 2026), en centimes par million de jetons lus / écrits.
+    if (/2\.5-flash-lite/.test(model)) return { input: 10, output: 40 };
+    if (/3\.1-flash-lite/.test(model)) return { input: 25, output: 150 };
+    if (/flash-lite/.test(model)) return { input: 30, output: 250 };
+    if (/3\.8-flash/.test(model)) return Date.now() < Date.UTC(2027, 0, 1) ? { input: 75, output: 375 } : { input: 150, output: 750 };
+    if (/flash/.test(model)) return { input: 75, output: 375 };
     return { input: 125, output: 1000 };
   }
   return /fast/.test(model) ? { input: 20, output: 50 } : { input: 125, output: 250 };
@@ -145,14 +152,20 @@ export async function cloudStreamJson(
   }
 }
 
-/** Vérification réelle de la clé (liste des modèles chez le fournisseur), pour la page Paramètres > IA. */
-export async function cloudCheck(fetchFn: typeof fetch = fetch, env: Env = process.env): Promise<'operationnelle' | 'cle_refusee' | 'injoignable' | 'absente'> {
+/**
+ * Vérification réelle de la clé (liste des modèles chez le fournisseur), pour la page Paramètres > IA : la clé doit être
+ * acceptée, et le modèle utilisé doit figurer dans la liste quand le fournisseur en donne une.
+ */
+export async function cloudCheck(fetchFn: typeof fetch = fetch, env: Env = process.env): Promise<'operationnelle' | 'cle_refusee' | 'modele_absent' | 'injoignable' | 'absente'> {
   const config = cloudConfig('data', env);
   if (!config) return 'absente';
   try {
     const response = await fetchFn(`${config.baseUrl}/models`, { headers: { Authorization: `Bearer ${config.apiKey}` }, signal: AbortSignal.timeout(5_000) });
     if (response.status === 401 || response.status === 403 || response.status === 400) return 'cle_refusee';
-    return response.ok ? 'operationnelle' : 'injoignable';
+    if (!response.ok) return 'injoignable';
+    const body = await response.json().catch(() => null) as { data?: { id?: unknown }[] } | null;
+    const ids = (body?.data ?? []).map((entry) => String(entry.id ?? '').replace(/^models\//, ''));
+    return ids.length && !ids.includes(config.model) ? 'modele_absent' : 'operationnelle';
   } catch {
     return 'injoignable';
   }

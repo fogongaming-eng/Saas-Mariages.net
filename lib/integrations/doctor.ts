@@ -159,6 +159,13 @@ export async function checkAi(ctx: DoctorContext): Promise<Check> {
         url: cloud.name === 'gemini' ? 'https://aistudio.google.com/apikey' : 'https://console.x.ai',
       };
     }
+    if (state === 'modele_absent') {
+      const variable = cloud.name === 'gemini' ? 'GEMINI_MODEL' : 'XAI_MODEL';
+      return {
+        id: 'ia', label: 'IA', state: 'erreur', detail: `Le modèle « ${cloud.model} » n’est pas ouvert à cette clé ${cloud.label}.`,
+        todo: `Choisissez un modèle listé par le fournisseur dans ${variable} (fichier .env), ou recréez la clé dans un nouveau projet.`,
+      };
+    }
     return { id: 'ia', label: 'IA', state: 'action_manuelle', detail: `${cloud.label} ne répond pas pour l’instant.`, todo: 'Vérifiez la connexion Internet de cet ordinateur, puis relancez Aumatly.' };
   }
   const model = ctx.env.OLLAMA_MODEL;

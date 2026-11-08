@@ -71,7 +71,7 @@ test('IA Gemini : vérifiée par un vrai appel ; une clé refusée est signalée
   const ok = (async () => Response.json({ data: [] })) as unknown as typeof fetch;
   const live = await checkAi({ env: { GEMINI_API_KEY: 'k' }, fetch: ok });
   assert.equal(live.state, 'operationnelle');
-  assert.match(live.detail, /gemini-2\.5-flash-lite/);
+  assert.match(live.detail, /gemini-3\.5-flash-lite/);
   const refused = (async () => new Response('', { status: 403 })) as unknown as typeof fetch;
   const bad = await checkAi({ env: { GEMINI_API_KEY: 'k' }, fetch: refused });
   assert.equal(bad.state, 'erreur');

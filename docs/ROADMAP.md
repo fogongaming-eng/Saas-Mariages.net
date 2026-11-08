@@ -471,3 +471,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-07 — Tableur Aumatly d'une grande boîte : la mise à jour des onglets Demandes et E-mails échouait par délai
   dépassé (constaté sur le Mac). Elle attend désormais jusqu'à 90 s et reste sous 8 Mo (limite de Google : 10 Mo) en
   laissant de côté les e-mails les plus anciens ; les plus récents sont toujours écrits.
+- 2026-11-08 — Clé Gemini collée dans Aumatly : Paramètres › Intelligence artificielle montre où créer la clé
+  (aistudio.google.com/apikey) et un champ « Collez votre clé Gemini ». La clé est vérifiée chez Google (liste des modèles,
+  comme Aumatly l'utilisera), écrite dans le `.env` de l'ordinateur (remplacée d'un coup, droits gardés) et mise en
+  service sans redémarrer ; jamais réaffichée. Réservé au responsable de l'installation, absent d'un hébergement en ligne.
+  Modèles par défaut passés à `gemini-3.5-flash-lite` (données) et `gemini-3.8-flash` (Drive) : les modèles 2.5 ne sont
+  plus ouverts aux nouvelles clés ; la vérification signale un modèle non ouvert à la clé.
