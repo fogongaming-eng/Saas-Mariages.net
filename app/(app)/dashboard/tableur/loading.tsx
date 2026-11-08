@@ -1,15 +1,18 @@
-/** Affiché dès le clic, le temps que la page des tableaux (ou le tableau ouvert) arrive du serveur. */
+/** Affiché dès le clic, le temps que le tableur (ou la liste des tableaux) arrive du serveur. */
 export default function Loading() {
   return (
-    <div aria-busy="true" role="status" aria-label="Chargement des tableaux…">
-      <div className="bg-muted mb-3 h-7 w-40 animate-pulse rounded" />
-      <div className="bg-muted mb-8 h-4 w-full max-w-xl animate-pulse rounded" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="bg-card space-y-3 rounded-2xl border p-3">
-            <div className="bg-muted/60 h-24 animate-pulse rounded-xl" />
-            <div className="bg-muted h-3.5 w-3/4 animate-pulse rounded" />
-            <div className="bg-muted h-3 w-1/2 animate-pulse rounded" />
+    <div aria-busy="true" role="status" aria-label="Ouverture du tableur…">
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="bg-muted h-7 w-48 animate-pulse rounded motion-reduce:animate-none" />
+          <div className="bg-muted mt-2 h-4 w-72 max-w-full animate-pulse rounded motion-reduce:animate-none" />
+        </div>
+        <div className="bg-muted h-9 w-40 shrink-0 animate-pulse rounded-lg motion-reduce:animate-none" />
+      </div>
+      <div className="bg-card overflow-hidden rounded-xl border">
+        {Array.from({ length: 10 }, (_, index) => (
+          <div key={index} className="border-border-subtle flex h-9 border-b last:border-b-0">
+            <div className="bg-muted/40 m-2 w-full animate-pulse rounded motion-reduce:animate-none" />
           </div>
         ))}
       </div>

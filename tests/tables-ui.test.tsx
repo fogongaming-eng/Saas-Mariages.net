@@ -14,6 +14,7 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/(app)/dashboard/tableur/actions", () => actions);
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
+import { TablesPicker } from "@/components/app/tables/tables-picker";
 import { TablesBrowser, modifiedLabel } from "@/components/app/tables/tables-browser";
 import type { PrefillSource } from "@/components/app/tables/new-table-dialog";
 
@@ -27,6 +28,19 @@ const tables = [
   { id: "partage-0001-budget-mariage", name: "Budget mariage", modifiedAt: null, owner: "Léa", lastEditor: null, aumatly: false, managed: null },
 ];
 const props = { tables, proposals: [], sources, templates: [], canManage: true, notice: null, now: "2026-11-07T12:00:00.000Z" };
+
+describe("Tableur : « Tous les tableaux »", () => {
+  it("le bouton ouvre un panneau avec la recherche, « + Nouveau tableau » et la liste", async () => {
+    const user = userEvent.setup();
+    render(<TablesPicker><TablesBrowser {...props} /></TablesPicker>);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tous les tableaux" }));
+    const panel = await screen.findByRole("dialog", { name: "Tous les tableaux" });
+    expect(within(panel).getByRole("searchbox", { name: "Rechercher un tableau" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Nouveau tableau" })).toBeInTheDocument();
+    expect(within(within(panel).getByRole("region", { name: "Vos tableaux" })).getAllByRole("listitem")).toHaveLength(3);
+  });
+});
 
 describe("Tableaux", () => {
   beforeEach(() => vi.clearAllMocks());
