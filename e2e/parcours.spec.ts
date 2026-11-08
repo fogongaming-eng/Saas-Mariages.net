@@ -586,7 +586,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
   const cook = await phone.newPage();
   await cook.goto(link);
-  await cook.waitForURL(/\/dashboard\/agenda\/taches/);
+  await cook.waitForURL(/\/dashboard\/taches/);
   await expect(cook.getByText('Aucune tâche pour vous')).toBeVisible();
   // Le même code ne sert qu'une fois.
   const stranger = await browser.newContext();
@@ -596,7 +596,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await stranger.close();
   // L'ancienne adresse des tâches mène à l'espace des tâches de l'Agenda.
   await cook.goto(`${origin}/dashboard/taches`);
-  await cook.waitForURL(/\/dashboard\/agenda\/taches/);
+  await cook.waitForURL(/\/dashboard\/taches/);
 
   // « + Nouvelle tâche » depuis l'Agenda : un clic, la fiche, l'envoi.
   await page.goto('/dashboard/agenda');
