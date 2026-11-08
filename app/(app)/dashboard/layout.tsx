@@ -3,7 +3,6 @@ import { and, count, eq, ne, or } from 'drizzle-orm';
 import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
-import { SetupGuide } from '@/components/app/setup-guide';
 import { ProfileReview } from '@/components/app/profile-review';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { MainFrame } from '@/components/app/main-frame';
@@ -16,7 +15,6 @@ import { businessProfiles, destinations, deviceTokens, leads, mailItems, notific
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { siteConfig } from '@/lib/config';
-import { loadSetupSteps } from '@/lib/onboarding-data';
 import { isAdminEmail } from '@/lib/admin/service';
 import { feedbackForTeam } from '@/lib/feedback';
 import { getUsage } from '@/lib/leads/service';
@@ -28,13 +26,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const { user, team, plan, role } = await requireTeam();
   const owner = role === 'owner' && user.kind !== 'profil';
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, setupSteps, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread, [{ value: tasks }]] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread, [{ value: tasks }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
     db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
-    loadSetupSteps(team.id),
     feedbackForTeam(db, team.id, 5),
     db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
     getUsage(team.id),
@@ -123,8 +120,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}
-      {/* Une seule fenêtre à la fois : tant que la fiche attend d'être validée, le guide reste en pastille. */}
-      <SetupGuide teamId={team.id} firstName={user.name?.split(' ')[0] ?? null} steps={setupSteps} quiet={review !== null} />
       {review && (
         <ProfileReview
           teamId={team.id}

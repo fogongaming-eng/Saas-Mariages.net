@@ -11,7 +11,7 @@ import type { ProfileProposalResult } from '@/lib/ai/profile-suggestion';
 
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64url');
 
-// Mise en place pré-remplie : les vrais e-mails envoyés (Gmail tenu en mémoire) et les tarifs nourrissent la proposition ;
+// Fiche pré-remplie à l’arrivée : les vrais e-mails envoyés (Gmail tenu en mémoire) et les tarifs nourrissent la proposition ;
 // rien n'est écrit dans le profil, un prix jamais écrit par le prestataire est retiré, et un espace ne lit que ses données.
 test('fiche d’activité préparée par l’IA à partir des e-mails envoyés, validée par le prestataire', async (t) => {
   const client = new PGlite();

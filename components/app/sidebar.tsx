@@ -140,7 +140,7 @@ export function Sidebar({ teamName, userLabel, userImage = null, planName, upgra
           )}
         </div>
       </aside>
-      {/* Le voile laisse libre la barre du haut : sa croix referme le menu ; il passe devant la pastille « Mise en place ». */}
+      {/* Le voile laisse libre la barre du haut : sa croix referme le menu ; il passe devant les fenêtres flottantes. */}
       {open && <button type="button" aria-label="Fermer le menu" className="fixed inset-x-0 top-14 bottom-0 z-[45] bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
     </>
   );
