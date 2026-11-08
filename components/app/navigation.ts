@@ -1,5 +1,5 @@
 import {
-  CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, Mail, Settings, type LucideIcon,
+  CalendarDays, FileSignature, FolderOpen, Inbox, LayoutDashboard, ListChecks, Mail, Settings, Table2, type LucideIcon,
 } from 'lucide-react';
 
 export type Counter = 'newLeads' | 'mailsToReview' | 'todo' | 'tasks';
@@ -18,8 +18,8 @@ export type NavItem = {
 };
 
 /**
- * Le menu : six entrées, une par besoin du prestataire. Les pages sœurs (tâches et rapports de l'accueil, clients des
- * demandes, contrats des devis, documents et tableur des fichiers) sont des onglets en haut de la page.
+ * Le menu : huit entrées, une par besoin du prestataire. Les pages sœurs (rapports de l'accueil, clients des demandes,
+ * contrats des devis, documents des fichiers) sont des onglets soulignés en haut de la page.
  */
 export const NAVIGATION: NavItem[] = [
   {
@@ -32,17 +32,17 @@ export const NAVIGATION: NavItem[] = [
     tabs: [{ href: '/dashboard/demandes', label: 'Demandes' }, { href: '/dashboard/clients', label: 'Clients' }],
   },
   { href: '/dashboard/emails', label: 'E-mails', icon: Mail, counter: 'mailsToReview' },
-  {
-    href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays, counter: 'tasks',
-    tabs: [{ href: '/dashboard/agenda', label: 'Calendrier' }, { href: '/dashboard/agenda/taches', label: 'Tâches' }],
-  },
+  { href: '/dashboard/agenda', label: 'Agenda', icon: CalendarDays },
+  // L'ancienne adresse sous l'Agenda affiche la même page (sans redirection : pas de boucle avec l'ancienne 308).
+  { href: '/dashboard/taches', label: 'Tâches', icon: ListChecks, counter: 'tasks', also: ['/dashboard/agenda/taches'] },
   {
     href: '/dashboard/tarifs', label: 'Devis et contrats', icon: FileSignature,
     tabs: [{ href: '/dashboard/tarifs', label: 'Prestations' }, { href: '/dashboard/contrats', label: 'Contrats et paiements' }],
   },
+  { href: '/dashboard/tableur', label: 'Tableur', icon: Table2 },
   {
     href: '/dashboard/fichiers', label: 'Fichiers', icon: FolderOpen,
-    tabs: [{ href: '/dashboard/fichiers', label: 'Drive' }, { href: '/dashboard/documents', label: 'Documents' }, { href: '/dashboard/tableur', label: 'Tableaux' }],
+    tabs: [{ href: '/dashboard/fichiers', label: 'Drive' }, { href: '/dashboard/documents', label: 'Documents' }],
   },
 ];
 
@@ -70,11 +70,17 @@ export function matches(pathname: string, href: string): boolean {
   return EXACT.has(href) ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** L'entrée du menu (ou « Paramètres ») à laquelle appartient la page ouverte. */
+/**
+ * L'entrée du menu (ou « Paramètres ») à laquelle appartient la page ouverte : le lien le plus précis gagne
+ * (« /dashboard/agenda/taches » appartient aux Tâches, pas à l'Agenda).
+ */
 export function sectionOf(pathname: string): NavItem | null {
+  let best: { item: NavItem; length: number } | null = null;
   for (const item of [...NAVIGATION, SETTINGS]) {
     const links = [item.href, ...(item.tabs ?? []).map((tab) => tab.href), ...(item.also ?? [])];
-    if (links.some((href) => matches(pathname, href))) return item;
+    for (const href of links) {
+      if (matches(pathname, href) && (!best || href.length > best.length)) best = { item, length: href.length };
+    }
   }
-  return null;
+  return best?.item ?? null;
 }

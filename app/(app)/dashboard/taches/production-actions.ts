@@ -18,6 +18,7 @@ async function actor(): Promise<Actor> {
 }
 
 function refresh() {
+  revalidatePath('/dashboard/taches');
   revalidatePath('/dashboard/agenda', 'layout');
   revalidatePath('/dashboard');
 }

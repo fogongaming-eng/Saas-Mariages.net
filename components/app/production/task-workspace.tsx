@@ -130,7 +130,7 @@ export function TaskWorkspace({ tasks, initialDetail, initialSelected, members, 
           {([['moi', 'Les miennes'], ['equipe', 'Toute l’équipe']] as const).map(([key, text]) => (
             <Link
               key={key}
-              href={key === 'moi' ? '/dashboard/agenda/taches' : '/dashboard/agenda/taches?portee=equipe'}
+              href={key === 'moi' ? '/dashboard/taches' : '/dashboard/taches?portee=equipe'}
               aria-current={scope === key ? 'page' : undefined}
               className={cn('rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors', scope === key ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground hover:text-foreground')}
             >

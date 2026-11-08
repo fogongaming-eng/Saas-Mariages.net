@@ -22,7 +22,7 @@ export function announce(title: string, body?: string) {
   window.dispatchEvent(new CustomEvent(NOTICE_EVENT, { detail: { title, body: body ?? null } }));
 }
 
-const taskHref = (event: Pick<TeamEvent, 'taskId'>) => event.taskId ? `/dashboard/agenda/taches?tache=${event.taskId}` : '/dashboard/agenda/taches';
+const taskHref = (event: Pick<TeamEvent, 'taskId'>) => event.taskId ? `/dashboard/taches?tache=${event.taskId}` : '/dashboard/taches';
 
 /**
  * Indications de l'équipe en direct, sur chaque appareil du membre : un compteur sur la cloche, une petite bulle quand

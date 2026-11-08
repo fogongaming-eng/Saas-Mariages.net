@@ -1,10 +1,51 @@
-import { permanentRedirect } from 'next/navigation';
+import type { Metadata } from 'next';
+import { requireTeam } from '@/lib/team';
+import { listTasks, taskDetail, ProductionError } from '@/lib/production/service';
+import { newTaskData } from '@/lib/production/new-task-data';
+import { taskProposals } from '@/lib/production/proposals';
+import { buildTimeline } from '@/lib/production/timeline';
+import { TaskWorkspace } from '@/components/app/production/task-workspace';
 
-/** Les tâches vivent désormais dans l'Agenda : les anciens liens (indications, favoris) y mènent, fiche comprise. */
-export default async function OldTasksPage({ searchParams }: { searchParams: Promise<{ tache?: string; vue?: string }> }) {
+export const metadata: Metadata = { title: 'Tâches' };
+export const dynamic = 'force-dynamic';
+
+const HISTORY_DAYS = 30;
+
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ tache?: string; portee?: string; vue?: string }> }) {
+  const { user, team, role } = await requireTeam();
   const params = await searchParams;
-  const next = new URLSearchParams();
-  if (params.tache && /^\d+$/.test(params.tache)) next.set('tache', params.tache);
-  if (params.vue === 'equipe') next.set('portee', 'equipe');
-  permanentRedirect(`/dashboard/agenda/taches${next.size ? `?${next.toString()}` : ''}`);
+  // « vue=equipe » : anciens liens (indications, favoris) d'avant le passage par l'Agenda.
+  const scope = params.portee === 'equipe' || params.vue === 'equipe' ? 'equipe' : 'moi';
+  const now = new Date();
+  const [all, data, proposals] = await Promise.all([
+    listTasks(team.id, { doneSince: new Date(now.getTime() - HISTORY_DAYS * 86_400_000) }),
+    newTaskData(team.id, user.id),
+    role === 'owner' ? taskProposals(team.id) : Promise.resolve([]),
+  ]);
+  // « Les miennes » : celles que je réalise et celles que j'ai envoyées (pour suivre leur avancement).
+  const tasks = scope === 'equipe' ? all : all.filter((task) => task.assignee?.id === user.id || task.createdBy?.id === user.id);
+  const asked = Number(params.tache);
+  const selected = Number.isInteger(asked) && tasks.some((task) => task.id === asked) ? asked : buildTimeline(tasks, now, user.id).current;
+  let detail = null;
+  if (selected) {
+    try {
+      detail = await taskDetail(team.id, selected);
+    } catch (error) {
+      if (!(error instanceof ProductionError)) throw error;
+    }
+  }
+  return (
+    <TaskWorkspace
+      tasks={tasks}
+      initialDetail={detail}
+      initialSelected={selected}
+      members={data.members}
+      me={user.id}
+      isOwner={role === 'owner'}
+      scope={scope}
+      newTask={data}
+      now={now.toISOString()}
+      proposals={proposals}
+    />
+  );
 }

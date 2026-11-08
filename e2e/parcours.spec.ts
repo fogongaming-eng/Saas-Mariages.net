@@ -86,7 +86,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   await login(page);
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
-    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
+    '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
     '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
     '/dashboard/clients', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
@@ -100,25 +100,25 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   await expect(page.getByText('Aucun e-mail trié pour l’instant')).toBeVisible();
 });
 
-test('abonnement : la pastille du haut montre l’offre et ses limites, le profil du menu propose l’offre', async ({ page }, info) => {
+test('abonnement : le menu du compte, en haut à droite, mène à l’offre et à ses limites', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard');
-  // Plus de « Google connecté » ni de montant signé en haut de page.
+  // Plus de « Google connecté » ni de montant signé en haut de page ; plus d'offre à saisir dans la barre latérale.
   await expect(page.getByText(/€ signés/)).toHaveCount(0);
   await expect(page.getByText(/^Google connecté/)).toHaveCount(0);
-  if (info.project.name === 'ordinateur') {
-    await page.getByRole('button', { name: /Abonnement : offre/ }).click();
-    await expect(page.getByRole('list', { name: 'Limites de l’offre' })).toBeVisible();
-    await expect(page.getByText(/Réponses rédigées par l’IA/)).toBeVisible();
-    await page.getByRole('link', { name: /Voir les offres/ }).click();
-    await expect(page).toHaveURL(/\/dashboard\/abonnement$/);
-    await expect(page.getByRole('heading', { name: 'Les offres' })).toBeVisible();
-  } else {
-    await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
-  }
-  const profile = page.getByLabel('Votre profil');
-  await expect(profile.getByText(/^Offre /)).toBeVisible();
-  await expect(profile.getByRole('link', { name: /Profiter de l’offre/ })).toHaveAttribute('href', '/dashboard/abonnement');
+  await expect(page.getByRole('link', { name: /Profiter de l’offre/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Votre compte' }).filter({ visible: true }).first().click();
+  const plan = page.getByRole('menuitem', { name: /Abonnement/ });
+  await expect(page.getByRole('menuitem', { name: 'Aide et support' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Se déconnecter' })).toBeVisible();
+  await plan.click();
+  await expect(page).toHaveURL(/\/dashboard\/abonnement$/);
+  const limits = page.getByRole('list', { name: 'Limites de l’offre' });
+  await expect(limits.getByText(/Réponses rédigées par l’IA/)).toBeVisible();
+  await expect(limits.getByText('Profils')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Les offres' })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'rien ne déborde').toBeLessThanOrEqual(1);
 });
 
 test('document : la rédaction par l’IA se lance d’un clic sur un modèle, sans long texte à écrire', async ({ page }) => {
@@ -364,7 +364,7 @@ test('retours : le prestataire écrit, l’équipe d’agents lit les signaux av
   const marker = `${info.project.name} ${Math.random().toString(36).slice(2, 8)}`;
   const message = `Pouvoir exporter le devis en PDF (${marker})`;
   const note = `Disponible : bouton « PDF » sur la fiche du devis (${marker}).`;
-  await page.getByRole('button', { name: 'Ouvrir l’aide' }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Votre compte' }).filter({ visible: true }).first().click();
   await page.getByRole('menuitem', { name: 'Une idée ? Un souci ?' }).click();
   const dialog = page.getByRole('dialog', { name: 'Une idée ? Un souci ?' });
   await dialog.getByLabel('Votre message').fill(message);
@@ -391,7 +391,7 @@ test('retours : le prestataire écrit, l’équipe d’agents lit les signaux av
   expect(answered.status()).toBe(200);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Ouvrir l’aide' }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Votre compte' }).filter({ visible: true }).first().click();
   await page.getByRole('menuitem', { name: 'Une idée ? Un souci ?' }).click();
   const item = dialog.getByRole('listitem').filter({ hasText: message });
   await expect(item.getByText(note)).toBeVisible();
@@ -449,7 +449,7 @@ test('appels : téléphone relié par code, annuaire, appel signalé affiché su
   await phoneApi.dispose();
 });
 
-test('menu : six entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
+test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
   await login(page);
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   // Sur téléphone, le menu est replié derrière le bouton du haut (attendu après chaque navigation, sans deviner).
@@ -465,7 +465,7 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   };
   await openPhoneMenu();
   const labels = (await menu.getByRole('link').allInnerTexts()).map((text) => text.replace(/\s*\d+$/, '').trim());
-  expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres', 'Espace fondateur']);
+  expect(labels).toEqual(['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers', 'Paramètres', 'Espace fondateur']);
 
   await menu.getByRole('link', { name: 'Paramètres' }).click();
   await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible();
@@ -494,8 +494,17 @@ test('menu : six entrées claires, Paramètres rassemble tous les réglages, pag
   await page.goto('/dashboard/documents');
   const files = page.getByRole('navigation', { name: 'Fichiers' });
   await expect(files.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-  await files.getByRole('link', { name: 'Tableaux' }).click();
+  // Le tableur a son entrée au menu : plus d'onglet « Tableaux » dans Fichiers.
+  await expect(files.getByRole('link', { name: 'Tableaux' })).toHaveCount(0);
+  await openPhoneMenu();
+  await menu.getByRole('link', { name: 'Tableur' }).click();
   await expect(page).toHaveURL(/\/dashboard\/tableur$/);
+  await openPhoneMenu();
+  await expect(menu.getByRole('link', { name: 'Tableur' })).toHaveAttribute('aria-current', 'page');
+  // L'ancienne adresse des tâches s'ouvre sans boucle, entrée « Tâches » allumée.
+  await page.goto('/dashboard/agenda/taches');
+  await openPhoneMenu();
+  await expect(menu.getByRole('link', { name: /^Tâches/ })).toHaveAttribute('aria-current', 'page');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'les onglets ne débordent pas').toBeLessThanOrEqual(1);
 });
@@ -600,7 +609,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   await create.getByRole('button', { name: /Envoyer la tâche/ }).click();
   await expect(page.getByRole('status').filter({ hasText: '« Foie gras mi-cuit » envoyée.' })).toBeVisible();
   await expect(create).toBeHidden();
-  await page.goto('/dashboard/agenda/taches?portee=equipe');
+  await page.goto('/dashboard/taches?portee=equipe');
 
   // Sur le téléphone, sans recharger : la bulle, puis la tâche affichée en grand, qui demande son temps.
   await expect(cook.getByRole('status').filter({ hasText: 'Nouvelle tâche : Foie gras mi-cuit' }).first()).toBeVisible({ timeout: 20_000 });

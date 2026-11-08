@@ -105,14 +105,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: 'Un clic, la fiche de la tâche, et la personne la reçoit en direct.',
     steps: ['Dans Agenda › Tâches (ou depuis l’accueil), cliquez sur « + Nouvelle tâche ».', 'Indiquez la tâche, pour qui, le client et le devis, l’échéance et le temps si vous le connaissez.', 'Cliquez sur « Envoyer la tâche ».'],
     body: ['La personne choisie la reçoit aussitôt sur ses appareils, indique son temps (marge comprise) et Aumatly la place dans son planning. Elle la valide une fois terminée ; la discussion de la tâche sert aux questions et aux retours.'],
-    action: { label: 'Ouvrir les tâches', href: '/dashboard/agenda/taches' },
+    action: { label: 'Ouvrir les tâches', href: '/dashboard/taches' },
     keywords: ['tâche', 'tache', 'créer', 'envoyer', 'confier', 'planning', 'agenda', 'cuisine', 'équipe'],
   },
   {
     slug: 'taches-devis-signe', topic: 'agenda', title: 'Préparer les tâches d’un devis signé avec l’IA',
     summary: 'Dès la signature, Aumatly propose de préparer les tâches de l’événement.',
     body: ['Sur l’accueil et dans Agenda › Tâches, « Préparer les tâches » ouvre la préparation : l’IA lit le devis et propose la liste, vous la relisez, confiez chaque tâche, puis l’envoyez. « Non merci » écarte la proposition ; elle disparaît aussi dès qu’une tâche cite le devis.'],
-    action: { label: 'Ouvrir les tâches', href: '/dashboard/agenda/taches' },
+    action: { label: 'Ouvrir les tâches', href: '/dashboard/taches' },
     keywords: ['devis signé', 'tâches', 'ia', 'production', 'recettes', 'préparer', 'automatiser'],
   },
   {

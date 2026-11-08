@@ -78,7 +78,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       id: `tache-${task.id}`,
       label: `${task.title}${task.assignee ? ` · ${task.assignee.name}` : ''}`,
       kind: 'production',
-      href: `/dashboard/agenda/taches?tache=${task.id}`,
+      href: `/dashboard/taches?tache=${task.id}`,
       startTime: clock(task.scheduledStart),
       endTime: sameDay ? clock(task.scheduledEnd) : '23:59',
     });
@@ -134,7 +134,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       <LiveRefresh />
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-3">Tâches restantes <Link href="/dashboard/agenda/taches?portee=equipe" className="text-muted-foreground text-sm font-normal underline-offset-4 hover:underline">Ouvrir en grand</Link></CardTitle>
+          <CardTitle className="flex flex-wrap items-center gap-3">Tâches restantes <Link href="/dashboard/taches?portee=equipe" className="text-muted-foreground text-sm font-normal underline-offset-4 hover:underline">Ouvrir en grand</Link></CardTitle>
           <CardDescription>Les tâches de l’équipe, de la plus proche à la plus lointaine : la liste se met à jour d’elle-même.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -146,7 +146,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                 const state = taskState(task);
                 return (
                   <li key={task.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-                    <Link href={`/dashboard/agenda/taches?tache=${task.id}`} className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline">{task.title}</Link>
+                    <Link href={`/dashboard/taches?tache=${task.id}`} className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline">{task.title}</Link>
                     <span className="text-muted-foreground text-xs">
                       {[task.assignee?.name ?? 'à confier', task.lead?.coupleName, task.scheduledStart ? `${new Date(task.scheduledStart).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })} ${clock(task.scheduledStart)}` : null, task.durationMinutes ? formatDuration(task.durationMinutes) : null].filter(Boolean).join(' · ')}
                     </span>

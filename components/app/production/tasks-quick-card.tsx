@@ -30,11 +30,11 @@ export function TasksQuickCard({ tasks, data, me, now, proposals = [] }: { tasks
           </p>
         </div>
         <NewTaskButton data={data} size="sm" variant="outline" />
-        <Button asChild size="sm"><Link href="/dashboard/agenda/taches">Ouvrir mes tâches <ArrowRight /></Link></Button>
+        <Button asChild size="sm"><Link href="/dashboard/taches">Ouvrir mes tâches <ArrowRight /></Link></Button>
       </div>
       {proposals.length > 0 && <TaskProposals proposals={proposals} data={data} className="mt-4" />}
       {task && state && (
-        <Link href={`/dashboard/agenda/taches?tache=${task.id}`} className="hover:bg-muted/60 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 transition-colors">
+        <Link href={`/dashboard/taches?tache=${task.id}`} className="hover:bg-muted/60 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 transition-colors">
           <span className="min-w-0 flex-1">
             <span className="text-muted-foreground block text-xs">
               {GROUP_LABELS[groupOf(task, now)]}{task.scheduledStart && task.scheduledEnd ? ` · ${formatSlot(new Date(task.scheduledStart), new Date(task.scheduledEnd))}` : ''}

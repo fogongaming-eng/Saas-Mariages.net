@@ -28,5 +28,5 @@ export async function connectProfileAction(_: QrState, formData: FormData): Prom
     return { error: 'La connexion n’a pas abouti. Réessayez avec un nouveau QR code.' };
   }
   await openSession(user, undefined, { ttlDays: PROFILE_SESSION_DAYS });
-  redirect('/dashboard/agenda/taches');
+  redirect('/dashboard/taches');
 }

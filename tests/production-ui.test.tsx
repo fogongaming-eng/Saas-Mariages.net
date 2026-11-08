@@ -191,7 +191,7 @@ describe("Indications en direct", () => {
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(await screen.findByRole("status")).toHaveTextContent("Nouvelle tâche : Foie gras mi-cuit");
     expect(calls[1]).toBe("/api/flux?apres=8");
-    expect(screen.getByRole("link", { name: "Voir la tâche" })).toHaveAttribute("href", "/dashboard/agenda/taches?tache=7");
+    expect(screen.getByRole("link", { name: "Voir la tâche" })).toHaveAttribute("href", "/dashboard/taches?tache=7");
     expect(seen).toHaveLength(1);
     const bell = screen.getByRole("button", { name: "Indications de l’équipe : 1 nouvelle" });
     await user.click(bell);

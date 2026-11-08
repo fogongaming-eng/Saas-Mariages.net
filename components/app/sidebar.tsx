@@ -1,18 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Crown, LogOut, Menu, Search, Sparkles, X } from 'lucide-react';
+import { Crown, Menu, Search, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { HelpMenu } from '@/components/app/help-menu';
 import { NAVIGATION, SETTINGS, sectionOf, type Counter, type NavItem } from '@/components/app/navigation';
 import { SettingsNav } from '@/components/app/settings-nav';
-import { signOut } from '@/app/(auth)/actions';
 import { cn } from '@/lib/utils';
-import type { RecentFeedback } from '@/lib/feedback';
 
 export { NAVIGATION, SETTINGS };
 
@@ -26,28 +22,17 @@ export { NAVIGATION, SETTINGS };
  */
 
 export type SidebarProps = {
-  teamName: string;
-  userLabel: string;
-  /** Photo du compte Google relié (sinon les initiales). */
-  userImage?: string | null;
-  planName: string;
-  /** Une offre plus complète existe : bouton « Profiter de l'offre ». */
-  upgrade?: boolean;
   counters: Record<Counter, number>;
-  supportEmail: string;
   isAdmin?: boolean;
-  /** Derniers retours envoyés à l'équipe produit, avec la suite donnée. */
-  feedback?: RecentFeedback[];
-  /** Placé dans la barre du haut sur téléphone (la cloche des indications de l'équipe). */
+  /** Placé dans la barre du haut sur téléphone : la cloche de l'équipe et le menu du compte. */
   mobileExtra?: React.ReactNode;
   /** Réglages sans objet pour la personne connectée (un profil ouvert par QR code n'a pas de compte e-mail). */
   hiddenSettings?: string[];
 };
 
-/** Menu de l'espace : six entrées claires, puis Paramètres. Les pages sœurs sont des onglets en haut des pages. */
-export function Sidebar({ teamName, userLabel, userImage = null, planName, upgrade = true, counters, supportEmail, isAdmin = false, feedback, mobileExtra = null, hiddenSettings = [] }: SidebarProps) {
+/** Menu de l'espace : huit entrées claires, puis Paramètres. Le compte est en haut à droite (avatar). */
+export function Sidebar({ counters, isAdmin = false, mobileExtra = null, hiddenSettings = [] }: SidebarProps) {
   const pathname = usePathname() ?? '';
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const current = sectionOf(pathname);
   // Menu mobile : il se referme dès qu'on change de page.
@@ -81,9 +66,8 @@ export function Sidebar({ teamName, userLabel, userImage = null, planName, upgra
     <>
       <div className="bg-background/90 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur lg:hidden">
         <Brand href="/dashboard" />
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           {mobileExtra}
-          <HelpMenu supportEmail={supportEmail} recentFeedback={feedback} />
           <Button variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open}>
             {open ? <X /> : <Menu />}
           </Button>
@@ -119,37 +103,9 @@ export function Sidebar({ teamName, userLabel, userImage = null, planName, upgra
             </div>
           </nav>
         )}
-        {/* Profil, comme dans les assistants d'IA : photo Google, nom, offre en petit, et l'offre à saisir juste dessous. */}
-        <div className="shrink-0 space-y-3 border-t p-3" aria-label="Votre profil">
-          <div className="flex items-center gap-2.5 pl-1" title={teamName}>
-            <Avatar className="size-9">
-              {userImage && <AvatarImage src={userImage} alt="" referrerPolicy="no-referrer" />}
-              <AvatarFallback className="bg-muted text-foreground text-xs font-semibold">{initials(userLabel)}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-sm font-medium">{userLabel}</p>
-              <p className="text-muted-foreground truncate text-xs">Offre {planName}</p>
-            </div>
-            <HelpMenu supportEmail={supportEmail} align="start" recentFeedback={feedback} />
-            <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={async () => { await signOut(); router.push('/'); router.refresh(); }}><LogOut /></Button>
-          </div>
-          {upgrade && (
-            <Button asChild size="sm" variant="outline" className="w-full">
-              <Link href="/dashboard/abonnement"><Sparkles className="text-primary" /> Profiter de l’offre</Link>
-            </Button>
-          )}
-        </div>
       </aside>
       {/* Le voile laisse libre la barre du haut : sa croix referme le menu ; il passe devant les fenêtres flottantes. */}
       {open && <button type="button" aria-label="Fermer le menu" className="fixed inset-x-0 top-14 bottom-0 z-[45] bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
     </>
   );
-}
-
-/** Initiales tirées du nom ou de l'adresse réelle de la personne connectée. */
-export function initials(label: string): string {
-  const source = label.includes('@') ? label.split('@')[0]!.replace(/[._-]+/g, ' ') : label;
-  const parts = source.trim().split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? `${parts[0]![0]}${parts[1]![0]}` : (parts[0] ?? '').slice(0, 2);
-  return letters.toUpperCase() || 'A';
 }

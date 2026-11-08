@@ -11,8 +11,8 @@ test('accueil : la page du tableau de bord existe', () => {
 
 test('navigation : chaque page de l’espace est accessible depuis la barre latérale ou un menu', () => {
   const sidebar = readFileSync(resolve(root, 'components/app/sidebar.tsx'), 'utf8') + readFileSync(resolve(root, 'components/app/navigation.ts'), 'utf8');
-  // Menu simple : six entrées et Paramètres ; les pages sœurs sont des onglets (navigation.ts).
-  for (const entry of ['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Devis et contrats', 'Fichiers', 'Paramètres']) assert.match(sidebar, new RegExp(`label: '${entry}'`));
+  // Menu simple : huit entrées et Paramètres ; les pages sœurs sont des onglets (navigation.ts).
+  for (const entry of ['Accueil', 'Demandes', 'E-mails', 'Agenda', 'Tâches', 'Devis et contrats', 'Tableur', 'Fichiers', 'Paramètres']) assert.match(sidebar, new RegExp(`label: '${entry}'`));
   // Pages joignables ailleurs : l'aide (menu Aide), « À traiter » (bandeau de l'accueil), les appels entrants et les pages de détail.
   const elsewhere = new Set(['aide', 'notifications']);
   const dashboard = resolve(root, 'app/(app)/dashboard');

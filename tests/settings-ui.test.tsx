@@ -6,7 +6,6 @@ const navigation = vi.hoisted(() => ({ pathname: "/dashboard/automatisations", p
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useRouter: () => ({ push: navigation.push, refresh: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/app/(auth)/actions", () => ({ signOut: vi.fn() }));
-vi.mock("@/components/app/help-menu", () => ({ HelpMenu: () => <button type="button">Aide</button> }));
 
 import { Sidebar } from "@/components/app/sidebar";
 import { SettingsHome } from "@/components/app/settings-home";

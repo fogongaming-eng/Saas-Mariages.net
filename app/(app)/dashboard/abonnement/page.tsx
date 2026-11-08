@@ -3,9 +3,13 @@ import { CreditCard, ExternalLink } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
+import { PlanLimits } from '@/components/app/plan-limits';
 import { PricingTable } from '@/components/pricing-table';
 import { SubmitButton } from '@/components/submit-button';
 import { customerPortalAction } from '@/lib/payments/actions';
+import { count, eq } from 'drizzle-orm';
+import { db } from '@/lib/db/drizzle';
+import { teamMembers } from '@/lib/db/schema';
 import { getUsage } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
 import { paidPlansEnabled } from '@/lib/config';
@@ -19,8 +23,16 @@ const NOTICES: Record<string, string> = { confirme: 'Merci ! Votre abonnement es
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paiement?: string }> }) {
   const { team, plan, role } = await requireTeam();
   const { paiement } = await searchParams;
-  const usage = await getUsage(team.id);
-  const ratio = Math.min(1, usage.aiDrafts / plan.aiDraftsPerMonth);
+  const [usage, [{ value: members }]] = await Promise.all([
+    getUsage(team.id),
+    db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
+  ]);
+  // L'offre en cours, ses limites et où en est le mois : tout vient des compteurs de l'équipe.
+  const limits = [
+    { label: 'Réponses rédigées par l’IA', used: usage.aiDrafts, max: plan.aiDraftsPerMonth, hint: 'Ce mois-ci ; le compteur repart à zéro le 1er.' },
+    { label: 'Demandes reçues ce mois-ci', used: usage.leads, max: null },
+    { label: 'Profils', used: members, max: plan.maxMembers },
+  ];
   return (
     <>
       <PageHeader title="Abonnement" description="Votre forfait, votre consommation et vos factures." />
@@ -32,9 +44,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </CardHeader>
         <CardContent className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
           <div className="max-w-md">
-            <div className="text-muted-foreground mb-1.5 flex justify-between text-sm"><span>Réponses IA ce mois-ci</span><span className="text-foreground font-medium">{usage.aiDrafts} / {plan.aiDraftsPerMonth}</span></div>
-            <div className="bg-muted h-2 overflow-hidden rounded-full"><div className={ratio >= 1 ? 'bg-destructive h-full' : 'bg-primary h-full'} style={{ width: `${ratio * 100}%` }} /></div>
-            <p className="text-muted-foreground mt-2 text-xs">{usage.leads} demande{usage.leads > 1 ? 's' : ''} reçue{usage.leads > 1 ? 's' : ''} ce mois. Compteurs remis à zéro le 1er de chaque mois.</p>
+            <PlanLimits limits={limits} />
           </div>
           {team.stripeCustomerId && role === 'owner' && (
             <form action={customerPortalAction}><SubmitButton variant="outline"><ExternalLink /> Gérer l’abonnement et les factures</SubmitButton></form>

@@ -2,7 +2,7 @@ import { after } from 'next/server';
 import { and, count, eq, ne, or } from 'drizzle-orm';
 import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
-import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
+import { AccountMenu } from '@/components/app/account-menu';
 import { WelcomeSheet } from '@/components/app/welcome-sheet';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { MainFrame } from '@/components/app/main-frame';
@@ -11,13 +11,11 @@ import { EditorBrowserNotice } from '@/components/app/environment-notices';
 import { FluxBell, TeamFluxProvider } from '@/components/app/team-flux';
 import { unreadCount } from '@/lib/production/service';
 import { db } from '@/lib/db/drizzle';
-import { businessProfiles, destinations, deviceTokens, leads, mailItems, notifications, teamMembers, workTasks } from '@/lib/db/schema';
+import { businessProfiles, destinations, deviceTokens, leads, mailItems, notifications, workTasks } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
-import { siteConfig } from '@/lib/config';
 import { isAdminEmail } from '@/lib/admin/service';
 import { feedbackForTeam } from '@/lib/feedback';
-import { getUsage } from '@/lib/leads/service';
 import { ensureGoogleProfile } from '@/lib/google/profile';
 import { googleDestinationsForTeam } from '@/lib/google/connection';
 import { prefillProfile, profileSuggestionFor } from '@/lib/onboarding-ai/prefill';
@@ -26,7 +24,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const { user, team, plan, role } = await requireTeam();
   const owner = role === 'owner' && user.kind !== 'profil';
   // Chaque chiffre affiché autour des pages vient de la base de l'équipe : aucune valeur d'exemple.
-  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, feedback, [{ value: phones }], usage, [{ value: members }], teamUnread, [{ value: tasks }]] = await Promise.all([
+  const [[{ value: newLeads }], [{ value: todo }], [{ value: mailsToReview }], googleRows, feedback, [{ value: phones }], teamUnread, [{ value: tasks }]] = await Promise.all([
     db.select({ value: count() }).from(leads).where(and(eq(leads.teamId, team.id), eq(leads.status, 'nouveau'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ value: count() }).from(mailItems).where(and(eq(mailItems.teamId, team.id), or(eq(mailItems.decidedBy, 'defaut'), eq(mailItems.labeled, false)))),
@@ -34,8 +32,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
     feedbackForTeam(db, team.id, 5),
     db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
-    getUsage(team.id),
-    db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
     unreadCount(team.id, user.id),
     db.select({ value: count() }).from(workTasks).where(and(eq(workTasks.teamId, team.id), eq(workTasks.assigneeId, user.id), ne(workTasks.status, 'terminee'))),
   ]);
@@ -56,40 +52,32 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const googleToComplete = !googleToRenew && google.length > 0 && !google.some((row) => googleLinkComplete(row.config));
   // Photo du compte Google en bas du menu : récupérée une fois, après l'affichage, pour un compte relié avant cette fonction.
   if (!user.image && google.length > 0) after(() => ensureGoogleProfile(user, team.id));
-  // L'offre en cours, ses limites et où en est le mois : tout vient des compteurs de l'équipe.
-  const planSummary: PlanSummary = {
-    name: plan.name,
-    priceEur: plan.priceEur,
-    note: plan.description,
-    limits: [
-      { label: 'Réponses rédigées par l’IA', used: usage.aiDrafts, max: plan.aiDraftsPerMonth, hint: 'Ce mois-ci ; le compteur repart à zéro le 1er.' },
-      { label: 'Demandes reçues ce mois-ci', used: usage.leads, max: null },
-      { label: 'Profils', used: members, max: plan.maxMembers },
-    ],
-    top: plan.key === 'pro' && plan.priceEur > 0,
-  };
+  const account = (
+    <AccountMenu
+      userLabel={user.name || user.email}
+      userEmail={user.email}
+      userImage={user.image}
+      planName={plan.name}
+      recentFeedback={feedback}
+      hideAccount={user.kind === 'profil'}
+    />
+  );
 
   return (
     <TeamFluxProvider initialUnread={teamUnread}>
     <div className="min-h-dvh">
       <Sidebar
-        mobileExtra={<FluxBell />}
+        mobileExtra={<><FluxBell />{account}</>}
         hiddenSettings={user.kind === 'profil' ? ['/dashboard/compte'] : []}
-        teamName={team.name}
-        userLabel={user.name || user.email}
-        userImage={user.image}
-        planName={plan.name}
-        upgrade={!planSummary.top}
         counters={{ newLeads, todo, mailsToReview, tasks }}
-        supportEmail={siteConfig.supportEmail}
         isAdmin={isAdminEmail(user.email)}
-        feedback={feedback}
       />
       <div className="lg:pl-64">
-        <header className="bg-background/80 sticky top-0 z-20 hidden h-14 items-center gap-4 border-b px-6 backdrop-blur sm:flex lg:px-8">
+        {/* Barre du haut (ordinateur) : la cloche de l'équipe, puis le compte. Sur téléphone, la barre du menu les porte. */}
+        <header className="bg-background/80 sticky top-0 z-20 hidden h-14 items-center gap-4 border-b px-8 backdrop-blur lg:flex">
           <div className="ml-auto flex items-center gap-3">
             <FluxBell />
-            <PlanButton plan={planSummary} />
+            {account}
           </div>
         </header>
         <MainFrame top={<>

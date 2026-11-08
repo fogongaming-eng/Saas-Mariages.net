@@ -71,7 +71,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <div className="space-y-8">
         {section('Clients', clients.map((client) => row(`c-${client.id}`, `/dashboard/demandes/${client.id}`, client.name, [client.date ? formatWeddingDate(client.date) : null, client.location, client.email].filter(Boolean).join(' · ') || null)))}
         {section('Devis', quoteRows.map((quote) => row(`d-${quote.id}`, quote.leadId ? `/dashboard/demandes/${quote.leadId}` : '/dashboard/tarifs', `Devis n° ${quote.id}${quote.client ? ` — ${quote.client}` : ''}`, euros(quote.total), quote.status === 'SIGNÉ' ? 'Signé' : quote.status.toLowerCase())))}
-        {section('Tâches', taskRows.map((task) => row(`t-${task.id}`, `/dashboard/agenda/taches?portee=equipe&tache=${task.id}`, task.title, null, task.status === 'terminee' ? 'Terminée' : 'À faire')))}
+        {section('Tâches', taskRows.map((task) => row(`t-${task.id}`, `/dashboard/taches?portee=equipe&tache=${task.id}`, task.title, null, task.status === 'terminee' ? 'Terminée' : 'À faire')))}
         {section('Prestations', items.map((item) => row(`p-${item.id}`, '/dashboard/tarifs', item.name, `${euros(item.price)} / ${item.unit}`)))}
         {section('Réglages', settings.map((entry) => row(`r-${entry.href}`, entry.href, entry.title, entry.description)))}
       </div>
