@@ -27,20 +27,25 @@ describe("Paramètres façon ChatGPT", () => {
     expect(navigation.push).toHaveBeenCalledWith("/dashboard/compte");
   });
 
+  it("barre latérale des réglages : les titres de groupe s’écrivent normalement, sans capitales", () => {
+    render(<Sidebar {...base} />);
+    const group = within(screen.getByRole("navigation", { name: "Paramètres" })).getByText("Vous et votre entreprise");
+    expect(group.className).not.toMatch(/uppercase/);
+  });
+
   it("un profil ouvert par QR code ne voit pas « Mon compte » (il n’a pas d’e-mail à régler)", () => {
     render(<Sidebar {...base} hiddenSettings={["/dashboard/compte"]} />);
     expect(within(screen.getByRole("navigation", { name: "Paramètres" })).queryByRole("link", { name: "Mon compte" })).not.toBeInTheDocument();
   });
 
-  it("accueil des paramètres : la grande recherche filtre les catégories, avec l’état réel de chacune", async () => {
-    const user = userEvent.setup();
-    render(<SettingsHome statuses={{ "/dashboard/automatisations": { label: "Google relié", variant: "success" } }} details={{}} />);
+  it("accueil des paramètres : les catégories et l’état réel de chacune, sans second champ de recherche", () => {
+    render(<SettingsHome statuses={{ "/dashboard/automatisations": { label: "Google relié", variant: "success" } }} details={{}} hidden={["/dashboard/compte"]} />);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     expect(screen.getByText("Google relié")).toBeInTheDocument();
-    await user.type(screen.getByRole("searchbox", { name: "Rechercher dans les paramètres" }), "qr");
-    expect(screen.getByText("1 réglage")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Profils/ })).toHaveAttribute("href", "/dashboard/equipe");
-    await user.clear(screen.getByRole("searchbox", { name: "Rechercher dans les paramètres" }));
-    await user.type(screen.getByRole("searchbox", { name: "Rechercher dans les paramètres" }), "zzz");
-    expect(screen.getByText("Aucun réglage ne correspond")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Profils/ })).toHaveAttribute("href", "/dashboard/equipe");
+    expect(screen.queryByRole("link", { name: /^Mon compte/ })).not.toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings.map((heading) => heading.textContent)).toContain("Vous et votre entreprise");
+    for (const heading of headings) expect(heading.className).not.toMatch(/uppercase/);
   });
 });

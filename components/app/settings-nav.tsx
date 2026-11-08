@@ -71,7 +71,7 @@ export function SettingsNav({ pathname, hidden = [] }: { pathname: string; hidde
             : <p className="text-muted-foreground px-3 text-sm">Aucun réglage ne correspond.</p>
         ) : groups.map((group) => (
           <div key={group.label} className="space-y-0.5">
-            <p className="text-muted-foreground px-3 pb-1 text-[11px] font-semibold tracking-wide uppercase">{group.label}</p>
+            <p className="text-muted-foreground px-3 pb-1 text-xs font-medium">{group.label}</p>
             {group.items.map(item)}
           </div>
         ))}
