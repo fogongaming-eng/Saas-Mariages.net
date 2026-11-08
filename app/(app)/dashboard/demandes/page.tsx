@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, ne, or, type SQL } from 'drizzle-orm';
 import { AlertTriangle, Inbox, Plus, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Hint } from '@/components/app/hint';
 import { SOURCE_LABELS, STATUS_META } from '@/components/app/lead-status';
 import { db } from '@/lib/db/drizzle';
-import { LEAD_STATUSES, leads, type LeadStatus } from '@/lib/db/schema';
+import { destinations, LEAD_STATUSES, leads, type LeadStatus } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
 import { requireTeam } from '@/lib/team';
 import { cn } from '@/lib/utils';
@@ -25,7 +26,8 @@ export default async function LeadsPage({
 }: {
   searchParams: Promise<{ statut?: string; q?: string; page?: string }>;
 }) {
-  const { team } = await requireTeam();
+  const { user, team, role } = await requireTeam();
+  const owner = role === 'owner' && user.kind !== 'profil';
   const params = await searchParams;
   const status = (LEAD_STATUSES as readonly string[]).includes(params.statut ?? '')
     ? (params.statut as LeadStatus)
@@ -44,7 +46,7 @@ export default async function LeadsPage({
       )!
     );
 
-  const [rows, counts, [{ value: matching }]] = await Promise.all([
+  const [rows, counts, [{ value: matching }], [{ value: alertLinks }]] = await Promise.all([
     db
       .select()
       .from(leads)
@@ -58,6 +60,11 @@ export default async function LeadsPage({
       .where(eq(leads.teamId, team.id))
       .groupBy(leads.status),
     db.select({ value: count() }).from(leads).where(and(...filters)),
+    // Liaisons qui préviennent le téléphone (Telegram, Discord, WhatsApp…) : Google n'en fait pas partie.
+    db
+      .select({ value: count() })
+      .from(destinations)
+      .where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true), ne(destinations.kind, 'google'))),
   ]);
 
   const pages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
@@ -109,6 +116,16 @@ export default async function LeadsPage({
           </Button>
         </div>
       </div>
+
+      {owner && total > 0 && alertLinks === 0 && (
+        <Hint
+          id="alertes-telephone"
+          title="Être prévenu à chaque nouvelle demande"
+          action={{ label: 'Choisir une application', href: '/dashboard/automatisations#connexions' }}
+        >
+          Un message sur Telegram, Discord ou WhatsApp dès qu’une demande arrive.
+        </Hint>
+      )}
 
       {/* Barre de filtrage et recherche Dark Tactile */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

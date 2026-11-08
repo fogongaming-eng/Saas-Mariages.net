@@ -269,6 +269,18 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await expect(page.getByRole('heading', { name: 'Léa et Tom' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rédiger la réponse' })).toBeVisible();
 
+  // Au bon moment, un seul indice : être prévenu sur son téléphone ; une fois fermé, il ne revient pas.
+  await page.goto('/dashboard/demandes');
+  const hint = page.getByRole('note', { name: 'Être prévenu à chaque nouvelle demande' });
+  await expect(hint).toBeVisible();
+  await expect(hint.getByRole('link', { name: 'Choisir une application' })).toHaveAttribute('href', '/dashboard/automatisations#connexions');
+  await hint.getByRole('button', { name: 'Fermer l’indice' }).click();
+  await expect(hint).toHaveCount(0);
+  expect(await page.evaluate(() => window.localStorage.getItem('aumatly.indice.alertes-telephone'))).not.toBeNull();
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(hint).toHaveCount(0);
+
   await checkPage(page, '/dashboard/automatisations');
   await expect(page.getByRole('heading', { name: 'Connexions' })).toBeVisible();
   await expect(page.getByText('Réception automatique des demandes')).toBeVisible();
