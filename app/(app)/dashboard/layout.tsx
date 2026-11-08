@@ -3,7 +3,7 @@ import { and, count, eq, ne, or } from 'drizzle-orm';
 import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { PlanButton, type PlanSummary } from '@/components/app/plan-button';
-import { ProfileReview } from '@/components/app/profile-review';
+import { WelcomeSheet } from '@/components/app/welcome-sheet';
 import { SectionTabs } from '@/components/app/section-tabs';
 import { MainFrame } from '@/components/app/main-frame';
 import { IncomingCall } from '@/components/app/appel-entrant';
@@ -120,10 +120,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}
-      {review && (
-        <ProfileReview
+      {/* Toujours montée pour le propriétaire : la confirmation reste visible après l'enregistrement de la fiche. */}
+      {owner && (
+        <WelcomeSheet
           teamId={team.id}
           teamName={team.name}
+          firstName={user.name?.trim().split(/\s+/)[0] || null}
           status={review}
           profile={profile ? {
             trade: profile.trade, city: profile.city, serviceArea: profile.serviceArea, description: profile.description, offers: profile.offers,
