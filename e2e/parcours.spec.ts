@@ -655,6 +655,14 @@ test('aide : l’assistant répond avec les articles, la demande à l’équipe 
   // L'équipe prend le relais : la demande reprend la question et le sujet de l'article le plus proche.
   await answer.getByRole('button', { name: 'Écrire à l’équipe' }).click();
   const dialog = page.getByRole('dialog', { name: 'Écrire à l’équipe Aumatly' });
+  // Fenêtre équilibrée : autant d'espace sous le dernier élément qu'au-dessus du titre (pas de marge en trop en bas).
+  await expect(dialog).toBeVisible();
+  const spacing = await dialog.evaluate((node) => {
+    const kids = [...node.children].filter((child) => getComputedStyle(child).position !== 'absolute');
+    const box = node.getBoundingClientRect();
+    return { top: kids[0]!.getBoundingClientRect().top - box.top, bottom: box.bottom - kids.at(-1)!.getBoundingClientRect().bottom };
+  });
+  expect(Math.abs(spacing.bottom - spacing.top), 'bas et haut de la fenêtre au même rembourrage').toBeLessThanOrEqual(2);
   await expect(dialog.getByLabel('Titre')).toHaveValue('connecter un téléphone');
   await expect(dialog.getByLabel('Sujet')).toHaveValue('equipe');
   const subject = `QR code refusé (${info.project.name})`;

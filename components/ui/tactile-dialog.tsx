@@ -65,6 +65,9 @@ const TactileDialogContent = React.forwardRef<
         aria-modal="true"
         className={cn(
           "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-[#121214] border border-[#292929] rounded-2xl shadow-2xl p-6 text-white",
+          // La croix de fermeture est le dernier enfant : sans cette règle, « space-y-* » laissait sous le dernier
+          // élément visible une marge en plus du rembourrage (bas de fenêtre plus haut que le haut).
+          "[&>:nth-last-child(2)]:mb-0",
           "duration-[var(--tactile-dur-modal)] ease-[var(--tactile-ease-appear)]",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
