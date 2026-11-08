@@ -508,3 +508,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   E-mails, Tarifs, Devis) ; « Tous les tableaux » ouvre sur le côté une liste verticale (logo, nom, date, auteur), la
   recherche, « + Nouveau tableau » et des propositions discrètes. Erreur de chargement lisible avec « Réessayer ».
   Plan : `docs/superpowers/plans/2026-11-08-chantier-4-tableur.md`.
+  Correctif : un tableau supprimé ou fermé dans Google le dit clairement (plus de « a répondu 404 ») et propose « Voir
+  tous les tableaux ».
+- 2026-11-08 — Chantier 5 « E-mails » : un seul cadre « Activité » bascule entre le calendrier et les barres des douze mois
+  (les cases glissent vers leur mois puis s'empilent ; retour inverse ; fondu si mouvement réduit), période de douze mois
+  civils partout ; « Voir plus » ouvre en plein écran chiffres clés, mois, jours, heures, catégories, tri et tableau ; une
+  ligne de chiffres (Tous, catégories, « À vérifier ») remplace les huit cartes au-dessus de la liste ; un seul état vide.
+  Plan : `docs/superpowers/plans/2026-11-08-chantier-5-emails.md`.
