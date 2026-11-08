@@ -94,10 +94,11 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
     await checkPage(page, path);
   }
   await page.goto('/dashboard/emails');
-  await expect(page.getByRole('heading', { name: 'E-mails triés' })).toBeVisible();
-  // Les catégories du bas sont retirées : le filtre passe par les statistiques, qui s'expliquent au clic.
-  await expect(page.getByRole('navigation', { name: 'Filtrer les e-mails par catégorie' })).toHaveCount(0);
-  await expect(page.getByText('Aucun e-mail trié pour l’instant')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E-mails', exact: true })).toBeVisible();
+  // Sans e-mail : un seul état vide, ni cadre « Activité » ni ligne de chiffres au-dessus d'une liste vide.
+  await expect(page.getByText('Aucun e-mail pour l’instant')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Activité', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Catégories d’e-mails' })).toHaveCount(0);
 });
 
 test('abonnement : le menu du compte, en haut à droite, mène à l’offre et à ses limites', async ({ page }) => {

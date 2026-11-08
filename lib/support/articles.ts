@@ -95,8 +95,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: 'statistiques-emails', topic: 'emails', title: 'Lire l’activité et les statistiques de vos e-mails',
-    summary: 'Un calendrier façon GitHub sur un an, et des statistiques détaillées.',
-    body: ['Dans E-mails, chaque case du calendrier est un jour : plus elle est claire, plus vous avez reçu d’e-mails. Survolez une case pour son détail, cliquez pour voir les e-mails de ce jour. « Statistiques détaillées » donne les chiffres clés, la répartition par mois, par jour de la semaine et par heure, avec un tableau des chiffres.'],
+    summary: 'Un calendrier de l’année, les mêmes jours en barres par mois, et toutes les statistiques en plein écran.',
+    body: ['Dans E-mails, le cadre Activité montre une case par jour : plus elle est claire, plus vous avez reçu d’e-mails. Survolez une case pour son détail, cliquez pour voir les e-mails de ce jour. Statistiques range ces mêmes jours en barres, mois par mois. Voir plus ouvre en plein écran les chiffres clés, les jours de la semaine, les heures, les catégories et le tableau des mois. Au-dessus de la liste, chaque chiffre filtre les e-mails : une catégorie, ou ceux à vérifier.'],
     action: { label: 'Ouvrir les e-mails', href: '/dashboard/emails' },
     keywords: ['statistiques', 'stats', 'activité', 'calendrier', 'heatmap', 'graphique', 'volume'],
   },

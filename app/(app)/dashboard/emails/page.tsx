@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { and, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import { ArrowRight, Inbox, Mail, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Inbox, Mail, Search } from 'lucide-react';
 import { MailboxRefreshButton } from '@/components/app/mailbox-refresh-button';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
@@ -12,10 +12,11 @@ import { leads, MAIL_CATEGORIES, mailItems, mailboxSyncs, type MailCategory } fr
 import { LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { EmailsTable } from '@/components/app/emails-table';
-import { EmailStats } from '@/components/app/email-stats';
+import { EmailActivity } from '@/components/app/email-activity';
+import { MailFilters, type MailFilter } from '@/components/app/mail-filters';
 import { mailActivity, parisDay } from '@/lib/mailbox/activity';
 
-export const metadata: Metadata = { title: 'E-mails triés' };
+export const metadata: Metadata = { title: 'E-mails' };
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
@@ -97,75 +98,74 @@ export default async function EmailsPage({ searchParams }: {
     const suffix = search.toString();
     return `/dashboard/emails${suffix ? `?${suffix}` : ''}`;
   };
-  // Filtre en cours, rappelé au-dessus de la liste avec un lien pour le retirer.
-  const activeFilter = category ? `Catégorie : ${CATEGORY_LABELS[category]}`
-    : day ? `Reçus le ${longDay.format(new Date(`${day}T00:00:00Z`))}`
-    : toReview ? 'À vérifier'
-    : decidedBy === 'regle' ? 'Classés par règles'
-    : decidedBy === 'ia' ? 'Classés avec l’IA'
+  // La ligne de chiffres au-dessus de la liste : chaque chiffre filtre la liste ; un jour ou un mode de tri s'ajoute en puce.
+  const figures: MailFilter[] = [
+    { key: 'tous', label: 'Tous', count: total, href: '/dashboard/emails', current: !category && !toReview && !day && !decidedBy },
+    ...MAIL_CATEGORIES.map((value) => ({ key: value, label: CATEGORY_LABELS[value], count: countFor(value), href: `/dashboard/emails?categorie=${value}`, current: category === value })),
+    { key: 'verifier', label: 'À vérifier', count: needsReview, href: '/dashboard/emails?verifier=1', current: toReview, attention: true },
+  ];
+  const extra = day ? { label: `Reçus le ${longDay.format(new Date(`${day}T00:00:00Z`))}`, count: matching, clearHref: '/dashboard/emails' }
+    : decidedBy ? { label: decidedBy === 'regle' ? 'Classés par règles' : 'Classés avec l’IA', count: matching, clearHref: '/dashboard/emails' }
     : null;
 
   return (
     <>
-      <PageHeader title="E-mails triés" description="Visualisez les e-mails lus et classés par Aumatly, puis retrouvez les demandes qui leur sont liées.">
+      <PageHeader title="E-mails" description="Vos e-mails rangés par catégorie, et les demandes qui en viennent.">
         {connection && <MailboxRefreshButton lastSyncAt={connection.lastSyncAt?.toISOString() ?? null} />}
-        <Button asChild variant="outline"><Link href="/dashboard/demandes">Toutes les demandes <ArrowRight /></Link></Button>
       </PageHeader>
 
       {total === 0 ? (
-        <section aria-labelledby="mail-summary-title" className="mb-8">
-          <h2 id="mail-summary-title" className="mb-3 text-sm font-medium">Répartition de votre boîte · 0 e-mail</h2>
-          <EmptyState icon={Inbox} title="Aucun e-mail trié pour l’instant">
-            {connection
-              ? `Le compte ${connection.email} est connecté. Les e-mails apparaîtront ici dès leur premier tri.`
-              : <>Connectez Gmail pour commencer le tri, ou consultez <Link href="/dashboard/automatisations" className="underline">les connexions</Link>.</>}
-          </EmptyState>
-        </section>
-      ) : (
-        <EmailStats
-          total={total}
-          categories={MAIL_CATEGORIES.map((value) => ({ key: value, label: CATEGORY_LABELS[value], gmailLabel: LABELS[value], count: countFor(value), href: `/dashboard/emails?categorie=${value}` }))}
-          decisions={[
-            { key: 'regle', label: 'Classés par règles', count: decisions.find((item) => item.decision === 'regle')?.value ?? 0, href: '/dashboard/emails?tri=regle' },
-            { key: 'ia', label: 'Classés avec l’IA', count: decisions.find((item) => item.decision === 'ia')?.value ?? 0, href: '/dashboard/emails?tri=ia' },
-            { key: 'verifier', label: 'À vérifier', count: needsReview, href: '/dashboard/emails?verifier=1' },
-          ]}
-          activity={activity}
-        />
-      )}
-
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-sm" aria-live="polite">
-          {activeFilter ? (
-            <span className="bg-muted inline-flex items-center gap-2 rounded-full px-3 py-1.5">
-              {activeFilter} · {matching}
-              <Link href="/dashboard/emails" className="text-muted-foreground hover:text-foreground" aria-label="Retirer le filtre">✕</Link>
-            </span>
-          ) : <span className="text-muted-foreground">Tous les e-mails · {total}</span>}
-        </p>
-        <form action="/dashboard/emails" className="relative lg:w-80">
-          {category && <input type="hidden" name="categorie" value={category} />}
-          <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-          <Input name="q" defaultValue={query} placeholder="Rechercher expéditeur ou objet…" className="pl-9" />
-        </form>
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState icon={Mail} title={total === 0 ? 'Vos e-mails apparaîtront ici' : 'Aucun e-mail pour ce filtre'}>
-          {total === 0
-            ? 'Aumatly conserve l’expéditeur, l’objet, la catégorie et la décision de tri. Le contenu des messages n’est pas affiché ici.'
-            : 'Modifiez la recherche ou choisissez une autre catégorie.'}
+        <EmptyState
+          icon={Inbox}
+          title="Aucun e-mail pour l’instant"
+          action={connection ? undefined : <Button asChild variant="outline"><a href="/api/google/start">Connecter Google</a></Button>}
+        >
+          {connection
+            ? `Les e-mails de ${connection.email} apparaîtront ici après leur premier tri.`
+            : 'Connectez Google : vos e-mails seront rangés ici, et chaque demande deviendra une fiche.'}
         </EmptyState>
       ) : (
-        <EmailsTable rows={rows} />
-      )}
+        <>
+          <EmailActivity
+            activity={activity}
+            categories={MAIL_CATEGORIES.map((value) => ({ key: value, label: CATEGORY_LABELS[value], gmailLabel: LABELS[value], count: countFor(value), href: `/dashboard/emails?categorie=${value}` }))}
+            decisions={[
+              { key: 'regle', label: 'Classés par règles', count: decisions.find((item) => item.decision === 'regle')?.value ?? 0, href: '/dashboard/emails?tri=regle' },
+              { key: 'ia', label: 'Classés avec l’IA', count: decisions.find((item) => item.decision === 'ia')?.value ?? 0, href: '/dashboard/emails?tri=ia' },
+              { key: 'verifier', label: 'À vérifier', count: needsReview, href: '/dashboard/emails?verifier=1' },
+            ]}
+            total={total}
+          />
 
-      {pages > 1 && (
-        <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pages des e-mails">
-          {page > 1 ? <Link href={pageHref(page - 1)} className="text-primary font-medium hover:underline">← Précédents</Link> : <span />}
-          <span className="text-muted-foreground">Page {page} sur {pages} · {matching} e-mails</span>
-          {page < pages ? <Link href={pageHref(page + 1)} className="text-primary font-medium hover:underline">Suivants →</Link> : <span />}
-        </nav>
+          <div className="mb-4 space-y-3">
+            <form action="/dashboard/emails" className="relative max-w-md">
+              {category && <input type="hidden" name="categorie" value={category} />}
+              <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+              <Input name="q" defaultValue={query} placeholder="Rechercher expéditeur ou objet…" aria-label="Rechercher un e-mail" className="pl-9" />
+            </form>
+            <MailFilters filters={figures} extra={extra} />
+          </div>
+
+          {rows.length === 0 ? (
+            <EmptyState icon={Mail} title="Aucun e-mail pour ce filtre" action={<Button asChild variant="outline"><Link href="/dashboard/emails">Voir tous les e-mails</Link></Button>}>
+              Modifiez la recherche ou choisissez une autre catégorie.
+            </EmptyState>
+          ) : (
+            <EmailsTable rows={rows} />
+          )}
+
+          {pages > 1 && (
+            <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pages des e-mails">
+              {page > 1
+                ? <Link href={pageHref(page - 1)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ChevronLeft className="size-4" aria-hidden />Précédents</Link>
+                : <span />}
+              <span className="text-muted-foreground">Page {page} sur {pages}</span>
+              {page < pages
+                ? <Link href={pageHref(page + 1)} className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1">Suivants<ChevronRight className="size-4" aria-hidden /></Link>
+                : <span />}
+            </nav>
+          )}
+        </>
       )}
     </>
   );
