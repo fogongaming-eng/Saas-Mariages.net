@@ -69,50 +69,6 @@ const workspace = (props: Partial<React.ComponentProps<typeof TaskWorkspace>> = 
     initialSelected={7} members={members} me={2} isOwner={false} scope="moi" newTask={newTask} now={NOW} {...props} />
 );
 
-describe("Espace des tâches, en grand", () => {
-  it("la tâche en cours occupe l’écran ; l’historique est dans l’ordre : terminées, en cours, temps à indiquer, à venir", async () => {
-    render(workspace());
-    expect(screen.getByRole("heading", { level: 2, name: "Foie gras mi-cuit" })).toBeInTheDocument();
-    expect(screen.getByText(/Reste 2 h sur le créneau prévu/)).toBeInTheDocument();
-    const history = within(screen.getByRole("complementary", { name: "Historique des tâches" }));
-    const order = history.getAllByRole("button").map((button) => button.textContent);
-    expect(order.map((text) => ["Bouillon", "Foie gras mi-cuit", "Suprême de volaille", "Pain maison"].find((name) => text?.includes(name)))).toEqual(["Bouillon", "Foie gras mi-cuit", "Suprême de volaille", "Pain maison"]);
-    expect(history.getByRole("button", { name: /Foie gras mi-cuit/ })).toHaveAttribute("aria-current", "true");
-    for (const heading of ["Terminées", "En cours", "Temps à indiquer", "À venir"]) expect(history.getByText(heading)).toBeInTheDocument();
-  });
-
-  it("choisir une autre tâche l’affiche en grand ; onglets Client, Devis et Discussion ; un message part dans le fil", async () => {
-    const user = userEvent.setup();
-    actions.taskDetailAction.mockResolvedValue({ ok: true, detail: { ...detail, task: { ...detail.task, id: 13, title: "Suprême de volaille", durationMinutes: null } } });
-    render(workspace());
-    await user.click(within(screen.getByRole("complementary", { name: "Historique des tâches" })).getByRole("button", { name: /Suprême de volaille/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Suprême de volaille" })).toBeInTheDocument();
-    expect(actions.taskDetailAction).toHaveBeenCalledWith(13);
-    expect(window.location.search).toContain("tache=13");
-    // Le temps n'est pas encore donné : la question vient en premier, en grand.
-    await user.type(screen.getByLabelText("Temps nécessaire, marge comprise"), "2h30");
-    await user.click(screen.getByRole("button", { name: /Planifier/ }));
-    await waitFor(() => expect(actions.setDurationAction).toHaveBeenCalled());
-
-    await user.click(screen.getByRole("tab", { name: "Client" }));
-    expect(screen.getByText("Domaine des Tilleuls")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "06 12 34 56 78" })).toHaveAttribute("href", "tel:06 12 34 56 78");
-    await user.click(screen.getByRole("tab", { name: "Devis" }));
-    expect(screen.getByText("Menu Prestige")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Discussion/ }));
-    expect(screen.getByText("110 ou 120 parts ?")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Écrire un message"), "120 parts, confirmé.");
-    await user.click(screen.getByRole("button", { name: /Envoyer/ }));
-    await waitFor(() => expect(actions.addFeedbackAction).toHaveBeenCalled());
-  });
-
-  it("sans tâche : un état vide qui propose d’en créer une", () => {
-    render(workspace({ tasks: [], initialDetail: null, initialSelected: null }));
-    expect(screen.getByText("Aucune tâche pour vous")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Créer une tâche/ })).toBeInTheDocument();
-  });
-});
-
 describe("+ Nouvelle tâche", () => {
   it("un clic ouvre la fiche : titre, pour qui, client et son devis signé, puis envoi", async () => {
     const user = userEvent.setup();

@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requireTeam } from '@/lib/team';
 import {
-  ProductionError, addTaskFeedback, assignTask, createTask, createTasks, eventsFor, markEventsRead, rescheduleTask,
-  setTaskDone, setTaskDuration, taskDetail, type Actor, type TaskDetail, type TeamEvent,
+  ProductionError, addTaskFeedback, assignTask, createTask, createTasks, deleteTask, eventsFor, markEventsRead, rescheduleTask,
+  restoreTask, setTaskDone, setTaskDuration, taskDetail, updateTask, type Actor, type TaskDetail, type TeamEvent,
 } from '@/lib/production/service';
 import { proposeProduction, type ProductionProposal } from '@/lib/production/recipes';
 import { formatDuration, formatSlot, parisInstant, parseDuration } from '@/lib/production/time';
@@ -129,6 +129,48 @@ export async function assignTaskAction(_: ProductionState, formData: FormData): 
     await assignTask(await actor(), taskId, id(formData.get('assigneeId')));
     refresh();
     return { success: 'Tâche confiée.' };
+  });
+}
+
+/** Modifier une tâche : titre, description, échéance, durée, personne (champs absents du formulaire : inchangés). */
+export async function updateTaskAction(_: ProductionState, formData: FormData): Promise<ProductionState> {
+  return guarded('Tâche modifiée', async () => {
+    const taskId = id(formData.get('taskId'));
+    if (!taskId) return { error: 'Tâche invalide.' };
+    const field = (name: string) => (formData.has(name) ? String(formData.get(name) ?? '').trim() : undefined);
+    const duration = field('duration');
+    const minutes = duration ? parseDuration(duration) : duration === '' ? null : undefined;
+    if (duration && !minutes) return { error: 'Temps illisible : écrivez par exemple « 2 h 30 » ou « 45 min ».' };
+    const deadlineValue = field('deadline');
+    const deadline = deadlineValue ? parisLocal(deadlineValue) : deadlineValue === '' ? null : undefined;
+    if (deadlineValue && !deadline) return { error: 'Échéance illisible.' };
+    const assignee = field('assigneeId');
+    await updateTask(await actor(), taskId, {
+      title: field('title'),
+      description: field('description'),
+      deadlineAt: deadline,
+      durationMinutes: minutes,
+      assigneeId: assignee === undefined ? undefined : id(assignee),
+    });
+    refresh();
+    return { success: 'Modifications enregistrées.' };
+  });
+}
+
+/** Supprimer une tâche (créateur ou propriétaire) ; « Annuler » la rétablit. */
+export async function deleteTaskAction(taskId: number): Promise<ProductionState> {
+  return guarded('Tâche supprimée', async () => {
+    await deleteTask(await actor(), taskId);
+    refresh();
+    return { success: 'Tâche supprimée.' };
+  });
+}
+
+export async function restoreTaskAction(taskId: number): Promise<ProductionState> {
+  return guarded('Tâche rétablie', async () => {
+    await restoreTask(await actor(), taskId);
+    refresh();
+    return { success: 'Tâche rétablie.' };
   });
 }
 

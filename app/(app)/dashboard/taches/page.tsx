@@ -3,7 +3,6 @@ import { requireTeam } from '@/lib/team';
 import { listTasks, taskDetail, ProductionError } from '@/lib/production/service';
 import { newTaskData } from '@/lib/production/new-task-data';
 import { taskProposals } from '@/lib/production/proposals';
-import { buildTimeline } from '@/lib/production/timeline';
 import { TaskWorkspace } from '@/components/app/production/task-workspace';
 
 export const metadata: Metadata = { title: 'Tâches' };
@@ -25,7 +24,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   // « Les miennes » : celles que je réalise et celles que j'ai envoyées (pour suivre leur avancement).
   const tasks = scope === 'equipe' ? all : all.filter((task) => task.assignee?.id === user.id || task.createdBy?.id === user.id);
   const asked = Number(params.tache);
-  const selected = Number.isInteger(asked) && tasks.some((task) => task.id === asked) ? asked : buildTimeline(tasks, now, user.id).current;
+  // Le panneau ne s'ouvre que sur demande (lien d'une indication, d'une recherche) ; une tâche supprimée n'ouvre rien.
+  const selected = Number.isInteger(asked) && tasks.some((task) => task.id === asked) ? asked : null;
   let detail = null;
   if (selected) {
     try {

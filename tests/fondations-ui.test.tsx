@@ -57,6 +57,19 @@ describe("Fondations visuelles", () => {
     expect(screen.getByText("12 juin 2027, Lyon")).toBeInTheDocument();
   });
 
+  it("ligne de liste sur place : un bouton ouvre le panneau, la ligne porte le nom de son titre", async () => {
+    const onSelect = vi.fn();
+    render(
+      <ul>
+        <ListRow id="tache-3" onSelect={onSelect} title="Pain maison" meta="mar. 10 nov., 09:00" />
+      </ul>,
+    );
+    screen.getByRole("button", { name: /Pain maison/ }).click();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("listitem", { name: "Pain maison" })).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("chiffre : surface neutre, libellé et valeur, aucun dégradé", () => {
     const { container } = render(<StatCard label="Nouvelles demandes" value="3" />);
     expect(screen.getByText("Nouvelles demandes")).toBeInTheDocument();

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useActionState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Clock, MoveRight, RotateCcw, UserRound } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Clock, MoveRight, RotateCcw, UserRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -28,7 +28,7 @@ export function ActionNotice({ state, className }: { state: ProductionState; cla
 }
 
 /** Après une action réussie, la page se met à jour (et la fiche ouverte la relit). */
-function useAfter(state: ProductionState, then?: () => void) {
+export function useAfter(state: ProductionState, then?: () => void) {
   const router = useRouter();
   const done = React.useRef(state);
   React.useEffect(() => {
@@ -66,7 +66,7 @@ export function DurationForm({ taskId, title, current, onDone }: { taskId: numbe
   );
 }
 
-const localInput = (iso: string | null) => {
+export const localInput = (iso: string | null) => {
   if (!iso) return '';
   const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   return parts.replace(' ', 'T');
@@ -98,6 +98,27 @@ export function DoneButton({ taskId, done, onDone }: { taskId: number; done: boo
       <input type="hidden" name="done" value={done ? 'false' : 'true'} />
       <SubmitButton size="sm" variant={done ? 'outline' : 'default'}>{done ? <><RotateCcw /> Rouvrir</> : <><Check /> Terminé</>}</SubmitButton>
       <ActionNotice state={state} className="mt-1" />
+    </form>
+  );
+}
+
+/** La case ronde d'une ligne : terminer la tâche (ou la rouvrir) sans ouvrir son panneau. */
+export function DoneToggle({ taskId, title, done }: { taskId: number; title: string; done: boolean }) {
+  const [state, action, pending] = useActionState<ProductionState, FormData>(setDoneAction, {});
+  useAfter(state);
+  return (
+    <form action={action} className="flex">
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="done" value={done ? 'false' : 'true'} />
+      <button
+        type="submit"
+        disabled={pending}
+        aria-label={done ? `Rouvrir « ${title} »` : `Terminer « ${title} »`}
+        title={state.error ?? (done ? 'Rouvrir' : 'Terminer')}
+        className={'focus-visible:ring-ring inline-flex size-6 items-center justify-center rounded-full transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 ' + (done ? 'text-success' : 'text-muted-foreground hover:text-foreground')}
+      >
+        {done ? <CheckCircle2 aria-hidden className="size-5" /> : <Circle aria-hidden className="size-5" />}
+      </button>
     </form>
   );
 }
