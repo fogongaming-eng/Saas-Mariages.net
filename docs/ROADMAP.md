@@ -496,3 +496,15 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   un menu « Déplacer ». 262 couleurs écrites en dur remplacées par les jetons (garde par un test) ; Demandes en lignes ;
   Fichiers avec un seul bouton principal « Nouveau » ; erreurs Drive lisibles (« Google Drive ne répond pas pour
   l'instant ») au lieu de « fetch failed ». Plan : `docs/superpowers/plans/2026-11-08-chantier-2-fondations.md`.
+- 2026-11-08 — Refonte de l'expérience, chantier 3 « Tâches à part » (demande du fondateur : « séparer les tâches de
+  l'agenda », « on ne peut pas les supprimer »). Migration 0035 : suppression douce des tâches (deleted_at,
+  deleted_by_id). Page /dashboard/taches au menu : groupes En retard, Aujourd'hui, À venir, Terminées ; « Les miennes /
+  Toute l'équipe » ; case ronde pour terminer ; « … » : Modifier, Supprimer (créateur ou propriétaire). Supprimer retire
+  la ligne et propose « Annuler » pendant 8 s (trace dans le fil de l'équipe, retirée si l'on annule). La tâche s'ouvre
+  dans un panneau à quatre onglets : Détails (description, client, devis, modification du titre, de l'échéance, de la
+  durée et de la personne), Planning, Équipe, Échanges. L'Agenda ne montre plus que des événements.
+  Plan : `docs/superpowers/plans/2026-11-08-chantier-3-taches.md`.
+- 2026-11-08 — Chantier 4 « Tableur au menu » : l'entrée Tableur ouvre directement le tableur Aumatly (onglets Demandes,
+  E-mails, Tarifs, Devis) ; « Tous les tableaux » ouvre sur le côté une liste verticale (logo, nom, date, auteur), la
+  recherche, « + Nouveau tableau » et des propositions discrètes. Erreur de chargement lisible avec « Réessayer ».
+  Plan : `docs/superpowers/plans/2026-11-08-chantier-4-tableur.md`.
