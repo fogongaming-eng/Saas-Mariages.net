@@ -6,8 +6,8 @@ import { SETTINGS, matches, sectionOf } from '@/components/app/navigation';
 import { cn } from '@/lib/utils';
 
 /**
- * Onglets des pages sœurs (par exemple Drive, Documents et Tableur dans « Fichiers ») : affichés en haut de chacune
- * d'elles, ils remplacent les liens séparés du menu. Sur téléphone, ils défilent horizontalement sans élargir la page.
+ * Onglets des pages sœurs (par exemple Drive et Documents dans « Fichiers ») : texte souligné en haut de chacune d'elles,
+ * sans cadre. Sur téléphone, ils défilent horizontalement sans élargir la page.
  */
 export function SectionTabs() {
   const pathname = usePathname() ?? '';
@@ -20,15 +20,15 @@ export function SectionTabs() {
 
   return (
     <nav aria-label={section!.label} className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none]">
-      <div className="flex w-max gap-1 rounded-xl border bg-card p-1 sm:w-auto sm:max-w-full sm:flex-wrap">
+      <div className="border-border-subtle flex w-max min-w-full gap-6 border-b">
         {tabs.map((tab) => (
           <Link
             key={tab.href}
             href={tab.href}
             aria-current={tab === active ? 'page' : undefined}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors',
-              tab === active ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground hover:text-foreground',
+              '-mb-px border-b-2 pt-1 pb-2.5 text-sm whitespace-nowrap transition-colors duration-150',
+              tab === active ? 'border-foreground text-foreground font-medium' : 'text-muted-foreground hover:text-foreground border-transparent',
             )}
           >
             {tab.label}
