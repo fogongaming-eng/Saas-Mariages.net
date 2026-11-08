@@ -59,8 +59,8 @@ Menu (8 entrées) : Accueil · Demandes (onglets Demandes, Clients) · E-mails �
   la lecture de Gmail (l'adresse de transfert reste dans Connexions pour qui n'a pas Google) ; alertes téléphone proposées
   une fois, discrètement, à l'arrivée de la première demande ; première réponse : bouton principal sur la fiche demande.
 - **Fenêtre de bienvenue** (remplace « Votre fiche est prête ») : titre « Bienvenue, {prénom} », une phrase ; un résumé
-  lisible en trois blocs — Votre activité (nom, métier, ville, zone), Vos coordonnées (téléphone, site, adresse de
-  réponse), Votre style (ton, signature, présentation, offres) — chaque bloc avec « Modifier » qui le passe en édition sur
+  lisible en trois blocs — Votre activité (nom, métier, ville, zone, présentation), Vos coordonnées (téléphone, site,
+  adresse de réponse, signature), Vos offres et votre ton (offres, tarifs, ton) — chaque bloc avec « Modifier » qui le passe en édition sur
   place ; ce qui manque apparaît « À compléter » sans alerte ; l'origine en une ligne discrète en bas ; boutons
   « C'est parfait » (principal) et « Plus tard ». Aucun avertissement technique (IA absente : les champs concernés restent
   simplement à compléter).
