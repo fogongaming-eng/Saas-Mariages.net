@@ -36,6 +36,19 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
+/** « samedi 7 novembre 2026 : 12 e-mails (Publicités 10, Demandes 2) », et la même phrase pour un mois. */
+function describers(labels: Record<string, string>) {
+  const sentence = (title: string, total: number, byCategory: Record<string, number>) => {
+    const detail = Object.entries(byCategory).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1])
+      .map(([key, value]) => `${labels[key] ?? key} ${value}`);
+    return `${title} : ${total ? plural(total, 'e-mail', 'e-mails') : 'aucun e-mail'}${detail.length ? ` (${detail.join(', ')})` : ''}`;
+  };
+  return {
+    day: (cell: HeatCell) => sentence(longDay(cell.day), cell.total, cell.byCategory),
+    month: (month: ActivityMonth) => sentence(month.name, month.total, month.byCategory),
+  };
+}
+
 /**
  * Cadre « Activité » : le calendrier de l'année (une case par jour, plus claire quand il y a plus d'e-mails) ou, en un clic,
  * les barres des douze mois, faites des mêmes cases. Survol : le détail ; clic sur un jour : sa fenêtre.
@@ -50,6 +63,7 @@ export function EmailActivity({ activity, categories }: {
   const layout = useMemo(() => activityLayout(map), [map]);
   const labels = useMemo(() => Object.fromEntries(categories.map((stat) => [stat.key, stat.label])), [categories]);
   const cells = useMemo(() => map.weeks.flatMap((week) => week.cells).filter((cell) => !cell.before && !cell.future), [map]);
+  const describe = useMemo(() => describers(labels), [labels]);
   const scroller = useRef<HTMLDivElement>(null);
   const fade = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [choice, setChoice] = useState<Mode>('calendar');
@@ -91,20 +105,32 @@ export function EmailActivity({ activity, categories }: {
     fade.current = setTimeout(() => { fade.current = null; setMode(next); setFading(false); }, FADE_MS);
   };
 
-  const parts = (byCategory: Record<string, number>) => Object.entries(byCategory).filter(([, value]) => value > 0)
-    .sort((a, b) => b[1] - a[1]).map(([key, value]) => `${labels[key] ?? key} ${value}`);
-  const describeDay = (cell: HeatCell) => {
-    const detail = parts(cell.byCategory);
-    return `${longDay(cell.day)} : ${cell.total ? plural(cell.total, 'e-mail', 'e-mails') : 'aucun e-mail'}${detail.length ? ` (${detail.join(', ')})` : ''}`;
-  };
-  const describeMonth = (month: ActivityMonth) => {
-    const detail = parts(month.byCategory);
-    return `${month.name} : ${month.total ? plural(month.total, 'e-mail', 'e-mails') : 'aucun e-mail'}${detail.length ? ` (${detail.join(', ')})` : ''}`;
-  };
   const active = hoverMonth ?? pinned;
   const info = mode === 'bars'
-    ? (active !== null ? describeMonth(layout.months[active]!) : 'Survolez un mois pour son détail.')
-    : (hoverDay ? describeDay(hoverDay) : 'Survolez un jour pour son détail, cliquez pour l’ouvrir.');
+    ? (active !== null ? describe.month(layout.months[active]!) : 'Survolez un mois pour son détail.')
+    : (hoverDay ? describe.day(hoverDay) : 'Survolez un jour pour son détail, cliquez pour l’ouvrir.');
+  // Les 300 cases ne se redessinent qu'au changement de vue, pas à chaque survol.
+  const days = useMemo(() => cells.map((cell) => {
+    const at = layout.calendar[cell.day]!;
+    const bar = layout.bars[cell.day]!;
+    return (
+      <button
+        key={cell.day}
+        type="button"
+        data-day={cell.day}
+        data-top={bar.top ? '' : undefined}
+        tabIndex={mode === 'bars' ? -1 : undefined}
+        aria-label={describe.day(cell)}
+        onClick={() => setDay(cell)}
+        onMouseEnter={() => setHoverDay(cell)}
+        onMouseLeave={() => setHoverDay(null)}
+        onFocus={() => setHoverDay(cell)}
+        onBlur={() => setHoverDay(null)}
+        className={styles.cell}
+        style={{ '--c': at.column, '--r': at.row, '--m': bar.month, '--y0': bar.start, '--h': bar.size, '--fill': LEVEL_FILL[cell.level] } as CSSProperties}
+      />
+    );
+  }), [cells, layout, mode, describe]);
   const dayCategories = day ? categories.map((stat) => ({ stat, count: day.byCategory[stat.key] ?? 0 })).filter((item) => item.count > 0) : [];
 
   return (
@@ -146,27 +172,7 @@ export function EmailActivity({ activity, categories }: {
               </span>
             ))}
             <div role="group" aria-label="Calendrier des e-mails reçus, une case par jour" aria-hidden={mode === 'bars' || undefined}>
-              {cells.map((cell) => {
-                const at = layout.calendar[cell.day]!;
-                const bar = layout.bars[cell.day]!;
-                return (
-                  <button
-                    key={cell.day}
-                    type="button"
-                    data-day={cell.day}
-                    data-top={bar.top ? '' : undefined}
-                    tabIndex={mode === 'bars' ? -1 : undefined}
-                    aria-label={describeDay(cell)}
-                    onClick={() => setDay(cell)}
-                    onMouseEnter={() => setHoverDay(cell)}
-                    onMouseLeave={() => setHoverDay(null)}
-                    onFocus={() => setHoverDay(cell)}
-                    onBlur={() => setHoverDay(null)}
-                    className={styles.cell}
-                    style={{ '--c': at.column, '--r': at.row, '--m': bar.month, '--y0': bar.start, '--h': bar.size, '--fill': LEVEL_FILL[cell.level] } as CSSProperties}
-                  />
-                );
-              })}
+              {days}
             </div>
             {mode === 'bars' && (
               <div role="group" aria-label="E-mails reçus par mois">
@@ -174,7 +180,7 @@ export function EmailActivity({ activity, categories }: {
                   <button
                     key={month.key}
                     type="button"
-                    aria-label={describeMonth(month)}
+                    aria-label={describe.month(month)}
                     aria-pressed={pinned === index}
                     data-dim={active !== null && active !== index ? '' : undefined}
                     onClick={() => setPinned(pinned === index ? null : index)}
