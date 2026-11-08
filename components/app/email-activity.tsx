@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
+import { EmailOverview } from '@/components/app/email-overview';
 import { Button } from '@/components/ui/button';
 import {
   TactileDialog, TactileDialogContent, TactileDialogDescription, TactileDialogHeader, TactileDialogTitle,
@@ -53,7 +54,7 @@ function describers(labels: Record<string, string>) {
  * Cadre « Activité » : le calendrier de l'année (une case par jour, plus claire quand il y a plus d'e-mails) ou, en un clic,
  * les barres des douze mois, faites des mêmes cases. Survol : le détail ; clic sur un jour : sa fenêtre.
  */
-export function EmailActivity({ activity, categories }: {
+export function EmailActivity({ activity, categories, decisions, total }: {
   activity: MailActivity;
   categories: CategoryStat[];
   decisions: DecisionStat[];
@@ -74,6 +75,7 @@ export function EmailActivity({ activity, categories }: {
   const [hoverMonth, setHoverMonth] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [day, setDay] = useState<HeatCell | null>(null);
+  const [overview, setOverview] = useState(false);
 
   // Sur petit écran, le calendrier défile : les semaines récentes sont affichées d'emblée.
   useEffect(() => { const node = scroller.current; if (node) node.scrollLeft = node.scrollWidth; }, []);
@@ -142,21 +144,24 @@ export function EmailActivity({ activity, categories }: {
             {map.total ? `${plural(map.total, 'e-mail reçu', 'e-mails reçus')} en douze mois` : 'Aucun e-mail reçu en douze mois'}
           </p>
         </div>
-        <div role="group" aria-label="Affichage de l’activité" className="bg-muted flex rounded-lg p-0.5">
-          {(['calendar', 'bars'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={choice === value}
-              onClick={() => show(value)}
-              className={cn(
-                'focus-visible:ring-ring rounded-md px-3 py-1 text-sm outline-none transition-colors duration-150 focus-visible:ring-2',
-                choice === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {value === 'calendar' ? 'Calendrier' : 'Statistiques'}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Affichage de l’activité" className="bg-muted flex rounded-lg p-0.5">
+            {(['calendar', 'bars'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={choice === value}
+                onClick={() => show(value)}
+                className={cn(
+                  'focus-visible:ring-ring rounded-md px-3 py-1 text-sm outline-none transition-colors duration-150 focus-visible:ring-2',
+                  choice === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {value === 'calendar' ? 'Calendrier' : 'Statistiques'}
+              </button>
+            ))}
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setOverview(true)}>Voir plus</Button>
         </div>
       </div>
 
@@ -239,6 +244,8 @@ export function EmailActivity({ activity, categories }: {
           )}
         </TactileDialogContent>
       </TactileDialog>
+
+      <EmailOverview open={overview} onOpenChange={setOverview} activity={activity} categories={categories} decisions={decisions} total={total} />
     </section>
   );
 }
