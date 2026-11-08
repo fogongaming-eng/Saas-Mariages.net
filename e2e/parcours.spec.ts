@@ -103,8 +103,6 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
 test('abonnement : la pastille du haut montre l’offre et ses limites, le profil du menu propose l’offre', async ({ page }, info) => {
   await login(page);
   await page.goto('/dashboard');
-  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
-  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   // Plus de « Google connecté » ni de montant signé en haut de page.
   await expect(page.getByText(/€ signés/)).toHaveCount(0);
   await expect(page.getByText(/^Google connecté/)).toHaveCount(0);
@@ -312,8 +310,6 @@ test('fiche demande : un seul bouton de rédaction, qui dit ce qu’il fait', as
 
 test('prestations puis devis : « + Nouvelle prestation » avec formule et option, reprises dans le Word sans envoi automatique', async ({ page }, info) => {
   await login(page);
-  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
-  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   const priceName = `Prestation e2e ${info.project.name}`;
   await page.goto('/dashboard/tarifs');
   await expect(page.getByRole('heading', { name: 'Prestations', level: 1 })).toBeVisible();
@@ -364,8 +360,6 @@ test('retours : le prestataire écrit, l’équipe d’agents lit les signaux av
   expect((await request.get('/api/agents/signaux', { headers: { authorization: 'Bearer mauvais-jeton' } })).status()).toBe(401);
 
   await login(page);
-  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
-  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   // Repère unique sans longue suite de chiffres : les signaux masquent les numéros (téléphone, carte) des messages.
   const marker = `${info.project.name} ${Math.random().toString(36).slice(2, 8)}`;
   const message = `Pouvoir exporter le devis en PDF (${marker})`;
@@ -406,8 +400,6 @@ test('retours : le prestataire écrit, l’équipe d’agents lit les signaux av
 
 test('appels : téléphone relié par code, annuaire, appel signalé affiché sur l’ordinateur, fiche « Voir plus », téléphone retiré', async ({ page, playwright, baseURL }, info) => {
   await login(page);
-  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
-  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   // Une vraie demande avec un numéro, saisie comme le ferait le prestataire.
   const couple = info.project.name === 'telephone' ? 'Chloé et Bastien' : 'Julie et Hugo';
   const phone = info.project.name === 'telephone' ? '06 98 76 54 32' : '06 11 22 33 44';
@@ -459,8 +451,6 @@ test('appels : téléphone relié par code, annuaire, appel signalé affiché su
 
 test('menu : six entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
   await login(page);
-  const setupGuide = page.getByRole('dialog', { name: 'Mise en place d’Aumatly' });
-  if (await setupGuide.isVisible()) await setupGuide.getByRole('button', { name: 'Plus tard' }).click();
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   // Sur téléphone, le menu est replié derrière le bouton du haut (attendu après chaque navigation, sans deviner).
   const phone = (page.viewportSize()?.width ?? 1366) < 1024;
@@ -652,7 +642,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
 test('aide : l’assistant répond avec les articles, la demande à l’équipe est suivie jusqu’à sa résolution', async ({ page }, info) => {
   await login(page);
   await page.goto('/dashboard/aide');
-  const fiche = page.getByRole('dialog', { name: 'Votre fiche est prête' });
+  const fiche = page.getByRole('dialog', { name: /^Bienvenue/ });
   if (await fiche.isVisible()) await fiche.getByRole('button', { name: 'Plus tard' }).click();
 
   // La recherche montre les articles au fil de la frappe ; « Demander » interroge l'assistant (les articles, sans IA ici).

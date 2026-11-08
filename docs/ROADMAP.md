@@ -477,3 +477,12 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   service sans redémarrer ; jamais réaffichée. Réservé au responsable de l'installation, absent d'un hébergement en ligne.
   Modèles par défaut passés à `gemini-3.5-flash-lite` (données) et `gemini-3.8-flash` (Drive) : les modèles 2.5 ne sont
   plus ouverts aux nouvelles clés ; la vérification signale un modèle non ouvert à la clé.
+- 2026-11-08 — Refonte de l'expérience, chantier 1 « Arrivée » (demande du fondateur : « la mise en place doit être
+  automatisée », « les informations données ne sont pas claires et font un peu cheap »). Plus de guide « Mise en place »
+  en bas à droite ni de liste d'étapes. À l'arrivée, une seule fenêtre « Bienvenue, {prénom} » montre la fiche préparée
+  depuis le compte Google en trois blocs lisibles (Votre activité ; Vos coordonnées ; Vos offres et votre ton), chacun
+  avec « Modifier » ; « C'est parfait » enregistre tout, « Plus tard » la repousse d'un jour. Pendant la collecte, un
+  aperçu qui se remplit et « Découvrir en attendant ». Accueil d'un compte neuf : une phrase et une action (« Connecter
+  Google », ou « Tout est prêt » une fois relié). Sur les Demandes, un indice unique et refermable propose d'être
+  prévenu sur son téléphone (Telegram, Discord, WhatsApp) tant qu'aucune alerte n'est reliée. Spécification et plans :
+  `docs/superpowers/specs/2026-11-08-refonte-experience-design.md`, `docs/superpowers/plans/2026-11-08-chantier-1-arrivee.md`.
