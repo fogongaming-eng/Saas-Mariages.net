@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import {
@@ -90,7 +90,7 @@ export async function sourceRows(teamId: number, source: SheetSource) {
     title: workTasks.title, assigneeId: workTasks.assigneeId, client: leads.coupleName, start: workTasks.scheduledStart, end: workTasks.scheduledEnd,
     minutes: workTasks.durationMinutes, status: workTasks.status, deadline: workTasks.deadlineAt,
   }).from(workTasks).leftJoin(leads, and(eq(leads.id, workTasks.leadId), eq(leads.teamId, teamId)))
-    .where(eq(workTasks.teamId, teamId)).orderBy(asc(workTasks.scheduledStart), asc(workTasks.id)).limit(5000);
+    .where(and(eq(workTasks.teamId, teamId), isNull(workTasks.deletedAt))).orderBy(asc(workTasks.scheduledStart), asc(workTasks.id)).limit(5000);
   return taskRows(rows.map((row) => ({ ...row, assignee: row.assigneeId ? people.get(row.assigneeId) ?? null : null })));
 }
 
@@ -200,7 +200,7 @@ export async function sourceCounts(teamId: number): Promise<Record<SheetSource, 
     db.select({ n: count() }).from(leads).where(and(eq(leads.teamId, teamId), ne(leads.status, 'perdu'))),
     db.select({ n: count() }).from(quotes).where(eq(quotes.teamId, teamId)),
     db.select({ n: count() }).from(priceItems).where(and(eq(priceItems.teamId, teamId), eq(priceItems.active, true))),
-    db.select({ n: count() }).from(workTasks).where(eq(workTasks.teamId, teamId)),
+    db.select({ n: count() }).from(workTasks).where(and(eq(workTasks.teamId, teamId), isNull(workTasks.deletedAt))),
   ]);
   return { clients: Number(clients?.n ?? 0), devis: Number(devis?.n ?? 0), prestations: Number(prestations?.n ?? 0), taches: Number(taches?.n ?? 0) };
 }

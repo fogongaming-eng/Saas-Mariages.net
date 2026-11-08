@@ -18,7 +18,7 @@ export async function taskProposals(teamId: number, limit = 5): Promise<TaskProp
       eq(quotes.teamId, teamId),
       eq(quotes.status, 'SIGNÉ'),
       isNull(quotes.tasksDeclinedAt),
-      notExists(db.select({ id: workTasks.id }).from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.quoteId, quotes.id)))),
+      notExists(db.select({ id: workTasks.id }).from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.quoteId, quotes.id), isNull(workTasks.deletedAt)))),
     ))
     .orderBy(desc(quotes.createdAt))
     .limit(limit);

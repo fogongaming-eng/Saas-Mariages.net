@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { PageHeader } from '@/components/app/page-header';
 import { Badge } from '@/components/ui/badge';
 import { db } from '@/lib/db/drizzle';
@@ -31,7 +31,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       .where(and(eq(quotes.teamId, team.id), number ? or(eq(quotes.id, number), ilike(leads.coupleName, like)) : ilike(leads.coupleName, like)))
       .orderBy(desc(quotes.createdAt)).limit(20),
     db.select({ id: workTasks.id, title: workTasks.title, status: workTasks.status }).from(workTasks)
-      .where(and(eq(workTasks.teamId, team.id), or(ilike(workTasks.title, like), ilike(workTasks.description, like))))
+      .where(and(eq(workTasks.teamId, team.id), isNull(workTasks.deletedAt), or(ilike(workTasks.title, like), ilike(workTasks.description, like))))
       .orderBy(sql`${workTasks.status} = 'terminee'`, desc(workTasks.updatedAt)).limit(20),
     db.select({ id: priceItems.id, name: priceItems.name, price: priceItems.priceCents, unit: priceItems.unit }).from(priceItems)
       .where(and(eq(priceItems.teamId, team.id), or(ilike(priceItems.name, like), ilike(priceItems.description, like)))).limit(20),

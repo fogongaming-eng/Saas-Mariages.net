@@ -246,6 +246,13 @@
       "when": 1794085014497,
       "tag": "0034_tva_decimale",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794153696061,
+      "tag": "0035_taches_suppression_douce",
+      "breakpoints": true
     }
   ]
 }

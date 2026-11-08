@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { and, count, eq, ne, or } from 'drizzle-orm';
+import { and, count, eq, isNull, ne, or } from 'drizzle-orm';
 import { AlertTriangle } from 'lucide-react';
 import { Sidebar } from '@/components/app/sidebar';
 import { AccountMenu } from '@/components/app/account-menu';
@@ -33,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     feedbackForTeam(db, team.id, 5),
     db.select({ value: count() }).from(deviceTokens).where(eq(deviceTokens.teamId, team.id)),
     unreadCount(team.id, user.id),
-    db.select({ value: count() }).from(workTasks).where(and(eq(workTasks.teamId, team.id), eq(workTasks.assigneeId, user.id), ne(workTasks.status, 'terminee'))),
+    db.select({ value: count() }).from(workTasks).where(and(eq(workTasks.teamId, team.id), eq(workTasks.assigneeId, user.id), ne(workTasks.status, 'terminee'), isNull(workTasks.deletedAt))),
   ]);
   // Fiche de l'entreprise : rassemblée pendant le chargement, validée en une fois dans une fenêtre (propriétaire seulement).
   const [[profile], suggestion, gmail] = await Promise.all([

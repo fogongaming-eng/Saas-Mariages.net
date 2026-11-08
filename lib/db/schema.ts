@@ -485,6 +485,9 @@ export const workTasks = pgTable(
     scheduledEnd: timestamp('scheduled_end'),
     doneAt: timestamp('done_at'),
     doneById: integer('done_by_id').references(() => users.id, { onDelete: 'set null' }),
+    // Suppression douce : la tâche disparaît de partout, « Annuler » la rétablit (créateur ou propriétaire).
+    deletedAt: timestamp('deleted_at'),
+    deletedById: integer('deleted_by_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -513,6 +516,7 @@ export const taskFeedback = pgTable(
 
 export const TEAM_EVENT_KINDS = [
   'tache_recue', 'duree_demandee', 'tache_planifiee', 'tache_deplacee', 'tache_terminee', 'retour', 'retard',
+  'tache_modifiee', 'tache_supprimee',
 ] as const;
 export type TeamEventKind = (typeof TEAM_EVENT_KINDS)[number];
 

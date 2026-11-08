@@ -65,7 +65,7 @@ async function notify(teamId: number, recipientId: number | null, actorId: numbe
 }
 
 async function loadTask(teamId: number, taskId: number) {
-  const [task] = await db.select().from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.id, taskId))).limit(1);
+  const [task] = await db.select().from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.id, taskId), isNull(workTasks.deletedAt))).limit(1);
   if (!task) throw new ProductionError('Cette tâche n’existe pas dans votre espace.');
   return task;
 }
@@ -79,7 +79,7 @@ function assertCanEdit(actor: Actor, task: { assigneeId: number | null; createdB
 async function busyOf(teamId: number, assigneeId: number | null, exceptTaskId: number | null): Promise<Interval[]> {
   if (!assigneeId) return [];
   const rows = await db.select({ id: workTasks.id, start: workTasks.scheduledStart, end: workTasks.scheduledEnd }).from(workTasks)
-    .where(and(eq(workTasks.teamId, teamId), eq(workTasks.assigneeId, assigneeId), ne(workTasks.status, 'terminee'), isNotNull(workTasks.scheduledStart), isNotNull(workTasks.scheduledEnd)));
+    .where(and(eq(workTasks.teamId, teamId), eq(workTasks.assigneeId, assigneeId), ne(workTasks.status, 'terminee'), isNull(workTasks.deletedAt), isNotNull(workTasks.scheduledStart), isNotNull(workTasks.scheduledEnd)));
   return rows.filter((row) => row.id !== exceptTaskId).map((row) => ({ start: row.start!, end: row.end! }));
 }
 
@@ -268,9 +268,99 @@ export async function assignTask(actor: Actor, taskId: number, assigneeId: numbe
   await notify(actor.teamId, assigneeId, actor.userId, 'tache_recue', task.id, `Nouvelle tâche : ${task.title}`, `${await nameFor(actor.userId)} vous l’a confiée. ${waitingTime}`);
 }
 
+export const TaskUpdateSchema = z.object({
+  title: z.string().trim().min(1, 'Donnez un titre à la tâche.').max(200).optional(),
+  description: z.string().trim().max(4000).optional(),
+  deadlineAt: z.coerce.date().nullable().optional(),
+  durationMinutes: z.number().int().min(5, 'Indiquez un temps entre 5 minutes et 7 jours.').max(7 * 24 * 60, 'Indiquez un temps entre 5 minutes et 7 jours.').nullable().optional(),
+  assigneeId: z.number().int().positive().nullable().optional(),
+});
+export type TaskUpdate = z.input<typeof TaskUpdateSchema>;
+
+const sameTime = (a: Date | null | undefined, b: Date | null | undefined) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
+
+/**
+ * Modifier une tâche : titre, description, échéance, durée, personne. Durée ou échéance changées : la tâche se replace ;
+ * personne changée : son créneau repart de zéro (la nouvelle personne donne son temps, sauf durée donnée ici).
+ * Une tâche terminée ne change que de titre et de description.
+ */
+export async function updateTask(actor: Actor, taskId: number, input: TaskUpdate) {
+  const parsed = TaskUpdateSchema.safeParse(input);
+  if (!parsed.success) throw new ProductionError(parsed.error.issues[0]?.message ?? 'Modification invalide.');
+  const data = parsed.data;
+  const task = await loadTask(actor.teamId, taskId);
+  assertCanEdit(actor, task);
+  const assigneeChanged = data.assigneeId !== undefined && data.assigneeId !== task.assigneeId;
+  if (assigneeChanged) {
+    if (!actor.isOwner && task.createdById !== actor.userId) throw new ProductionError('Seule la personne qui a envoyé la tâche peut la confier à quelqu’un d’autre.');
+    if (data.assigneeId) await memberOrFail(actor.teamId, data.assigneeId);
+  }
+  const deadlineChanged = data.deadlineAt !== undefined && !sameTime(data.deadlineAt, task.deadlineAt);
+  const durationChanged = data.durationMinutes !== undefined && data.durationMinutes !== task.durationMinutes;
+  if (task.status === 'terminee' && (assigneeChanged || deadlineChanged || durationChanged)) {
+    throw new ProductionError('Rouvrez la tâche pour changer sa date, sa durée ou la personne.');
+  }
+
+  const changed: string[] = [];
+  const patch: Partial<typeof workTasks.$inferInsert> = { updatedAt: new Date() };
+  if (data.title !== undefined && data.title !== task.title) { patch.title = data.title; changed.push('le titre'); }
+  if (data.description !== undefined && (data.description || null) !== task.description) { patch.description = data.description || null; changed.push('la description'); }
+  if (assigneeChanged || deadlineChanged || durationChanged) {
+    const deadline = deadlineChanged ? data.deadlineAt ?? null : task.deadlineAt;
+    const assigneeId = assigneeChanged ? data.assigneeId ?? null : task.assigneeId;
+    const minutes = durationChanged ? data.durationMinutes ?? null : assigneeChanged ? null : task.durationMinutes;
+    const placement = minutes ? planBackward({ minutes, deadline, now: new Date(), busy: await busyOf(actor.teamId, assigneeId, task.id) }) : null;
+    Object.assign(patch, {
+      deadlineAt: deadline, dueDate: deadline ? deadline.toISOString().slice(0, 10) : null, assigneeId, durationMinutes: minutes,
+      scheduledStart: placement?.start ?? null, scheduledEnd: placement?.end ?? null,
+    });
+    if (deadlineChanged) changed.push('l’échéance');
+    if (durationChanged) changed.push('la durée');
+    if (assigneeChanged) changed.push('la personne');
+  }
+  if (!changed.length) return;
+  await db.update(workTasks).set(patch).where(and(eq(workTasks.teamId, actor.teamId), eq(workTasks.id, taskId)));
+
+  const title = patch.title ?? task.title;
+  const who = await nameFor(actor.userId);
+  const list = changed.length > 1 ? `${changed.slice(0, -1).join(', ')} et ${changed.at(-1)}` : changed[0]!;
+  for (const recipient of new Set([task.createdById, task.assigneeId])) {
+    await notify(actor.teamId, recipient, actor.userId, 'tache_modifiee', task.id, `Modifiée : ${title}`, `${who} a changé ${list}.`);
+  }
+  if (assigneeChanged && patch.assigneeId) {
+    await notify(actor.teamId, patch.assigneeId, actor.userId, 'tache_recue', task.id, `Nouvelle tâche : ${title}`, `${who} vous l’a confiée. ${waitingTime}`);
+  }
+}
+
+const deleteRight = 'Seuls la personne qui a créé la tâche et les propriétaires peuvent la supprimer.';
+
+/** Supprimer (suppression douce) : la tâche disparaît de partout ; une trace arrive dans le fil des autres. */
+export async function deleteTask(actor: Actor, taskId: number) {
+  const task = await loadTask(actor.teamId, taskId);
+  if (!actor.isOwner && task.createdById !== actor.userId) throw new ProductionError(deleteRight);
+  await db.update(workTasks).set({ deletedAt: new Date(), deletedById: actor.userId, updatedAt: new Date() })
+    .where(and(eq(workTasks.teamId, actor.teamId), eq(workTasks.id, taskId)));
+  const who = await nameFor(actor.userId);
+  for (const recipient of new Set([task.createdById, task.assigneeId])) {
+    await notify(actor.teamId, recipient, actor.userId, 'tache_supprimee', task.id, `Supprimée : ${task.title}`, `${who} a supprimé cette tâche.`);
+  }
+}
+
+/** « Annuler » : la tâche revient telle quelle et l'indication de suppression disparaît du fil. */
+export async function restoreTask(actor: Actor, taskId: number) {
+  const [task] = await db.select().from(workTasks)
+    .where(and(eq(workTasks.teamId, actor.teamId), eq(workTasks.id, taskId), isNotNull(workTasks.deletedAt))).limit(1);
+  if (!task) throw new ProductionError('Cette tâche n’est pas dans la corbeille de votre espace.');
+  if (!actor.isOwner && task.createdById !== actor.userId) throw new ProductionError(deleteRight);
+  await db.update(workTasks).set({ deletedAt: null, deletedById: null, updatedAt: new Date() })
+    .where(and(eq(workTasks.teamId, actor.teamId), eq(workTasks.id, taskId)));
+  await db.delete(teamEvents)
+    .where(and(eq(teamEvents.teamId, actor.teamId), eq(teamEvents.taskId, taskId), eq(teamEvents.kind, 'tache_supprimee')));
+}
+
 /** Tâches de l'espace (toutes, ou celles d'une personne), du plus urgent au plus lointain. */
 export async function listTasks(teamId: number, filter: { assigneeId?: number; leadId?: number; includeDone?: boolean; doneSince?: Date; kind?: 'production' | 'tache' } = {}): Promise<TaskSummary[]> {
-  const conditions = [eq(workTasks.teamId, teamId)];
+  const conditions = [eq(workTasks.teamId, teamId), isNull(workTasks.deletedAt)];
   if (filter.assigneeId) conditions.push(eq(workTasks.assigneeId, filter.assigneeId));
   if (filter.leadId) conditions.push(eq(workTasks.leadId, filter.leadId));
   // Historique : les tâches ouvertes, plus celles terminées depuis `doneSince` (sans tout l'historique de l'espace).
@@ -368,7 +458,7 @@ export async function setMemberJob(actor: Actor, userId: number, job: string | n
 /** Tâches planifiées d'une période (Agenda). */
 export async function scheduledBetween(teamId: number, from: Date, to: Date): Promise<TaskSummary[]> {
   const rows = await db.select().from(workTasks)
-    .where(and(eq(workTasks.teamId, teamId), isNotNull(workTasks.scheduledStart), or(and(gt(workTasks.scheduledEnd, from)), isNull(workTasks.scheduledEnd))))
+    .where(and(eq(workTasks.teamId, teamId), isNull(workTasks.deletedAt), isNotNull(workTasks.scheduledStart), or(and(gt(workTasks.scheduledEnd, from)), isNull(workTasks.scheduledEnd))))
     .orderBy(asc(workTasks.scheduledStart)).limit(1000);
   return summarize(teamId, rows.filter((row) => row.scheduledStart! < to));
 }
