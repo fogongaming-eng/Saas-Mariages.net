@@ -9,6 +9,7 @@ import { MainFrame } from '@/components/app/main-frame';
 import { IncomingCall } from '@/components/app/appel-entrant';
 import { EditorBrowserNotice } from '@/components/app/environment-notices';
 import { FluxBell, TeamFluxProvider } from '@/components/app/team-flux';
+import { ToasterProvider } from '@/components/ui/toaster';
 import { unreadCount } from '@/lib/production/service';
 import { db } from '@/lib/db/drizzle';
 import { businessProfiles, destinations, deviceTokens, leads, mailItems, notifications, workTasks } from '@/lib/db/schema';
@@ -65,6 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <TeamFluxProvider initialUnread={teamUnread}>
+    <ToasterProvider>
     <div className="min-h-dvh">
       <Sidebar
         mobileExtra={<><FluxBell />{account}</>}
@@ -125,6 +127,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         />
       )}
     </div>
+    </ToasterProvider>
     </TeamFluxProvider>
   );
 }
