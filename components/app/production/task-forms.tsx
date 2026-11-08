@@ -96,7 +96,7 @@ export function DoneButton({ taskId, done, onDone }: { taskId: number; done: boo
     <form action={action}>
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="done" value={done ? 'false' : 'true'} />
-      <SubmitButton size="sm" variant={done ? 'outline' : 'default'}>{done ? <><RotateCcw /> Rouvrir</> : <><Check /> Terminé</>}</SubmitButton>
+      <SubmitButton size="sm" variant={done ? 'outline' : 'default'}>{done ? <><RotateCcw /> Rouvrir</> : <><Check /> Terminer</>}</SubmitButton>
       <ActionNotice state={state} className="mt-1" />
     </form>
   );
