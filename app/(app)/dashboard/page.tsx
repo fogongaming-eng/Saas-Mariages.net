@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { and, count, desc, eq } from 'drizzle-orm';
-import { ArrowRight, Inbox, Plug, Tags } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 
 import { db } from '@/lib/db/drizzle';
 import { detectDateConflicts } from '@/lib/agenda-conflicts';
@@ -66,30 +66,32 @@ export default async function DashboardPage() {
     );
   }
 
-  // Espace neuf : pas de chiffres vides ni de demande d'exemple, seulement les vraies premières étapes.
+  // Espace neuf : pas de chiffres vides ni de liste d'étapes. Une phrase, une action ; le reste arrive tout seul.
   if (allLeads.length === 0) {
     return (
-      <div className="mx-auto max-w-2xl py-6 sm:py-12">
-        <h1 className="text-3xl font-semibold sm:text-4xl">{firstName ? `Bienvenue ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-3 text-base">Aumatly reçoit vos demandes Mariages.net, prépare les réponses et vous laisse valider chaque envoi. {googleLinked ? 'Deux étapes' : 'Trois étapes'} pour démarrer :</p>
-        <ol className="mt-8 space-y-3">
-          {[
-            // Google déjà relié en entier (par exemple à la connexion avec Google) : l'étape disparaît.
-            ...(googleLinked ? [] : [{ icon: Plug, title: 'Connecter Google', text: 'Une seule autorisation : Gmail trie vos e-mails et récupère les demandes ; Agenda, Drive, Docs et Sheets sont utilisables ici aussitôt.', href: '/api/google/start', cta: 'Connecter Google' }]),
-            { icon: Tags, title: 'Renseigner vos tarifs', text: 'Les prix des devis viennent de votre catalogue, jamais de l’IA.', href: '/dashboard/tarifs', cta: 'Ajouter mes tarifs' },
-            { icon: Inbox, title: 'Ajouter une demande', text: 'Collez un e-mail de Mariages.net ou d’un client : la réponse se prépare aussitôt.', href: '/dashboard/demandes/nouvelle', cta: 'Ajouter une demande' },
-          ].map((step, index) => (
-            <li key={step.href} className="bg-card flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center">
-              <span className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">{index + 1}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{step.title}</p>
-                <p className="text-muted-foreground mt-1 text-sm">{step.text}</p>
-              </div>
-              {/* La liaison Google part chez Google : lien simple, jamais préchargé par Next. */}
-              <Button asChild variant={index === 0 ? 'default' : 'outline'}>{step.href.startsWith('/api/') ? <a href={step.href}>{step.cta} <ArrowRight /></a> : <Link href={step.href}>{step.cta} <ArrowRight /></Link>}</Button>
-            </li>
-          ))}
-        </ol>
+      <div className="mx-auto max-w-xl py-10 sm:py-20">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{firstName ? `Bienvenue, ${firstName}` : 'Bienvenue'}</h1>
+        <p className="text-muted-foreground mt-4 text-base leading-relaxed">
+          {googleLinked
+            ? 'Tout est prêt : vos prochaines demandes arriveront ici, avec une réponse préparée.'
+            : 'Reliez votre compte Google : vos demandes, votre agenda et vos fichiers arrivent tout seuls.'}
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          {googleLinked ? (
+            <Button asChild variant="outline"><Link href="/dashboard/demandes/nouvelle">Ajouter une demande</Link></Button>
+          ) : (
+            <>
+              {/* La liaison part chez Google : lien simple, jamais préchargé par Next. */}
+              <Button asChild><a href="/api/google/start">Connecter Google</a></Button>
+              <Button asChild variant="ghost"><Link href="/dashboard/demandes/nouvelle">Ajouter une demande à la main</Link></Button>
+            </>
+          )}
+        </div>
+        {googleLinked && (
+          <p className="text-muted-foreground mt-12 flex items-center gap-2 text-sm">
+            <CheckCircle2 className="text-success size-4 shrink-0" aria-hidden /> Compte Google relié : Gmail, Agenda, Drive, Docs et Sheets.
+          </p>
+        )}
       </div>
     );
   }

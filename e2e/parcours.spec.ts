@@ -253,13 +253,15 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await page.getByRole('button', { name: /créer mon espace/i }).click();
   await page.waitForURL(/\/dashboard/);
 
-  await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toBeVisible();
-  await expect(page.getByText('Décrire vos offres et vos tarifs')).toBeVisible();
+  // Un accueil calme : une phrase, une action ; plus de guide « Mise en place » ni de liste d'étapes.
+  await expect(page.getByRole('heading', { name: /^Bienvenue/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Connecter Google' })).toHaveAttribute('href', '/api/google/start');
+  await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toHaveCount(0);
+  await expect(page.getByText(/Mise en place/)).toHaveCount(0);
   await expect(page.getByText('sans limite')).toHaveCount(0);
 
   // Aucune demande d'exemple : la première demande est une vraie saisie.
-  await expect(page.getByRole('link', { name: /Ajouter une demande/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ajouter une demande à la main' })).toBeVisible();
   await page.goto('/dashboard/demandes/nouvelle?mode=manuel');
   await page.getByLabel('Client *').fill('Léa et Tom');
   await page.getByRole('button', { name: 'Créer la demande' }).click();
