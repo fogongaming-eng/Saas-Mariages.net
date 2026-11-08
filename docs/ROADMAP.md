@@ -486,3 +486,13 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Google », ou « Tout est prêt » une fois relié). Sur les Demandes, un indice unique et refermable propose d'être
   prévenu sur son téléphone (Telegram, Discord, WhatsApp) tant qu'aucune alerte n'est reliée. Spécification et plans :
   `docs/superpowers/specs/2026-11-08-refonte-experience-design.md`, `docs/superpowers/plans/2026-11-08-chantier-1-arrivee.md`.
+- 2026-11-08 — Refonte de l'expérience, chantier 2 « Fondations, menu, Accueil ». Charte précisée (cartes #0C0C0C,
+  surfaces #111111 et #171717, séparation fine #1F1F1F, texte non essentiel #5C5C5C ; contraste vérifié par un test) ;
+  composants communs : en-tête à 24 px, onglets soulignés sans cadre, ligne de liste de 56 px, chiffre neutre, état vide
+  avec une action. Menu à huit entrées (Accueil, Demandes, E-mails, Agenda, Tâches, Devis et contrats, Tableur, Fichiers) ;
+  les tâches sont servies à /dashboard/taches (l'ancienne adresse affiche la même page, sans redirection) ; le compte passe
+  en haut à droite (compte, abonnement, aide, idée, déconnexion), les limites de l'offre sur la page Abonnement. Accueil
+  calme : « À faire » (réponses, relances dues, dates en double, tâches du jour), quatre chiffres neutres, pipeline avec
+  un menu « Déplacer ». 262 couleurs écrites en dur remplacées par les jetons (garde par un test) ; Demandes en lignes ;
+  Fichiers avec un seul bouton principal « Nouveau » ; erreurs Drive lisibles (« Google Drive ne répond pas pour
+  l'instant ») au lieu de « fetch failed ». Plan : `docs/superpowers/plans/2026-11-08-chantier-2-fondations.md`.
