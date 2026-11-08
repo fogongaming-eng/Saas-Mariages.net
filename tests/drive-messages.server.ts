@@ -21,3 +21,10 @@ test('Drive : Google non relié invite à le connecter ; un message d’Aumatly 
   assert.equal(driveErrorMessage('inconnu', 'Création impossible.'), 'Création impossible.');
   assert.equal(driveErrorMessage(undefined), 'Erreur inattendue.');
 });
+
+test('Sheets : même phrase claire pour le tableur, et une invitation à relier Google', async () => {
+  const { googleErrorMessage } = await import('@/lib/google/messages');
+  assert.equal(googleErrorMessage(new TypeError('fetch failed'), 'Google Sheets'), 'Google Sheets ne répond pas pour l’instant. Réessayez dans un moment.');
+  assert.equal(googleErrorMessage(new GoogleConnectionError('absent'), 'Google Sheets'), 'Reliez Google pour ouvrir vos tableaux.');
+  assert.equal(googleErrorMessage(new Error('Ce tableau a été supprimé.'), 'Google Sheets'), 'Ce tableau a été supprimé.');
+});
