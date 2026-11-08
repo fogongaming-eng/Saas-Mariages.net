@@ -28,3 +28,25 @@ test('Sheets : même phrase claire pour le tableur, et une invitation à relier 
   assert.equal(googleErrorMessage(new GoogleConnectionError('absent'), 'Google Sheets'), 'Reliez Google pour ouvrir vos tableaux.');
   assert.equal(googleErrorMessage(new Error('Ce tableau a été supprimé.'), 'Google Sheets'), 'Ce tableau a été supprimé.');
 });
+
+test('Sheets : tableau supprimé ou fermé → une phrase claire et la liste des tableaux, jamais « a répondu 404 »', async () => {
+  const { googleErrorMessage, sheetErrorAction } = await import('@/lib/google/messages');
+  const { GoogleSheetsError } = await import('@/lib/google/spreadsheets');
+  const gone = new GoogleSheetsError('Google Sheets a répondu 404.', 404);
+  assert.equal(googleErrorMessage(gone, 'Google Sheets'), 'Ce tableau n’existe plus dans votre Google Drive.');
+  assert.equal(sheetErrorAction(gone), 'list');
+  const closed = new GoogleSheetsError('Google Sheets a répondu 403.', 403);
+  assert.equal(googleErrorMessage(closed, 'Google Sheets'), 'Votre compte Google n’a pas accès à ce tableau.');
+  assert.equal(sheetErrorAction(closed), 'list');
+  const broken = new GoogleSheetsError('Google Sheets a répondu 500.', 500);
+  assert.equal(googleErrorMessage(broken, 'Google Sheets', 'Ce tableau n’a pas pu être ouvert.'), 'Ce tableau n’a pas pu être ouvert.');
+  assert.equal(sheetErrorAction(broken), 'retry');
+  assert.equal(sheetErrorAction(new GoogleConnectionError('absent')), 'reconnect');
+});
+
+test('Drive : fichier supprimé → une phrase claire, jamais le code renvoyé par Google', async () => {
+  const { GoogleDriveApiError } = await import('@/lib/google/drive-api');
+  assert.equal(driveErrorMessage(new GoogleDriveApiError('Google Drive a répondu 404 {"error":{"code":404}}', 404)), 'Ce fichier n’existe plus dans votre Google Drive.');
+  assert.equal(driveErrorMessage(new GoogleDriveApiError('Google Drive a répondu 403.', 403)), 'Votre compte Google n’a pas accès à ce fichier.');
+  assert.equal(driveErrorMessage(new GoogleDriveApiError('Google Drive a répondu 502.', 502), 'Lecture impossible.'), 'Lecture impossible.');
+});

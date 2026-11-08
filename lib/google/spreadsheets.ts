@@ -8,7 +8,8 @@ export const PRICE_HEADERS = ['Prestation', 'Description', 'Prix HT (€)', 'Uni
 export const QUOTE_HEADERS = ['N° devis', 'Créé le', 'Client', 'Date du mariage', 'Total TTC (€)', 'Valable jusqu’au'];
 
 export class GoogleSheetsError extends Error {
-  constructor(message: string) { super(message); }
+  /** `status` : code HTTP renvoyé par Google, quand l'erreur vient de lui (404 : tableau supprimé ; 403 : accès retiré). */
+  constructor(message: string, public readonly status?: number) { super(message); }
 }
 
 export async function sheetsRequest<T>(accessToken: string, path: string, init?: RequestInit, timeoutMs = 15_000): Promise<T> {
@@ -17,7 +18,7 @@ export async function sheetsRequest<T>(accessToken: string, path: string, init?:
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', ...(init?.headers ?? {}) },
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!response.ok) throw new GoogleSheetsError(`Google Sheets a répondu ${response.status}.`);
+  if (!response.ok) throw new GoogleSheetsError(`Google Sheets a répondu ${response.status}.`, response.status);
   return await response.json() as T;
 }
 

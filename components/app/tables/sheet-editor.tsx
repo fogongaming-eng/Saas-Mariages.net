@@ -1,13 +1,12 @@
 import { notFound } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { GoogleSheetWorkbook } from '@/components/app/google-sheet-workbook';
-import { GoogleConnectionError } from '@/lib/google/connection';
 import { managedSheetIds, syncDataTabs } from '@/lib/google/data-sync';
 import { googleSheetsForTeam } from '@/lib/google/sheets';
 import { googleToUniver } from '@/lib/google/workbook';
 import { E2E_MANAGED_SHEET_IDS, E2E_WORKBOOK, E2E_WORKBOOK_ID } from '@/lib/google/workbook-fixture';
 import { loadWorkbook, type LoadedWorkbook } from '@/lib/google/workbook-api';
-import { googleErrorMessage } from '@/lib/google/messages';
+import { googleErrorMessage, sheetErrorAction } from '@/lib/google/messages';
 import { managedTableSheetIds, syncManagedTables } from '@/lib/sheets/tables';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,7 +20,7 @@ const FRESHEN_MS = 1500;
  */
 export async function SheetEditor({ teamId, spreadsheetId }: { teamId: number; spreadsheetId: string }) {
   let loaded: LoadedWorkbook | null = null;
-  let error: { message: string; reconnect: boolean } | null = null;
+  let error: { message: string; action: ReturnType<typeof sheetErrorAction> } | null = null;
   let managed: number[] = [];
   if (spreadsheetId === E2E_WORKBOOK_ID) {
     // Tableur d'essai réservé aux tests de bout en bout.
@@ -38,7 +37,7 @@ export async function SheetEditor({ teamId, spreadsheetId }: { teamId: number; s
     try {
       loaded = await loadWorkbook(teamId, spreadsheetId);
     } catch (caught) {
-      error = { message: googleErrorMessage(caught, 'Google Sheets', 'Ce tableau n’a pas pu être ouvert.'), reconnect: caught instanceof GoogleConnectionError };
+      error = { message: googleErrorMessage(caught, 'Google Sheets', 'Ce tableau n’a pas pu être ouvert.'), action: sheetErrorAction(caught) };
     }
   }
   if (!loaded) {
@@ -46,8 +45,9 @@ export async function SheetEditor({ teamId, spreadsheetId }: { teamId: number; s
       <div className="space-y-3 border-t py-6" role="alert">
         <p className="text-sm">{error?.message ?? 'Ce tableau n’a pas pu être ouvert.'}</p>
         {/* Lien simple : Next ne doit pas précharger une route qui part chez Google. */}
-        {error?.reconnect && <Button asChild variant="outline"><a href="/api/google/start">Connecter Google</a></Button>}
-        {!error?.reconnect && <Button asChild variant="outline"><a href={`/dashboard/tableur?id=${encodeURIComponent(spreadsheetId)}`}>Réessayer</a></Button>}
+        {error?.action === 'reconnect' && <Button asChild variant="outline"><a href="/api/google/start">Connecter Google</a></Button>}
+        {error?.action === 'list' && <Button asChild variant="outline"><a href="/dashboard/tableur?liste=1">Voir tous les tableaux</a></Button>}
+        {(!error || error.action === 'retry') && <Button asChild variant="outline"><a href={`/dashboard/tableur?id=${encodeURIComponent(spreadsheetId)}`}>Réessayer</a></Button>}
       </div>
     );
   }

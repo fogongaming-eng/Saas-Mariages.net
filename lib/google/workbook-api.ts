@@ -47,7 +47,7 @@ async function googleSheetsCall<T>(accessToken: string, path: string, init?: Req
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', ...(init?.headers ?? {}) },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new GoogleSheetsError(`Google Sheets a répondu ${response.status}.`);
+  if (!response.ok) throw new GoogleSheetsError(`Google Sheets a répondu ${response.status}.`, response.status);
   const date = Date.parse(response.headers.get('date') ?? '');
   return { body: await response.json() as T, at: Number.isFinite(date) ? new Date(date).toISOString() : null };
 }
