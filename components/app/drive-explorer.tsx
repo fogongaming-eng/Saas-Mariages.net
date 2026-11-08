@@ -12,12 +12,17 @@ import {
   Loader2,
   Orbit,
   Pencil,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
 } from "lucide-react";
 
 import { TactileButton } from "@/components/ui/tactile-button";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PageHeader } from "@/components/app/page-header";
+import { cn } from "@/lib/utils";
 import {
   driveIndexStatusAction,
   folderPathAction,
@@ -79,7 +84,7 @@ function syncedAgo(value: string | null) {
   if (minutes < 1) return "à jour à l’instant";
   if (minutes < 60) return `à jour il y a ${minutes} min`;
   if (minutes < 24 * 60) return `à jour il y a ${Math.round(minutes / 60)} h`;
-  return `dernière lecture le ${formatDate(value)}`;
+  return `lu le ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(value))}`;
 }
 
 /** Poids affiché : celui du fichier, ou celui de tout ce que contient le dossier. */
@@ -364,43 +369,42 @@ export function DriveExplorer() {
       : "Ce dossier est vide.";
 
   return (
-    <div className="tactile-stage min-h-screen px-4 py-8 text-foreground/80 sm:px-6 lg:px-8">
+    <div className="text-foreground/80">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Espace fichiers</p>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Fichiers & Dossiers</h1>
-            <p className="text-sm text-muted-foreground">
-              {status
-                ? `${status.count} élément${status.count > 1 ? "s" : ""} dans votre Drive${status.lastSyncAt ? ` · ${syncedAgo(status.lastSyncAt)}` : ""}`
-                : "Chargement de l'index…"}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <TactileButton variant="secondary" size="md" onClick={() => startCreate("folder")}>
-              <FolderPlus className="size-4" />
-              Dossier
-            </TactileButton>
-            <TactileButton variant="secondary" size="md" onClick={() => startCreate("doc")}>
-              <FilePlus className="size-4" />
-              Document
-            </TactileButton>
-            <TactileButton variant="secondary" size="md" onClick={() => startCreate("sheet")}>
-              <FileSpreadsheet className="size-4" />
-              Tableur
-            </TactileButton>
-            <TactileButton
-              variant="primary"
-              size="md"
-              loading={syncing}
-              loadingText="Synchronisation…"
-              onClick={() => void runSync(false, current.id)}
-            >
-              <RefreshCw className="size-4" />
-              Synchroniser
-            </TactileButton>
-          </div>
-        </div>
+        <PageHeader
+          title="Fichiers"
+          description={
+            status
+              ? `${status.count} élément${status.count > 1 ? "s" : ""} dans votre Drive${status.lastSyncAt ? `, ${syncedAgo(status.lastSyncAt)}` : ""}`
+              : "Lecture de votre Drive…"
+          }
+        >
+          <Button variant="outline" onClick={() => void runSync(false, current.id)} disabled={syncing}>
+            <RefreshCw aria-hidden className={cn(syncing && "animate-spin motion-reduce:animate-none")} />
+            {syncing ? "Actualisation…" : "Actualiser"}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>
+                <Plus aria-hidden /> Nouveau
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={6}>
+              <DropdownMenuItem onSelect={() => startCreate("folder")}>
+                <FolderPlus aria-hidden className="size-4 opacity-70" />
+                Dossier
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startCreate("doc")}>
+                <FilePlus aria-hidden className="size-4 opacity-70" />
+                Document
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startCreate("sheet")}>
+                <FileSpreadsheet aria-hidden className="size-4 opacity-70" />
+                Tableur
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </PageHeader>
 
         {creating ? (
           <form

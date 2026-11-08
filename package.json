@@ -12,7 +12,7 @@
     "sauvegarde": "tsx scripts/sauvegarde.ts",
     "restauration": "tsx scripts/restauration.ts",
     "db:studio": "drizzle-kit studio",
-    "test": "tsx --test tests/*.test.ts && tsx --conditions=react-server --test tests/quote-service.server.ts tests/paperclip.server.ts tests/upgrade.server.ts tests/temporal-client.server.ts tests/google-files.server.ts tests/google-workbook.server.ts tests/google-data-tabs.server.ts tests/google-prices.server.ts tests/google-profile.server.ts tests/document-writer.server.ts tests/profile-prefill.server.ts tests/drive-index.server.ts tests/production.server.ts tests/profiles.server.ts tests/tables.server.ts tests/prestations.server.ts tests/task-proposals.server.ts tests/mail-activity.server.ts tests/support.server.ts tests/ai-key-store.server.ts && node --test connector/test/*.test.mjs",
+    "test": "tsx --test tests/*.test.ts && tsx --conditions=react-server --test tests/quote-service.server.ts tests/paperclip.server.ts tests/upgrade.server.ts tests/temporal-client.server.ts tests/google-files.server.ts tests/google-workbook.server.ts tests/google-data-tabs.server.ts tests/google-prices.server.ts tests/drive-messages.server.ts tests/google-profile.server.ts tests/document-writer.server.ts tests/profile-prefill.server.ts tests/drive-index.server.ts tests/production.server.ts tests/profiles.server.ts tests/tables.server.ts tests/prestations.server.ts tests/task-proposals.server.ts tests/mail-activity.server.ts tests/support.server.ts tests/ai-key-store.server.ts && node --test connector/test/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "connecteur": "node connector/index.mjs",
     "demarrer": "node scripts/demarrer.mjs",

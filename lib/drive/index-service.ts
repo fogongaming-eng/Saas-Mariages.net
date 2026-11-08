@@ -8,6 +8,7 @@ import { googleAccessForTeam } from '@/lib/google/connection';
 import { googleServicesOf, isOAuthGoogle } from '@/lib/google/destination';
 import { driveRequest, GoogleDriveApiError } from '@/lib/google/drive-api';
 import { GALAXY_LIMIT } from '@/lib/drive/galaxy';
+import { driveErrorMessage } from '@/lib/drive/messages';
 import type { DriveGalaxyData, DriveIndexItem, DriveIndexStatus, DriveSyncSummary } from '@/lib/drive/types';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
@@ -241,8 +242,8 @@ export async function syncDriveIndex(
     }
     return await fullSync(teamId, access.accessToken);
   } catch (caught) {
-    const message = caught instanceof Error ? caught.message : 'Synchronisation impossible.';
-    await saveState(teamId, { lastError: message });
+    // Gardé tel qu'on l'affichera : lisible, jamais un message technique brut.
+    await saveState(teamId, { lastError: driveErrorMessage(caught, 'Synchronisation impossible.') });
     throw caught;
   }
 }

@@ -2,6 +2,7 @@
 
 import { requireTeam } from '@/lib/team';
 import { GoogleConnectionError } from '@/lib/google/connection';
+import { driveErrorMessage } from '@/lib/drive/messages';
 import {
   folderPath,
   getIndexStatus,
@@ -13,12 +14,7 @@ import {
   syncDriveIndex,
 } from '@/lib/drive/index-service';
 
-function messageOf(caught: unknown): string {
-  if (caught instanceof GoogleConnectionError) {
-    return 'Connectez votre Google Drive pour synchroniser vos dossiers.';
-  }
-  return caught instanceof Error ? caught.message : 'Erreur inattendue.';
-}
+const messageOf = (caught: unknown) => driveErrorMessage(caught);
 
 /** Tests de bout en bout : un Drive d'essai remplace Google (E2E_FIXTURES=1 seulement). */
 const fixtures = () => process.env.E2E_FIXTURES === '1';

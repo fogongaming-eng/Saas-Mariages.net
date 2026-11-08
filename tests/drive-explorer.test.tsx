@@ -58,6 +58,20 @@ beforeEach(() => {
 const rows = () => within(screen.getByRole("list", { name: "Fichiers" })).getAllByRole("listitem");
 
 describe("Fichiers", () => {
+  it("en-tête : « Fichiers », une phrase d’état, un seul bouton principal « Nouveau » (dossier, document, tableur)", async () => {
+    const user = userEvent.setup();
+    render(<DriveExplorer />);
+    expect(screen.getByRole("heading", { level: 1, name: "Fichiers" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/^5 éléments dans votre Drive, à jour/)).toBeInTheDocument());
+    expect(screen.queryByText(/espace fichiers/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actualiser" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nouveau" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Dossier", "Document", "Tableur"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Dossier" }));
+    expect(screen.getByPlaceholderText("Nom du dossier")).toBeInTheDocument();
+  });
+
   it("liste les fichiers avec auteur, date et poids ; un clic sur une colonne trie, les dossiers restent en tête", async () => {
     const user = userEvent.setup();
     render(<DriveExplorer />);

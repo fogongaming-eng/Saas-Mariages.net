@@ -11,6 +11,7 @@ import {
   renameDriveLibraryFile,
 } from '@/lib/google/drive';
 import { googleDriveForTeam } from '@/lib/google/drive';
+import { driveErrorMessage } from '@/lib/drive/messages';
 import {
   indexCreatedFile,
   removeIndexedFile,
@@ -39,7 +40,7 @@ export async function createFichierFolderAction(_: FileActionState, formData: Fo
     revalidatePath('/dashboard/fichiers');
     return { success: 'Dossier créé.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Création impossible.' };
+    return { error: driveErrorMessage(error, 'Création impossible.') };
   }
 }
 
@@ -53,7 +54,7 @@ export async function createFichierDocumentAction(_: FileActionState, formData: 
     revalidatePath('/dashboard/fichiers');
     return { success: 'Document créé.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Création impossible.' };
+    return { error: driveErrorMessage(error, 'Création impossible.') };
   }
 }
 
@@ -67,7 +68,7 @@ export async function createFichierSheetAction(_: FileActionState, formData: For
     revalidatePath('/dashboard/fichiers');
     return { success: 'Tableur créé.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Création impossible.' };
+    return { error: driveErrorMessage(error, 'Création impossible.') };
   }
 }
 
@@ -82,7 +83,7 @@ export async function renameFichierAction(_: FileActionState, formData: FormData
     revalidatePath('/dashboard/fichiers');
     return { success: 'Renommé.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Renommage impossible.' };
+    return { error: driveErrorMessage(error, 'Renommage impossible.') };
   }
 }
 
@@ -96,7 +97,7 @@ export async function deleteFichierAction(_: FileActionState, formData: FormData
     revalidatePath('/dashboard/fichiers');
     return { success: 'Supprimé.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Suppression impossible.' };
+    return { error: driveErrorMessage(error, 'Suppression impossible.') };
   }
 }
 export async function organizeFichiersAction(_: FileActionState, formData?: FormData): Promise<FileActionState> {
@@ -125,7 +126,7 @@ export async function organizeFichiersAction(_: FileActionState, formData?: Form
     revalidatePath('/dashboard/fichiers');
     return { success: 'Fichiers rangés par IA.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Classement impossible.' };
+    return { error: driveErrorMessage(error, 'Classement impossible.') };
   }
 }
 
@@ -137,6 +138,6 @@ export async function saveFichierDocumentAction(documentId: string, content: str
     revalidatePath(`/dashboard/fichiers/doc/${documentId}`);
     return { success: 'Document enregistré.' };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Enregistrement impossible.' };
+    return { error: driveErrorMessage(error, 'Enregistrement impossible.') };
   }
 }
