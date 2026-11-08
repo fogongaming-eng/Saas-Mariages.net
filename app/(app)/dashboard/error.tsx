@@ -40,7 +40,7 @@ export default function DashboardError({
           marginBottom: '1rem',
         }}
       >
-        <AlertTriangle size={28} style={{ color: 'var(--or)' }} />
+        <AlertTriangle size={28} className="text-warning" />
       </div>
       <p style={{ color: 'var(--tactile-dim, #a1a1aa)', fontSize: 13, fontWeight: 500, margin: 0 }}>
         Un souci de notre côté

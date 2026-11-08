@@ -1,27 +1,29 @@
 import Link from 'next/link';
 import { and, count, desc, eq } from 'drizzle-orm';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Plus } from 'lucide-react';
 
 import { db } from '@/lib/db/drizzle';
 import { detectDateConflicts } from '@/lib/agenda-conflicts';
 import { destinations, leads, leadMessages, notifications } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
-import { formatWeddingDate } from '@/lib/leads/render';
+import { buildTodo } from '@/lib/home/todo';
 import { requireTeam } from '@/lib/team';
 import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
-import { SendReplyDialog } from '@/components/app/send-reply-dialog';
 import { LeadKanban } from '@/components/app/lead-kanban';
-import { NewTaskButton } from '@/components/app/production/new-task-dialog';
+import { ListRow } from '@/components/app/list-row';
+import { PageHeader } from '@/components/app/page-header';
+import { StatCard } from '@/components/app/stat-card';
+import { TaskProposals } from '@/components/app/production/task-proposals';
 import { TasksQuickCard } from '@/components/app/production/tasks-quick-card';
 import { taskProposals } from '@/lib/production/proposals';
 import { newTaskData } from '@/lib/production/new-task-data';
 
-import styles from './dashboard.module.css';
-
 export const dynamic = 'force-dynamic';
 
 const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const parisDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
+const parisTime = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 function delayLabel(minutes: number | null) {
   if (minutes == null) return '—';
@@ -29,8 +31,6 @@ function delayLabel(minutes: number | null) {
   if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h`;
   return `${Math.round(minutes / 1440)} j`;
 }
-
-type Task = { color: string; text: string; href: string };
 
 export default async function DashboardPage() {
   const { user, team, role } = await requireTeam();
@@ -40,11 +40,7 @@ export default async function DashboardPage() {
 
   const [allLeads, draftRows, [{ value: openCount }], googleRows, myTasks] = await Promise.all([
     db.select().from(leads).where(eq(leads.teamId, team.id)).orderBy(desc(leads.createdAt)),
-    db.select({ body: leadMessages.body, coupleName: leads.coupleName, leadId: leadMessages.leadId })
-      .from(leadMessages)
-      .innerJoin(leads, and(eq(leads.id, leadMessages.leadId), eq(leads.teamId, team.id)))
-      .where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft')))
-      .orderBy(desc(leadMessages.createdAt)),
+    db.select({ leadId: leadMessages.leadId }).from(leadMessages).where(and(eq(leadMessages.teamId, team.id), eq(leadMessages.kind, 'draft'))),
     db.select({ value: count() }).from(notifications).where(and(eq(notifications.teamId, team.id), eq(notifications.status, 'open'))),
     db.select({ kind: destinations.kind, config: destinations.config }).from(destinations)
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
@@ -60,7 +56,7 @@ export default async function DashboardPage() {
   if (role !== 'owner') {
     return (
       <div className="mx-auto max-w-3xl">
-        <h1 className="mb-6 text-2xl font-semibold sm:text-3xl">{firstName ? `Bonjour ${firstName}` : 'Bonjour'}</h1>
+        <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} />
         <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={new Date()} />
       </div>
     );
@@ -106,142 +102,70 @@ export default async function DashboardPage() {
     .filter((lead) => lead.firstResponseAt && new Date(lead.createdAt).getTime() >= since30)
     .map((lead) => (new Date(lead.firstResponseAt!).getTime() - new Date(lead.createdAt).getTime()) / 60_000);
   const avgResponse = responses.length ? responses.reduce((sum, value) => sum + value, 0) / responses.length : null;
-  const upcomingWeddings = allLeads.filter((lead) => lead.weddingDate && lead.weddingDate >= today && lead.status !== 'perdu').length;
-  const quoting = allLeads.filter((lead) => lead.status === 'devis').length;
 
-  // « À faire maintenant » : uniquement des actions réelles, chacune mène à la demande concernée.
-  const drafted = new Set(draftRows.map((row) => row.leadId));
-  const tasks: Task[] = [];
-  for (const lead of newDemands.slice(0, 4)) {
-    tasks.push({ color: 'var(--pk)', text: drafted.has(lead.id) ? `Relire la réponse prête pour ${lead.coupleName}` : `Répondre à ${lead.coupleName}`, href: `/dashboard/demandes/${lead.id}` });
-  }
-  for (const conflict of detectDateConflicts(allLeads).slice(0, 3)) {
-    tasks.push({ color: 'var(--or)', text: `Date du ${formatWeddingDate(conflict.date)} demandée par ${conflict.couples.join(' et ')}`, href: '/dashboard/agenda' });
-  }
-  const now = new Date();
-  for (const lead of allLeads.filter((item) => item.nextFollowUpAt && new Date(item.nextFollowUpAt) <= now && (item.status === 'repondu' || item.status === 'devis')).slice(0, 3)) {
-    tasks.push({ color: 'var(--bl)', text: `Relance n°${lead.followUpCount + 1} à envoyer à ${lead.coupleName}`, href: `/dashboard/demandes/${lead.id}` });
-  }
-
-  const draft = draftRows[0];
-  const dateLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).format(new Date());
+  // « À faire » : uniquement des actions réelles, chacune mène à ce qu'il faut ouvrir.
+  const tasksToday = myTasks
+    .filter((task) => task.status !== 'terminee' && [task.scheduledStart, task.deadlineAt].some((iso) => iso && parisDay(iso) === today))
+    .map((task) => ({ id: task.id, title: task.title, time: task.scheduledStart && parisDay(task.scheduledStart) === today ? parisTime(task.scheduledStart) : null }));
+  const todo = buildTodo({
+    leads: allLeads.map((lead) => ({ ...lead, createdAt: new Date(lead.createdAt), nextFollowUpAt: lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt) : null })),
+    draftedLeadIds: new Set(draftRows.map((row) => row.leadId)),
+    conflicts: detectDateConflicts(allLeads),
+    tasksToday,
+    now: new Date(),
+  });
 
   return (
-    <div>
-      <div className="refonte-top">
-        <div>
-          <p className="text-muted-foreground m-0 first-letter:uppercase">{dateLabel}</p>
-          <h2>
-            {firstName ? `Bonjour ${firstName}, ` : ''}
-            {newDemands.length
-              ? `${newDemands.length} client${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
-              : 'aucun client n’attend de réponse.'}
-          </h2>
-        </div>
-        <div className="refonte-row">
-          <NewTaskButton data={taskData} variant="outline" />
-          <Link href="/dashboard/demandes/nouvelle" className="refonte-btn prim">+ Nouvelle demande</Link>
-        </div>
-      </div>
-      <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={now} proposals={proposals} />
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        title={firstName ? `Bonjour ${firstName}` : 'Bonjour'}
+        description={
+          newDemands.length
+            ? `${newDemands.length} client${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
+            : 'Aucun client n’attend de réponse.'
+        }
+      >
+        <Button asChild>
+          <Link href="/dashboard/demandes/nouvelle"><Plus aria-hidden /> Nouvelle demande</Link>
+        </Button>
+      </PageHeader>
 
-      {openCount > 0 && (
-        <Link href="/dashboard/notifications" className="bg-card hover:bg-muted/60 mb-6 flex items-center justify-between gap-4 rounded-2xl border px-6 py-4 transition-colors">
-          <span>
-            <span className="block text-lg font-semibold">{openCount} élément{openCount > 1 ? 's' : ''} à traiter</span>
-            <span className="text-muted-foreground text-sm">Réponses à préparer, relances et rappels : générez, répondez ou reportez en un clic.</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2 text-sm font-medium">Ouvrir <ArrowRight className="size-4" /></span>
-        </Link>
-      )}
-
-      <div className={`refonte-kpis ${styles.kpis}`}>
-        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
-          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--bl)' }} />
-          <small>Nouvelles demandes</small>
-          <strong>{newDemands.length}</strong>
-        </div>
-        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
-          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--vi)' }} />
-          <small>Délai de réponse (30 jours)</small>
-          <strong>{delayLabel(avgResponse)}</strong>
-        </div>
-        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
-          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--pk)' }} />
-          <small>Taux de signature</small>
-          <strong>{closed.length ? `${Math.round((wonCount / closed.length) * 100)} %` : '—'}</strong>
-        </div>
-        <div className={`refonte-card refonte-kpi ${styles.kpi}`}>
-          <i className={`refonte-glow ${styles.glow}`} style={{ background: 'var(--or)' }} />
-          <small>Chiffre signé depuis le 1er janvier</small>
-          <strong>{money.format(signedThisYear)}</strong>
-        </div>
-      </div>
-
-      <div className="refonte-cols" style={{ marginBottom: 32 }}>
-        <div className="refonte-card min-w-0">
-          <h3>Pipeline</h3>
-          <LeadKanban leads={allLeads.map(({ id, coupleName, status, weddingDate, location, guests }) => ({ id, coupleName, status, weddingDate, location, guests }))} />
-        </div>
-
-        <div className="refonte-card min-w-0">
-          <h3>À faire maintenant</h3>
-          {tasks.length === 0 ? (
-            <div className="refonte-task"><span className="refonte-dot" style={{ background: 'var(--gr)' }} /><span>Rien d’urgent : les nouvelles demandes apparaîtront ici.</span></div>
-          ) : tasks.map((task) => (
-            <Link href={task.href} className="refonte-task hover:text-foreground" key={`${task.href}-${task.text}`}>
-              <span className="refonte-dot" style={{ background: task.color }} />
-              <span className="min-w-0 flex-1">{task.text}</span>
-              <ArrowRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      <section aria-labelledby="a-faire" className="bg-card overflow-hidden rounded-xl border">
+        <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+          <h2 id="a-faire" className="text-base font-semibold">À faire</h2>
+          {(todo.total > todo.items.length || openCount > 0) && (
+            <Link href="/dashboard/notifications" className="text-muted-foreground hover:text-foreground text-sm transition-colors">
+              Tout voir
             </Link>
-          ))}
-
-          <div className="refonte-ai">
-            {draft ? (
-              <>
-                <b>Brouillon IA prêt</b> · « {draft.body.slice(0, 90).replace(/\s+/g, ' ')}… »
-                <span className="text-muted-foreground mt-1 block text-xs">Pour {draft.coupleName}</span>
-                <div className="refonte-row" style={{ marginTop: 8 }}>
-                  <SendReplyDialog leadId={draft.leadId} coupleName={draft.coupleName} draftText={draft.body} />
-                  <Link href={`/dashboard/demandes/${draft.leadId}`} className="refonte-btn" style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }}>Modifier</Link>
-                </div>
-              </>
-            ) : (
-              <><b>Aucun brouillon en attente</b> · ouvrez une demande pour préparer la réponse avec l’IA.</>
-            )}
-          </div>
+          )}
         </div>
-      </div>
+        {todo.items.length === 0 ? (
+          <p className="text-muted-foreground px-4 pb-5 text-sm">Rien à faire pour l’instant : les nouvelles demandes arriveront ici.</p>
+        ) : (
+          <ul className="divide-border-subtle divide-y pb-1">
+            {todo.items.map((item) => (
+              <ListRow key={item.key} href={item.href} title={item.title} meta={item.meta} trailing={<ChevronRight aria-hidden className="size-4" />} />
+            ))}
+          </ul>
+        )}
+        {proposals.length > 0 && (
+          <div className="border-t px-4 py-4">
+            <TaskProposals proposals={proposals} data={taskData} />
+          </div>
+        )}
+      </section>
 
-      <div className={`refonte-fold ${styles.folder}`}>
-        <Link href="/dashboard/demandes" className="refonte-folder" style={{ '--art': 'linear-gradient(130deg,#172033,#53657c 30%,#d8b7b8 48%,#26374e 70%)' } as React.CSSProperties}>
-          <i className="s a" /><i className="s b" /><i className="s" />
-          <div className="c" />
-          <em>Demandes</em>
-          <small>{newDemands.length} à traiter</small>
-          <u>+</u>
-        </Link>
-        <Link href="/dashboard/clients" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#e9d6f5,#875BFF55 50%,#f6e8ee)' } as React.CSSProperties}>
-          <i className="s a" /><i className="s b" /><i className="s" />
-          <div className="c" />
-          <em>Clients</em>
-          <small>{allLeads.length} dossier{allLeads.length > 1 ? 's' : ''}</small>
-          <u>+</u>
-        </Link>
-        <Link href="/dashboard/agenda" className="refonte-folder dk" style={{ '--art': 'linear-gradient(130deg,#182b26,#2d4639 22%,#d6b8bc 36%,#a13d45 46%,#314765 62%,#17171c)' } as React.CSSProperties}>
-          <i className="s a" /><i className="s b" /><i className="s" />
-          <div className="c" />
-          <em>Agenda</em>
-          <small>{upcomingWeddings} mariage{upcomingWeddings > 1 ? 's' : ''} à venir</small>
-        </Link>
-        <Link href="/dashboard/tarifs" className="refonte-folder" style={{ '--art': 'linear-gradient(120deg,#d9f3ee,#39CDBB66 50%,#fff3d6)' } as React.CSSProperties}>
-          <i className="s a" /><i className="s b" /><i className="s" />
-          <div className="c" />
-          <em>Devis</em>
-          <small>{quoting} demande{quoting > 1 ? 's' : ''} au stade devis</small>
-          <u>+</u>
-        </Link>
-      </div>
+      <section aria-label="Chiffres clés" className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Nouvelles demandes" value={newDemands.length} />
+        <StatCard label="Délai de réponse" value={delayLabel(avgResponse)} hint="Sur les 30 derniers jours" />
+        <StatCard label="Taux de signature" value={closed.length ? `${Math.round((wonCount / closed.length) * 100)} %` : '—'} />
+        <StatCard label="Signé cette année" value={money.format(signedThisYear)} hint="Depuis le 1er janvier" />
+      </section>
+
+      <section aria-labelledby="pipeline" className="mt-8 mb-8">
+        <h2 id="pipeline" className="mb-3 text-base font-semibold">Pipeline</h2>
+        <LeadKanban leads={allLeads.map(({ id, coupleName, status, weddingDate, location, guests }) => ({ id, coupleName, status, weddingDate, location, guests }))} />
+      </section>
     </div>
   );
 }

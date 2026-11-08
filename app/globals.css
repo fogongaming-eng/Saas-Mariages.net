@@ -39,6 +39,8 @@
 .dark {
   /* Charte « Dark tactile minimalism » (_inputs/Charte UI.pdf) : noir profond, graphite, gris de séparation,
      blanc doux ; une seule couleur d'accent (bleu) pour le focus ; vert, orange et rouge réservés aux états. */
+  /* Contrôles natifs (barres de défilement, sélecteurs de date) en sombre, comme le reste. */
+  color-scheme: dark;
   /* Refonte du 8 nov. 2026 : surfaces étagées #0C0C0C → #111111 → #171717 (l'élévation se lit par des surfaces plus
      claires, sans ombre lourde) ; trois niveaux de texte (#F0F0F0, #8F8F8F, #5C5C5C pour le non essentiel). */
   --background: #050505;

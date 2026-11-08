@@ -1,6 +1,5 @@
 import './globals.css';
 import './tokens.css';
-import './refonte-v3.css';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { SWRConfig } from 'swr';
