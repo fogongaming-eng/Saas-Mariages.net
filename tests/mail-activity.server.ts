@@ -7,7 +7,7 @@ import * as schema from '@/lib/db/schema';
 import { mailActivity } from '@/lib/mailbox/activity';
 
 // Calendrier d'activité : les jours et les heures sont ceux de Paris, et chaque espace ne compte que ses e-mails.
-test('activité de la boîte sur un an, à l’heure de Paris, sans les e-mails d’un autre espace', async (t) => {
+test('activité de la boîte sur douze mois civils, à l’heure de Paris, sans les e-mails d’un autre espace', async (t) => {
   const client = new PGlite();
   const database = drizzle(client, { schema });
   await migrate(database, { migrationsFolder: './lib/db/migrations' });
@@ -23,6 +23,7 @@ test('activité de la boîte sur un an, à l’heure de Paris, sans les e-mails 
     mail(teamA.id, '2026-11-07T08:15:00Z', 'publicite'), // samedi 7, 9 h 15
     mail(teamA.id, '2026-11-07T08:45:00Z', 'demande'),
     mail(teamA.id, '2026-07-14T10:00:00Z', 'administratif'), // été : 12 h à Paris
+    mail(teamA.id, '2025-11-20T10:00:00Z', 'autre'), // jeudi, 11 h à Paris : avant les douze mois civils
     mail(teamA.id, '2025-01-02T10:00:00Z', 'autre'), // plus d'un an : hors calendrier
     mail(teamB.id, '2026-11-07T09:00:00Z', 'demande'),
   ]);
@@ -34,6 +35,8 @@ test('activité de la boîte sur un an, à l’heure de Paris, sans les e-mails 
   assert.equal(activity.hours[0], 1, 'minuit et demi à Paris');
   assert.equal(activity.hours[9], 2);
   assert.equal(activity.hours[12], 1, 'heure d’été comprise');
+  assert.equal(activity.hours[11], 0, 'le 20 novembre 2025 est avant la période : ni dans les jours, ni dans les heures');
+  assert.equal(activity.weekdays[3], 0, 'ni dans les jours de la semaine');
   assert.equal(activity.weekdays[6], 1, 'dimanche');
   assert.equal(activity.weekdays[5], 2, 'samedi');
   assert.equal(activity.months.length, 12);

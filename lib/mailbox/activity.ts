@@ -3,7 +3,7 @@ import 'server-only';
 import { and, count, eq, gte, sql } from 'drizzle-orm';
 import { db } from '@/lib/db/drizzle';
 import { MAIL_CATEGORIES, mailItems, type MailCategory } from '@/lib/db/schema';
-import { addDays, mondayOf, type DayCount } from './heatmap';
+import { addDays, periodStart, type DayCount } from './heatmap';
 
 /** Instant de réception d'un e-mail, à l'heure de Paris (les dates sont gardées en UTC). */
 export const parisReceived = sql`((coalesce(${mailItems.receivedAt}, ${mailItems.createdAt}) at time zone 'UTC') at time zone 'Europe/Paris')`;
@@ -23,10 +23,10 @@ export type MailActivity = {
 
 const empty = () => Object.fromEntries(MAIL_CATEGORIES.map((category) => [category, 0])) as Record<MailCategory, number>;
 
-/** Activité de la boîte de cet espace sur un an (53 semaines), à l'heure de Paris : quatre petites requêtes groupées. */
+/** Activité de la boîte de cet espace sur douze mois civils, à l'heure de Paris : trois petites requêtes groupées. */
 export async function mailActivity(teamId: number, now = new Date()): Promise<MailActivity> {
   const today = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(now);
-  const first = addDays(mondayOf(today), -7 * 52);
+  const first = periodStart(today);
   // Marge d'un jour côté UTC : le filtre fin se fait sur le jour de Paris.
   const since = new Date(`${addDays(first, -1)}T00:00:00Z`);
   const scope = and(eq(mailItems.teamId, teamId), gte(sql`coalesce(${mailItems.receivedAt}, ${mailItems.createdAt})`, since), sql`${parisDay} >= ${first}`);
