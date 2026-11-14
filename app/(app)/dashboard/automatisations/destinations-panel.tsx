@@ -514,7 +514,6 @@ export function DestinationsPanel({ items, canEdit, connectorReady, showTechnica
     <Integrations
       title="Vos intégrations"
       description="Reliez vos outils : Aumatly vous prévient au bon endroit, à chaque demande."
-      className="max-w-none"
     >
       {!connectorReady && (
         // Le prestataire n'a rien à réparer lui-même : le détail technique n'est montré qu'au fondateur.

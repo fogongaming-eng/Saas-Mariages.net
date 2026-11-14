@@ -104,7 +104,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient et remplit agenda et tableurs." />
       {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
         <div id="connexions" className="min-w-0 scroll-mt-6">
           <DestinationsPanel items={targets} canEdit={role === 'owner'} connectorReady={online} showTechnical={isAdminEmail(user.email)} googleReady={googleCredentials() !== null} telegramReady={telegramConfigured()} discordReady={discordConfigured()}
             initialDiscordDestinationId={['serveurs', 'analyser'].includes(discord ?? '') && /^\d+$/.test(destination ?? '') ? Number(destination) : undefined} />
@@ -120,14 +120,17 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           }))}
             counts={Object.fromEntries(sorted.map((row) => [row.category, Number(row.value)]))} />
         )}
-        <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
-        <Integrations id="appels" className="max-w-none scroll-mt-6" title="Appels entrants (Android)"
+        <Integrations id="expediteurs" className="scroll-mt-6" title="Autres expéditeurs de demandes"
+          description="Mariages.net est reconnu tout seul ; ajoutez vos autres sources de demandes.">
+          <LeadSendersForm senders={team.leadSenders ?? []} canEdit={role === 'owner'} />
+        </Integrations>
+        <Integrations id="appels" className="scroll-mt-6" title="Appels entrants (Android)"
           description="Quand un client appelle, son nom s’affiche sur le téléphone et ici.">
           <div className="rounded-lg border bg-card p-3 sm:p-4">
             <CallsPanel devices={devices.map((device) => ({ id: device.id, label: device.label, lastUsedAt: device.lastUsedAt?.toISOString() ?? null }))} reachable={server.startsWith('https://')} server={server} />
           </div>
         </Integrations>
-        <Integrations id="reception" className="max-w-none scroll-mt-6" title="Réception automatique des demandes"
+        <Integrations id="reception" className="scroll-mt-6" title="Réception automatique des demandes"
           description="Ajoutez cette adresse dans Mariages.net pour recevoir chaque demande ici.">
           <div className="space-y-5 rounded-lg border bg-card p-3 sm:p-4">
             {address ? <CopyField value={address} /> : (
@@ -141,7 +144,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net : vous répondez depuis votre propre session Mariages.net, ou Aumatly le fait pour vous, après votre validation, quand il tourne sur votre ordinateur. Relier Gmail est une autre option, avec votre accord.</p>
           </div>
         </Integrations>
-        <Integrations className="max-w-none" title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">
+        <Integrations title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">
           <div className="rounded-lg border bg-card p-3 sm:p-4">
             <AutomationSettings autoDraft={team.autoDraft} autoReply={team.autoReply} autoFollowUp={team.autoFollowUp} days={team.followUpDays} followUpAllowed={plan.autoFollowUp} canEdit={role === 'owner'} emailReady={emailConfigured()} autoSendAllowed={autoSendAllowed} />
           </div>

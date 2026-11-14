@@ -1,7 +1,7 @@
 /**
- * Intégrations — style de référence d'Aumatly (composant fourni par le fondateur, traduit et branché) :
- * cadre gris clair autour d'une carte, titre, phrase, une ligne par service avec son logo et,
- * à droite, « Connecté » en vert ou « Connecter ↗ ».
+ * Intégrations (composant fourni par le fondateur, traduit et branché, puis aligné sur les Paramètres le 14 nov.) :
+ * une section titrée à 16 px, une phrase, une ligne par service avec son logo et, à droite, « Connecté » (badge d'état
+ * commun) ou « Connecter ↗ ».
  */
 import * as React from 'react';
 import { ArrowUpRight } from 'lucide-react';
@@ -14,13 +14,12 @@ export function Integrations({ title, description, children, className, ...props
   description?: React.ReactNode;
   children: React.ReactNode;
 } & Omit<React.ComponentProps<'section'>, 'title'>) {
+  const id = React.useId();
   return (
-    <section className={cn('mx-auto flex w-full max-w-md flex-col rounded-lg border bg-muted p-1 shadow-lg/2', className)} {...props}>
-      <div className="rounded-md border bg-card p-4 sm:p-6">
-        <h2 className="font-medium text-2xl tracking-tight">{title}</h2>
-        {description && <p className="mt-1.5 text-pretty text-muted-foreground">{description}</p>}
-        <div className="mx-auto mt-6 flex w-full flex-col gap-3 sm:mt-8">{children}</div>
-      </div>
+    <section aria-labelledby={id} className={cn('w-full max-w-3xl', className)} {...props}>
+      <h2 id={id} className="text-base font-semibold">{title}</h2>
+      {description && <p className="text-muted-foreground mt-0.5 text-pretty text-sm">{description}</p>}
+      <div className="mt-3 flex w-full flex-col gap-2">{children}</div>
     </section>
   );
 }
@@ -43,7 +42,7 @@ export function IntegrationRow({ icon, title, connected, connectedLabel = 'Conne
       {icon}
       <h3 className="min-w-0 truncate font-medium">{title}</h3>
       {connected ? (
-        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-emerald-600/10 px-3 text-emerald-600 text-sm">
+        <Badge variant="success" className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg px-3 text-sm">
           {connectedLabel}
         </Badge>
       ) : href ? (

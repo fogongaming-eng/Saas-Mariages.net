@@ -32,7 +32,7 @@ const latestSync = (syncs: Sync[]) => syncs.map((sync) => sync.lastSyncAt).filte
 export function MailboxStatus({ syncs, counts }: { syncs: Sync[]; counts: Record<string, number> }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
-    <Integrations className="max-w-none" title="Tri de votre boîte Gmail" description="Vos e-mails sont rangés par libellés ; rien n’est envoyé, archivé ni supprimé.">
+    <Integrations title="Tri de votre boîte Gmail" description="Vos e-mails sont rangés par libellés ; rien n’est envoyé, archivé ni supprimé.">
       <div className="space-y-3">
         {syncs.length > 0 && <MailboxRefreshButton lastSyncAt={latestSync(syncs)} />}
         {syncs.map((sync) => {
