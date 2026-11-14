@@ -96,7 +96,7 @@ function AutomationRow({ item, canEdit, days }: { item: AutomationView; canEdit:
         {showReason && <p id={`${id}-raison`} className="text-muted-foreground mt-2 text-xs">{item.unavailable}</p>}
         {item.note && <p id={`${id}-note`} className="text-muted-foreground mt-2 text-xs">{item.note}</p>}
         {item.history && <p id={`${id}-historique`} className="text-muted-foreground mt-2 text-xs">{item.history}</p>}
-        <p role="status" className={cn('text-sm empty:hidden', status ? 'mt-2' : '', status?.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{status?.text}</p>
+        <p role="status" className={cn('text-sm', status ? 'mt-2' : '', status?.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')}>{status?.text}</p>
       </div>
       <Switch
         checked={enabled}

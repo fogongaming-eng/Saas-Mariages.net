@@ -35,6 +35,10 @@ describe("Paramètres › Automatisations", () => {
     expect(within(sends).getByRole("switch", { name: FOLLOW_UPS })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: DRAFT })).toBeChecked();
     expect(screen.getByText(/Mariages\.net/, { selector: "p" })).toBeInTheDocument();
+    // La zone d'annonce existe avant le message (jamais retirée de l'arbre quand elle est vide) : il est bien lu.
+    const announcer = within(screen.getByRole("group", { name: DRAFT })).getByRole("status");
+    expect(announcer).toBeEmptyDOMElement();
+    expect(announcer.className).not.toMatch(/(^|\s)(empty:)?hidden(\s|$)/);
   });
 
   it("activer un envoi sans relecture ouvre l’avertissement ; rien ne change tant qu’il n’est pas accepté", async () => {
