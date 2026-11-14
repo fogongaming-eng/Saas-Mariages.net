@@ -17,12 +17,14 @@ type Call = {
 /**
  * Quand un téléphone relié sonne, l'espace web ouvert sur l'ordinateur affiche l'appel : le numéro, le nom du client
  * en gris et « Voir plus ». Rien n'est affiché tant qu'aucun appel réel n'a été signalé. Vérifié toutes les 4 secondes,
- * seulement quand l'onglet est visible.
+ * seulement quand l'onglet est visible. La première vérification part de l'heure du serveur au rendu de la page (`since`),
+ * jamais de l'horloge de l'ordinateur : en avance de quelques secondes, ou page hydratée après l'appel, elle faisait
+ * manquer l'appel qui sonne juste après l'ouverture.
  */
-export function IncomingCall() {
+export function IncomingCall({ since: serverNow }: { since: string }) {
   const [call, setCall] = useState<Call | null>(null);
   const [ended, setEnded] = useState(false);
-  const since = useRef(new Date().toISOString());
+  const since = useRef(serverNow);
   const dismissed = useRef(new Set<number>());
 
   useEffect(() => {

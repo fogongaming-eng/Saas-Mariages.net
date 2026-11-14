@@ -113,7 +113,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Suspense fallback={null}><NavigationProgress /></Suspense>
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
-      {phones > 0 && <IncomingCall />}
+      {phones > 0 && <IncomingCall since={new Date().toISOString()} />}
       {/* Toujours montée pour le propriétaire : la confirmation reste visible après l'enregistrement de la fiche. */}
       {owner && (
         <WelcomeSheet
