@@ -39,3 +39,10 @@ test('chaque page des Paramètres porte le nom de son entrée du menu', () => {
   });
   assert.deepEqual(mismatches, []);
 });
+
+test('réglage « Automatisations » : trouvé par « automatique », « relance automatique » ou « sans relecture »', () => {
+  assert.ok(SETTINGS_ENTRIES.some((entry) => entry.href === '/dashboard/parametres/automatisations' && entry.title === 'Automatisations'));
+  for (const query of ['automatique', 'relance automatique', 'sans relecture', 'envoi automatique', 'automatisation']) {
+    assert.equal(searchSettings(query)[0]?.href, '/dashboard/parametres/automatisations', query);
+  }
+});

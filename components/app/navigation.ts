@@ -60,7 +60,7 @@ export const SETTINGS: NavItem = {
     { href: '/dashboard/activite', label: 'Journal' },
     { href: '/dashboard/compte', label: 'Compte' },
   ],
-  also: ['/dashboard/parametres/ia', '/dashboard/parametres/salutation', '/dashboard/aide'],
+  also: ['/dashboard/parametres/ia', '/dashboard/parametres/salutation', '/dashboard/parametres/automatisations', '/dashboard/aide'],
 };
 
 const EXACT = new Set(['/dashboard', '/dashboard/parametres']);

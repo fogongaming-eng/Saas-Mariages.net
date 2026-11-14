@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { desc, eq } from 'drizzle-orm';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
+import { automationActionLabel } from '@/lib/automations/journal';
 import { db } from '@/lib/db/drizzle';
 import { activityLogs, ActivityType, leads, mailItems, users } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
@@ -82,7 +83,7 @@ export default async function ActivityPage() {
           {rows.length === 0 && <li className="text-muted-foreground px-6 py-6 text-sm">Aucun événement.</li>}
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
-              <span><span className="font-medium">{LABELS[row.action as ActivityType] ?? row.action}</span>{(row.name || row.email) && <span className="text-muted-foreground"> : {row.name || row.email}</span>}</span>
+              <span><span className="font-medium">{automationActionLabel(row.action) ?? LABELS[row.action as ActivityType] ?? row.action}</span>{(row.name || row.email) && <span className="text-muted-foreground"> : {row.name || row.email}</span>}</span>
               <span className="text-muted-foreground text-xs">{format.format(row.timestamp)}</span>
             </li>
           ))}

@@ -61,6 +61,14 @@ describe("TactileDialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("la croix se lit « Fermer la fenêtre » et ferme la fenêtre", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Ouvrir" }));
+    await user.click(screen.getByRole("button", { name: "Fermer la fenêtre" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("closes on Escape", async () => {
     const user = userEvent.setup();
     render(<Harness />);

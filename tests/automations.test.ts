@@ -87,3 +87,11 @@ test('vue d’une automatisation : en attente, note des relances, activation san
   assert.match(automationView(reply, true, ready, { enabled: false, at, by: null }).note!, /désactivez puis réactivez/);
   assert.equal(automationView(draft, true, ready, null).note, null, 'le brouillon n’a pas d’avertissement à inscrire');
 });
+
+test('mention sur Demandes : seulement les envois réellement actifs, dits en une phrase', async () => {
+  const { activeSendsSentence } = await import('../lib/automations/view');
+  assert.equal(activeSendsSentence([]), null);
+  assert.equal(activeSendsSentence(['premiere-reponse']), 'Envoi automatique activé : la première réponse part sans relecture quand tout est sûr.');
+  assert.equal(activeSendsSentence(['relances']), 'Envoi automatique activé : les relances partent sans relecture.');
+  assert.equal(activeSendsSentence(['premiere-reponse', 'relances']), 'Envois automatiques activés : la première réponse, quand tout est sûr, et les relances partent sans relecture.');
+});

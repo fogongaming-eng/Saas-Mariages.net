@@ -15,12 +15,10 @@ import { discordConfigured, discordGuildCandidatesOf, discordInventoryOf, discor
 import { connectorOnline } from '@/lib/connector/notify';
 import { PageHeader } from '@/components/app/page-header';
 import { Integrations } from '@/components/ui/integrations';
-import { emailConfigured } from '@/lib/email';
-import { aiAutoSendAllowed, ensureInboundToken, inboundAddress } from '@/lib/leads/service';
+import { ensureInboundToken, inboundAddress } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
 import { isAdminEmail } from '@/lib/admin/service';
 import { CopyField } from './copy-field';
-import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
 
 export const metadata: Metadata = { title: 'Connexions et intégrations' };
@@ -58,7 +56,7 @@ const DISCORD_NOTICES: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
 };
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ google?: string; discord?: string; destination?: string }> }) {
-  const { user, team, role, plan } = await requireTeam();
+  const { user, team, role } = await requireTeam();
   const { google, discord, destination } = await searchParams;
   const notice = google ? GOOGLE_NOTICES[google] : discord ? DISCORD_NOTICES[discord] : undefined;
   const token = await ensureInboundToken(team);
@@ -92,8 +90,8 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       },
     };
   });
-  const [online, autoSendAllowed, syncs, sorted, devices] = await Promise.all([
-    connectorOnline(), aiAutoSendAllowed(),
+  const [online, syncs, sorted, devices] = await Promise.all([
+    connectorOnline(),
     db.select().from(mailboxSyncs).where(eq(mailboxSyncs.teamId, team.id)),
     db.select({ category: mailItems.category, value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)).groupBy(mailItems.category),
     listDevices(db, team.id),
@@ -144,11 +142,10 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
             <p className="text-muted-foreground text-xs">Aumatly ne connaît jamais votre mot de passe Mariages.net : vous répondez depuis votre propre session Mariages.net, ou Aumatly le fait pour vous, après votre validation, quand il tourne sur votre ordinateur. Relier Gmail est une autre option, avec votre accord.</p>
           </div>
         </Integrations>
-        <Integrations title="Réponses et relances" description="Ce qu’Aumatly fait seul, et ce qui attend votre validation.">
-          <div className="rounded-lg border bg-card p-3 sm:p-4">
-            <AutomationSettings autoDraft={team.autoDraft} autoReply={team.autoReply} autoFollowUp={team.autoFollowUp} days={team.followUpDays} followUpAllowed={plan.autoFollowUp} canEdit={role === 'owner'} emailReady={emailConfigured()} autoSendAllowed={autoSendAllowed} />
-          </div>
-        </Integrations>
+        <p className="text-muted-foreground max-w-3xl text-sm">
+          Ce qu’Aumatly prépare ou envoie seul se règle dans{' '}
+          <Link href="/dashboard/parametres/automatisations" className="text-foreground underline underline-offset-4">Automatisations</Link>.
+        </p>
       </div>
     </>
   );

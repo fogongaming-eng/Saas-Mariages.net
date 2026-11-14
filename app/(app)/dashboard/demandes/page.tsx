@@ -10,6 +10,9 @@ import { Hint } from '@/components/app/hint';
 import { ListRow } from '@/components/app/list-row';
 import { PageHeader } from '@/components/app/page-header';
 import { STATUS_META } from '@/components/app/lead-status';
+import { AUTOMATIONS, isEffective } from '@/lib/automations/catalog';
+import { automationContext } from '@/lib/automations/context';
+import { activeSendsSentence } from '@/lib/automations/view';
 import { db } from '@/lib/db/drizzle';
 import { destinations, LEAD_STATUSES, leads, type LeadStatus } from '@/lib/db/schema';
 import { formatWeddingDate } from '@/lib/leads/render';
@@ -28,7 +31,7 @@ export default async function LeadsPage({
 }: {
   searchParams: Promise<{ statut?: string; q?: string; page?: string }>;
 }) {
-  const { user, team, role } = await requireTeam();
+  const { user, team, role, plan } = await requireTeam();
   const owner = role === 'owner' && user.kind !== 'profil';
   const params = await searchParams;
   const status = (LEAD_STATUSES as readonly string[]).includes(params.statut ?? '')
@@ -48,7 +51,7 @@ export default async function LeadsPage({
       )!
     );
 
-  const [rows, counts, [{ value: matching }], [{ value: alertLinks }]] = await Promise.all([
+  const [rows, counts, [{ value: matching }], [{ value: alertLinks }], automation] = await Promise.all([
     db
       .select()
       .from(leads)
@@ -67,7 +70,10 @@ export default async function LeadsPage({
       .select({ value: count() })
       .from(destinations)
       .where(and(eq(destinations.teamId, team.id), eq(destinations.enabled, true), ne(destinations.kind, 'google'))),
+    automationContext(plan),
   ]);
+  // Ce qui part sans relecture se voit là où ça agit (décision du fondateur, 14 nov.), avec le chemin pour le retirer.
+  const sending = activeSendsSentence(AUTOMATIONS.filter((item) => item.consent && isEffective(item, team[item.column], automation)).map((item) => item.id));
 
   const pages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const pageHref = (target: number) => {
@@ -109,6 +115,13 @@ export default async function LeadsPage({
           <Link href="/dashboard/demandes/nouvelle"><Plus aria-hidden /> Ajouter</Link>
         </Button>
       </PageHeader>
+
+      {sending && (
+        <p role="note" className="text-muted-foreground mb-6 text-sm">
+          {sending}{' '}
+          <Link href="/dashboard/parametres/automatisations" className="text-foreground underline underline-offset-4">Régler les automatisations</Link>
+        </p>
+      )}
 
       {owner && total > 0 && alertLinks === 0 && (
         <div className="mb-6">

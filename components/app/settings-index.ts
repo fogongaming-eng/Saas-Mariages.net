@@ -1,5 +1,5 @@
 import {
-  Activity, CreditCard, Download, FileText, Hand, LifeBuoy, Plug, Sparkles, Store, UserRound, Users, type LucideIcon,
+  Activity, CreditCard, Download, FileText, Hand, LifeBuoy, Plug, Sparkles, Store, UserRound, Users, Zap, type LucideIcon,
 } from 'lucide-react';
 
 /** Un réglage : sa page, ce qu'on y règle, et les mots qu'on taperait pour le chercher. */
@@ -30,6 +30,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     items: [
       { href: '/dashboard/automatisations', title: 'Connexions et intégrations', description: 'Google (Gmail, Agenda, Drive, Docs, Sheets), Mariages.net, Telegram, Discord, téléphone.', keywords: ['connexion', 'google', 'gmail', 'agenda', 'calendar', 'drive', 'docs', 'sheets', 'mariages.net', 'telegram', 'discord', 'whatsapp', 'sms', 'téléphone', 'appels', 'notifications', 'intégration'], icon: Plug },
       { href: '/dashboard/parametres/ia', title: 'Intelligence artificielle', description: 'L’IA qui trie, préremplit et rédige pour vous : laquelle, son état, sa consommation.', keywords: ['ia', 'intelligence artificielle', 'gemini', 'grok', 'ollama', 'claude', 'clé', 'modèle', 'jetons', 'tokens', 'consommation'], icon: Sparkles },
+      { href: '/dashboard/parametres/automatisations', title: 'Automatisations', description: 'Ce qu’Aumatly fait seul : préparer vos réponses et, si vous l’activez, les envoyer sans relecture.', keywords: ['automatisation', 'automatique', 'envoi automatique', 'envoyer seul', 'sans relecture', 'relance automatique', 'relances', 'brouillon', 'validation', 'risque', 'délai'], icon: Zap },
       { href: '/dashboard/modeles', title: 'Modèles de réponse', description: 'Vos textes de réponse et de relance, repris par l’IA.', keywords: ['modèle', 'réponse', 'relance', 'texte', 'message', 'template'], icon: FileText },
     ],
   },

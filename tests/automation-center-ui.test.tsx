@@ -46,7 +46,7 @@ describe("Paramètres › Automatisations", () => {
     const confirm = within(dialog).getByRole("button", { name: "Activer l’envoi" });
     expect(confirm).toBeDisabled();
     expect(within(dialog).getByText(/le message part en votre nom/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Fermer" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Fermer la fenêtre" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: REPLY })).not.toBeChecked();

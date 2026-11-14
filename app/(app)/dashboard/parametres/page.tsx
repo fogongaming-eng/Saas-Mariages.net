@@ -5,6 +5,8 @@ import { PageHeader } from '@/components/app/page-header';
 import { hiddenSettingsFor } from '@/components/app/settings-index';
 import { SettingsHome, type SettingsStatus } from '@/components/app/settings-home';
 import { cloudConfig } from '@/lib/ai/cloud';
+import { AUTOMATIONS, isEffective } from '@/lib/automations/catalog';
+import { automationContext } from '@/lib/automations/context';
 import { db } from '@/lib/db/drizzle';
 import { destinations, teamMembers, templates } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
@@ -18,11 +20,14 @@ export const metadata: Metadata = { title: 'Paramètres' };
 export default async function SettingsPage() {
   const { user, team, plan, role } = await requireTeam();
   const greeting = greetingMode((await cookies()).get(GREETING_COOKIE)?.value);
-  const [linked, [{ value: models }], [{ value: members }]] = await Promise.all([
+  const [linked, [{ value: models }], [{ value: members }], automation] = await Promise.all([
     db.select({ kind: destinations.kind, config: destinations.config, enabled: destinations.enabled }).from(destinations).where(eq(destinations.teamId, team.id)),
     db.select({ value: count() }).from(templates).where(eq(templates.teamId, team.id)),
     db.select({ value: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id)),
+    automationContext(plan),
   ]);
+  // Envois sans relecture qui agissent vraiment (activés et possibles sur ce serveur).
+  const sends = AUTOMATIONS.filter((item) => item.consent && isEffective(item, team[item.column], automation)).length;
   const google = linked.filter((row) => row.enabled && isOAuthGoogle(row.kind, row.config));
   const googleToRenew = google.some((row) => row.config.reconnect === 'true');
   const googleToComplete = !googleToRenew && google.length > 0 && !google.some((row) => googleLinkComplete(row.config));
@@ -36,6 +41,7 @@ export default async function SettingsPage() {
     '/dashboard/equipe': { label: `${members} profil${members > 1 ? 's' : ''} sur ${plan.maxMembers}`, variant: 'muted' },
     '/dashboard/abonnement': { label: `Offre ${plan.name}`, variant: 'muted' },
     '/dashboard/parametres/salutation': { label: greeting === 'calendrier' ? 'Mot du calendrier' : greeting === 'texte' ? 'Texte' : 'Aucune', variant: 'muted' },
+    '/dashboard/parametres/automatisations': sends ? { label: sends > 1 ? `${sends} envois automatiques` : '1 envoi automatique', variant: 'warning' } : { label: 'Rien ne part sans vous', variant: 'muted' },
   };
   const details: Record<string, string> = {
     '/dashboard/automatisations': `Google (Gmail, Agenda, Drive, Docs, Sheets), Mariages.net, Telegram, Discord, téléphone${others ? `, et ${others} autre${others > 1 ? 's' : ''} connexion${others > 1 ? 's' : ''} active${others > 1 ? 's' : ''}` : ''}.`,

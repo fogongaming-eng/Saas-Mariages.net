@@ -65,9 +65,20 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: 'relances', topic: 'demandes', title: 'Relancer les clients qui ne répondent pas',
     summary: 'Rappels de relance, ou relances envoyées automatiquement selon votre offre.',
-    body: ['Dans Paramètres › Connexions et intégrations, section « Réponses et relances », choisissez ce qu’Aumatly fait seul et ce qui attend votre validation, ainsi que les délais de relance. Une demande signée arrête les relances.'],
-    action: { label: 'Régler les relances', href: '/dashboard/automatisations' },
+    body: ['Dans Paramètres › Automatisations, réglez les délais de relance. Vous pouvez aussi y activer l’envoi des relances sans relecture : un avertissement explique d’abord le risque, et l’activation est inscrite au Journal. Une demande signée arrête les relances.'],
+    action: { label: 'Régler les relances', href: '/dashboard/parametres/automatisations' },
     keywords: ['relance', 'relancer', 'rappel', 'automatique', 'délai', 'sans réponse'],
+  },
+  {
+    slug: 'automatisations', topic: 'demandes', title: 'Choisir ce qu’Aumatly envoie seul',
+    summary: 'Rien ne part sans vous, sauf ce que vous activez dans Paramètres › Automatisations.',
+    steps: ['Ouvrez Paramètres › Automatisations.', 'Activez l’envoi voulu, lisez l’avertissement, puis cochez la case.', 'Pour arrêter, éteignez l’interrupteur : un clic suffit.'],
+    body: [
+      'Par défaut, Aumatly prépare vos réponses et vous les relisez avant l’envoi. L’envoi de la première réponse ou des relances sans relecture ne s’active que dans Paramètres › Automatisations, après un avertissement qui dit ce qui change et le risque : l’IA peut se tromper, et le message part en votre nom.',
+      'Chaque activation et chaque désactivation est inscrite au Journal, avec la personne et l’heure. Quel que soit le réglage, les réponses sur Mariages.net attendent toujours votre validation, et les prix viennent de votre catalogue.',
+    ],
+    action: { label: 'Mes automatisations', href: '/dashboard/parametres/automatisations' },
+    keywords: ['automatisation', 'automatique', 'automatiquement', 'envoi automatique', 'envoyer', 'sans relecture', 'désactiver', 'activer', 'risque', 'journal', 'première réponse'],
   },
   {
     slug: 'dates-reservees', topic: 'demandes', title: 'Bloquer les dates déjà prises',

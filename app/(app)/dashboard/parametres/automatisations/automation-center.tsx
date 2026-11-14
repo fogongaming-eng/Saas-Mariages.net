@@ -36,10 +36,10 @@ export function AutomationCenter({ items, canEdit, days }: { items: AutomationVi
       <Integrations title="Préparer pour vous" description="Rien ne part sans vous : vous relisez avant l’envoi.">
         {items.filter((item) => !item.consent).map((item) => <AutomationRow key={item.id} item={item} canEdit={canEdit} days={days} />)}
       </Integrations>
-      <Integrations title="Envoyer à votre place" description="Désactivés par défaut : chaque activation est expliquée, confirmée et inscrite au Journal.">
+      <Integrations title="Envoyer à votre place" description="Désactivés par défaut : chaque activation est confirmée et inscrite au Journal.">
         {items.filter((item) => item.consent).map((item) => <AutomationRow key={item.id} item={item} canEdit={canEdit} days={days} />)}
       </Integrations>
-      <Integrations title="Délais de relance" description="Le nombre de jours sans réponse avant chaque relance, que vous l’envoyiez ou qu’elle parte seule.">
+      <Integrations title="Délais de relance" description="Combien de jours sans réponse avant chaque relance, manuelle ou automatique.">
         <FollowUpDaysForm days={days} canEdit={canEdit} />
       </Integrations>
       <p className="text-muted-foreground max-w-3xl text-sm">

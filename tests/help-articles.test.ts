@@ -29,3 +29,10 @@ test('recherche : la question du prestataire mène au bon article, sans accents 
   assert.deepEqual(searchArticles('   '), []);
   assert.deepEqual(searchArticles('xyzzy plugh'), []);
 });
+
+test('aide : le centre des automatisations a son article, et celui des relances y mène', () => {
+  assert.equal(articleBySlug('automatisations')?.action?.href, '/dashboard/parametres/automatisations');
+  assert.equal(articleBySlug('relances')?.action?.href, '/dashboard/parametres/automatisations');
+  assert.equal(searchArticles('envoyer la première réponse automatiquement')[0]?.slug, 'automatisations');
+  assert.equal(searchArticles('désactiver un envoi automatique')[0]?.slug, 'automatisations');
+});

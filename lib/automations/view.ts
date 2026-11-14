@@ -37,3 +37,13 @@ export function automationView(automation: Automation, enabled: boolean, context
     consent: automation.consent,
   };
 }
+
+/** Phrase de la page Demandes quand un envoi sans relecture agit vraiment ; `null` s'il n'y en a aucun. */
+export function activeSendsSentence(active: AutomationId[]): string | null {
+  const reply = active.includes('premiere-reponse');
+  const followUps = active.includes('relances');
+  if (reply && followUps) return 'Envois automatiques activés : la première réponse, quand tout est sûr, et les relances partent sans relecture.';
+  if (reply) return 'Envoi automatique activé : la première réponse part sans relecture quand tout est sûr.';
+  if (followUps) return 'Envoi automatique activé : les relances partent sans relecture.';
+  return null;
+}

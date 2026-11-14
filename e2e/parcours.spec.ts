@@ -523,7 +523,7 @@ test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pa
   // Accueil des réglages : les catégories seulement ; le compteur d'usage vit dans Abonnement et Intelligence artificielle.
   await expect(page.getByText('Réponses IA ce mois')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
-  for (const entry of ['Mon compte', 'Profil de l’entreprise', 'Salutation', 'Profils', 'Connexions et intégrations', 'Intelligence artificielle', 'Modèles de réponse', 'Facturation et abonnement', 'Mes données', 'Journal', 'Aide et support']) {
+  for (const entry of ['Mon compte', 'Profil de l’entreprise', 'Salutation', 'Profils', 'Connexions et intégrations', 'Intelligence artificielle', 'Automatisations', 'Modèles de réponse', 'Facturation et abonnement', 'Mes données', 'Journal', 'Aide et support']) {
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry}`) })).toBeVisible();
   }
   // Une seule recherche des réglages : celle de la barre latérale des Paramètres (dans le menu replié sur téléphone).
@@ -634,7 +634,7 @@ test('équipe sur deux appareils : la coordination envoie une tâche, le cuisini
   const link = (await qr.getByTestId('lien-connexion').textContent())!.trim();
   expect(link).toMatch(/\/connexion\/qr\/[A-Za-z0-9_-]{40,}$/);
   const origin = new URL(link).origin;
-  await qr.getByRole('button', { name: 'Fermer' }).click();
+  await qr.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // Le téléphone ouvre le lien du QR code : connecté au profil, directement sur ses tâches, sans rien taper.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
@@ -761,4 +761,39 @@ test('aide : l’assistant répond avec les articles, la demande à l’équipe 
   await expect(page.getByText('Générez un nouveau QR code puis scannez-le avec l’appareil photo.')).toBeVisible();
   await page.getByRole('button', { name: 'C’est réglé' }).click();
   await expect(page.getByText('Résolu', { exact: true })).toBeVisible();
+});
+
+test('automatisations : réglées dans les Paramètres, inscrites au Journal ; l’envoi sans relecture reste fermé sans e-mail', async ({ page }, info) => {
+  await page.goto('/inscription');
+  await page.getByLabel('Nom de votre entreprise').fill('Studio Automatique');
+  await page.getByLabel('Adresse e-mail').fill(`automatique+${info.project.name}-${Date.now()}@exemple.fr`);
+  await page.getByLabel('Mot de passe').fill('un-mot-de-passe-solide');
+  await page.getByRole('button', { name: /créer mon espace/i }).click();
+  await page.waitForURL(/\/dashboard/);
+
+  await page.goto('/dashboard/parametres');
+  await page.getByRole('main').getByRole('link', { name: /^Automatisations/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Automatisations' })).toBeVisible();
+  // Les tests n'ont pas d'envoi d'e-mails : l'envoi sans relecture est fermé, et la page dit pourquoi.
+  await expect(page.getByRole('switch', { name: 'Envoyer la première réponse sans relecture' })).toBeDisabled();
+  await expect(page.getByText('L’envoi d’e-mails n’est pas encore configuré sur le serveur.').first()).toBeVisible();
+  // Le brouillon se règle en un clic, dans les deux sens.
+  const draft = page.getByRole('switch', { name: 'Préparer une réponse à chaque demande' });
+  await expect(draft).toBeChecked();
+  await draft.click();
+  await expect(page.getByRole('group', { name: 'Préparer une réponse à chaque demande' }).getByText('Désactivé.')).toBeVisible();
+  await expect(draft).not.toBeChecked();
+  await draft.click();
+  await expect(page.getByRole('group', { name: 'Préparer une réponse à chaque demande' }).getByText('Activé.')).toBeVisible();
+  await expect(draft).toBeChecked();
+
+  // Le Journal garde chaque changement.
+  await page.goto('/dashboard/activite');
+  await expect(page.getByText('Brouillon à chaque demande désactivé').first()).toBeVisible();
+  await expect(page.getByText('Brouillon à chaque demande activé').first()).toBeVisible();
+
+  // Connexions ne règle plus les envois : une phrase mène aux automatisations.
+  await page.goto('/dashboard/automatisations');
+  await expect(page.getByRole('heading', { name: 'Réponses et relances' })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('link', { name: 'Automatisations', exact: true })).toHaveAttribute('href', '/dashboard/parametres/automatisations');
 });

@@ -298,23 +298,6 @@ export async function removeBlockedDateAction(formData: FormData) {
   revalidatePath('/dashboard/profil');
 }
 
-export async function saveAutomationsAction(_: FormState, formData: FormData): Promise<FormState> {
-  const { team, role } = await requireTeam();
-  if (role !== 'owner') return { error: 'Seul un propriétaire peut modifier les automatisations.' };
-  const days = [formData.get('day1'), formData.get('day2'), formData.get('day3')]
-    .map((value) => Number(value))
-    .filter((value) => Number.isInteger(value) && value > 0 && value <= 60);
-  await db.update(teams).set({
-    autoDraft: formData.get('autoDraft') === 'on',
-    autoFollowUp: formData.get('autoFollowUp') === 'on',
-    autoReply: formData.get('autoReply') === 'on',
-    followUpDays: days,
-    updatedAt: new Date(),
-  }).where(eq(teams.id, team.id));
-  revalidatePath('/dashboard/automatisations');
-  return { success: 'Automatisations enregistrées.' };
-}
-
 /** Une ligne = un domaine (exemple.fr) ou une adresse (contact@exemple.fr). 20 au plus. */
 const leadSendersSchema = z.string().max(4000)
   .transform((text) => text.split(/[\n,;]+/).map((line) => line.trim().toLowerCase().replace(/^@/, '')).filter(Boolean))
