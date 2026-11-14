@@ -540,3 +540,16 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   notifications de démonstration au format des vraies ; la garde des textes lit aussi les phrases construites. Reste :
   le jeu d'icônes, choisi par le fondateur sur une planche comparative.
   Plan : `docs/superpowers/plans/2026-11-14-chantier-9-identite-coherence.md`.
+- 2026-11-14 — Chantier 10 « Centre des automatisations » (décision du fondateur du même jour : les automatisations à
+  risque ne s'activent que dans les Paramètres). Paramètres › Automatisations rassemble ce qu'Aumatly fait seul :
+  « Préparer pour vous » (le brouillon à chaque demande) et « Envoyer à votre place » (première réponse et relances
+  sans relecture, désactivées par défaut), plus les délais de relance. Activer un envoi passe par une fenêtre qui dit ce
+  qui change, quand rien ne part et le risque, avec une case « J'ai compris : je prends la responsabilité de ces
+  envois » ; désactiver se fait en un clic, même quand l'envoi est devenu indisponible. Chaque changement est inscrit
+  au Journal (personne, heure, version de l'avertissement acceptée ; `AUTOMATION_ON:<id>:<version>`), une seule fois
+  même en cas de double clic ; seul le propriétaire modifie. L'accueil des Paramètres et la page Demandes montrent les
+  envois réellement actifs ; Connexions n'a plus la section « Réponses et relances ». Sans changement de schéma ; le
+  journal des validations complet (avant et après, agent, données) attend le dégel du schéma. Aussi : halo violet et
+  cyan qui suivait la souris retiré (décision du fondateur, 18 h 45) ; la base locale PGlite écrit les heures en UTC
+  (une heure de trop à Paris auparavant) ; la croix des fenêtres se lit « Fermer la fenêtre ».
+  Plan : `docs/superpowers/plans/2026-11-14-chantier-10-centre-automatisations.md`.

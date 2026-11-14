@@ -30,7 +30,7 @@ chaque environnement. On ne développe pas plusieurs logiciels indépendants.
 | 26 oct. 2026 | Charte sombre du fondateur (« Dark tactile minimalism »). | Couleurs par variables de `app/globals.css`. |
 | 1er nov. 2026 | La liaison Google demande toutes les applications en une autorisation ; une case décochée chez Google n'est jamais contournée. | `docs/LIAISON-GOOGLE.md`. |
 | 8 nov. 2026 | Refonte de l'expérience (70 % de la valeur perçue) : arrivée automatisée, fondations visuelles, tâches, tableur, e-mails, paramètres, textes. | `docs/superpowers/specs/2026-11-08-refonte-experience-design.md`. |
-| 14 nov. 2026 | **Les automatisations à risque ne s'activent que dans les Paramètres** (partie 4). | Centre des automatisations à construire ; aucune case « Ne plus demander » dans un parcours. |
+| 14 nov. 2026 | **Les automatisations à risque ne s'activent que dans les Paramètres** (partie 4). | Fait (chantier 10) : Paramètres › Automatisations, avertissement accepté puis inscrit au Journal, retrait en un clic ; aucune case « Ne plus demander » dans un parcours. |
 | 14 nov. 2026 | **Récapitulatif des appels** : facultatif, désactivé par défaut, activé seulement depuis les Paramètres. | Voir partie 5. |
 | 14 nov. 2026 | Priorités des nouvelles orientations : workflows d'agents IA et usage complet depuis le navigateur (très haute) ; portail de téléchargement, bibliothèque vidéo, clés API (haute) ; récapitulatif des appels (moyenne) ; conseils pendant l'installation (basse). | Ordre de construction, partie 7. |
 | 14 nov. 2026 | Petites attentions et identité sensorielle : calendrier qui écrit un mot à la connexion, page 404 et écran de chargement soignés, mise en place originale et courte, nouvelles icônes, visuels générés, mêmes mécaniques sur toutes les pages (Connexions d'abord). | En cours (chantiers 8 et 9). |
@@ -72,7 +72,7 @@ Les familles sont des ensembles de fonctions, pas des applications séparées. �
 | Bridge | Document Studio : modèles à zones (PDF, Word, Excel, image) remplis sans improvisation | idée | Moteur documentaire, validation | Dev web | à décider |
 | Bridge | Signature électronique (Yousign, DocuSign, Dropbox Sign) | idée | Document Studio | Dev web, Sécurité | à décider |
 | Transverse | Journal des validations (qui a lancé, quel agent, quelles données, avant et après, qui a validé, quand) | décidé | `agent_runs` existants | Sécurité & conformité | très haute |
-| Transverse | Centre des automatisations dans les Paramètres | décidé | Journal des validations | Dev web, Sécurité | très haute |
+| Transverse | Centre des automatisations dans les Paramètres | fait (chantier 10) : réponses et relances, avertissement versionné, Journal | Journal des validations pour les futures automatisations | Dev web, Sécurité | — |
 | Transverse | Cadre juridique (partie 6) | décidé, à rédiger avec un avocat | — | Sécurité & conformité | haute |
 
 ## 4. Règle des automatisations (décision du 14 nov. 2026)
@@ -126,7 +126,8 @@ Principes retenus :
 Ne pas tout développer en même temps : d'abord ce dont tout le reste dépend.
 
 1. Petites attentions (fait, chantier 8), puis identité sensorielle et cohérence des pages (en cours, chantier 9).
-2. Journal des validations et centre des automatisations dans les Paramètres.
+2. Centre des automatisations dans les Paramètres (fait, chantier 10), puis journal des validations complet dès que le
+   schéma peut évoluer (travail du fondateur sur les appels intégré).
 3. Workflows d'agents pour le prestataire.
 4. Portail public (téléchargements, tutoriels, documentation) dès qu'Aumatly est en ligne en https.
 5. Clés API et webhooks.
