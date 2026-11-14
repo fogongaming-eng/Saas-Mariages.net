@@ -533,3 +533,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   en place. Décision du fondateur (14 nov., 12 h 11) : les cases servent l'animation de bienvenue, et seulement elle ;
   le reste du site reste professionnel et clair.
   Plan : `docs/superpowers/plans/2026-11-14-chantier-8-petites-attentions.md`.
+- 2026-11-14 — Chantier 9 « Cohérence et identité », première partie (demande du fondateur : même esthétique et même
+  mécanique partout, pro et clair). Carte commune sans halo bleu (onze pages ne sont plus bleutées) ; Connexions aux
+  gestes des Paramètres (sections titrées à 16 px, plus de cadres gris, badge d'état commun) ; chaque page des
+  Paramètres porte le nom de son entrée du menu ; plus de vert écrit en dur ni d'accent décoratif, plus d'émoji ;
+  notifications de démonstration au format des vraies ; la garde des textes lit aussi les phrases construites. Reste :
+  le jeu d'icônes, choisi par le fondateur sur une planche comparative.
+  Plan : `docs/superpowers/plans/2026-11-14-chantier-9-identite-coherence.md`.
