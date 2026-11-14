@@ -6,7 +6,6 @@ import { SWRConfig } from 'swr';
 import { getTeamForUser, getUser } from '@/lib/db/queries';
 import { siteConfig } from '@/lib/config';
 import { FilmGrain } from '@/components/ui/film-grain';
-import { AmbientSpotlight } from '@/components/ui/ambient-spotlight';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BASE_URL || 'http://localhost:3000'),
@@ -33,7 +32,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" className={`${inter.variable} dark`}>
       <body className="min-h-dvh bg-background bg-fixed">
         <FilmGrain />
-        <AmbientSpotlight />
         <SWRConfig value={{ fallback: { '/api/user': getUser(), '/api/team': getTeamForUser() } }}>{children}</SWRConfig>
       </body>
     </html>

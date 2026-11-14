@@ -37,6 +37,7 @@ chaque environnement. On ne développe pas plusieurs logiciels indépendants.
 | 14 nov. 2026 | La salutation de l'Accueil se règle dans les Paramètres : le calendrier écrit le mot (par défaut), un texte au-dessus du calendrier, ou rien. | Fait (chantier 8) : Paramètres › Salutation, choix gardé dans ce navigateur tant que le schéma n'intègre pas le travail en cours sur les appels. |
 | 14 nov. 2026 | **Les cases du calendrier servent l'animation de bienvenue, et seulement elle** ; le reste du site reste professionnel et clair (pas d'esthétique « tout en cases »). | Mise en route en trois étapes, page introuvable et chargement sobres ; pas d'icônes dessinées en cases. |
 | 14 nov. 2026 | Le logo actuel reste en place ; un logo typographique viendra plus tard. | Ne pas toucher au logo d'ici là. |
+| 14 nov. 2026 | Le halo violet et cyan qui suivait la souris sur tout le site est retiré. | Fait : la lumière reste au focus et aux états, comme le veut la charte. |
 
 ## 3. Cartographie
 

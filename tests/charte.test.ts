@@ -79,3 +79,9 @@ test('charte : aucune couleur écrite en dur dans les pages et composants de l�
   walk(resolve(root, 'components/app'));
   assert.deepEqual(offenders, []);
 });
+
+test('charte : pas de halo coloré qui suit la souris (décision du fondateur, 14 nov. 2026)', () => {
+  const layout = readFileSync(resolve(process.cwd(), 'app/layout.tsx'), 'utf8');
+  assert.doesNotMatch(layout, /AmbientSpotlight|ambient-spotlight/, 'le halo violet et cyan a été retiré : le bleu reste au focus');
+  assert.doesNotMatch(layout, /radial-gradient/);
+});
