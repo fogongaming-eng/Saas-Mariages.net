@@ -19,6 +19,8 @@ test('navigation : chaque page de l’espace est accessible depuis la barre lat�
   for (const entry of readdirSync(dashboard, { withFileTypes: true })) {
     const page = resolve(dashboard, entry.name, 'page.tsx');
     if (!entry.isDirectory() || !existsSync(page) || elsewhere.has(entry.name)) continue;
+    // Une adresse inconnue de l'espace ([...introuvable]) n'est pas une page : elle affiche la page introuvable.
+    if (entry.name.startsWith('[')) continue;
     if (/permanentRedirect\(/.test(readFileSync(page, 'utf8'))) continue;
     assert.ok(sidebar.includes(`'/dashboard/${entry.name}'`), `/dashboard/${entry.name} manque dans la barre latérale`);
   }
