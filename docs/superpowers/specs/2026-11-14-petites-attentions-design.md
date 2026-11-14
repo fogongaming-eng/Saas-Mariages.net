@@ -55,3 +55,11 @@ elle attend, elle charge, elle accompagne la mise en place.
 - Le dessin exact des lettres (police de points sur sept lignes, minuscules sur cinq lignes, capitales et lettres
   hautes sur sept).
 - Le rythme exact (dans les bornes ci-dessus) et le motif de la vague de chargement.
+
+## Révision du 14 novembre, 12 h 11 (décision du fondateur)
+
+« Profiter des blocs pour une animation de bienvenue, pas tout faire autour des blocs ; le but est d'être pro et
+clair. » Les cases ne servent plus qu'à la salutation du calendrier (points 1 et 2, inchangés). La mise en route devient
+une liste de trois étapes en clair (coche, état, une seule action) ; la page introuvable redevient un texte sobre ; le
+chargement est une fine barre de progression en haut de l'écran, qui n'apparaît que si la page tarde plus de 400 ms,
+la page affichée restant en place.

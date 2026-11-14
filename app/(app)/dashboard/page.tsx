@@ -17,7 +17,7 @@ import { requireTeam } from '@/lib/team';
 import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
 import { HomeGreeting } from '@/components/app/home-greeting';
-import { SetupBands, type SetupProfile } from '@/components/app/setup-bands';
+import { SetupSteps, type SetupProfile } from '@/components/app/setup-steps';
 import { LeadKanban } from '@/components/app/lead-kanban';
 import { ListRow } from '@/components/app/list-row';
 import { PageHeader } from '@/components/app/page-header';
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
     />
   );
 
-  // Espace neuf : pas de chiffres vides. Le calendrier écrit « Bienvenue », puis trois bandes de cases suivent la mise
+  // Espace neuf : pas de chiffres vides. Le calendrier écrit « Bienvenue », puis trois étapes disent où en est la mise
   // en route (Google relié, fiche validée, premier e-mail rangé), avec une seule action à la fois.
   if (allLeads.length === 0) {
     const [[profileRow], suggestion, [{ value: mails }]] = await Promise.all([
@@ -118,7 +118,7 @@ export default async function DashboardPage() {
       <div className="mx-auto max-w-6xl">
         {greetingTop}
         <section aria-label="Mise en route" className="bg-card rounded-xl border p-4 sm:p-5">
-          <SetupBands google={googleLinked} profile={profile} firstMail={mails > 0} />
+          <SetupSteps google={googleLinked} profile={profile} firstMail={mails > 0} />
         </section>
         <Button asChild variant="ghost" className="mt-4">
           <Link href="/dashboard/demandes/nouvelle">Ajouter une demande à la main</Link>

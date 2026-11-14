@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { DotLoader } from '@/components/app/dot-word';
+import styles from './navigation-progress.module.css';
 
 const DELAY_MS = 400;
 const GIVE_UP_MS = 12_000;
 
 /**
  * Chargement entre deux pages de l'espace : la page affichée reste en place (rien ne clignote) ; si la suivante tarde
- * plus de 400 ms, une vague de cases apparaît au centre, jusqu'à son arrivée. Suit les liens de l'espace cliqués.
+ * plus de 400 ms, une fine barre de progression court en haut de l'écran, jusqu'à son arrivée. Suit les liens de
+ * l'espace cliqués.
  */
-export function NavigationWave() {
+export function NavigationProgress() {
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? '';
   const current = useRef({ pathname, search });
@@ -44,7 +45,7 @@ export function NavigationWave() {
       return;
     }
     const show = setTimeout(() => setVisible(true), DELAY_MS);
-    // Une navigation annulée ne laisse pas la vague affichée.
+    // Une navigation annulée ne laisse pas la barre affichée.
     const giveUp = setTimeout(() => setPending(false), GIVE_UP_MS);
     return () => {
       clearTimeout(show);
@@ -52,5 +53,10 @@ export function NavigationWave() {
     };
   }, [pending]);
 
-  return visible ? <DotLoader /> : null;
+  if (!visible) return null;
+  return (
+    <div role="status" aria-label="Chargement" className={styles.track}>
+      <div className={styles.bar} />
+    </div>
+  );
 }

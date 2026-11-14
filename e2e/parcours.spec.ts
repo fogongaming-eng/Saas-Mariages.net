@@ -252,7 +252,7 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await page.getByRole('button', { name: /créer mon espace/i }).click();
   await page.waitForURL(/\/dashboard/);
 
-  // Un accueil calme : le calendrier écrit « Bienvenue », trois bandes de cases suivent la mise en route, une seule action.
+  // Un accueil calme : le calendrier écrit « Bienvenue », trois étapes disent où en est la mise en route, une seule action.
   await expect(page.getByRole('heading', { level: 1, name: /^Bienvenue/ })).toBeAttached();
   await expect(page.getByRole('figure', { name: 'Activité des douze derniers mois' })).toHaveAttribute('data-greeting', /write|morph/);
   const bands = page.getByRole('list', { name: 'Votre espace se prépare' }).getByRole('listitem');
@@ -485,12 +485,12 @@ test('salutation : le calendrier de l’Accueil écrit le mot une fois par ongle
   expect(overflow, 'l’Accueil ne déborde pas').toBeLessThanOrEqual(1);
 });
 
-test('page introuvable dans l’espace : les cases écrivent « 404 », la barre latérale reste, une action ramène à l’Accueil', async ({ page }) => {
+test('page introuvable dans l’espace : une phrase claire, la barre latérale reste, une action ramène à l’Accueil', async ({ page }) => {
   await login(page);
   const response = await page.goto('/dashboard/une-page-qui-n-existe-pas');
   expect(response?.status(), 'page introuvable, avec le bon code').toBe(404);
   await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Erreur 404' })).toBeVisible();
+  await expect(page.getByText('Erreur 404')).toBeVisible();
   const phone = (page.viewportSize()?.width ?? 1366) < 1024;
   if (phone) await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeVisible();
   else await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();

@@ -17,7 +17,7 @@ import { businessProfiles, destinations, deviceTokens, leads, mailItems, notific
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
 import { hiddenSettingsFor } from '@/components/app/settings-index';
-import { NavigationWave } from '@/components/app/navigation-wave';
+import { NavigationProgress } from '@/components/app/navigation-progress';
 import { isAdminEmail } from '@/lib/admin/service';
 import { feedbackForTeam } from '@/lib/feedback';
 import { ensureGoogleProfile } from '@/lib/google/profile';
@@ -110,7 +110,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </>}>
           {children}
         </MainFrame>
-        <Suspense fallback={null}><NavigationWave /></Suspense>
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
       </div>
       {/* Alerte d'appel seulement quand un téléphone est relié : aucune interrogation inutile sinon. */}
       {phones > 0 && <IncomingCall />}

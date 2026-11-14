@@ -35,6 +35,7 @@ chaque environnement. On ne développe pas plusieurs logiciels indépendants.
 | 14 nov. 2026 | Priorités des nouvelles orientations : workflows d'agents IA et usage complet depuis le navigateur (très haute) ; portail de téléchargement, bibliothèque vidéo, clés API (haute) ; récapitulatif des appels (moyenne) ; conseils pendant l'installation (basse). | Ordre de construction, partie 7. |
 | 14 nov. 2026 | Petites attentions et identité sensorielle : calendrier qui écrit un mot à la connexion, page 404 et écran de chargement soignés, mise en place originale et courte, nouvelles icônes, visuels générés, mêmes mécaniques sur toutes les pages (Connexions d'abord). | En cours (chantiers 8 et 9). |
 | 14 nov. 2026 | La salutation de l'Accueil se règle dans les Paramètres : le calendrier écrit le mot (par défaut), un texte au-dessus du calendrier, ou rien. | Fait (chantier 8) : Paramètres › Salutation, choix gardé dans ce navigateur tant que le schéma n'intègre pas le travail en cours sur les appels. |
+| 14 nov. 2026 | **Les cases du calendrier servent l'animation de bienvenue, et seulement elle** ; le reste du site reste professionnel et clair (pas d'esthétique « tout en cases »). | Mise en route en trois étapes, page introuvable et chargement sobres ; pas d'icônes dessinées en cases. |
 | 14 nov. 2026 | Le logo actuel reste en place ; un logo typographique viendra plus tard. | Ne pas toucher au logo d'ici là. |
 
 ## 3. Cartographie
@@ -50,8 +51,8 @@ Les familles sont des ensembles de fonctions, pas des applications séparées. �
 | Business | Agenda, tâches, profils d'équipe | fait | Google Agenda | Dev web | — |
 | Business | Tableur, Fichiers (Drive), Documents | fait | Google Drive, Sheets, Docs | Intégrations Google | — |
 | Intelligence | Statistiques des e-mails, chiffres de l'Accueil | fait | E-mails triés | Dev web | — |
-| Transverse | Petites attentions : salutation du calendrier, mise en route en bandes de cases, 404 et chargement | fait (chantier 8) | Calendrier des e-mails | Produit & UX, Dev web | — |
-| Transverse | Identité sensorielle : icônes, visuels, mêmes mécaniques sur toutes les pages (Connexions d'abord) | en cours (chantier 9) | Charte | Produit & UX | très haute |
+| Transverse | Petites attentions : salutation du calendrier, mise en route en trois étapes, page introuvable et chargement sobres | fait (chantier 8) | Calendrier des e-mails | Produit & UX, Dev web | — |
+| Transverse | Cohérence et identité : mêmes surfaces et mêmes gestes partout (Connexions d'abord), icônes professionnelles et claires, visuels | en cours (chantier 9) | Charte | Produit & UX | très haute |
 | Intelligence | Rapports hebdomadaires | fait | `runAgent` | Produit & UX | — |
 | Intelligence | Recommandations (ce qu'il faut changer pour signer plus) | idée | Rapports, historique | Produit & UX, Croissance | moyenne |
 | Agents | `runAgent` tracé et plafonné, arrêt d'urgence | fait | — | Directrice technique, Sécurité | — |

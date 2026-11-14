@@ -527,7 +527,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   de la journée, « Bonsoir », « Bon retour » après une semaine), le garde trois secondes puis prend les couleurs des
   jours ; sur téléphone il glisse d'un bout à l'autre du mot ; fondu si mouvement réduit. Paramètres › Salutation :
   le calendrier écrit le mot, un texte au-dessus du calendrier, ou rien (cookie de ce navigateur, sans changement de
-  schéma). La fenêtre de la fiche attend la fin du mot. Espace neuf : trois bandes de cases (Google relié, fiche
-  validée, premier e-mail rangé) et une seule action à la fois. La 404 écrit « 404 » avec les mêmes cases (barre
-  latérale gardée dans l'espace) ; une vague de cases pendant un chargement qui dure.
+  schéma). La fenêtre de la fiche attend la fin du mot. Espace neuf : trois étapes en clair (Google relié, fiche
+  validée, premier e-mail rangé) et une seule action à la fois. Page introuvable sobre (barre latérale gardée dans
+  l'espace, code 404 rendu) ; fine barre de progression quand une page tarde plus de 400 ms, la page affichée restant
+  en place. Décision du fondateur (14 nov., 12 h 11) : les cases servent l'animation de bienvenue, et seulement elle ;
+  le reste du site reste professionnel et clair.
   Plan : `docs/superpowers/plans/2026-11-14-chantier-8-petites-attentions.md`.

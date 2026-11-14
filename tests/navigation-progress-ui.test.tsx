@@ -7,12 +7,12 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(route.search),
 }));
 
-import { NavigationWave } from "@/components/app/navigation-wave";
+import { NavigationProgress } from "@/components/app/navigation-progress";
 
 // Les liens Next empêchent la navigation du navigateur et changent de page eux-mêmes : on fait pareil ici.
 const page = (extra?: React.ReactNode) => (
   <>
-    <NavigationWave />
+    <NavigationProgress />
     <a href="/dashboard/taches" onClick={(event) => event.preventDefault()}>Tâches</a>
     <a href="/dashboard?onglet=rapports" onClick={(event) => event.preventDefault()}>Rapports</a>
     {extra}
@@ -28,7 +28,7 @@ describe("Chargement entre deux pages de l’espace", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("une navigation rapide ne montre rien ; une navigation qui dure montre la vague, jusqu’à la nouvelle page", () => {
+  it("une navigation rapide ne montre rien ; une navigation qui dure montre une fine barre de progression, jusqu’à la nouvelle page", () => {
     const { rerender } = render(page());
     fireEvent.click(screen.getByRole("link", { name: "Tâches" }));
     act(() => { vi.advanceTimersByTime(300); });
@@ -67,7 +67,7 @@ describe("Chargement entre deux pages de l’espace", () => {
     expect(status()).not.toBeInTheDocument();
   });
 
-  it("une navigation qui n’aboutit pas ne laisse pas la vague indéfiniment", () => {
+  it("une navigation qui n’aboutit pas ne laisse pas la barre indéfiniment", () => {
     render(page());
     fireEvent.click(screen.getByRole("link", { name: "Tâches" }));
     act(() => { vi.advanceTimersByTime(1000); });
