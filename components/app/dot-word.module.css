@@ -1,0 +1,73 @@
+/*
+ * Les cases du calendrier, ailleurs dans l'application : un mot écrit colonne après colonne (page 404), qui brille
+ * ensuite doucement ; une vague de cases pendant un chargement, visible seulement après un court délai.
+ */
+
+.word {
+  --cell: clamp(10px, 3.4vw, 18px);
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-columns: var(--cell);
+  grid-auto-flow: column;
+  gap: calc(var(--cell) / 5);
+}
+
+.cell {
+  border-radius: calc(var(--cell) / 5);
+  background: var(--muted);
+}
+
+.cell[data-on] {
+  background: var(--primary);
+  animation: write 180ms ease-out both, glow 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--wc) * 45ms), calc(900ms + var(--wc) * 70ms);
+}
+
+@keyframes write {
+  from { background: var(--muted); }
+}
+
+@keyframes glow {
+  50% { background: color-mix(in srgb, var(--primary) 50%, var(--card)); }
+}
+
+.loader {
+  display: flex;
+  min-height: 50dvh;
+  align-items: center;
+  justify-content: center;
+  /* Une navigation rapide ne fait rien clignoter : la vague n'apparaît qu'après 400 ms. */
+  animation: appear 240ms ease-out 400ms both;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+.wave {
+  display: grid;
+  grid-template-columns: repeat(7, 12px);
+  grid-template-rows: repeat(3, 12px);
+  gap: 3px;
+}
+
+.wave > span {
+  border-radius: 3px;
+  background: var(--muted);
+  animation: shimmer 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--d) * 90ms);
+}
+
+@keyframes shimmer {
+  50% { background: color-mix(in srgb, var(--primary) 60%, var(--card)); }
+}
+
+@keyframes breathe {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell[data-on] { animation: none; }
+  .wave > span { animation: none; }
+  .wave { animation: breathe 2s ease-in-out infinite; }
+}

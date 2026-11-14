@@ -485,6 +485,20 @@ test('salutation : le calendrier de l’Accueil écrit le mot une fois par ongle
   expect(overflow, 'l’Accueil ne déborde pas').toBeLessThanOrEqual(1);
 });
 
+test('page introuvable dans l’espace : les cases écrivent « 404 », la barre latérale reste, une action ramène à l’Accueil', async ({ page }) => {
+  await login(page);
+  await page.goto('/dashboard/une-page-qui-n-existe-pas');
+  await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Erreur 404' })).toBeVisible();
+  const phone = (page.viewportSize()?.width ?? 1366) < 1024;
+  if (phone) await expect(page.getByRole('button', { name: 'Ouvrir le menu' })).toBeVisible();
+  else await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'la page introuvable ne déborde pas').toBeLessThanOrEqual(1);
+  await page.getByRole('main').getByRole('link', { name: 'Retour à l’Accueil' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
 test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
   await login(page);
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
