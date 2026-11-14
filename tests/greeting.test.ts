@@ -28,7 +28,7 @@ test('salutation : selon l’heure de Paris, et le même mot toute la journée',
   assert.equal(greetingWord({ ...base, now: at('2026-11-14T19:00:00Z'), lastVisit: yesterday('2026-11-14T19:00:00Z') }), 'Bonsoir', '20 h à Paris');
   assert.equal(greetingWord({ ...base, now: at('2026-11-14T02:00:00Z'), lastVisit: yesterday('2026-11-14T02:00:00Z') }), 'Bonsoir', '3 h à Paris');
   const afternoon = greetingWord({ ...base, now: at('2026-11-14T13:00:00Z'), lastVisit: yesterday('2026-11-14T13:00:00Z') });
-  assert.ok(DAY_WORDS.includes(afternoon), afternoon);
+  assert.ok((DAY_WORDS as readonly string[]).includes(afternoon), afternoon);
   assert.equal(greetingWord({ ...base, now: at('2026-11-14T16:30:00Z'), lastVisit: yesterday('2026-11-14T16:30:00Z') }), afternoon, 'même mot à 17 h 30');
   const words = new Set(Array.from({ length: 8 }, (_, day) => greetingWord({ ...base, now: at(`2026-11-${String(14 + day).padStart(2, '0')}T13:00:00Z`), lastVisit: null })));
   assert.ok(words.size > 1, 'le mot de la journée change d’un jour à l’autre');

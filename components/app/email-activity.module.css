@@ -130,8 +130,29 @@
 .hit[data-dim] { background: color-mix(in srgb, var(--card) 60%, transparent); }
 .hit:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 
+/*
+ * Salutation de l'Accueil (data-greeting) : les cases s'éteignent (« pre »), celles du mot s'allument colonne après colonne
+ * (« write » ; --wc, colonne de la case dans le mot : moins d'une seconde pour le mot entier), puis chaque case prend la
+ * couleur de son jour, de gauche à droite (« morph »). Le mot est fait des jours eux-mêmes.
+ */
+.figure[data-greeting] .cell {
+  background: var(--muted);
+  transition: transform 150ms ease-out;
+}
+.figure[data-greeting='write'] .cell[data-word] {
+  background: var(--primary);
+  transition: background-color 140ms ease-out calc(var(--wc, 0) * 20ms), transform 150ms ease-out;
+}
+.figure[data-greeting='morph'] .cell {
+  background: var(--fill);
+  transition: background-color 450ms ease-out calc(var(--c) * 10ms), transform 150ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cell, .month, .month > span, .weekdays,
   .figure[data-mode='bars'] .cell, .figure[data-mode='bars'] .month,
   .figure[data-mode='bars'] .month > span, .figure[data-mode='bars'] .weekdays { transition: none; }
+  /* Salutation : le mot apparaît d'un coup, puis un simple fondu révèle le calendrier. */
+  .figure[data-greeting='write'] .cell[data-word] { transition: background-color 150ms ease-out; }
+  .figure[data-greeting='morph'] .cell { transition: background-color 400ms ease-out; }
 }
