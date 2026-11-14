@@ -157,7 +157,7 @@ function ConsentDialog({ open, consent, delays, pending, onCancel, onConfirm }: 
           />
           <span>{consent.acceptance}</span>
         </label>
-        <p className="text-muted-foreground text-xs">Vous pourrez le désactiver à tout moment, en un clic. L’activation est inscrite au Journal, à votre nom.</p>
+        <p className="text-muted-foreground text-xs">Vous pourrez désactiver ce réglage à tout moment, en un clic. L’activation est inscrite au Journal, à votre nom.</p>
         <TactileDialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>Annuler</Button>
           <Button type="button" onClick={onConfirm} disabled={!accepted || pending}>{consent.confirm}</Button>
