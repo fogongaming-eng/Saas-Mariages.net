@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { SETTINGS_ENTRIES, SETTINGS_GROUPS, fold, hiddenSettingsFor, searchSettings } from '../components/app/settings-index';
 
@@ -27,4 +28,14 @@ test('réglage « Salutation » : trouvé par « bonjour » ou « accueil », r�
   assert.deepEqual(hiddenSettingsFor({ kind: 'compte' }, 'owner'), []);
   assert.deepEqual(hiddenSettingsFor({ kind: 'compte' }, 'member'), ['/dashboard/parametres/salutation']);
   assert.deepEqual(hiddenSettingsFor({ kind: 'profil' }, 'member'), ['/dashboard/compte', '/dashboard/parametres/salutation']);
+});
+
+test('chaque page des Paramètres porte le nom de son entrée du menu', () => {
+  const mismatches = SETTINGS_ENTRIES.flatMap((entry) => {
+    const file = `app/(app)${entry.href}/page.tsx`;
+    if (!existsSync(file)) return [];
+    const title = readFileSync(file, 'utf8').match(/<PageHeader[\s\S]*?title=["{]`?([^"`}]*)/)?.[1];
+    return title === undefined || title === entry.title ? [] : [`${entry.href} : « ${title} » au lieu de « ${entry.title} »`];
+  });
+  assert.deepEqual(mismatches, []);
 });

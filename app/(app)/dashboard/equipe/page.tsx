@@ -31,10 +31,7 @@ export default async function ProfilesPage() {
   const sorted = [...members].sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner') || (a.name || a.email).localeCompare(b.name || b.email, 'fr'));
   return (
     <>
-      <PageHeader
-        title="Profils"
-        description={`Un profil par personne (cuisine, service, coordination…) : chacun reçoit ses tâches et y répond. Un appareil se connecte à un profil en scannant son QR code. Votre offre ${plan.name} comprend ${usage.max} profil${usage.max > 1 ? 's' : ''} (${usage.used} utilisé${usage.used > 1 ? 's' : ''}).`}
-      />
+      <PageHeader title="Profils" description="Un profil par personne : ses tâches, et un QR code pour relier son appareil." />
       <datalist id="metiers-equipe">{JOB_SUGGESTIONS.map((job) => <option key={job} value={job} />)}</datalist>
       {!reachable && (
         <p role="note" className="bg-warning/10 mb-6 rounded-lg px-4 py-3 text-sm">
@@ -45,7 +42,9 @@ export default async function ProfilesPage() {
         <Card>
           <CardHeader>
             <CardTitle>Profils de l’équipe</CardTitle>
-            <CardDescription>Le métier de chacun sert à lui confier les bonnes tâches. Le nombre de profils est limité par l’offre, pas le nombre d’appareils.</CardDescription>
+            <CardDescription>
+              Le métier de chacun sert à lui confier les bonnes tâches. Votre offre {plan.name} comprend {usage.max} profil{usage.max > 1 ? 's' : ''} ({usage.used} utilisé{usage.used > 1 ? 's' : ''}), quel que soit le nombre d’appareils.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="divide-y">

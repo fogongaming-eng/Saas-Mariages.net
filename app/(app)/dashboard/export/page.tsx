@@ -4,12 +4,12 @@ import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-export const metadata: Metadata = { title: 'Exporter mes données' };
+export const metadata: Metadata = { title: 'Mes données' };
 
 export default function ExportPage() {
   return (
     <>
-      <PageHeader title="Exporter mes données" description="Téléchargez vos données en CSV, lisible dans Excel, Numbers ou Sheets." />
+      <PageHeader title="Mes données" description="Téléchargez vos données en CSV, lisible dans Excel, Numbers ou Sheets." />
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-4" /> Export complet de l’espace</CardTitle>

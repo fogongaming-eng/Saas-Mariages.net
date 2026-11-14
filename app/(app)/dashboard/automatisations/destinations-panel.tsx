@@ -70,7 +70,7 @@ function ConnectedRow({ item, canEdit, onAddAnother, onConfigure, onResult }: {
       ) : item.discord && !item.discord.configured ? (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-amber-500/10 px-3 text-amber-600 text-sm">À configurer</Badge>
       ) : item.enabled ? (
-        <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-emerald-600/10 px-3 text-emerald-600 text-sm">{pending ? 'Envoi…' : 'Connecté'}</Badge>
+        <Badge variant="success" className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg px-3 text-sm">{pending ? 'Envoi…' : 'Connecté'}</Badge>
       ) : (
         <Badge className="ms-auto h-7 min-w-20 sm:min-w-26 justify-center rounded-lg border-transparent bg-muted px-3 text-muted-foreground text-sm">En pause</Badge>
       )}
@@ -566,7 +566,7 @@ export function DestinationsPanel({ items, canEdit, connectorReady, showTechnica
             onConnect={() => setPicking(true)}
             disabled={!canEdit}
           />
-          {feedback && <p role="status" className={feedback.ok ? 'text-emerald-600 text-sm' : 'text-destructive text-sm'}>{feedback.text}</p>}
+          {feedback && <p role="status" className={feedback.ok ? 'text-success text-sm' : 'text-destructive text-sm'}>{feedback.text}</p>}
         </>
       )}
       {canEdit && !selected && picking && (

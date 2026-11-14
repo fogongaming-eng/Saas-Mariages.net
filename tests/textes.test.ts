@@ -46,3 +46,36 @@ test('textes : la phrase sous un titre tient en 80 caractères', () => {
     .map((match) => `${path}:${index + 1} (${match[1]!.length})`)));
   assert.deepEqual(offenders, []);
 });
+
+test('textes : une phrase construite sous un titre tient aussi en 80 caractères', () => {
+  // Gabarit description={`…`} : chaque expression ${…} compte pour 6 caractères.
+  const offenders = screens().flatMap(({ path, lines }) => lines.flatMap((line, index) => [...line.matchAll(/description=\{`([^`]*)`\}/g)]
+    .map((match) => match[1]!.replace(/\$\{[^}]*\}/g, 'xxxxxx').length)
+    .filter((length) => length > 80)
+    .map((length) => `${path}:${index + 1} (${length})`)));
+  assert.deepEqual(offenders, []);
+});
+
+test('textes : aucun émoji dans les pages et composants de l’espace', () => {
+  const offenders = screens().flatMap(({ path, lines }) => lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => !isComment(line) && /\p{Extended_Pictographic}/u.test(line))
+    .map(({ index }) => `${path}:${index + 1}`));
+  assert.deepEqual(offenders, []);
+});
+
+test('couleurs : ni vert écrit en dur ni accent décoratif dans l’espace', () => {
+  // Les états passent par les variables (text-success, bg-success/10…) ou le badge commun ; le bleu reste au focus.
+  const offenders = screens().flatMap(({ path, lines }) => lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => !isComment(line)
+      && (/\b(?:bg|text|border)-(?:emerald|green|lime|teal)-\d/.test(line) || /accent="(?:green|violet|orange|red|pink|purple)"/.test(line)))
+    .map(({ index }) => `${path}:${index + 1}`));
+  assert.deepEqual(offenders, []);
+});
+
+test('textes : les notifications de démonstration s’écrivent comme les vraies', () => {
+  const seed = readFileSync(resolve(root, 'lib/db/seed.ts'), 'utf8');
+  assert.doesNotMatch(seed, / · /, 'pas de point médian dans une notification');
+  assert.match(seed, /buildRecap\(/, 'le même récapitulatif que les vraies notifications (date en toutes lettres)');
+});

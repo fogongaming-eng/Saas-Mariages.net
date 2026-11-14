@@ -45,7 +45,7 @@ function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Inbox; label: st
 function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
     <li className="flex items-start gap-3 px-4 py-3">
-      {ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /> : <AlertTriangle className="text-warning mt-0.5 size-4 shrink-0" />}
+      {ok ? <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="text-warning mt-0.5 size-4 shrink-0" />}
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
         <p className="text-muted-foreground text-xs">{detail}</p>

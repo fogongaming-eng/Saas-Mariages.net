@@ -23,7 +23,7 @@ import { CopyField } from './copy-field';
 import { AutomationSettings } from './settings-form';
 import { DestinationsPanel } from './destinations-panel';
 
-export const metadata: Metadata = { title: 'Connexions' };
+export const metadata: Metadata = { title: 'Connexions et intégrations' };
 export const dynamic = 'force-dynamic';
 
 // Messages de retour après la liaison Google (paramètre « google » de l'adresse).
@@ -102,7 +102,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader title="Connexions" description="Branchez vos outils : Aumatly vous prévient et remplit agenda et tableurs." />
+      <PageHeader title="Connexions et intégrations" description="Branchez vos outils : Aumatly vous prévient et remplit agenda et tableurs." />
       {notice && <p role="status" className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-accent text-accent-foreground' : 'bg-warning/10'}`}>{notice.text}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
         <div id="connexions" className="min-w-0 scroll-mt-6">

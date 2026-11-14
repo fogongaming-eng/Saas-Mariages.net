@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BlockedDateForm, PrefillProfileButton, ProfileForm } from './forms';
 
-export const metadata: Metadata = { title: 'Mon activité' };
+export const metadata: Metadata = { title: 'Profil de l’entreprise' };
 export const dynamic = 'force-dynamic';
 
 export default async function ProfilePage() {
@@ -41,7 +41,7 @@ export default async function ProfilePage() {
   const ready = suggestion?.status === 'pret' ? suggestion : null;
   return (
     <>
-      <PageHeader title="Mon activité" description="Plus ces informations sont précises, meilleures sont vos réponses." />
+      <PageHeader title="Profil de l’entreprise" description="Plus ces informations sont précises, meilleures sont vos réponses." />
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card>
           <CardHeader><CardTitle>Votre activité</CardTitle><CardDescription>Offres, tarifs et ton utilisés dans chaque réponse.</CardDescription></CardHeader>

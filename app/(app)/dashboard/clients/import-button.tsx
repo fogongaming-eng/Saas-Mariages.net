@@ -64,8 +64,8 @@ export function CouplesImport() {
         onClick={() => inputRef.current?.click()}
         className={dragging ? "border-primary" : undefined}
       >
-        <Upload className="size-4" />
-        {pending ? "Import en cours…" : "📄 Importer Excel / CSV"}
+        <Upload className="size-4" aria-hidden />
+        {pending ? "Import en cours…" : "Importer Excel ou CSV"}
       </Button>
       {message ? <span className="text-sm text-muted-foreground">{message}</span> : null}
     </div>

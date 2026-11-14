@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useActionState } from 'react';
 import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { TactileButton } from '@/components/ui/tactile-button';
 import {
   TactileDialog,
@@ -30,18 +31,12 @@ export function NewContractDialog({ leads, quotes }: { leads: LeadOption[]; quot
 
   return (
     <>
-      <TactileButton
-        variant="accent"
-        accent="green"
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-3 py-2 px-4 rounded-2xl"
-      >
-        <Plus className="h-5 w-5" /> Nouveau contrat
-      </TactileButton>
+      <Button type="button" onClick={() => setOpen(true)}>
+        <Plus aria-hidden /> Nouveau contrat
+      </Button>
 
       <TactileDialog open={open} onOpenChange={setOpen}>
         <TactileDialogContent
-          accent="green"
           className="bg-background rounded-2xl p-10 max-w-md w-full space-y-8"
         >
           <TactileDialogHeader className="space-y-3">
@@ -105,7 +100,7 @@ export function NewContractDialog({ leads, quotes }: { leads: LeadOption[]; quot
                   Annuler
                 </TactileButton>
               </TactileDialogClose>
-              <TactileButton variant="accent" accent="green" type="submit" className="rounded-full px-6 py-2">
+              <TactileButton type="submit" className="rounded-full px-6 py-2">
                 Enregistrer la signature
               </TactileButton>
             </TactileDialogFooter>

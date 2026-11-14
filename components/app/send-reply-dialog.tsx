@@ -62,10 +62,7 @@ export function SendReplyDialog({
           <Send className="size-3.5" /> Relire & envoyer
         </TactileButton>
       </TactileDialogTrigger>
-      <TactileDialogContent
-        accent="violet"
-        className="bg-card rounded-2xl p-8 space-y-6"
-      >
+      <TactileDialogContent className="bg-card rounded-2xl p-8 space-y-6">
         <TactileDialogHeader>
           <TactileDialogTitle>Relire & envoyer</TactileDialogTitle>
           <TactileDialogDescription>

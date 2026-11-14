@@ -184,7 +184,7 @@ test('fichiers : les documents des dossiers, tri par poids, date ou auteur, aper
 test('export complet : télécharge un CSV avec en-têtes et données du seul espace connecté', async ({ page }) => {
   await login(page);
   await page.goto('/dashboard/export');
-  await expect(page.getByRole('heading', { name: 'Exporter mes données' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mes données' })).toBeVisible();
   const response = await page.request.get('/api/export');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/csv');

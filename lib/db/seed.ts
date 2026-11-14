@@ -4,6 +4,8 @@ import Stripe from 'stripe';
 import { getDb } from './drizzle';
 import { authAccounts, blockedDates, businessProfiles, leadMessages, leads, notifications, teamMembers, teams, templates, users } from './schema';
 import { hashPassword } from '@/lib/auth/session';
+// Les notifications de démonstration reprennent le récapitulatif des vraies (date en toutes lettres, une info par ligne).
+import { buildRecap } from '@/lib/connector/recap';
 
 // Compte de démonstration + produits Stripe (si STRIPE_SECRET_KEY est définie).
 const DEMO_EMAIL = 'demo@aumatly.fr';
@@ -42,7 +44,7 @@ async function seed() {
       if (has.length === 0) {
         const fresh = await db.select().from(leads).where(eq(leads.teamId, membership.teamId));
         for (const lead of fresh.filter((l) => l.status === 'nouveau')) {
-          await db.insert(notifications).values({ teamId: membership.teamId, leadId: lead.id, type: 'lead', title: `Nouvelle demande — ${lead.coupleName}`, body: `${lead.weddingDate ?? 'Date à préciser'} · ${lead.location ?? 'Lieu à préciser'}${lead.dateConflict ? ' · ⚠ date déjà réservée' : ''}`, createdAt: lead.createdAt });
+          await db.insert(notifications).values({ teamId: membership.teamId, leadId: lead.id, type: 'lead', title: `Nouvelle demande — ${lead.coupleName}`, body: buildRecap(lead), createdAt: lead.createdAt });
         }
         console.log('Notifications de démonstration ajoutées.');
       }
@@ -89,7 +91,7 @@ async function seed() {
         await db.insert(notifications).values({
           teamId: team.id, leadId: row.id, type: relance ? 'followup' : 'lead',
           title: relance ? `Relance à faire — ${lead.coupleName}` : `Nouvelle demande — ${lead.coupleName}`,
-          body: relance ? 'Sans réponse depuis plusieurs jours : une relance est prévue.' : `${lead.weddingDate ?? 'Date à préciser'} · ${lead.location ?? 'Lieu à préciser'}${lead.dateConflict ? ' · ⚠ date déjà réservée' : ''}`,
+          body: relance ? 'Sans réponse depuis plusieurs jours : une relance est prévue.' : buildRecap(row),
           createdAt,
         });
       }

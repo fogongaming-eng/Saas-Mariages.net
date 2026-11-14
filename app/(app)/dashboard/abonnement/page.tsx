@@ -14,7 +14,7 @@ import { getUsage } from '@/lib/leads/service';
 import { requireTeam } from '@/lib/team';
 import { paidPlansEnabled } from '@/lib/config';
 
-export const metadata: Metadata = { title: 'Abonnement' };
+export const metadata: Metadata = { title: 'Facturation et abonnement' };
 export const dynamic = 'force-dynamic';
 
 const STATUS: Record<string, string> = { active: 'Actif', trialing: 'Période d’essai', past_due: 'Paiement en attente', canceled: 'Résilié', unpaid: 'Impayé' };
@@ -35,7 +35,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   ];
   return (
     <>
-      <PageHeader title="Abonnement" description="Votre forfait, votre consommation et vos factures." />
+      <PageHeader title="Facturation et abonnement" description="Votre forfait, votre consommation et vos factures." />
       {paiement && NOTICES[paiement] && <p className={`mb-6 rounded-lg px-4 py-3 text-sm ${paiement === 'confirme' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>{NOTICES[paiement]}</p>}
       <Card className="mb-10">
         <CardHeader className="flex flex-row items-center justify-between">
@@ -51,7 +51,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           )}
         </CardContent>
       </Card>
-      <h2 className="mb-5 text-2xl font-semibold">{paidPlansEnabled ? 'Changer de forfait' : 'Les offres'}</h2>
+      <h2 className="mb-3 text-base font-semibold">{paidPlansEnabled ? 'Changer de forfait' : 'Les offres'}</h2>
       <PricingTable inApp />
     </>
   );

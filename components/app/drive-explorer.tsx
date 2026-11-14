@@ -453,7 +453,7 @@ export function DriveExplorer() {
           </div>
         ) : null}
         {notice ? (
-          <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</p>
+          <p className="border-success/40 bg-success/10 text-success rounded-lg border px-4 py-3 text-sm">{notice}</p>
         ) : null}
 
         <DriveSuggestions parentId={current.id} parentName={current.name} onChanged={() => void runSync(false, current.id)} />
