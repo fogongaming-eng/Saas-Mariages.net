@@ -551,5 +551,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   envois réellement actifs ; Connexions n'a plus la section « Réponses et relances ». Sans changement de schéma ; le
   journal des validations complet (avant et après, agent, données) attend le dégel du schéma. Aussi : halo violet et
   cyan qui suivait la souris retiré (décision du fondateur, 18 h 45) ; la base locale PGlite écrit les heures en UTC
-  (une heure de trop à Paris auparavant) ; la croix des fenêtres se lit « Fermer la fenêtre ».
+  (une heure de trop à Paris auparavant) ; l'alerte « Appel entrant » part de l'heure du serveur (un appel signalé
+  juste à l'ouverture de la page était manqué) ; la croix des fenêtres se lit « Fermer la fenêtre ».
   Plan : `docs/superpowers/plans/2026-11-14-chantier-10-centre-automatisations.md`.
