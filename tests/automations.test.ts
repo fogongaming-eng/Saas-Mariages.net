@@ -68,3 +68,22 @@ test('libellés du Journal et phrase d’historique', () => {
   assert.equal(historySentence({ enabled: true, at, by: 'Camille Martin' }), 'Activé le 14 nov. 2026 à 18:05 par Camille Martin.');
   assert.equal(historySentence({ enabled: false, at, by: null }), 'Désactivé le 14 nov. 2026 à 18:05.');
 });
+
+test('vue d’une automatisation : en attente, note des relances, activation sans confirmation au Journal', async () => {
+  const { automationView } = await import('../lib/automations/view');
+  const at = new Date('2026-11-14T17:05:00Z');
+  const fresh = automationView(reply, false, ready, null);
+  assert.deepEqual({ ...fresh, consent: fresh.consent?.version }, {
+    id: 'premiere-reponse', title: reply.title, description: reply.description, enabled: false, unavailable: null, note: null, history: null, consent: '2026-11-14',
+  });
+  const noEmail = { ...ready, emailReady: false };
+  assert.equal(automationView(reply, false, noEmail, null).unavailable, 'L’envoi d’e-mails n’est pas encore configuré sur le serveur.');
+  assert.equal(automationView(reply, false, noEmail, null).note, null, 'éteinte : la raison suffit');
+  const waiting = automationView(reply, true, noEmail, { enabled: true, at, by: 'Camille Martin' });
+  assert.equal(waiting.note, 'En attente : l’envoi d’e-mails n’est pas encore configuré sur le serveur.');
+  assert.equal(waiting.history, 'Activé le 14 nov. 2026 à 18:05 par Camille Martin.');
+  assert.match(automationView(followUps, false, { ...ready, autoSendAllowed: false }, null).note!, /modèles/);
+  assert.match(automationView(reply, true, ready, null).note!, /désactivez puis réactivez/, 'activée avant le centre : rien au Journal');
+  assert.match(automationView(reply, true, ready, { enabled: false, at, by: null }).note!, /désactivez puis réactivez/);
+  assert.equal(automationView(draft, true, ready, null).note, null, 'le brouillon n’a pas d’avertissement à inscrire');
+});
