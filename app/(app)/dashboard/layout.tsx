@@ -15,6 +15,7 @@ import { db } from '@/lib/db/drizzle';
 import { businessProfiles, destinations, deviceTokens, leads, mailItems, notifications, workTasks } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { requireTeam } from '@/lib/team';
+import { hiddenSettingsFor } from '@/components/app/settings-index';
 import { isAdminEmail } from '@/lib/admin/service';
 import { feedbackForTeam } from '@/lib/feedback';
 import { ensureGoogleProfile } from '@/lib/google/profile';
@@ -70,7 +71,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-dvh">
       <Sidebar
         mobileExtra={<><FluxBell />{account}</>}
-        hiddenSettings={user.kind === 'profil' ? ['/dashboard/compte'] : []}
+        hiddenSettings={hiddenSettingsFor(user, role)}
         counters={{ newLeads, todo, mailsToReview, tasks }}
         isAdmin={isAdminEmail(user.email)}
       />

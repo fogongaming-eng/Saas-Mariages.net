@@ -1,19 +1,23 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { count, eq } from 'drizzle-orm';
 import { PageHeader } from '@/components/app/page-header';
+import { hiddenSettingsFor } from '@/components/app/settings-index';
 import { SettingsHome, type SettingsStatus } from '@/components/app/settings-home';
 import { cloudConfig } from '@/lib/ai/cloud';
 import { db } from '@/lib/db/drizzle';
 import { destinations, teamMembers, templates } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { ollamaConfig } from '@/lib/ai/ollama';
+import { GREETING_COOKIE, greetingMode } from '@/lib/greeting/mode';
 import { requireTeam } from '@/lib/team';
 
 export const metadata: Metadata = { title: 'Paramètres' };
 
 /** Tous les réglages au même endroit, avec l'état réel de chacun. */
 export default async function SettingsPage() {
-  const { user, team, plan } = await requireTeam();
+  const { user, team, plan, role } = await requireTeam();
+  const greeting = greetingMode((await cookies()).get(GREETING_COOKIE)?.value);
   const [linked, [{ value: models }], [{ value: members }]] = await Promise.all([
     db.select({ kind: destinations.kind, config: destinations.config, enabled: destinations.enabled }).from(destinations).where(eq(destinations.teamId, team.id)),
     db.select({ value: count() }).from(templates).where(eq(templates.teamId, team.id)),
@@ -31,6 +35,7 @@ export default async function SettingsPage() {
     '/dashboard/modeles': { label: `${models} modèle${models > 1 ? 's' : ''}`, variant: 'muted' },
     '/dashboard/equipe': { label: `${members} profil${members > 1 ? 's' : ''} sur ${plan.maxMembers}`, variant: 'muted' },
     '/dashboard/abonnement': { label: `Offre ${plan.name}`, variant: 'muted' },
+    '/dashboard/parametres/salutation': { label: greeting === 'calendrier' ? 'Mot du calendrier' : greeting === 'texte' ? 'Texte' : 'Aucune', variant: 'muted' },
   };
   const details: Record<string, string> = {
     '/dashboard/automatisations': `Google (Gmail, Agenda, Drive, Docs, Sheets), Mariages.net, Telegram, Discord, téléphone${others ? `, et ${others} autre${others > 1 ? 's' : ''} connexion${others > 1 ? 's' : ''} active${others > 1 ? 's' : ''}` : ''}.`,
@@ -40,7 +45,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Paramètres" description="Tous vos réglages, rangés par catégorie." />
-      <SettingsHome statuses={statuses} details={details} hidden={user.kind === 'profil' ? ['/dashboard/compte'] : []} />
+      <SettingsHome statuses={statuses} details={details} hidden={hiddenSettingsFor(user, role)} />
     </>
   );
 }

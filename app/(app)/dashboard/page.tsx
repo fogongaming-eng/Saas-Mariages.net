@@ -1,15 +1,21 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { and, count, desc, eq } from 'drizzle-orm';
 import { CheckCircle2, ChevronRight, Plus } from 'lucide-react';
 
 import { db } from '@/lib/db/drizzle';
 import { detectDateConflicts } from '@/lib/agenda-conflicts';
-import { destinations, leads, leadMessages, notifications } from '@/lib/db/schema';
+import { destinations, leads, leadMessages, MAIL_CATEGORIES, notifications } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
+import { GREETING_COOKIE, greetingMode } from '@/lib/greeting/mode';
+import { greetingText, greetingWord } from '@/lib/greeting/words';
 import { buildTodo } from '@/lib/home/todo';
+import { mailActivity } from '@/lib/mailbox/activity';
+import { CATEGORY_LABELS, LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
+import { HomeGreeting } from '@/components/app/home-greeting';
 import { LeadKanban } from '@/components/app/lead-kanban';
 import { ListRow } from '@/components/app/list-row';
 import { PageHeader } from '@/components/app/page-header';
@@ -46,9 +52,20 @@ export default async function DashboardPage() {
       .where(and(eq(destinations.teamId, team.id), eq(destinations.kind, 'google'), eq(destinations.enabled, true))),
     listTasks(team.id, { assigneeId: user.id }),
   ]);
-  const [taskData, proposals] = await Promise.all([newTaskData(team.id, user.id), role === 'owner' ? taskProposals(team.id) : Promise.resolve([])]);
+  const [taskData, proposals, activity, cookieStore] = await Promise.all([
+    newTaskData(team.id, user.id),
+    role === 'owner' ? taskProposals(team.id) : Promise.resolve([]),
+    role === 'owner' ? mailActivity(team.id) : Promise.resolve(null),
+    cookies(),
+  ]);
 
   const firstName = user.name?.trim().split(/\s+/)[0] || null;
+  // Salutation (réglage de ce navigateur) : le mot du serveur sert au titre et au mode « texte » ; le calendrier, lui,
+  // choisit le sien dans le navigateur (« Bienvenue » au tout premier passage, « Bon retour » après une semaine).
+  const greeting = greetingMode(cookieStore.get(GREETING_COOKIE)?.value);
+  const now = new Date();
+  const accountNew = now.getTime() - new Date(user.createdAt).getTime() < 7 * 86_400_000;
+  const serverWord = greetingWord({ now, firstVisit: accountNew, accountNew, lastVisit: null });
 
   const googleLinked = googleRows.some((row) => isOAuthGoogle(row.kind, row.config) && googleLinkComplete(row.config));
 
@@ -56,7 +73,7 @@ export default async function DashboardPage() {
   if (role !== 'owner') {
     return (
       <div className="mx-auto max-w-3xl">
-        <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} />
+        <PageHeader title={greetingText(serverWord, firstName)} />
         <TasksQuickCard tasks={myTasks} data={taskData} me={user.id} now={new Date()} />
       </div>
     );
@@ -115,20 +132,36 @@ export default async function DashboardPage() {
     now: new Date(),
   });
 
+  const mailCategories = MAIL_CATEGORIES.map((key) => ({
+    key,
+    label: CATEGORY_LABELS[key],
+    gmailLabel: LABELS[key],
+    count: activity ? activity.months.reduce((sum, month) => sum + month.byCategory[key], 0) : 0,
+    href: `/dashboard/emails?categorie=${key}`,
+  }));
+
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader
-        title={firstName ? `Bonjour ${firstName}` : 'Bonjour'}
-        description={
-          newDemands.length
+      {activity && (
+        <HomeGreeting
+          activity={activity}
+          categories={mailCategories}
+          accountNew={accountNew}
+          mode={greeting}
+          firstName={firstName}
+          serverWord={serverWord}
+        />
+      )}
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-muted-foreground text-sm">
+          {newDemands.length
             ? `${newDemands.length} client${newDemands.length > 1 ? 's attendent' : ' attend'} une réponse.`
-            : 'Aucun client n’attend de réponse.'
-        }
-      >
-        <Button asChild>
+            : 'Aucun client n’attend de réponse.'}
+        </p>
+        <Button asChild className="self-start sm:self-auto">
           <Link href="/dashboard/demandes/nouvelle"><Plus aria-hidden /> Nouvelle demande</Link>
         </Button>
-      </PageHeader>
+      </div>
 
       <section aria-labelledby="a-faire" className="bg-card overflow-hidden rounded-xl border">
         <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">

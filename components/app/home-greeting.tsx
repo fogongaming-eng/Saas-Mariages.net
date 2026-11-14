@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EmailActivity, type ActivityGreeting, type CategoryStat } from '@/components/app/email-activity';
+import { setGreetingPlaying } from '@/components/app/greeting-signal';
 import type { GreetingMode } from '@/lib/greeting/mode';
 import { greetingText, greetingWord } from '@/lib/greeting/words';
 import type { MailActivity } from '@/lib/mailbox/activity';
@@ -57,12 +58,20 @@ export function HomeGreeting({ activity, categories, accountNew, mode, firstName
       return;
     }
     setDrawn(word);
+    setGreetingPlaying(true);
     const timers = [
       setTimeout(() => setGreeting({ word, phase: 'write' }), GREETING_TIMING.write),
       setTimeout(() => setGreeting({ word, phase: 'morph' }), GREETING_TIMING.morph),
-      setTimeout(() => setGreeting(null), GREETING_TIMING.end),
+      setTimeout(() => {
+        chosen.current = null;
+        setGreeting(null);
+        setGreetingPlaying(false);
+      }, GREETING_TIMING.end),
     ];
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      timers.forEach(clearTimeout);
+      setGreetingPlaying(false);
+    };
   }, [accountNew, mode]);
 
   const title = mode === 'aucune' ? 'Accueil' : greetingText(drawn ?? serverWord, firstName);

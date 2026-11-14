@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("next/link", () => ({ default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a> }));
 
 import type { CategoryStat } from "@/components/app/email-activity";
+import { isGreetingPlaying } from "@/components/app/greeting-signal";
 import { HomeGreeting } from "@/components/app/home-greeting";
 import { wordOffset, wordPixels } from "@/lib/greeting/dot-font";
 import type { MailActivity } from "@/lib/mailbox/activity";
@@ -82,7 +83,7 @@ describe("Salutation de l’Accueil", () => {
     expect(cellAt(39, 2).style.getPropertyValue("--wc")).toBe("30");
     expect(cellAt(49, 5)).not.toHaveAttribute("data-word");
     expect(window.sessionStorage.getItem(SESSION)).toBe("1");
-    expect(screen.getByRole("heading", { level: 1, name: "Bonjour Camille" })).toHaveClass("sr-only");
+    expect(screen.getByRole("heading", { level: 1, name: "Bonjour, Camille" })).toHaveClass("sr-only");
 
     act(() => { vi.advanceTimersByTime(3350); });
     expect(figure()).toHaveAttribute("data-greeting", "morph");
@@ -90,6 +91,19 @@ describe("Salutation de l’Accueil", () => {
     act(() => { vi.advanceTimersByTime(1200); });
     expect(figure()).not.toHaveAttribute("data-greeting");
     expect(lit()).toHaveLength(0);
+  });
+
+  it("pendant la salutation, les fenêtres qui s’ouvriraient seules attendent ; plus rien n’attend ensuite", () => {
+    const { unmount } = render(home());
+    expect(isGreetingPlaying()).toBe(true);
+    act(() => { vi.advanceTimersByTime(4700); });
+    expect(isGreetingPlaying()).toBe(false);
+    unmount();
+    window.sessionStorage.clear();
+    const second = render(home());
+    expect(isGreetingPlaying()).toBe(true);
+    second.unmount();
+    expect(isGreetingPlaying()).toBe(false);
   });
 
   it("même session : pas de deuxième salutation, les couleurs tout de suite", () => {
@@ -122,7 +136,7 @@ describe("Salutation de l’Accueil", () => {
     render(home({ accountNew: true }));
     act(() => { vi.advanceTimersByTime(150); });
     expect(litDays()).toEqual(expected("Bienvenue"));
-    expect(screen.getByRole("heading", { level: 1, name: "Bienvenue Camille" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Bienvenue, Camille" })).toBeInTheDocument();
     expect(window.localStorage.getItem(LAST)).toBe(NOW.toISOString());
   });
 
@@ -137,12 +151,12 @@ describe("Salutation de l’Accueil", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("Stockage bloqué"); });
     render(home());
     expect(figure()).not.toHaveAttribute("data-greeting");
-    expect(screen.getByRole("heading", { level: 1, name: "Bonjour Camille" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Bonjour, Camille" })).toBeInTheDocument();
   });
 
   it("réglage « texte » : la salutation en clair au-dessus du calendrier, aucun mot dans les cases", () => {
     render(home({ mode: "texte" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Bonjour Camille" })).not.toHaveClass("sr-only");
+    expect(screen.getByRole("heading", { level: 1, name: "Bonjour, Camille" })).not.toHaveClass("sr-only");
     expect(figure()).not.toHaveAttribute("data-greeting");
     act(() => { vi.advanceTimersByTime(5000); });
     expect(lit()).toHaveLength(0);
@@ -150,7 +164,7 @@ describe("Salutation de l’Accueil", () => {
 
   it("réglage « aucune » : ni mot ni texte", () => {
     render(home({ mode: "aucune" }));
-    expect(screen.queryByText("Bonjour Camille")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bonjour, Camille")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Accueil" })).toHaveClass("sr-only");
     act(() => { vi.advanceTimersByTime(5000); });
     expect(figure()).not.toHaveAttribute("data-greeting");
@@ -166,5 +180,11 @@ describe("Salutation de l’Accueil", () => {
     expect(screen.queryByRole("button", { name: "Voir plus" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "jeudi 12 novembre 2026 : 4 e-mails (Demandes 4)" }));
     expect(screen.getByRole("dialog", { name: "Jeudi 12 novembre" })).toBeInTheDocument();
+  });
+
+  it("calendrier de l’Accueil sans e-mail sur douze mois : une phrase claire sous les cases", () => {
+    window.sessionStorage.setItem(SESSION, "1");
+    render(home({ activity: { ...activity, days: [] } }));
+    expect(screen.getByText("Aucun e-mail reçu en douze mois.")).toBeInTheDocument();
   });
 });

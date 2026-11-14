@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const navigation = vi.hoisted(() => ({ pathname: "/dashboard" }));
@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useR
 const actions = vi.hoisted(() => ({ saveProfileAction: vi.fn(async (_state: unknown, _form: FormData) => ({ success: "Profil enregistré : il sera utilisé pour vos prochaines réponses." })) }));
 vi.mock("@/app/(app)/dashboard/actions", () => actions);
 
+import { setGreetingPlaying } from "@/components/app/greeting-signal";
 import { WelcomeSheet, type ReviewSuggestion } from "@/components/app/welcome-sheet";
 
 const suggestion: ReviewSuggestion = {
@@ -26,6 +27,7 @@ describe("Fenêtre de bienvenue", () => {
     vi.clearAllMocks();
     navigation.pathname = "/dashboard";
     window.localStorage.clear();
+    setGreetingPlaying(false);
   });
 
   it("résume la fiche en trois blocs lisibles, sans jargon ni avertissement technique", () => {
@@ -127,5 +129,19 @@ describe("Fenêtre de bienvenue", () => {
     navigation.pathname = "/dashboard/profil";
     render(sheet());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("l’Accueil salue d’abord : la fiche, prête ou en préparation, s’ouvre une fois le mot écrit", () => {
+    setGreetingPlaying(true);
+    const { unmount } = render(sheet());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    act(() => setGreetingPlaying(false));
+    expect(screen.getByRole("dialog", { name: "Bienvenue, Camille" })).toBeInTheDocument();
+    unmount();
+    setGreetingPlaying(true);
+    render(sheet({ status: "en_cours", suggestion: null }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    act(() => setGreetingPlaying(false));
+    expect(screen.getByRole("dialog", { name: "Bienvenue, Camille" })).toHaveTextContent("Votre fiche se prépare");
   });
 });

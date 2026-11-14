@@ -29,7 +29,7 @@ export function greetingWord({ now, firstVisit, accountNew, lastVisit }: {
   return 'Bonsoir';
 }
 
-/** La salutation en texte, pour le réglage « Un texte au-dessus du calendrier » et les lecteurs d'écran. */
+/** La salutation en texte (« Bonjour, Camille »), pour le réglage « Un texte au-dessus du calendrier » et les lecteurs d'écran. */
 export function greetingText(word: string, firstName: string | null): string {
-  return firstName ? `${word} ${firstName}` : word;
+  return firstName ? `${word}, ${firstName}` : word;
 }

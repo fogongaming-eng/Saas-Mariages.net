@@ -172,7 +172,10 @@ export function EmailActivity({ activity, categories, decisions = [], total = 0,
   const active = hoverMonth ?? pinned;
   const info = mode === 'bars'
     ? (active !== null ? describe.month(layout.months[active]!) : 'Survolez un mois pour son détail.')
-    : (hoverDay ? describe.day(hoverDay) : 'Survolez un jour pour son détail, cliquez pour l’ouvrir.');
+    : hoverDay ? describe.day(hoverDay)
+    // Accueil : sans titre au-dessus, le calendrier dit lui-même qu'il est vide.
+    : compact && !map.total ? 'Aucun e-mail reçu en douze mois.'
+    : 'Survolez un jour pour son détail, cliquez pour l’ouvrir.';
   // Les 300 cases ne se redessinent qu'au changement de vue, pas à chaque survol.
   const days = useMemo(() => cells.map((cell) => {
     const at = layout.calendar[cell.day]!;

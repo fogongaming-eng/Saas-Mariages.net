@@ -4,6 +4,7 @@ import { useActionState, useEffect, useId, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { CheckCircle2 } from 'lucide-react';
 import { AutoRefresh } from '@/components/app/auto-refresh';
+import { useGreetingPlaying } from '@/components/app/greeting-signal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -196,6 +197,11 @@ export function WelcomeSheet({ teamId, teamName, firstName, status, profile, sug
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [waitingClosed, setWaitingClosed] = useState(false);
+  // L'Accueil salue d'abord (le calendrier écrit le mot) : la fenêtre s'ouvre ensuite. Rien d'ouvert avant le montage,
+  // pour qu'un rechargement n'affiche pas la fenêtre un instant avant la salutation.
+  const greeting = useGreetingPlaying();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [saved, setSaved] = useState(false);
   const [values, setValues] = useState(() => initialValues(teamName, profile, suggestion));
   const [editing, setEditing] = useState<Set<string>>(() => new Set(teamName.trim() ? [] : ['activite']));
@@ -206,12 +212,12 @@ export function WelcomeSheet({ teamId, teamName, firstName, status, profile, sug
   const title = firstName ? `Bienvenue, ${firstName}` : 'Bienvenue';
 
   useEffect(() => {
-    if (status !== 'pret' || !suggestion || onProfilePage || readLater(key)) return;
+    if (status !== 'pret' || !suggestion || onProfilePage || readLater(key) || greeting) return;
     setValues(initialValues(teamName, profile, suggestion));
     setOpen(true);
     // La proposition change seulement quand une nouvelle collecte se termine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, suggestion?.collectedAt, onProfilePage, key]);
+  }, [status, suggestion?.collectedAt, onProfilePage, key, greeting]);
   useEffect(() => {
     if (!state.success) return;
     setOpen(false);
@@ -245,7 +251,7 @@ export function WelcomeSheet({ teamId, teamName, firstName, status, profile, sug
     return (
       <>
         <AutoRefresh everyMs={3000} />
-        <TactileDialog open={!waitingClosed} onOpenChange={(next) => { if (!next) setWaitingClosed(true); }}>
+        <TactileDialog open={mounted && !waitingClosed && !greeting} onOpenChange={(next) => { if (!next) setWaitingClosed(true); }}>
           <TactileDialogContent className="bg-card w-[calc(100vw-1rem)] max-w-xl space-y-6 p-6">
             <TactileDialogHeader>
               <TactileDialogTitle className="text-2xl font-semibold tracking-tight">{title}</TactileDialogTitle>
@@ -271,7 +277,7 @@ export function WelcomeSheet({ teamId, teamName, firstName, status, profile, sug
   if (status !== 'pret' || !suggestion) return null;
 
   return (
-    <TactileDialog open={open} onOpenChange={(next) => { if (!next) later(); }}>
+    <TactileDialog open={open && !greeting} onOpenChange={(next) => { if (!next) later(); }}>
       <TactileDialogContent className="bg-card w-[calc(100vw-1rem)] max-w-xl p-6">
         <TactileDialogHeader>
           <TactileDialogTitle className="text-2xl font-semibold tracking-tight">{title}</TactileDialogTitle>

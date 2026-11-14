@@ -1,5 +1,5 @@
 import {
-  Activity, CreditCard, Download, FileText, LifeBuoy, Plug, Sparkles, Store, UserRound, Users, type LucideIcon,
+  Activity, CreditCard, Download, FileText, Hand, LifeBuoy, Plug, Sparkles, Store, UserRound, Users, type LucideIcon,
 } from 'lucide-react';
 
 /** Un réglage : sa page, ce qu'on y règle, et les mots qu'on taperait pour le chercher. */
@@ -16,6 +16,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     items: [
       { href: '/dashboard/compte', title: 'Mon compte', description: 'Nom, e-mail, mot de passe, déconnexion, suppression du compte.', keywords: ['compte', 'mot de passe', 'e-mail', 'email', 'nom', 'photo', 'déconnexion', 'supprimer', 'sécurité'], icon: UserRound },
       { href: '/dashboard/profil', title: 'Profil de l’entreprise', description: 'Activité, coordonnées, zone et ton, récupérés pour vous puis validés : ce que l’IA utilise pour répondre comme vous.', keywords: ['entreprise', 'activité', 'nom commercial', 'zone', 'ton', 'signature', 'présentation', 'mise en place', 'informations', 'téléphone', 'site web', 'coordonnées', 'récupérer', 'relancer'], icon: Store },
+      { href: '/dashboard/parametres/salutation', title: 'Salutation', description: 'Ce que l’Accueil vous dit à l’ouverture : un mot écrit par le calendrier, un texte, ou rien.', keywords: ['salutation', 'bonjour', 'bienvenue', 'accueil', 'calendrier', 'animation', 'mot', 'texte', 'message'], icon: Hand },
     ],
   },
   {
@@ -49,6 +50,17 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 ];
 
 export const SETTINGS_ENTRIES = SETTINGS_GROUPS.flatMap((group) => group.items);
+
+/**
+ * Réglages sans objet pour cette personne : un profil ouvert par QR code n'a pas de compte e-mail à régler, et seul le
+ * responsable de l'espace a l'Accueil qui salue (les profils de l'équipe ouvrent sur leurs tâches).
+ */
+export function hiddenSettingsFor(user: { kind: string | null }, role: string): string[] {
+  return [
+    ...(user.kind === 'profil' ? ['/dashboard/compte'] : []),
+    ...(role === 'owner' ? [] : ['/dashboard/parametres/salutation']),
+  ];
+}
 
 /** Sans accents ni majuscules : « Téléphone » se trouve en tapant « telephone ». */
 export const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

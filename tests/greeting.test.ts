@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DAY_WORDS, greetingText, greetingWord } from '@/lib/greeting/words';
 import { wordOffset, wordPixels } from '@/lib/greeting/dot-font';
+import { GREETING_COOKIE, greetingMode } from '@/lib/greeting/mode';
 
 const at = (iso: string) => new Date(iso);
 const yesterday = (iso: string) => new Date(Date.parse(iso) - 86_400_000);
@@ -35,7 +36,7 @@ test('salutation : selon l’heure de Paris, et le même mot toute la journée',
 });
 
 test('salutation en texte : le mot et le prénom', () => {
-  assert.equal(greetingText('Bonjour', 'Camille'), 'Bonjour Camille');
+  assert.equal(greetingText('Bonjour', 'Camille'), 'Bonjour, Camille');
   assert.equal(greetingText('Bienvenue', null), 'Bienvenue');
 });
 
@@ -59,4 +60,14 @@ test('placement : centré, jamais sur la première ni la dernière colonne', () 
   assert.equal(wordOffset(42, 49), 3);
   assert.ok(wordOffset(43, 48) >= 1);
   assert.equal(wordOffset(47, 48), 1, 'trop large : collé après la première colonne');
+});
+
+test('réglage « Salutation » : trois choix, le calendrier par défaut', () => {
+  assert.equal(GREETING_COOKIE, 'aumatly_salutation');
+  assert.equal(greetingMode('texte'), 'texte');
+  assert.equal(greetingMode('aucune'), 'aucune');
+  assert.equal(greetingMode('calendrier'), 'calendrier');
+  assert.equal(greetingMode(undefined), 'calendrier');
+  assert.equal(greetingMode(''), 'calendrier');
+  assert.equal(greetingMode('TEXTE'), 'calendrier', 'une valeur inconnue revient au réglage par défaut');
 });

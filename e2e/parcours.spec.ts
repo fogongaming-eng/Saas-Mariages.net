@@ -87,7 +87,7 @@ test('espace prestataire : toutes les pages s’ouvrent proprement', async ({ pa
   for (const path of [
     '/dashboard', '/dashboard/demandes', '/dashboard/demandes/nouvelle', '/dashboard/emails', '/dashboard/notifications', '/dashboard/profil',
     '/dashboard/automatisations', '/dashboard/agenda', '/dashboard/taches', '/dashboard/agenda/taches', '/dashboard/tarifs', '/dashboard/export', '/dashboard/modeles', '/dashboard/rapports', '/dashboard/equipe', '/dashboard/abonnement',
-    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/fondateur/paperclip', '/appareil',
+    '/dashboard/compte', '/dashboard/activite', '/dashboard/aide', '/dashboard/fondateur', '/dashboard/parametres', '/dashboard/parametres/salutation', '/dashboard/fondateur/paperclip', '/appareil',
     // Écrans venus du PC : sans Google connecté, chacun dit quoi faire au lieu d'afficher des données inventées.
     '/dashboard/clients', '/dashboard/contrats', '/dashboard/fichiers', '/dashboard/documents', '/dashboard/tableur',
   ]) {
@@ -450,6 +450,36 @@ test('appels : téléphone relié par code, annuaire, appel signalé affiché su
   await phoneApi.dispose();
 });
 
+test('salutation : le calendrier de l’Accueil écrit le mot une fois par onglet, ou un texte au-dessus, au choix', async ({ page }) => {
+  await login(page);
+  const figure = page.getByRole('figure', { name: 'Activité des douze derniers mois' });
+  // À l'ouverture : les cases écrivent le mot, puis chacune reprend la couleur de son jour.
+  await expect(figure).toHaveAttribute('data-greeting', /write|morph/);
+  await expect(page.getByRole('heading', { level: 1, name: /^(Bonjour|Bonsoir|Hello|Salut|Coucou|Bienvenue|Bon retour)/ })).toHaveClass(/sr-only/);
+  await expect(figure).not.toHaveAttribute('data-greeting', { timeout: 10_000 });
+  await expect(figure.locator('[data-word]')).toHaveCount(0);
+  // Même onglet, page rechargée : pas de deuxième salutation.
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(figure).not.toHaveAttribute('data-greeting');
+  await expect(figure.locator('[data-word]')).toHaveCount(0);
+  // Le calendrier de l'Accueil reste simple : ni bascule Statistiques ni « Voir plus ».
+  await expect(page.getByRole('button', { name: 'Statistiques' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Voir plus' })).toHaveCount(0);
+
+  await checkPage(page, '/dashboard/parametres/salutation');
+  await expect(page.getByRole('radio', { name: 'Le calendrier écrit le mot' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Un texte au-dessus du calendrier' }).check();
+  await expect(page.getByText('Réglage enregistré.')).toBeVisible();
+  await page.goto('/dashboard');
+  const title = page.getByRole('heading', { level: 1, name: /^(Bonjour|Bonsoir|Hello|Salut|Coucou|Bienvenue)/ });
+  await expect(title).toBeVisible();
+  await expect(title).not.toHaveClass(/sr-only/);
+  await expect(figure).not.toHaveAttribute('data-greeting');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'l’Accueil ne déborde pas').toBeLessThanOrEqual(1);
+});
+
 test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pages sœurs en onglets', async ({ page }) => {
   await login(page);
   const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -473,7 +503,7 @@ test('menu : huit entrées claires, Paramètres rassemble tous les réglages, pa
   // Accueil des réglages : les catégories seulement ; le compteur d'usage vit dans Abonnement et Intelligence artificielle.
   await expect(page.getByText('Réponses IA ce mois')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('searchbox')).toHaveCount(0);
-  for (const entry of ['Mon compte', 'Profil de l’entreprise', 'Profils', 'Connexions et intégrations', 'Intelligence artificielle', 'Modèles de réponse', 'Facturation et abonnement', 'Mes données', 'Journal', 'Aide et support']) {
+  for (const entry of ['Mon compte', 'Profil de l’entreprise', 'Salutation', 'Profils', 'Connexions et intégrations', 'Intelligence artificielle', 'Modèles de réponse', 'Facturation et abonnement', 'Mes données', 'Journal', 'Aide et support']) {
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry}`) })).toBeVisible();
   }
   // Une seule recherche des réglages : celle de la barre latérale des Paramètres (dans le menu replié sur téléphone).

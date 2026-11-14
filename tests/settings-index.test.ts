@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SETTINGS_ENTRIES, SETTINGS_GROUPS, fold, searchSettings } from '../components/app/settings-index';
+import { SETTINGS_ENTRIES, SETTINGS_GROUPS, fold, hiddenSettingsFor, searchSettings } from '../components/app/settings-index';
 
 test('réglages : chaque catégorie mène à une vraie page, sans doublon', () => {
   const hrefs = SETTINGS_ENTRIES.map((entry) => entry.href);
@@ -19,4 +19,12 @@ test('recherche des réglages : sans accents, par mots-clés, le titre d’abord
   assert.equal(searchSettings('profils')[0]!.href, '/dashboard/equipe', 'le titre passe avant les mots-clés');
   assert.deepEqual(searchSettings('zzzz'), []);
   assert.equal(searchSettings('   ').length, SETTINGS_ENTRIES.length);
+});
+
+test('réglage « Salutation » : trouvé par « bonjour » ou « accueil », réservé au responsable de l’espace', () => {
+  assert.equal(searchSettings('bonjour')[0]!.href, '/dashboard/parametres/salutation');
+  assert.equal(searchSettings('accueil animation')[0]!.href, '/dashboard/parametres/salutation');
+  assert.deepEqual(hiddenSettingsFor({ kind: 'compte' }, 'owner'), []);
+  assert.deepEqual(hiddenSettingsFor({ kind: 'compte' }, 'member'), ['/dashboard/parametres/salutation']);
+  assert.deepEqual(hiddenSettingsFor({ kind: 'profil' }, 'member'), ['/dashboard/compte', '/dashboard/parametres/salutation']);
 });

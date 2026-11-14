@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/db/drizzle';
 import { leads, MAIL_CATEGORIES, mailItems, mailboxSyncs, type MailCategory } from '@/lib/db/schema';
-import { LABELS } from '@/lib/mailbox/triage-labels';
+import { CATEGORY_LABELS, LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { EmailsTable } from '@/components/app/emails-table';
 import { EmailActivity } from '@/components/app/email-activity';
@@ -20,13 +20,6 @@ export const metadata: Metadata = { title: 'E-mails' };
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
-const CATEGORY_LABELS: Record<MailCategory, string> = {
-  demande: 'Demandes',
-  couple: 'Conversations',
-  administratif: 'Administratif',
-  publicite: 'Publicités',
-  autre: 'Autres',
-};
 
 export default async function EmailsPage({ searchParams }: {
   searchParams: Promise<{ categorie?: string; q?: string; page?: string; jour?: string; verifier?: string; tri?: string }>;
