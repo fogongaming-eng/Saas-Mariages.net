@@ -61,7 +61,7 @@ const PAPERCLIP_SKILLS = {
     'paperclipai/paperclip/para-memory-files',
   ],
 };
-const RESPONSABLES = new Set(['decisionnaire', 'directrice-technique', 'produit-ux']);
+const RESPONSABLES = new Set(['decisionnaire', 'directrice-technique', 'produit-ux', 'qa-recette', 'croissance', 'securite-conformite']);
 
 /** @param {string} slug */
 export function paperclipSkillsFor(slug) {
@@ -78,8 +78,8 @@ export function importRequest(files, { companyName = 'Aumatly' } = {}) {
     include: { company: true, agents: true, projects: true, issues: true, skills: true },
     target: { mode: 'new_company', newCompanyName: companyName },
     collisionStrategy: 'rename',
-    // Les routines arrivent en pause : le fondateur décide quand l'équipe commence à travailler seule.
-    pauseAutomations: true,
+    // Équipe ouverte (décision du fondateur, 14 nov. 2026) : les routines tournent dès l'import.
+    pauseAutomations: false,
   };
 }
 

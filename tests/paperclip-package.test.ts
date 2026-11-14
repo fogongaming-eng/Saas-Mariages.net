@@ -26,7 +26,7 @@ test('chaque agent déclaré a ses consignes, un responsable connu et des compé
   const yaml = files['.paperclip.yaml']!;
   const agents = blockKeys(yaml, 'agents');
   assert.ok(agents.includes('decisionnaire'), 'le Décisionnaire est là');
-  assert.equal(agents.length, 10);
+  assert.ok(agents.length >= 20 && agents.length <= 50, `une vraie équipe, 50 agents au plus (${agents.length})`);
   const skills = new Set(Object.keys(files).filter((name) => name.endsWith('/SKILL.md')).map((name) => name.split('/')[1]));
   for (const slug of agents) {
     const doc = files[`agents/${slug}/AGENTS.md`];
@@ -39,23 +39,60 @@ test('chaque agent déclaré a ses consignes, un responsable connu et des compé
     for (const skill of [...head.matchAll(/^\s+- "([^"]+)"/gm)].map((match) => match[1]!)) {
       assert.ok(skills.has(skill), `${slug} : compétence ${skill} fournie par le paquet`);
     }
+    assert.match(head, /- "aumatly-collaboration"/, `${slug} : règles communes de collaboration`);
+    assert.match(doc, /# Avec qui tu travailles/, `${slug} : sait à qui confier et à qui rendre compte`);
     assert.ok(paperclipSkillsFor(slug).length >= 2);
   }
 });
 
-test('import prudent : agents en pause, autorisations demandées, aucune embauche sans accord', async () => {
-  const yaml = (await packageFiles())['.paperclip.yaml']!;
-  assert.match(yaml, /requireBoardApprovalForNewAgents: true/);
-  assert.equal((yaml.match(/^\s+dangerouslySkipPermissions: true$/gm) ?? []).length, 0);
-  assert.equal((yaml.match(/^\s+dangerouslySkipPermissions: false$/gm) ?? []).length, 10);
-  assert.equal((yaml.match(/heartbeat:\n\s+enabled: true/g) ?? []).length, 0, 'aucun réveil automatique à l’import');
-  assert.match(yaml, /status: "backlog"/, 'la première tâche attend le fondateur');
-  const models = [...yaml.matchAll(/model: "([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(models)].sort(), ['claude-opus-5-5', 'claude-sonnet-5-5']);
-  const body = importRequest(await packageFiles());
-  assert.equal(body.pauseAutomations, true);
+test('équipe ouverte : aucun agent sur Claude, tous passent par le routeur de modèles d’Aumatly', async () => {
+  const files = await packageFiles();
+  const yaml = files['.paperclip.yaml']!;
+  const agents = blockKeys(yaml, 'agents');
+  assert.doesNotMatch(yaml, /type: "claude_local"/, 'aucun agent ne dépend de l’abonnement Claude');
+  assert.equal((yaml.match(/type: "opencode_local"/g) ?? []).length, agents.length);
+  const models = [...yaml.matchAll(/^\s+model: "([^"]+)"/gm)].map((match) => match[1]);
+  assert.equal(models.length, agents.length);
+  assert.deepEqual([...new Set(models)].sort(), ['aumatly/cerveau', 'aumatly/code', 'aumatly/rapide']);
+  const providers = [...yaml.matchAll(/PAPERCLIP_OPENCODE_PROVIDERS: (".*")$/gm)].map((match) => JSON.parse(JSON.parse(match[1]!)));
+  assert.equal(providers.length, agents.length);
+  for (const provider of providers) {
+    assert.equal(provider.aumatly.options.baseURL, 'http://127.0.0.1:4141/v1', 'le routeur local, jamais un service payant');
+    assert.deepEqual(Object.keys(provider.aumatly.models).sort(), ['cerveau', 'code', 'rapide']);
+  }
+  assert.equal((yaml.match(/OPENCODE_ALLOW_ALL_MODELS: "true"/g) ?? []).length, agents.length);
+});
+
+test('équipe autonome : réveils actifs, recrutement par le Décisionnaire, première tâche prête', async () => {
+  const files = await packageFiles();
+  const yaml = files['.paperclip.yaml']!;
+  assert.match(yaml, /requireBoardApprovalForNewAgents: false/, 'le Décisionnaire recrute sans attendre le fondateur');
+  const ceo = yaml.slice(yaml.indexOf('\n  decisionnaire:'), yaml.indexOf('\n  directrice-technique:'));
+  assert.match(ceo, /permissionKey: "agents:create"/);
+  assert.match(ceo, /heartbeat:\n\s+enabled: true/);
+  assert.ok((yaml.match(/heartbeat:\n\s+enabled: true/g) ?? []).length >= 5, 'les responsables se réveillent seuls');
+  assert.match(yaml, /status: "todo"/, 'la première tâche démarre sans attendre');
+  assert.match(files['agents/decisionnaire/AGENTS.md']!, /50 agents/);
+  const body = importRequest(files);
+  assert.equal(body.pauseAutomations, false, 'les routines tournent dès l’import');
   assert.equal(body.target.mode, 'new_company');
   assert.equal(body.source.expectedFileCount, Object.keys(body.source.files).length);
+});
+
+test('collaboration : se confier des tâches, partager ce qu’on sait, ne solliciter le fondateur qu’à bon escient', async () => {
+  const files = await packageFiles();
+  const skill = files['skills/aumatly-collaboration/SKILL.md']!;
+  assert.ok(skill, 'compétence commune présente');
+  for (const rule of [/sous-tâche/i, /passage de relais/i, /mention/i, /docs\/equipe/, /en revue|in_review/i, /bloqu/i, /nouvelle fonctionnalité/i, /constitution/i]) {
+    assert.match(skill, rule);
+  }
+  const { readFile } = await import('node:fs/promises');
+  for (const name of ['MEMOIRE.md', 'DECISIONS.md', 'CARTE-DU-CODE.md']) {
+    assert.ok((await readFile(`docs/equipe/${name}`, 'utf8')).length > 200, `mémoire d’équipe : ${name}`);
+  }
+  const rules = await readFile('AGENTS.md', 'utf8');
+  assert.match(rules, /CONSTITUTION\.md/);
+  assert.match(rules, /CLAUDE\.md/);
 });
 
 test('les agents travaillent sur la version réelle, avec ses règles', async () => {
