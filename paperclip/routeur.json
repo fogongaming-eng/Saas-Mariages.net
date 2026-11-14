@@ -1,0 +1,105 @@
+{
+  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé est présente dans .env servent ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
+  "fournisseurs": {
+    "gemini": {
+      "nom": "Google Gemini",
+      "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "cles": ["AGENTS_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"],
+      "parMinute": 9,
+      "quotaParModele": true
+    },
+    "openrouter": {
+      "nom": "OpenRouter",
+      "url": "https://openrouter.ai/api/v1",
+      "cles": ["AGENTS_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"],
+      "parMinute": 18,
+      "entetes": { "HTTP-Referer": "https://github.com/fogongaming-eng/Saas-Mariages.net", "X-Title": "Aumatly - equipe d'agents" }
+    },
+    "mistral": {
+      "nom": "Mistral",
+      "url": "https://api.mistral.ai/v1",
+      "cles": ["AGENTS_MISTRAL_API_KEY", "MISTRAL_API_KEY"],
+      "parMinute": 50
+    },
+    "cerebras": {
+      "nom": "Cerebras",
+      "url": "https://api.cerebras.ai/v1",
+      "cles": ["AGENTS_CEREBRAS_API_KEY", "CEREBRAS_API_KEY"],
+      "parMinute": 25,
+      "quotaParModele": true
+    },
+    "groq": {
+      "nom": "Groq",
+      "url": "https://api.groq.com/openai/v1",
+      "cles": ["AGENTS_GROQ_API_KEY", "GROQ_API_KEY"],
+      "parMinute": 25,
+      "quotaParModele": true
+    },
+    "github": {
+      "nom": "GitHub Models",
+      "url": "https://models.github.ai/inference",
+      "cles": ["AGENTS_GITHUB_MODELS_TOKEN"],
+      "parMinute": 10,
+      "quotaParModele": true
+    },
+    "nvidia": {
+      "nom": "NVIDIA NIM",
+      "url": "https://integrate.api.nvidia.com/v1",
+      "cles": ["AGENTS_NVIDIA_API_KEY", "NVIDIA_API_KEY"],
+      "parMinute": 30,
+      "quotaParModele": true
+    },
+    "claude": {
+      "nom": "Claude (clé d'API, désactivé par défaut)",
+      "url": "https://api.anthropic.com/v1",
+      "cles": ["AGENTS_ANTHROPIC_API_KEY"],
+      "actif": false
+    },
+    "ollama": {
+      "nom": "Ollama (ce Mac)",
+      "url": "http://127.0.0.1:11434/v1",
+      "local": true,
+      "simultanes": 1
+    }
+  },
+  "classes": {
+    "cerveau": [
+      { "fournisseur": "claude", "modele": "claude-sonnet-5-5" },
+      { "fournisseur": "gemini", "modele": "gemini-pro-latest" },
+      { "fournisseur": "gemini", "modele": "gemini-2.5-pro" },
+      { "fournisseur": "openrouter", "modele": "openai/gpt-oss-120b:free" },
+      { "fournisseur": "cerebras", "modele": "gpt-oss-120b" },
+      { "fournisseur": "groq", "modele": "openai/gpt-oss-120b" },
+      { "fournisseur": "mistral", "modele": "mistral-medium-latest" },
+      { "fournisseur": "nvidia", "modele": "openai/gpt-oss-120b" },
+      { "fournisseur": "openrouter", "modele": "nvidia/nemotron-3-super-120b-a12b:free" },
+      { "fournisseur": "gemini", "modele": "gemini-flash-latest" },
+      { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
+    ],
+    "code": [
+      { "fournisseur": "claude", "modele": "claude-sonnet-5-5" },
+      { "fournisseur": "mistral", "modele": "devstral-medium-latest" },
+      { "fournisseur": "gemini", "modele": "gemini-flash-latest" },
+      { "fournisseur": "gemini", "modele": "gemini-2.5-flash" },
+      { "fournisseur": "cerebras", "modele": "qwen-3-coder-480b" },
+      { "fournisseur": "openrouter", "modele": "qwen/qwen3-coder:free" },
+      { "fournisseur": "openrouter", "modele": "openai/gpt-oss-120b:free" },
+      { "fournisseur": "groq", "modele": "openai/gpt-oss-120b" },
+      { "fournisseur": "mistral", "modele": "codestral-latest" },
+      { "fournisseur": "nvidia", "modele": "qwen/qwen3-coder-480b-a35b-instruct" },
+      { "fournisseur": "github", "modele": "openai/gpt-4.1" },
+      { "fournisseur": "gemini", "modele": "gemini-flash-lite-latest" },
+      { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
+    ],
+    "rapide": [
+      { "fournisseur": "gemini", "modele": "gemini-flash-lite-latest" },
+      { "fournisseur": "gemini", "modele": "gemini-2.5-flash-lite" },
+      { "fournisseur": "groq", "modele": "llama-3.3-70b-versatile" },
+      { "fournisseur": "cerebras", "modele": "llama-3.3-70b" },
+      { "fournisseur": "mistral", "modele": "mistral-small-latest" },
+      { "fournisseur": "openrouter", "modele": "openai/gpt-oss-20b:free" },
+      { "fournisseur": "github", "modele": "openai/gpt-4.1-mini" },
+      { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
+    ]
+  }
+}

@@ -1,0 +1,185 @@
+/**
+ * Routeur de modèles de l'équipe d'agents : il enchaîne les fournisseurs gratuits et finit toujours par le modèle
+ * local, sans jamais bloquer l'équipe. Les fournisseurs sont de vrais serveurs HTTP locaux qui jouent les réponses
+ * d'OpenRouter, de Gemini ou d'Ollama (saturation, quota du jour, flux SSE, flux cassé, lenteur).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { startRouter } from '../scripts/agents/routeur.mjs';
+
+type Behaviour = (req: IncomingMessage, res: ServerResponse, body: { model?: string; stream?: boolean }) => void | Promise<void>;
+
+async function fakeProvider(behaviour: Behaviour) {
+  const calls: { model?: string; authorization?: string }[] = [];
+  let active = 0;
+  let maxActive = 0;
+  const server = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = raw ? JSON.parse(raw) : {};
+    calls.push({ model: body.model, authorization: req.headers.authorization });
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    try { await behaviour(req, res, body); } finally { active -= 1; }
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  return { url, calls, maxActive: () => maxActive, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+}
+
+const completion = (text: string) => JSON.stringify({ id: 'x', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] });
+const ok = (text: string): Behaviour => (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(completion(text)); };
+
+function config(urls: Record<string, string>, classes: Record<string, { fournisseur: string; modele: string }[]>) {
+  return {
+    fournisseurs: {
+      a: { nom: 'Fournisseur A', url: urls.a, cles: ['CLE_A'] },
+      b: { nom: 'Fournisseur B', url: urls.b, cles: ['CLE_B'] },
+      local: { nom: 'Ollama (ce Mac)', url: urls.local, local: true, simultanes: 1 },
+    },
+    classes,
+  };
+}
+
+const ask = (port: number, model: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}) => fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', ...headers },
+  body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Bonjour' }], ...extra }),
+});
+
+test('repli : un fournisseur saturé passe la main au suivant et reste en pause le temps indiqué', async (t) => {
+  const a = await fakeProvider((_req, res) => { res.writeHead(429, { 'retry-after': '120' }); res.end('{"error":{"message":"Rate limit exceeded"}}'); });
+  const b = await fakeProvider(ok('réponse de B'));
+  const local = await fakeProvider(ok('réponse locale'));
+  const router = await startRouter({ port: 0, config: config({ a: a.url, b: b.url, local: local.url }, { code: [{ fournisseur: 'a', modele: 'modele-a' }, { fournisseur: 'b', modele: 'modele-b' }, { fournisseur: 'local', modele: 'qwen3.5:9b' }] }), env: { CLE_A: 'cle-a', CLE_B: 'cle-b' } });
+  t.after(async () => { await router.close(); await a.close(); await b.close(); await local.close(); });
+
+  const first = await ask(router.port, 'aumatly/code');
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-aumatly-fournisseur'), 'b');
+  assert.equal((await first.json()).choices[0].message.content, 'réponse de B');
+  assert.deepEqual(a.calls.map((call) => call.model), ['modele-a'], 'le modèle demandé au fournisseur est le sien');
+  assert.equal(a.calls[0]!.authorization, 'Bearer cle-a');
+  assert.equal(b.calls[0]!.model, 'modele-b');
+
+  const second = await ask(router.port, 'code');
+  assert.equal(second.headers.get('x-aumatly-fournisseur'), 'b');
+  assert.equal(a.calls.length, 1, 'en pause : pas redemandé à chaque requête');
+  const health = await (await fetch(`http://127.0.0.1:${router.port}/sante`)).json();
+  const paused = health.fournisseurs.find((item: { id: string }) => item.id === 'a');
+  assert.ok(paused.pauseJusqua, 'la pause se voit dans l’état');
+  assert.equal(local.calls.length, 0, 'le modèle local n’a pas servi tant qu’un fournisseur en ligne répondait');
+});
+
+test('quota du jour épuisé : pause jusqu’au lendemain ; sans aucune clé, seul le modèle local sert', async (t) => {
+  const now = Date.UTC(2026, 10, 15, 14, 0, 0);
+  const a = await fakeProvider((_req, res) => { res.writeHead(429); res.end('{"error":{"message":"Rate limit exceeded: free-models-per-day"}}'); });
+  const b = await fakeProvider(ok('réponse de B'));
+  const local = await fakeProvider(ok('réponse locale'));
+  const cfg = config({ a: a.url, b: b.url, local: local.url }, { code: [{ fournisseur: 'a', modele: 'modele-a' }, { fournisseur: 'b', modele: 'modele-b' }, { fournisseur: 'local', modele: 'qwen3.5:9b' }] });
+  const router = await startRouter({ port: 0, config: cfg, env: { CLE_A: 'cle-a' }, now: () => now });
+  t.after(async () => { await router.close(); await a.close(); await b.close(); await local.close(); });
+
+  const response = await ask(router.port, 'code');
+  assert.equal(response.headers.get('x-aumatly-fournisseur'), 'local', 'B n’a pas de clé : sauté ; A au quota : local');
+  assert.equal(b.calls.length, 0);
+  const health = await (await fetch(`http://127.0.0.1:${router.port}/sante`)).json();
+  const a2 = health.fournisseurs.find((item: { id: string }) => item.id === 'a');
+  assert.equal(a2.pauseJusqua, new Date(Date.UTC(2026, 10, 16, 0, 5, 0)).toISOString(), 'repris le lendemain');
+  assert.equal(health.fournisseurs.find((item: { id: string }) => item.id === 'b').cle, false);
+  assert.doesNotMatch(JSON.stringify(health), /cle-a/, 'aucune clé dans l’état');
+});
+
+test('flux SSE transmis tel quel ; un flux cassé après le début échoue sans basculer au milieu', async (t) => {
+  const events = ['data: {"choices":[{"delta":{"content":"Bon"}}]}\n\n', 'data: {"choices":[{"delta":{"content":"jour"}}]}\n\n', 'data: [DONE]\n\n'];
+  const streaming = await fakeProvider(async (_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    for (const event of events) { res.write(event); await new Promise((resolve) => setTimeout(resolve, 10)); }
+    res.end();
+  });
+  const broken = await fakeProvider(async (_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(events[0]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    res.socket?.destroy();
+  });
+  const local = await fakeProvider(ok('réponse locale'));
+  const router = await startRouter({ port: 0, config: config({ a: streaming.url, b: broken.url, local: local.url }, {
+    code: [{ fournisseur: 'a', modele: 'modele-a' }],
+    cerveau: [{ fournisseur: 'b', modele: 'modele-b' }, { fournisseur: 'local', modele: 'qwen3.5:9b' }],
+  }), env: { CLE_A: 'cle-a', CLE_B: 'cle-b' } });
+  t.after(async () => { await router.close(); await streaming.close(); await broken.close(); await local.close(); });
+
+  const response = await ask(router.port, 'code', { stream: true });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/);
+  assert.equal(await response.text(), events.join(''));
+
+  const cut = await ask(router.port, 'cerveau', { stream: true });
+  assert.equal(cut.status, 200);
+  await assert.rejects(cut.text(), 'le client voit le flux interrompu');
+  assert.equal(local.calls.length, 0, 'pas de second modèle au milieu d’une réponse');
+});
+
+test('modèle local : une seule requête à la fois, les autres attendent leur tour', async (t) => {
+  const local = await fakeProvider(async (_req, res) => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(completion('locale'));
+  });
+  const router = await startRouter({ port: 0, config: { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: local.url, local: true, simultanes: 1 } }, classes: { rapide: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }] } }, env: {} });
+  t.after(async () => { await router.close(); await local.close(); });
+  const responses = await Promise.all(Array.from({ length: 5 }, () => ask(router.port, 'rapide')));
+  assert.deepEqual(responses.map((response) => response.status), [200, 200, 200, 200, 200]);
+  assert.equal(local.maxActive(), 1);
+  assert.equal(local.calls.length, 5);
+});
+
+test('classes, état, jeton et classe inconnue', async (t) => {
+  const local = await fakeProvider(ok('locale'));
+  const cfg = { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: local.url, local: true } }, classes: { cerveau: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }], code: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }], rapide: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }] } };
+  const router = await startRouter({ port: 0, config: cfg, env: { AUMATLY_ROUTEUR_TOKEN: 'jeton-local' } });
+  t.after(async () => { await router.close(); await local.close(); });
+  const auth = { authorization: 'Bearer jeton-local' };
+
+  assert.equal((await ask(router.port, 'code')).status, 401, 'jeton exigé quand il est posé');
+  assert.equal((await ask(router.port, 'code', {}, { authorization: 'Bearer faux' })).status, 401);
+  assert.equal((await ask(router.port, 'code', {}, auth)).status, 200);
+  const models = await (await fetch(`http://127.0.0.1:${router.port}/v1/models`, { headers: auth })).json();
+  assert.deepEqual(models.data.map((model: { id: string }) => model.id).sort(), ['cerveau', 'code', 'rapide']);
+  const unknown = await ask(router.port, 'inexistant', {}, auth);
+  assert.equal(unknown.status, 404);
+  assert.match((await unknown.json()).error.message, /inexistant/);
+  assert.equal((await fetch(`http://127.0.0.1:${router.port}/sante`)).status, 401);
+  assert.equal((await fetch(`http://127.0.0.1:${router.port}/sante`, { headers: auth })).status, 200);
+});
+
+test('Ollama éteint et rien d’autre : réponse claire, pas d’attente infinie', async (t) => {
+  const router = await startRouter({ port: 0, config: { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: 'http://127.0.0.1:9/v1', local: true } }, classes: { code: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }] } }, env: {} });
+  t.after(async () => { await router.close(); });
+  const response = await ask(router.port, 'code');
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error.message, /Ollama/);
+});
+
+test('configuration réelle : chaque classe finit par le modèle local, Claude éteint, aucune clé écrite', async () => {
+  const { loadConfig, DEFAULT_CONFIG } = await import('../scripts/agents/routeur.mjs');
+  const { readFileSync } = await import('node:fs');
+  const cfg = loadConfig(DEFAULT_CONFIG) as { fournisseurs: Record<string, { local?: boolean; actif?: boolean; cles?: string[]; url: string }>; classes: Record<string, { fournisseur: string; modele: string }[]> };
+  assert.deepEqual(Object.keys(cfg.classes).sort(), ['cerveau', 'code', 'rapide']);
+  for (const [name, chain] of Object.entries(cfg.classes)) {
+    for (const entry of chain) assert.ok(cfg.fournisseurs[entry.fournisseur], `${name} : fournisseur ${entry.fournisseur} déclaré`);
+    const last = chain.at(-1)!;
+    assert.equal(cfg.fournisseurs[last.fournisseur]!.local, true, `${name} : finit par le modèle local`);
+    assert.equal(last.modele, 'qwen3.5:9b', 'modèle local adapté à un Mac de 16 Go');
+  }
+  assert.equal(cfg.fournisseurs.claude!.actif, false, 'Claude reste éteint : y revenir, c’est poser une clé et l’activer');
+  for (const [id, provider] of Object.entries(cfg.fournisseurs)) {
+    if (provider.local) { assert.match(provider.url, /^http:\/\/127\.0\.0\.1:11434\//); continue; }
+    assert.match(provider.url, /^https:\/\//, `${id} : https`);
+    assert.match(provider.cles![0]!, /^AGENTS_/, `${id} : la clé propre à l’équipe passe avant la clé générale`);
+  }
+  assert.doesNotMatch(readFileSync(DEFAULT_CONFIG, 'utf8'), /sk-|AIza|gsk_|"Bearer /, 'aucune clé dans le fichier');
+});
