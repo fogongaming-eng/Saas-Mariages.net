@@ -487,7 +487,8 @@ test('salutation : le calendrier de l’Accueil écrit le mot une fois par ongle
 
 test('page introuvable dans l’espace : les cases écrivent « 404 », la barre latérale reste, une action ramène à l’Accueil', async ({ page }) => {
   await login(page);
-  await page.goto('/dashboard/une-page-qui-n-existe-pas');
+  const response = await page.goto('/dashboard/une-page-qui-n-existe-pas');
+  expect(response?.status(), 'page introuvable, avec le bon code').toBe(404);
   await expect(page.getByRole('heading', { name: 'Cette page n’existe pas' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Erreur 404' })).toBeVisible();
   const phone = (page.viewportSize()?.width ?? 1366) < 1024;

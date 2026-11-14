@@ -1,6 +1,6 @@
 /*
  * Les cases du calendrier, ailleurs dans l'application : un mot écrit colonne après colonne (page 404), qui brille
- * ensuite doucement ; une vague de cases pendant un chargement, visible seulement après un court délai.
+ * ensuite doucement ; une vague de cases quand une page de l'espace tarde à arriver (components/app/navigation-wave.tsx).
  */
 
 .word {
@@ -31,13 +31,20 @@
   50% { background: color-mix(in srgb, var(--primary) 50%, var(--card)); }
 }
 
+/* Posée au centre de la zone de contenu (à droite de la barre latérale sur ordinateur), sans bloquer les clics. */
 .loader {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
   display: flex;
-  min-height: 50dvh;
   align-items: center;
   justify-content: center;
-  /* Une navigation rapide ne fait rien clignoter : la vague n'apparaît qu'après 400 ms. */
-  animation: appear 240ms ease-out 400ms both;
+  pointer-events: none;
+  animation: appear 200ms ease-out both;
+}
+
+@media (min-width: 1024px) {
+  .loader { left: 16rem; }
 }
 
 @keyframes appear {
@@ -49,6 +56,7 @@
   grid-template-columns: repeat(7, 12px);
   grid-template-rows: repeat(3, 12px);
   gap: 3px;
+  padding: 14px 16px;
 }
 
 .wave > span {

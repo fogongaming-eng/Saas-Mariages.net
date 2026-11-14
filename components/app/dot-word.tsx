@@ -30,11 +30,11 @@ export function DotWord({ word, label }: { word: string; label: string }) {
   );
 }
 
-/** Chargement d'une page de l'espace : une vague de cases au centre, annoncée aux lecteurs d'écran. */
+/** Chargement d'une page de l'espace : une vague de cases au centre de la zone de contenu, annoncée aux lecteurs d'écran. */
 export function DotLoader() {
   return (
     <div role="status" aria-label="Chargement" className={styles.loader}>
-      <div aria-hidden className={styles.wave}>
+      <div aria-hidden className={`bg-card rounded-xl border ${styles.wave}`}>
         {Array.from({ length: 21 }, (_, index) => (
           <span key={index} style={{ '--d': (index % 7) + Math.floor(index / 7) } as CSSProperties} />
         ))}
