@@ -24,6 +24,8 @@ test('recherche : la question du prestataire mène au bon article, sans accents 
   assert.equal(searchArticles('tableau prérempli avec mes clients')[0]?.slug, 'nouveau-tableau');
   assert.equal(searchArticles('ajouter une prestation avec une option')[0]?.slug, 'bibliotheque-prestations');
   assert.equal(searchArticles('GMAIL libellé')[0]?.slug, 'tri-gmail');
+  assert.equal(searchArticles('changer le bonjour de l’accueil')[0]?.slug, 'salutation-accueil');
+  assert.equal(searchArticles('enlever l’animation du calendrier')[0]?.slug, 'salutation-accueil');
   assert.deepEqual(searchArticles('   '), []);
   assert.deepEqual(searchArticles('xyzzy plugh'), []);
 });

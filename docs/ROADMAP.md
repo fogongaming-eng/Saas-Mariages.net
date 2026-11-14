@@ -515,3 +515,19 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   civils partout ; « Voir plus » ouvre en plein écran chiffres clés, mois, jours, heures, catégories, tri et tableau ; une
   ligne de chiffres (Tous, catégories, « À vérifier ») remplace les huit cartes au-dessus de la liste ; un seul état vide.
   Plan : `docs/superpowers/plans/2026-11-08-chantier-5-emails.md`.
+- 2026-11-08 — Chantier 6 « Paramètres » : une seule recherche des réglages, celle de la barre latérale ; l'accueil des
+  réglages liste les catégories avec l'état réel de chacune, sans second champ ni compteur d'usage.
+  Plan : `docs/superpowers/plans/2026-11-08-chantier-6-parametres.md`.
+- 2026-11-08 — Chantier 7 « Textes » : une garde (`tests/textes.test.ts`) refuse les points médians, les libellés en
+  capitales et les phrases de plus de 80 caractères sous un titre ; quinze phrases d'en-tête réécrites au « vous ».
+  Plan : `docs/superpowers/plans/2026-11-08-chantier-7-textes.md`.
+- 2026-11-14 — Chantier 8 « Petites attentions » (demande du fondateur : le calendrier écrit un mot à la connexion,
+  404 et chargement personnalisés, mise en place originale et courte). L'Accueil du responsable ouvre sur le calendrier
+  des e-mails, qui écrit le mot une fois par onglet (« Bienvenue » au tout premier passage, « Bonjour » le matin, un mot
+  de la journée, « Bonsoir », « Bon retour » après une semaine), le garde trois secondes puis prend les couleurs des
+  jours ; sur téléphone il glisse d'un bout à l'autre du mot ; fondu si mouvement réduit. Paramètres › Salutation :
+  le calendrier écrit le mot, un texte au-dessus du calendrier, ou rien (cookie de ce navigateur, sans changement de
+  schéma). La fenêtre de la fiche attend la fin du mot. Espace neuf : trois bandes de cases (Google relié, fiche
+  validée, premier e-mail rangé) et une seule action à la fois. La 404 écrit « 404 » avec les mêmes cases (barre
+  latérale gardée dans l'espace) ; une vague de cases pendant un chargement qui dure.
+  Plan : `docs/superpowers/plans/2026-11-14-chantier-8-petites-attentions.md`.

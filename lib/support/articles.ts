@@ -41,7 +41,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: 'Aumatly la remplit pendant le chargement ; vous la vérifiez en une fenêtre.',
     body: [
       'Après la liaison Google, Aumatly lit la signature et le nom d’expéditeur réglés dans Gmail (téléphone, site, ville, métier) et votre adresse Gmail. Si l’intelligence artificielle est configurée, elle complète la présentation, les offres, les tarifs, la zone et le ton à partir de vos e-mails envoyés et de vos tarifs ; un montant que vous n’avez jamais écrit est retiré.',
-      'La fenêtre « Votre fiche est prête » montre d’où vient chaque champ. Corrigez ce qui doit l’être, puis « Valider ma fiche ». Plus tard, tout se modifie dans Paramètres › Profil de l’entreprise, où vous pouvez aussi relancer la récupération.',
+      'Une fois le mot de l’Accueil écrit, la fenêtre « Bienvenue » montre votre fiche et d’où vient chaque champ. Corrigez ce qui doit l’être, puis « C’est parfait ». Remise à plus tard, elle revient le lendemain, et « Voir ma fiche », sur l’Accueil, ouvre la même proposition. Tout se modifie ensuite dans Paramètres › Profil de l’entreprise, où vous pouvez aussi relancer la récupération.',
     ],
     action: { label: 'Ouvrir le profil de l’entreprise', href: '/dashboard/profil' },
     keywords: ['fiche', 'profil', 'entreprise', 'signature', 'téléphone', 'site', 'mise en place', 'valider', 'pré-remplir', 'onboarding', 'informations'],
@@ -189,6 +189,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
     body: ['Paramètres › Mes données télécharge vos données au format CSV, celles de votre espace uniquement.'],
     action: { label: 'Mes données', href: '/dashboard/export' },
     keywords: ['données', 'export', 'csv', 'télécharger', 'rgpd'],
+  },
+  {
+    slug: 'salutation-accueil', topic: 'compte', title: 'Choisir la salutation de l’Accueil',
+    summary: 'Le calendrier écrit un petit mot, un texte le remplace, ou rien du tout.',
+    body: [
+      'À chaque ouverture d’Aumatly, les cases du calendrier de l’Accueil écrivent un petit mot (Bienvenue la toute première fois, Bonjour le matin, Bonsoir le soir, Bon retour après une semaine d’absence), puis prennent les couleurs de vos jours. Si votre appareil demande moins d’animations, le mot apparaît d’un coup, puis un simple fondu.',
+      'Paramètres › Salutation propose aussi un texte au-dessus du calendrier, sans animation, ou aucune salutation. Le choix vaut pour le navigateur où vous le faites.',
+    ],
+    action: { label: 'Ouvrir la salutation', href: '/dashboard/parametres/salutation' },
+    keywords: ['salutation', 'bonjour', 'bienvenue', 'accueil', 'calendrier', 'animation', 'mot', 'texte', 'enlever', 'désactiver'],
   },
   {
     slug: 'intelligence-artificielle', topic: 'compte', title: 'L’intelligence artificielle d’Aumatly',
