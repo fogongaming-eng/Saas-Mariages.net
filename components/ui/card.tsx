@@ -1,27 +1,19 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+// Surface neutre, comme les cadres refaits : la charte interdit le halo autour de chaque carte et réserve le bleu au focus.
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & { glowColor?: string }
->(({ className, glowColor, children, ...props }, ref) => (
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "relative overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm",
+      "relative overflow-hidden rounded-xl border bg-card text-card-foreground",
       className
     )}
     {...props}
-  >
-    {/* Halo de lumière diffuse feutré */}
-    <div
-      className="absolute -inset-2 rounded-2xl opacity-10 blur-[35px] pointer-events-none"
-      style={{
-        background: glowColor || "var(--bl, #438BFF)",
-      }}
-    />
-    <div className="relative z-10">{children}</div>
-  </div>
+  />
 ))
 Card.displayName = "Card"
 
