@@ -554,3 +554,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (une heure de trop à Paris auparavant) ; l'alerte « Appel entrant » part de l'heure du serveur (un appel signalé
   juste à l'ouverture de la page était manqué) ; la croix des fenêtres se lit « Fermer la fenêtre ».
   Plan : `docs/superpowers/plans/2026-11-14-chantier-10-centre-automatisations.md`.
+- 2026-11-14 — Transferts d'appels entre appareils (travail du fondateur, intégré à sa demande) : depuis le téléphone
+  relié, l'appel en cours ou sa fiche part vers un autre appareil de l'équipe (choix de l'appareil, fenêtre pendant
+  l'appel, réglages des appels dans l'application Android), qui le reçoit avec la fiche du client ; routes
+  `/api/appels/appareils`, `appareil/courant`, `transferer`, `transferts`, table `call_transfers` (migration 0036,
+  appliquée au prochain lancement). Corrigé à l'intégration : retirer un appareil échouait s'il avait des transferts,
+  un numéro trop long faisait échouer l'enregistrement, l'adresse « transférer » portait un accent ; destinataire et
+  demande vérifiés dans l'équipe, chaque requête filtrée par équipe. Tests serveur et de bout en bout (49 parcours).
