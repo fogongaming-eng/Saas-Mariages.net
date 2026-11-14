@@ -1,5 +1,6 @@
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import { PGlite } from '@electric-sql/pglite';
 import postgres from 'postgres';
 import * as schema from './schema';
 import dotenv from 'dotenv';
@@ -28,8 +29,13 @@ export function postgresDatabase(url: string): Database {
 
 function createDatabase(): Database {
   if (process.env.POSTGRES_URL) return postgresDatabase(process.env.POSTGRES_URL);
+  // Les dates sans fuseau sont lues comme de l'UTC : la session écrit en UTC, comme le moteur d'Aumatly
+  // (scripts/moteur-postgres.mjs). Sinon PGlite prend le fuseau de la machine, et chaque heure affichée a une heure de
+  // trop à Paris. Cette commande passe avant toute requête : PGlite les exécute dans l'ordre.
+  const client = new PGlite(LOCAL_DATABASE_DIR);
+  client.exec("SET TIME ZONE 'UTC'").catch(() => {});
   // Même API de requêtes que postgres-js : on l'expose sous le même type.
-  return drizzlePglite(LOCAL_DATABASE_DIR, { schema }) as unknown as Database;
+  return drizzlePglite(client, { schema }) as unknown as Database;
 }
 
 /** Ouverture paresseuse : rien n'est ouvert tant qu'aucune requête n'est faite (build, imports). */
