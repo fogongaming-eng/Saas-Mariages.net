@@ -797,3 +797,44 @@ test('automatisations : réglées dans les Paramètres, inscrites au Journal ; l
   await expect(page.getByRole('heading', { name: 'Réponses et relances' })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('link', { name: 'Automatisations', exact: true })).toHaveAttribute('href', '/dashboard/parametres/automatisations');
 });
+
+test('transferts d’appel : d’un téléphone relié vers un autre appareil de l’équipe, livré une seule fois', async ({ page, playwright, baseURL }, info) => {
+  await login(page);
+  const phoneApi = await playwright.request.newContext({ baseURL });
+  const pair = async (label: string) => {
+    const { code } = await (await page.request.post('/api/appels/appairage')).json();
+    const redeemed = await phoneApi.post('/api/appels/appairage/valider', { data: { code, appareil: label } });
+    expect(redeemed.status()).toBe(200);
+    return { authorization: `Bearer ${(await redeemed.json()).token}` };
+  };
+  const phone = await pair(`Téléphone transfert ${info.project.name}`);
+  const tablet = await pair(`Tablette transfert ${info.project.name}`);
+  const { deviceId: tabletId } = await (await phoneApi.get('/api/appels/appareil/courant', { headers: tablet })).json();
+  const { deviceId: phoneId } = await (await phoneApi.get('/api/appels/appareil/courant', { headers: phone })).json();
+  const devices = await (await phoneApi.get('/api/appels/appareils', { headers: phone })).json();
+  expect(devices.devices.some((device: { id: number }) => device.id === tabletId)).toBe(true);
+
+  // Refus propres : vers soi-même, numéro impossible, sans jeton.
+  expect((await phoneApi.post('/api/appels/transferer', { headers: phone, data: { numero: '06 11 22 33 44', toDeviceId: phoneId } })).status()).toBe(400);
+  expect((await phoneApi.post('/api/appels/transferer', { headers: phone, data: { numero: '+33 6 11 22 33 44 55 66 77 88', toDeviceId: tabletId } })).status()).toBe(400);
+  expect((await phoneApi.post('/api/appels/transferer', { data: { numero: '06 11 22 33 44', toDeviceId: tabletId } })).status()).toBe(401);
+
+  const sent = await phoneApi.post('/api/appels/transferer', { headers: phone, data: { numero: '06 11 22 33 44', toDeviceId: tabletId } });
+  expect(sent.status()).toBe(200);
+  const { transfers } = await (await phoneApi.get('/api/appels/transferts', { headers: tablet })).json();
+  const received = transfers.find((transfer: { fromDevice: string }) => transfer.fromDevice === `Téléphone transfert ${info.project.name}`);
+  expect(received?.number).toBe('+33611223344');
+  expect((await phoneApi.get('/api/appels/transferts', { headers: phone })).ok()).toBe(true);
+  expect((await phoneApi.post(`/api/appels/transferts?id=${received.id}`, { headers: tablet })).status()).toBe(200);
+  expect((await phoneApi.post(`/api/appels/transferts?id=${received.id}`, { headers: tablet })).status(), 'une seule livraison').toBe(404);
+
+  // Retirer un appareil qui a des transferts fonctionne (ses transferts partent avec lui).
+  await page.goto('/dashboard/automatisations');
+  await page.getByRole('button', { name: `Retirer Tablette transfert ${info.project.name}` }).click();
+  await expect(page.getByRole('button', { name: `Retirer Tablette transfert ${info.project.name}` })).toHaveCount(0);
+  for (const label of [`Téléphone transfert ${info.project.name}`]) {
+    await page.getByRole('button', { name: `Retirer ${label}` }).click();
+    await expect(page.getByRole('button', { name: `Retirer ${label}` })).toHaveCount(0);
+  }
+  await phoneApi.dispose();
+});

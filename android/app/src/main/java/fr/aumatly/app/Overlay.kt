@@ -40,7 +40,7 @@ object Overlay {
         label.text = caller.label
         label.visibility = if (caller.label.isBlank()) View.GONE else View.VISIBLE
         val openDetail = View.OnClickListener {
-            app.startActivity(DetailActivity.intent(app, number, caller).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            app.startActivity(CallTransferWindowActivity.intent(app, number, caller.name, caller.label, caller.leadId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             hide(app)
         }
         card.findViewById<View>(R.id.overlay_more).setOnClickListener(openDetail)

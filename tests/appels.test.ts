@@ -10,8 +10,9 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { eq, sql } from 'drizzle-orm';
 import * as schema from '../lib/db/schema';
 import {
-  callerDirectory, callerLabel, createPairing, findLeadsByPhone, leadCard, listDevices, purgeUnknownCalls, recentCalls,
-  recordCallEvent, redeemPairing, revokeDevice, teamFromDeviceToken, PAIRING_VALIDITY_MS,
+  callerDirectory, callerLabel, createCallTransfer, createPairing, expireOldTransfers, findLeadsByPhone, getTransferDetails,
+  leadCard, listDevices, listPendingTransfers, markTransferDelivered, purgeUnknownCalls, recentCalls, recordCallEvent,
+  redeemPairing, revokeDevice, teamFromDeviceToken, PAIRING_VALIDITY_MS,
 } from '../lib/calls/service';
 import { formatPhone, toE164 } from '../lib/phone';
 import { normalizeCode } from '../lib/calls/pairing-code';
@@ -127,4 +128,49 @@ test('appel signalé : couple reconnu, alerte de l’ordinateur limitée à l’
   const left = await db.select().from(schema.callEvents);
   assert.equal(left.length, 1);
   assert.ok(left[0]!.leadId, 'l’appel du couple reste sur sa fiche');
+});
+
+test('transferts d’appel : vers un autre appareil de l’équipe, livrés une fois, expirés après 10 minutes, jamais hors de l’équipe', async () => {
+  const { db, a, b, ua, ub, lea } = await setup();
+  const pair = async (team: number, user: number, label: string) => {
+    const { code } = await createPairing(db, team, user);
+    const { token } = (await redeemPairing(db, code, label))!;
+    return (await teamFromDeviceToken(db, `Bearer ${token}`))!;
+  };
+  const phone = await pair(a, ua, 'Téléphone de Anne');
+  const tablet = await pair(a, ua, 'Tablette du studio');
+  const other = await pair(b, ub, 'Téléphone de Bruno');
+
+  const sent = await createCallTransfer(db, phone, { toDeviceId: tablet.deviceId, leadId: lea, numero: '06 12 34 56 78' });
+  assert.equal(sent.ok, true);
+  const pending = await listPendingTransfers(db, a, tablet.deviceId);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0]!.number, '+33612345678', 'numéro enregistré sous une seule écriture');
+  const details = await getTransferDetails(db, a, pending[0]!.id, BASE);
+  assert.equal(details?.fromDevice, 'Téléphone de Anne');
+  assert.equal(details?.toDevice, 'Tablette du studio');
+  assert.equal(details?.lead?.name, 'Léa & Thomas');
+  assert.deepEqual(await listPendingTransfers(db, a, phone.deviceId), [], 'l’appareil qui envoie ne reçoit rien');
+  assert.deepEqual(await listPendingTransfers(db, b, tablet.deviceId), [], 'rien pour une autre équipe');
+
+  assert.deepEqual(await createCallTransfer(db, phone, { toDeviceId: phone.deviceId, leadId: null, numero: '0612345678' }), { ok: false, error: 'same_device' });
+  assert.deepEqual(await createCallTransfer(db, phone, { toDeviceId: other.deviceId, leadId: null, numero: '0612345678' }), { ok: false, error: 'device_not_found' }, 'appareil d’une autre équipe');
+  const [leadB] = await db.select().from(schema.leads).where(eq(schema.leads.teamId, b));
+  assert.deepEqual(await createCallTransfer(db, phone, { toDeviceId: tablet.deviceId, leadId: leadB!.id, numero: '0612345678' }), { ok: false, error: 'lead_not_found' }, 'demande d’une autre équipe');
+  assert.deepEqual(await createCallTransfer(db, phone, { toDeviceId: tablet.deviceId, leadId: null, numero: '+33 6 12 34 56 78 90 12 34 56 78' }), { ok: false, error: 'invalid_number' }, 'numéro trop long : refusé, pas d’erreur serveur');
+  assert.equal((await listPendingTransfers(db, a, tablet.deviceId)).length, 1, 'aucun refus n’a rien créé');
+
+  assert.equal(await markTransferDelivered(db, b, pending[0]!.id, tablet.deviceId), null, 'une autre équipe ne le marque pas');
+  assert.ok(await markTransferDelivered(db, a, pending[0]!.id, tablet.deviceId));
+  assert.equal(await markTransferDelivered(db, a, pending[0]!.id, tablet.deviceId), null, 'livré une seule fois');
+  assert.deepEqual(await listPendingTransfers(db, a, tablet.deviceId), []);
+  assert.equal(await getTransferDetails(db, b, pending[0]!.id, BASE), null, 'détails jamais hors de l’équipe');
+
+  assert.equal((await createCallTransfer(db, phone, { toDeviceId: tablet.deviceId, leadId: null, numero: '0611223344' })).ok, true);
+  assert.equal(await expireOldTransfers(db, new Date(Date.now() + 11 * 60_000)), 1);
+  assert.deepEqual(await listPendingTransfers(db, a, tablet.deviceId), [], 'non livré en 10 minutes : expiré');
+
+  // Retirer un appareil fonctionne même s'il a des transferts : ils partent avec lui.
+  assert.equal(await revokeDevice(db, a, tablet.deviceId), true);
+  assert.equal((await db.select().from(schema.callTransfers)).length, 0);
 });

@@ -6,4 +6,37 @@
     <string name="channel_calls">Appels des clients</string>
     <string name="channel_calls_description">Le nom du client qui appelle, et un accès direct à sa fiche.</string>
     <string name="channel_sync">Synchronisation</string>
+
+    <!-- Surcouches constructeur -->
+    <string name="battery_title">Optimisation de la batterie</string>
+    <string name="battery_desc">Sur %s, désactivez l’optimisation de la batterie pour Aumatly afin que le bandeau d’appel s’affiche correctement.</string>
+    <string name="battery_button">Désactiver l’optimisation</string>
+
+    <!-- Contacts du téléphone -->
+    <string name="contact_title">Client dans vos contacts</string>
+    <string name="contact_desc">Si le couple est enregistré dans votre carnet d’adresses, Android affiche son nom (et non « Mariages.net »). « Voir plus » reste accessible depuis la notification après l’appel.</string>
+    <string name="contact_ok">Compris</string>
+
+    <!-- Transfert d'appel entre appareils -->
+    <string name="send_to_title">Envoyer à un appareil</string>
+    <string name="send_to_desc">Choisissez l’appareil qui recevra les détails de cet appel.</string>
+    <string name="send_to_button">Envoyer</string>
+    <string name="send_to_no_devices">Aucun autre appareil relié à cette équipe.</string>
+    <string name="send_to_current">Cet appareil</string>
+    <string name="transfer_received_title">Appel transféré</string>
+    <string name="transfer_received_body">Détails du client reçus de %s</string>
+    <string name="transfer_view">Voir la fiche</string>
+    <string name="transfer_dismiss">Ignorer</string>
+    <string name="notification_send_action">Envoyer à…</string>
+
+    <!-- Paramètres de transfert inter-appareils -->
+    <string name="settings_title">Réglages des appels</string>
+    <string name="settings_transfer_title">Transfert d’appel entre appareils</string>
+    <string name="settings_transfer_desc">Pointer ou glisser vers un appareil pour envoyer les infos du client (désactivé par défaut).</string>
+    <string name="settings_answer_pc_title">Décrocher sur l’ordinateur</string>
+    <string name="settings_answer_pc_desc">Répondre à l’appel depuis l’ordinateur relié à Aumatly (nécessite la liaison Google).</string>
+    <string name="settings_off">Désactivé</string>
+    <string name="settings_on">Activé</string>
+    <string name="settings_choose_devices">Choisir les appareils autorisés</string>
+    <string name="settings_no_devices">Aucun autre appareil disponible.</string>
 </resources>

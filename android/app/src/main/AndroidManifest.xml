@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Notification « Appel de… — Voir la fiche ». -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Demander à désactiver l’optimisation de la batterie (surcouches constructeur). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".AumatlyApp"
@@ -48,6 +50,34 @@
             android:excludeFromRecents="true"
             android:taskAffinity="fr.aumatly.app.fiche"
             android:launchMode="singleTask" />
+
+        <!-- Sélection de l'appareil destinataire d'un transfert d'appel. -->
+        <activity
+            android:name=".SendToDeviceActivity"
+            android:exported="false" />
+
+        <!-- Alerte de transfert d'appel reçu sur cet appareil. -->
+        <activity
+            android:name=".TransferActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask" />
+
+        <!-- Paramètres des appels (transfert inter-appareils, décrochage sur ordinateur). -->
+        <activity
+            android:name=".CallSettingsActivity"
+            android:exported="false" />
+
+        <!-- Fenêtre flottante de transfert d'appel pendant la communication. -->
+        <activity
+            android:name=".CallTransferWindowActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Aumatly.Dialog"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true" />
 
         <!-- Identification des appels entrants (rôle Android « filtrage / identification d'appel »). -->
         <service

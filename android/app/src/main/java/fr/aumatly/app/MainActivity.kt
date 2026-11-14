@@ -7,12 +7,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -40,6 +44,7 @@ private class Permission(
 
 class MainActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
+    private var transferPollJob: Job? = null
 
     private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -52,6 +57,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pair_button).setOnClickListener { pair() }
         findViewById<Button>(R.id.sync_button).setOnClickListener { sync(manual = true) }
         findViewById<Button>(R.id.test_button).setOnClickListener { demo() }
+        findViewById<Button>(R.id.settings_button).setOnClickListener {
+            startActivity(CallSettingsActivity.intent(this))
+        }
         findViewById<Button>(R.id.unpair_button).setOnClickListener { confirmUnpair() }
         handleLink(intent)
     }
@@ -65,6 +73,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refresh()
         if (prefs.paired && System.currentTimeMillis() - prefs.lastSync > 5 * 60 * 1000L) sync(manual = false)
+        startTransferPolling()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopTransferPolling()
     }
 
     /** aumatly://appairer?serveur=https://…&code=K7P2-9XQM (QR code ou page « appareil »). */
@@ -186,6 +200,7 @@ class MainActivity : AppCompatActivity() {
             },
             Permission("Suivi de l’appel", "Garde le nom affiché pendant l’appel et le retire quand vous raccrochez.", granted(Manifest.permission.READ_PHONE_STATE)) {
                 permissionRequest.launch(Manifest.permission.READ_PHONE_STATE)
+                CallStateWatcher.watch(this)
             },
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -193,6 +208,26 @@ class MainActivity : AppCompatActivity() {
                 permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+
+        // Surcouches constructeur (Xiaomi, Huawei, Oppo, Vivo, OnePlus…) : désactiver l’optimisation batterie.
+        if (isRestrictiveManufacturer() && !isBatteryOptimizationIgnored()) {
+            rows += Permission(
+                getString(R.string.battery_title),
+                getString(R.string.battery_desc, Build.MANUFACTURER),
+                ok = false,
+                optional = true
+            ) {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+        }
+
+        // Information : si le client est dans vos contacts, Android affiche son nom (pas « Mariages.net »).
+        rows += Permission(
+            getString(R.string.contact_title),
+            getString(R.string.contact_desc),
+            ok = true,
+            optional = true
+        ) { }
 
         val list = findViewById<LinearLayout>(R.id.perm_list)
         list.removeAllViews()
@@ -218,5 +253,61 @@ class MainActivity : AppCompatActivity() {
         val last = prefs.lastSync
         val since = if (last > 0) Ago.format(last) else "jamais"
         findViewById<TextView>(R.id.directory_status).text = "$count client${if (count > 1) "s" else ""} reconnu${if (count > 1) "s" else ""} · mis à jour $since"
+    }
+
+    /** Constructeurs connus pour restreindre l’affichage par-dessus les autres apps. */
+    private fun isRestrictiveManufacturer(): Boolean {
+        val m = Build.MANUFACTURER.lowercase()
+        return listOf("xiaomi", "huawei", "honor", "oppo", "vivo", "realme", "oneplus", "samsung", "google", "nothing", "motorola", "nokia").any { m.contains(it) }
+    }
+
+    /** L’optimisation de la batterie est déjà ignorée pour cette application. */
+    private fun isBatteryOptimizationIgnored(): Boolean {
+        val pm = getSystemService(PowerManager::class.java) ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) pm.isIgnoringBatteryOptimizations(packageName) else true
+    }
+
+    /** Démarre le polling des transferts d'appel entrants (toutes les 10 s). */
+    private fun startTransferPolling() {
+        stopTransferPolling()
+        if (!prefs.paired) return
+        transferPollJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(10_000L)
+                if (!prefs.paired) break
+                val server = prefs.server ?: break
+                val token = prefs.token ?: break
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { Api.request(server, "/api/appels/transferts", token = token, timeoutMs = 8000) }
+                }
+                result.onSuccess { json ->
+                    val arr = json.optJSONArray("transfers")
+                    if (arr != null && arr.length() > 0) {
+                        val t = arr.optJSONObject(0)
+                        if (t != null) {
+                            runOnUiThread {
+                                val transferId = t.optInt("id", 0)
+                                val number = t.optString("number", "")
+                                val name = t.optJSONObject("lead")?.optString("name", "")
+                                val label = t.optJSONObject("lead")?.optString("label", "")
+                                val leadId = t.optJSONObject("lead")?.optInt("leadId", 0)
+                                val fromDevice = t.optString("fromDevice", "Autre appareil")
+                                if (transferId > 0) {
+                                    stopTransferPolling()
+                                    startActivity(TransferActivity.intent(this@MainActivity, transferId, number, name, label, leadId, fromDevice))
+                                }
+                            }
+                        }
+                    }
+                }
+                result.onFailure { _ -> /* silencieux */ }
+            }
+        }
+    }
+
+    /** Arrête le polling des transferts. */
+    private fun stopTransferPolling() {
+        transferPollJob?.cancel()
+        transferPollJob = null
     }
 }

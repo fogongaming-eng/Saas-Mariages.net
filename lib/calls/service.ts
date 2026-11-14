@@ -7,7 +7,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import {
-  callEvents, devicePairings, deviceTokens, leadMessages, leads, teamMembers, teams, users, type CallState, type Lead,
+  callEvents, callTransfers, devicePairings, deviceTokens, leadMessages, leads, teamMembers, teams, users, type CallState, type Lead,
 } from '@/lib/db/schema';
 import { formatPhone, toE164 } from '@/lib/phone';
 import { formatWeddingDate } from '@/lib/leads/render';
@@ -188,4 +188,85 @@ export async function purgeUnknownCalls(db: Db, now = new Date()) {
   // Codes d'appairage expirés : plus utiles à rien.
   await db.delete(devicePairings).where(lt(devicePairings.expiresAt, new Date(now.getTime() - 24 * 3_600_000)));
   return removed.length;
+}
+
+// ── Transferts d'appel entre appareils ─────────────────────────────────────────────────────
+
+export type TransferError = 'same_device' | 'device_not_found' | 'lead_not_found' | 'invalid_number';
+export type TransferResult =
+  | { ok: true; transfer: { id: number; status: string; createdAt: Date } }
+  | { ok: false; error: TransferError };
+
+/**
+ * Transfère un appel (numéro et, s'il est connu, la fiche du client) vers un autre appareil de la même équipe. Le
+ * destinataire et la demande doivent appartenir à l'équipe de l'appareil qui envoie ; le numéro est enregistré sous une
+ * seule écriture (+33…), et un numéro impossible est refusé plutôt que de faire échouer l'enregistrement.
+ */
+export async function createCallTransfer(
+  db: Db,
+  from: { teamId: number; deviceId: number },
+  input: { toDeviceId: number; leadId: number | null; numero: string },
+): Promise<TransferResult> {
+  if (input.toDeviceId === from.deviceId) return { ok: false, error: 'same_device' };
+  const number = toE164(input.numero);
+  if (!number) return { ok: false, error: 'invalid_number' };
+  const [target] = await db.select({ id: deviceTokens.id }).from(deviceTokens)
+    .where(and(eq(deviceTokens.id, input.toDeviceId), eq(deviceTokens.teamId, from.teamId))).limit(1);
+  if (!target) return { ok: false, error: 'device_not_found' };
+  if (input.leadId !== null) {
+    const [lead] = await db.select({ id: leads.id }).from(leads)
+      .where(and(eq(leads.id, input.leadId), eq(leads.teamId, from.teamId))).limit(1);
+    if (!lead) return { ok: false, error: 'lead_not_found' };
+  }
+  const [row] = await db.insert(callTransfers).values({
+    teamId: from.teamId, leadId: input.leadId, number, fromDeviceId: from.deviceId, toDeviceId: input.toDeviceId, status: 'pending',
+  }).returning({ id: callTransfers.id, status: callTransfers.status, createdAt: callTransfers.createdAt });
+  return { ok: true, transfer: row! };
+}
+
+/** Transferts en attente pour l'appareil destinataire, dans son équipe. */
+export async function listPendingTransfers(db: Db, teamId: number, toDeviceId: number) {
+  return db.select().from(callTransfers)
+    .where(and(eq(callTransfers.teamId, teamId), eq(callTransfers.toDeviceId, toDeviceId), eq(callTransfers.status, 'pending')))
+    .orderBy(desc(callTransfers.createdAt));
+}
+
+/** Marque un transfert comme livré, une seule fois, par son appareil destinataire. */
+export async function markTransferDelivered(db: Db, teamId: number, transferId: number, toDeviceId: number, now = new Date()) {
+  const [row] = await db.update(callTransfers)
+    .set({ status: 'delivered', deliveredAt: now })
+    .where(and(
+      eq(callTransfers.id, transferId), eq(callTransfers.teamId, teamId), eq(callTransfers.toDeviceId, toDeviceId), eq(callTransfers.status, 'pending'),
+    ))
+    .returning({ id: callTransfers.id });
+  return row ?? null;
+}
+
+/** Un transfert non livré en 10 minutes expire (ménage commun à toutes les équipes, comme celui des appels inconnus). */
+export async function expireOldTransfers(db: Db, now = new Date()) {
+  const cutoff = new Date(now.getTime() - 10 * 60 * 1000);
+  const expired = await db.update(callTransfers)
+    .set({ status: 'expired' })
+    .where(and(eq(callTransfers.status, 'pending'), lt(callTransfers.createdAt, cutoff)))
+    .returning({ id: callTransfers.id });
+  return expired.length;
+}
+
+/** Détails d'un transfert pour l'appareil qui le reçoit : appareils, numéro, et la fiche si le client est connu. */
+export async function getTransferDetails(db: Db, teamId: number, transferId: number, base: string) {
+  const [transfer] = await db.select().from(callTransfers)
+    .where(and(eq(callTransfers.id, transferId), eq(callTransfers.teamId, teamId))).limit(1);
+  if (!transfer) return null;
+  const lead = transfer.leadId ? await leadCard(db, teamId, transfer.leadId, base) : null;
+  const label = async (id: number) => (await db.select({ label: deviceTokens.label }).from(deviceTokens)
+    .where(and(eq(deviceTokens.id, id), eq(deviceTokens.teamId, teamId))).limit(1))[0]?.label ?? 'Appareil inconnu';
+  return {
+    id: transfer.id,
+    number: transfer.number,
+    status: transfer.status,
+    createdAt: transfer.createdAt.toISOString(),
+    fromDevice: await label(transfer.fromDeviceId),
+    toDevice: await label(transfer.toDeviceId),
+    lead,
+  };
 }

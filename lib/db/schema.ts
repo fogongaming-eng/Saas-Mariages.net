@@ -913,6 +913,29 @@ export const callEvents = pgTable(
 export type DeviceToken = typeof deviceTokens.$inferSelect;
 export type CallEvent = typeof callEvents.$inferSelect;
 
+/** Transfert d'appel d'un appareil vers un autre (inter-appareils). */
+export const callTransfers = pgTable(
+  'call_transfers',
+  {
+    id: serial('id').primaryKey(),
+    teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+    leadId: integer('lead_id').references(() => leads.id, { onDelete: 'set null' }),
+    number: varchar('number', { length: 20 }).notNull(),
+    // Un transfert n'a pas de sens sans ses appareils : retirer un appareil efface ses transferts.
+    fromDeviceId: integer('from_device_id').notNull().references(() => deviceTokens.id, { onDelete: 'cascade' }),
+    toDeviceId: integer('to_device_id').notNull().references(() => deviceTokens.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 12 }).notNull().default('pending'), // 'pending' | 'delivered' | 'expired'
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    deliveredAt: timestamp('delivered_at'),
+  },
+  (t) => [
+    index('call_transfers_team_idx').on(t.teamId, t.createdAt),
+    index('call_transfers_to_device_idx').on(t.toDeviceId, t.status),
+  ]
+);
+
+export type CallTransfer = typeof callTransfers.$inferSelect;
+
 export type Agent = typeof agents.$inferSelect;
 export type RuntimeProfile = typeof runtimeProfiles.$inferSelect;
 export type AgentRun = typeof agentRuns.$inferSelect;

@@ -27,6 +27,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("revoked", false)
         set(value) = sp.edit().putBoolean("revoked", value).apply()
 
+    /** Identifiant de cet appareil dans l'équipe (récupéré depuis le serveur). */
+    var deviceId: Int
+        get() = sp.getInt("device_id", -1)
+        set(value) = sp.edit().putInt("device_id", value).apply()
+
+    /** Transfert d'appel inter-appareils (désactivé par défaut). */
+    var callTransferEnabled: Boolean
+        get() = sp.getBoolean("call_transfer_enabled", false)
+        set(value) = sp.edit().putBoolean("call_transfer_enabled", value).apply()
+
+    /** Décrocher sur l'ordinateur (désactivé par défaut). */
+    var answerOnPCEnabled: Boolean
+        get() = sp.getBoolean("answer_on_pc_enabled", false)
+        set(value) = sp.edit().putBoolean("answer_on_pc_enabled", value).apply()
+
     val paired: Boolean
         get() = !server.isNullOrBlank() && !token.isNullOrBlank() && !revoked
 
