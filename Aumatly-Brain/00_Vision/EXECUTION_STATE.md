@@ -1,5 +1,9 @@
 # EXECUTION STATE — Aumatly
 
+> Archive d'octobre 2026, dépassée (la refonte du 8 novembre a retiré `app/refonte-v3.css` et la barre latérale en cinq
+> groupes). Références actuelles : `docs/VISION-PRODUIT.md` (vision, cartographie, décisions) et `docs/ROADMAP.md`
+> (avancement).
+
 ## 0. Règles de travail
 - Lire ce fichier avant toute action.
 - Respecter `Aumatly-Brain/01_Architecture/Design_System.md` (Dark Tactile Chromatic v2) et `Aumatly-Brain/01_Architecture/UI_Design_System.md`.

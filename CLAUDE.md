@@ -13,6 +13,7 @@ Tu travailles en tranches verticales : un flux complet qui marche avant une couc
 1. `CONSTITUTION.md` — règles dures, non négociables.
 2. `docs/ROADMAP.md` — où on en est, ce qui vient.
 3. `DEVELOPPEMENT.md` — où modifier quoi, comment lancer.
+4. `docs/VISION-PRODUIT.md` — vision, cartographie des modules et décisions du fondateur.
 
 
 
