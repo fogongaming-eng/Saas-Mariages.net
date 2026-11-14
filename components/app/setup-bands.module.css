@@ -1,0 +1,45 @@
+/*
+ * Mise en route d'un espace neuf : trois bandes de cases, la même matière que le calendrier. Une fois la salutation de
+ * l'Accueil finie (data-shown), une étape faite allume sa bande de gauche à droite, une étape en cours est parcourue
+ * d'une vague, une fiche à relire est à demi allumée.
+ */
+
+.band {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 14px));
+  gap: 3px;
+}
+
+.cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--muted);
+}
+
+.list[data-shown] [data-state='done'] .cell {
+  background: var(--primary);
+  transition: background-color 200ms ease-out calc(var(--i) * 18ms);
+}
+
+.list[data-shown] [data-state='ready'] .cell {
+  background: color-mix(in srgb, var(--primary) 45%, var(--card));
+  transition: background-color 200ms ease-out calc(var(--i) * 18ms);
+}
+
+.list[data-shown] [data-state='active'] .cell {
+  animation: wave 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+@keyframes wave {
+  0%, 100% { background: var(--muted); }
+  50% { background: color-mix(in srgb, var(--primary) 35%, var(--card)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list[data-shown] [data-state] .cell { transition: none; }
+  .list[data-shown] [data-state='active'] .cell {
+    animation: none;
+    background: color-mix(in srgb, var(--primary) 25%, var(--card));
+  }
+}

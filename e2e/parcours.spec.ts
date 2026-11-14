@@ -252,9 +252,14 @@ test('nouvel arrivant : inscription, première demande et connexions', async ({ 
   await page.getByRole('button', { name: /créer mon espace/i }).click();
   await page.waitForURL(/\/dashboard/);
 
-  // Un accueil calme : une phrase, une action ; plus de guide « Mise en place » ni de liste d'étapes.
-  await expect(page.getByRole('heading', { name: /^Bienvenue/ })).toBeVisible();
+  // Un accueil calme : le calendrier écrit « Bienvenue », trois bandes de cases suivent la mise en route, une seule action.
+  await expect(page.getByRole('heading', { level: 1, name: /^Bienvenue/ })).toBeAttached();
+  await expect(page.getByRole('figure', { name: 'Activité des douze derniers mois' })).toHaveAttribute('data-greeting', /write|morph/);
+  const bands = page.getByRole('list', { name: 'Votre espace se prépare' }).getByRole('listitem');
+  await expect(bands).toHaveCount(3);
+  await expect(bands.first()).toHaveAttribute('data-state', 'todo');
   await expect(page.getByRole('link', { name: 'Connecter Google' })).toHaveAttribute('href', '/api/google/start');
+  await expect(page.getByRole('link', { name: 'Voir ma fiche' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Mise en place d’Aumatly' })).toHaveCount(0);
   await expect(page.getByText(/Mise en place/)).toHaveCount(0);
   await expect(page.getByText('sans limite')).toHaveCount(0);

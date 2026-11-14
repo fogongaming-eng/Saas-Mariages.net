@@ -1,21 +1,23 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { and, count, desc, eq } from 'drizzle-orm';
-import { CheckCircle2, ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 
 import { db } from '@/lib/db/drizzle';
 import { detectDateConflicts } from '@/lib/agenda-conflicts';
-import { destinations, leads, leadMessages, MAIL_CATEGORIES, notifications } from '@/lib/db/schema';
+import { businessProfiles, destinations, leads, leadMessages, MAIL_CATEGORIES, mailItems, notifications } from '@/lib/db/schema';
 import { googleLinkComplete, isOAuthGoogle } from '@/lib/google/destination';
 import { GREETING_COOKIE, greetingMode } from '@/lib/greeting/mode';
 import { greetingText, greetingWord } from '@/lib/greeting/words';
 import { buildTodo } from '@/lib/home/todo';
 import { mailActivity } from '@/lib/mailbox/activity';
+import { profileSuggestionFor } from '@/lib/onboarding-ai/prefill';
 import { CATEGORY_LABELS, LABELS } from '@/lib/mailbox/triage-labels';
 import { requireTeam } from '@/lib/team';
 import { listTasks } from '@/lib/production/service';
 import { Button } from '@/components/ui/button';
 import { HomeGreeting } from '@/components/app/home-greeting';
+import { SetupBands, type SetupProfile } from '@/components/app/setup-bands';
 import { LeadKanban } from '@/components/app/lead-kanban';
 import { ListRow } from '@/components/app/list-row';
 import { PageHeader } from '@/components/app/page-header';
@@ -26,6 +28,8 @@ import { taskProposals } from '@/lib/production/proposals';
 import { newTaskData } from '@/lib/production/new-task-data';
 
 export const dynamic = 'force-dynamic';
+
+const SETUP_PROFILES = ['en_cours', 'pret', 'applique', 'ecarte', 'echec'] as const;
 
 const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const parisDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
@@ -79,32 +83,46 @@ export default async function DashboardPage() {
     );
   }
 
-  // Espace neuf : pas de chiffres vides ni de liste d'étapes. Une phrase, une action ; le reste arrive tout seul.
+  const mailCategories = MAIL_CATEGORIES.map((key) => ({
+    key,
+    label: CATEGORY_LABELS[key],
+    gmailLabel: LABELS[key],
+    count: activity ? activity.months.reduce((sum, month) => sum + month.byCategory[key], 0) : 0,
+    href: `/dashboard/emails?categorie=${key}`,
+  }));
+  const greetingTop = activity && (
+    <HomeGreeting
+      activity={activity}
+      categories={mailCategories}
+      accountNew={accountNew}
+      mode={greeting}
+      firstName={firstName}
+      serverWord={serverWord}
+    />
+  );
+
+  // Espace neuf : pas de chiffres vides. Le calendrier écrit « Bienvenue », puis trois bandes de cases suivent la mise
+  // en route (Google relié, fiche validée, premier e-mail rangé), avec une seule action à la fois.
   if (allLeads.length === 0) {
+    const [[profileRow], suggestion, [{ value: mails }]] = await Promise.all([
+      db.select({ trade: businessProfiles.trade, offers: businessProfiles.offers, description: businessProfiles.description })
+        .from(businessProfiles).where(eq(businessProfiles.teamId, team.id)).limit(1),
+      profileSuggestionFor(team.id),
+      db.select({ value: count() }).from(mailItems).where(eq(mailItems.teamId, team.id)),
+    ]);
+    const googleOk = googleLinked && !googleRows.some((row) => row.config.reconnect === 'true');
+    const filled = Boolean(profileRow?.trade?.trim() || profileRow?.offers?.trim() || profileRow?.description?.trim());
+    const status = SETUP_PROFILES.find((value) => value === suggestion?.status) ?? null;
+    const profile: SetupProfile = filled ? 'applique' : status ?? (googleOk ? 'en_cours' : null);
     return (
-      <div className="mx-auto max-w-xl py-10 sm:py-20">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{firstName ? `Bienvenue, ${firstName}` : 'Bienvenue'}</h1>
-        <p className="text-muted-foreground mt-4 text-base leading-relaxed">
-          {googleLinked
-            ? 'Tout est prêt : vos prochaines demandes arriveront ici, avec une réponse préparée.'
-            : 'Reliez votre compte Google : vos demandes, votre agenda et vos fichiers arrivent tout seuls.'}
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          {googleLinked ? (
-            <Button asChild variant="outline"><Link href="/dashboard/demandes/nouvelle">Ajouter une demande</Link></Button>
-          ) : (
-            <>
-              {/* La liaison part chez Google : lien simple, jamais préchargé par Next. */}
-              <Button asChild><a href="/api/google/start">Connecter Google</a></Button>
-              <Button asChild variant="ghost"><Link href="/dashboard/demandes/nouvelle">Ajouter une demande à la main</Link></Button>
-            </>
-          )}
-        </div>
-        {googleLinked && (
-          <p className="text-muted-foreground mt-12 flex items-center gap-2 text-sm">
-            <CheckCircle2 className="text-success size-4 shrink-0" aria-hidden /> Compte Google relié : Gmail, Agenda, Drive, Docs et Sheets.
-          </p>
-        )}
+      <div className="mx-auto max-w-6xl">
+        {greetingTop}
+        <section aria-label="Mise en route" className="bg-card rounded-xl border p-4 sm:p-5">
+          <SetupBands google={googleLinked} profile={profile} firstMail={mails > 0} />
+        </section>
+        <Button asChild variant="ghost" className="mt-4">
+          <Link href="/dashboard/demandes/nouvelle">Ajouter une demande à la main</Link>
+        </Button>
       </div>
     );
   }
@@ -132,26 +150,9 @@ export default async function DashboardPage() {
     now: new Date(),
   });
 
-  const mailCategories = MAIL_CATEGORIES.map((key) => ({
-    key,
-    label: CATEGORY_LABELS[key],
-    gmailLabel: LABELS[key],
-    count: activity ? activity.months.reduce((sum, month) => sum + month.byCategory[key], 0) : 0,
-    href: `/dashboard/emails?categorie=${key}`,
-  }));
-
   return (
     <div className="mx-auto max-w-6xl">
-      {activity && (
-        <HomeGreeting
-          activity={activity}
-          categories={mailCategories}
-          accountNew={accountNew}
-          mode={greeting}
-          firstName={firstName}
-          serverWord={serverWord}
-        />
-      )}
+      {greetingTop}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted-foreground text-sm">
           {newDemands.length
