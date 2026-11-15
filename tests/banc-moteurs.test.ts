@@ -227,6 +227,13 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   assert.equal(creees.length, 9);
   assert.ok(creees.every((e) => e.body.assigneeAdapterOverrides.adapterConfig.cwd.startsWith(dossier)), 'chaque tâche dans son propre dossier');
   assert.ok(creees.every((e) => e.body.description.includes(e.body.assigneeAdapterOverrides.adapterConfig.cwd)));
+  // Premier banc réel : la séance n'avait pas le contexte de la tâche et travaillait dans le dossier de secours de
+  // l'agent. Le dossier de travail est donc aussi posé sur l'agent, juste avant chaque tâche.
+  for (const [index, ecriture] of paperclip.ecritures.entries()) {
+    if (ecriture.method !== 'POST' || !ecriture.route.endsWith('/issues')) continue;
+    const avant = paperclip.ecritures.slice(0, index).reverse().find((e) => e.method === 'PATCH' && e.route === `/api/agents/${ecriture.body.assigneeAgentId}`);
+    assert.equal(avant?.body.adapterConfig.cwd, ecriture.body.assigneeAdapterOverrides.adapterConfig.cwd);
+  }
 
   const resume = Object.fromEntries(essais.map((e: any) => [`${e.moteur}/${e.tache}`, e.reussi]));
   assert.deepEqual(resume, {

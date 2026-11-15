@@ -258,6 +258,9 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
   for (const [nom, contenu] of Object.entries(def.fichiers)) writeFileSync(path.join(travail, nom), contenu);
   // Séance neuve à chaque essai : un essai ne profite pas du précédent.
   await call('POST', `/api/agents/${enc(agent.id)}/runtime-state/reset-session`, {}).catch(() => {});
+  // Dossier de travail posé aussi sur l'agent : au premier banc réel, la séance n'avait pas le contexte de la tâche et
+  // Paperclip la faisait travailler dans le dossier de secours de l'agent.
+  await call('PATCH', `/api/agents/${enc(agent.id)}`, { adapterConfig: { cwd: travail } }).catch(() => {});
   const issue = await call('POST', `/api/companies/${enc(societeId)}/issues`, {
     title: def.titre,
     description: [
