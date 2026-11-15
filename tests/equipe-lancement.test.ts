@@ -191,7 +191,7 @@ test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip
 
   const nothing = decisionLancement({ env: {}, cles: [], ollama: { installe: false, joignable: false, modeles: [] }, paperclip: { joignable: true } });
   assert.equal(nothing.lancer, false);
-  assert.match(nothing.phrases.join('\n'), /Ni clé gratuite ni Ollama/);
+  assert.match(nothing.phrases.join('\n'), /Ollama n’est pas installé : l’équipe ne peut pas travailler/);
 
   const missing = decisionLancement({ env: {}, cles: [], ollama: { installe: true, joignable: true, modeles: [] }, paperclip: { joignable: false } });
   assert.equal(missing.lancer, true);
@@ -199,7 +199,8 @@ test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip
   assert.equal(missing.creerModele, true);
   assert.equal(missing.demarrerPaperclip, true);
   const said = missing.phrases.join('\n');
-  assert.match(said, /Aucune clé gratuite/);
+  assert.match(said, /modèle installé sur ce Mac/, 'décision du fondateur : aucune clé n’est requise');
+  assert.doesNotMatch(said, /Aucune clé gratuite/, 'ne pousse plus vers des quotas commerciaux');
   assert.match(said, /qwen3\.5:9b absent : téléchargement/);
   assert.match(said, /Paperclip ne répond pas : démarrage/);
 

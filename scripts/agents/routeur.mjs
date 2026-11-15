@@ -283,7 +283,7 @@ export function createRouter({
     if (status === 402) { pause(entry.fournisseur, at + 24 * HOUR, 'crédit requis'); return 'crédit requis'; }
     if (status === 404) {
       // Un modèle local manquant est souvent en cours de téléchargement : réessayé vite. En ligne : liste changée.
-      state.indisponibles[`${entry.fournisseur}/${entry.modele}`] = at + (provider.local ? 5 * MINUTE : 24 * HOUR);
+      state.indisponibles[`${entry.fournisseur}/${entry.modele}`] = at + (provider.local ? 30_000 : 24 * HOUR);
       save();
       return provider.local ? 'modèle local pas encore prêt' : 'modèle introuvable';
     }
@@ -300,14 +300,20 @@ export function createRouter({
     }
     const attempts = [];
     let localDown = false;
+    let localNotReady = false;
     for (const entry of chain) {
       const provider = config.fournisseurs[entry.fournisseur];
       if (!provider || provider.actif === false) continue;
       const key = keyFor(provider, env);
-      if (!provider.local && !key) { attempts.push(`${provider.nom} : pas de clé`); continue; }
+      // Sans clé, un fournisseur en ligne n'est qu'un accélérateur non réglé : rien à signaler (décision du fondateur :
+      // l'équipe pense avec le modèle de l'ordinateur ; parler de « clé manquante » ferait croire à une panne).
+      if (!provider.local && !key) continue;
       const at = now();
       if ((state.pauses[entry.fournisseur] ?? 0) > at) { attempts.push(`${provider.nom} : en pause (${state.raisons[entry.fournisseur] ?? 'saturé'})`); continue; }
-      if ((state.indisponibles[`${entry.fournisseur}/${entry.modele}`] ?? 0) > at) continue;
+      if ((state.indisponibles[`${entry.fournisseur}/${entry.modele}`] ?? 0) > at) {
+        if (provider.local) localNotReady = true;
+        continue;
+      }
       if (provider.parMinute && overRate(entry.fournisseur, provider.parMinute, at)) { attempts.push(`${provider.nom} : limite à la minute`); continue; }
 
       // Le modèle local est le dernier recours : on y attend son tour. Un fournisseur en ligne limité à N requêtes à la
@@ -352,12 +358,19 @@ export function createRouter({
           return;
         }
         const text = await upstream.text().catch(() => '');
-        attempts.push(`${provider.nom} : ${failure(entry, provider, upstream.status, upstream.headers.get('retry-after'), text)}`);
+        const raison = failure(entry, provider, upstream.status, upstream.headers.get('retry-after'), text);
+        if (provider.local && upstream.status === 404) localNotReady = true;
+        else attempts.push(`${provider.nom} : ${raison}`);
       } finally {
         gate?.release();
       }
     }
     const hint = localDown ? ' Ollama ne répond pas sur cet ordinateur : ouvrez l’application Ollama (ou lancez « ollama serve »).' : '';
+    if (localNotReady && !localDown) {
+      const autres = attempts.length ? ` (${attempts.join(' ; ')})` : '';
+      sendJson(res, 503, error(`Le modèle installé sur cet ordinateur n’est pas encore prêt (téléchargement ou chargement en cours) : réessaie au prochain réveil${autres}.`));
+      return;
+    }
     sendJson(res, 503, error(`Aucun modèle disponible pour « ${wanted} » pour l’instant (${attempts.join(' ; ') || 'aucun fournisseur actif'}).${hint}`));
   }
 

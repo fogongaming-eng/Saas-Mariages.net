@@ -9,7 +9,7 @@ import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { creneauxPour, libererCreneau, modeleLocalPour, prendreCreneau } from '../scripts/agents/creneau.mjs';
+import { assurerRouteur, creneauxPour, libererCreneau, modeleLocalPour, prendreCreneau } from '../scripts/agents/creneau.mjs';
 import { preparerCommandeAgents } from '../scripts/agents/equipe.mjs';
 
 const GIB = 2 ** 30;
@@ -53,7 +53,7 @@ test('le garde-fou lance le vrai programme avec ses arguments et rend sa sortie 
   const dossier = mkdtempSync(join(tmpdir(), 'creneaux-'));
   const programme = fauxOpencode(dossier, 'console.log(JSON.stringify(process.argv.slice(2))); process.exit(3);');
   const result = spawnSync(process.execPath, [resolve('scripts/agents/creneau.mjs'), programme, 'run', '--format', 'json'], {
-    encoding: 'utf8', env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1' },
+    encoding: 'utf8', env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1', AUMATLY_ROUTEUR_AUTO: '0' },
   });
   assert.equal(result.status, 3, 'code de fin transmis');
   assert.deepEqual(JSON.parse(result.stdout.trim()), ['run', '--format', 'json']);
@@ -65,7 +65,7 @@ test('« opencode models » (vérification de Paperclip) ne fait pas la queue', 
   writeFileSync(join(dossier, 'creneau-0.lock'), `${process.pid}\n`); // seul créneau déjà pris par un agent vivant
   const programme = fauxOpencode(dossier, "console.log('liste'); process.exit(0);");
   const result = spawnSync(process.execPath, [resolve('scripts/agents/creneau.mjs'), programme, 'models'], {
-    encoding: 'utf8', timeout: 10_000, env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1' },
+    encoding: 'utf8', timeout: 10_000, env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1', AUMATLY_ROUTEUR_AUTO: '0' },
   });
   assert.equal(result.status, 0);
   assert.equal(result.stdout.trim(), 'liste');
@@ -93,7 +93,7 @@ test('tout est pris : l’agent attend, puis démarre dès qu’un créneau se l
   const programme = fauxOpencode(dossier, "console.log('au travail'); process.exit(0);");
   const started = Date.now();
   const child = spawn(process.execPath, [resolve('scripts/agents/creneau.mjs'), programme, 'run'], {
-    env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1' },
+    env: { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1', AUMATLY_ROUTEUR_AUTO: '0' },
   });
   let out = '';
   child.stdout.on('data', (chunk) => { out += chunk; });
@@ -104,4 +104,18 @@ test('tout est pris : l’agent attend, puis démarre dès qu’un créneau se l
   assert.equal(code, 0);
   assert.equal(out.trim(), 'au travail');
   assert.ok(Date.now() - started >= 2500);
+});
+
+test('routeur absent (Paperclip ouvert sans « Démarrer Aumatly ») : relancé avant que l’agent travaille', async () => {
+  // 15 nov. 2026 : deux séances du Décisionnaire ont échoué en « ECONNREFUSED » parce que le routeur n'était pas lancé.
+  let up = false;
+  let starts = 0;
+  const relance = await assurerRouteur({ verifier: async () => up, demarrer: () => { starts += 1; up = true; }, attendre: async () => {} });
+  assert.equal(relance, 'relance');
+  assert.equal(starts, 1);
+  assert.equal(await assurerRouteur({ verifier: async () => true, demarrer: () => { starts += 1; }, attendre: async () => {} }), 'deja');
+  assert.equal(starts, 1, 'déjà là : rien n’est relancé');
+  const jamais = await assurerRouteur({ verifier: async () => false, demarrer: () => { starts += 1; }, attendre: async () => {}, essais: 3 });
+  assert.equal(jamais, 'injoignable', 'pas d’attente infinie');
+  assert.equal(starts, 2, 'une seule tentative de démarrage par séance');
 });

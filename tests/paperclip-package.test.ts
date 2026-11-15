@@ -89,6 +89,11 @@ test('collaboration : se confier des tâches, partager ce qu’on sait, ne solli
   // La version de Paperclip utilisée ne réveille pas un agent sur son propre commentaire (garde dans
   // equipe-lancement.test.ts) : aucune consigne ne doit freiner les comptes rendus des agents pour cette raison.
   assert.doesNotMatch(skill, /te réveille toi-même/);
+  // 15 nov. 2026 : après deux séances en échec, le Décisionnaire a réclamé des clés d'API et proposé une feuille de route
+  // « hypothétique ». La consigne le lui interdit désormais.
+  assert.match(skill, /ne demande jamais de clé d'API/);
+  assert.match(skill, /adapter_failed/);
+  assert.match(skill, /hypothétique/);
   const { readFile } = await import('node:fs/promises');
   for (const name of ['MEMOIRE.md', 'DECISIONS.md', 'CARTE-DU-CODE.md']) {
     assert.ok((await readFile(`docs/equipe/${name}`, 'utf8')).length > 200, `mémoire d’équipe : ${name}`);

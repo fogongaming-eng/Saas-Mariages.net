@@ -80,11 +80,11 @@ export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = M
     return { ...decision, lancer: false, pause: true };
   }
   phrases.push(cles.length
-    ? `Modèles gratuits en ligne : ${cles.join(', ')}.`
-    : 'Aucune clé gratuite pour l’équipe : elle n’utilisera que le modèle local, plus lent. Double-clique sur « Configurer l’équipe d’agents » (dossier d’Aumatly) pour les créer en cinq minutes.');
+    ? `L’équipe pense avec le modèle installé sur ce Mac ; accélérateurs gratuits facultatifs : ${cles.join(', ')}.`
+    : 'L’équipe pense avec le modèle installé sur ce Mac : aucune clé n’est requise.');
   if (!ollama.installe && !ollama.joignable) {
     if (!cles.length) {
-      phrases.push('Ni clé gratuite ni Ollama : l’équipe ne peut pas travailler. Double-clique sur « Configurer l’équipe d’agents » (dossier d’Aumatly) ou installe Ollama (https://ollama.com/download), puis relance Aumatly.');
+      phrases.push('Ollama n’est pas installé : l’équipe ne peut pas travailler sans le modèle de ce Mac. Installe Ollama (https://ollama.com/download), puis relance Aumatly.');
       return { ...decision, lancer: false };
     }
     phrases.push('Ollama n’est pas installé : sans modèle local, l’équipe s’arrête quand les quotas gratuits du jour sont épuisés. Installez-le (https://ollama.com/download), puis relancez Aumatly.');

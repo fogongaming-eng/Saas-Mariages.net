@@ -610,3 +610,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   vérifié du dépôt, ce qui est écarté (n8n, plateformes commerciales, API de modèles comme socle), le registre des
   modèles, les limites physiques et les étapes (Mac, VM gratuite, serveur à carte graphique). L'équipe d'agents ne
   requiert plus que l'accès GitHub ; les quotas gratuits deviennent des accélérateurs facultatifs.
+- 2026-11-15 — Première séance réelle de l'équipe, deux pannes corrigées : (1) pendant le téléchargement du modèle
+  local, le routeur répondait « Gemini : pas de clé ; Groq : pas de clé… », d'où un Décisionnaire qui réclamait des clés
+  d'API et proposait une feuille de route « hypothétique » ; le routeur dit désormais que le modèle de l'ordinateur n'est
+  pas encore prêt, ne cite plus les accélérateurs non réglés, et réessaie le modèle local au bout de 30 s (au lieu de
+  5 min) ; consigne d'équipe : jamais de clé d'API demandée, une panne se signale à DevOps avec son message exact, rien
+  d'hypothétique. (2) Paperclip ouvert sans « Démarrer Aumatly » : les séances échouaient en « ECONNREFUSED » ; le
+  garde-fou de chaque séance relance maintenant le routeur s'il ne répond pas.

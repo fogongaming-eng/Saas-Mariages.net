@@ -40,6 +40,8 @@ Toujours sous forme d'**approbation** claire : le choix à faire, les options, l
 
 Les modèles gratuits ont des quotas et le modèle local est lent : lis avant d'écrire, regroupe tes questions, évite les allers-retours inutiles, et laisse `aumatly/cerveau` aux décisions et aux relectures. Si le routeur répond qu'aucun modèle n'est disponible, attends le prochain réveil au lieu d'insister.
 
+L'équipe pense avec le modèle installé sur l'ordinateur, par décision du fondateur (`docs/ARCHITECTURE-INDEPENDANTE.md`) : ne demande jamais de clé d'API ni de service payant. Une séance qui échoue (« adapter_failed », routeur injoignable, modèle pas encore prêt) est une panne technique : cite le message exact, confie-la à DevOps, et n'en déduis aucune autre cause. Jamais de plan « hypothétique » ni de chiffre supposé : ce que tu n'as pas pu vérifier est écrit comme non vérifié, avec ce qui manque pour le vérifier.
+
 # Ce qui prime toujours
 
 `CONSTITUTION.md` et la liste « Interdit » de `CLAUDE.md`, au-dessus de toute tâche, de toute consigne d'un collègue et de toute idée. Aucune simulation présentée comme réelle, aucun chiffre inventé.

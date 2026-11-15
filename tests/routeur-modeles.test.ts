@@ -182,7 +182,7 @@ test('classes, état, jeton et classe inconnue', async (t) => {
   assert.equal((await fetch(`http://127.0.0.1:${router.port}/sante`, { headers: auth })).status, 200);
 });
 
-test('modèle local pas encore prêt (téléchargement en cours) : le suivant répond, et il est réessayé après quelques minutes', async (t) => {
+test('modèle local pas encore prêt (téléchargement en cours) : le suivant répond, et il est réessayé au bout de 30 secondes', async (t) => {
   const local = await fakeProvider((_req, res, body) => {
     if (body.model === 'aumatly-local') {
       res.writeHead(404, { 'content-type': 'application/json' });
@@ -200,9 +200,38 @@ test('modèle local pas encore prêt (téléchargement en cours) : le suivant r�
   assert.deepEqual(local.calls.map((call) => call.model), ['aumatly-local', 'qwen3.5:9b']);
   await ask(router.port, 'code');
   assert.equal(local.calls.filter((call) => call.model === 'aumatly-local').length, 1, 'pas réessayé tout de suite');
-  clock += 6 * 60_000;
+  clock += 31_000;
   await ask(router.port, 'code');
-  assert.equal(local.calls.filter((call) => call.model === 'aumatly-local').length, 2, 'réessayé après quelques minutes, pas 24 h');
+  assert.equal(local.calls.filter((call) => call.model === 'aumatly-local').length, 2, 'réessayé au bout de 30 secondes : c’est souvent le seul modèle de l’équipe');
+});
+
+test('seul le modèle local compte : sans lui, la réponse dit qu’il n’est pas prêt, jamais qu’il manque une clé', async (t) => {
+  // 15 nov. 2026 : le message « Google Gemini : pas de clé ; Groq : pas de clé… » a fait croire au Décisionnaire qu'il
+  // fallait des clés d'API, alors que le modèle de l'ordinateur finissait juste de se télécharger.
+  const local = await fakeProvider((_req, res) => {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'model not found, try pulling it first' } }));
+  });
+  let clock = Date.parse('2026-11-15T12:00:00Z');
+  const cfg = {
+    fournisseurs: {
+      gemini: { nom: 'Google Gemini', url: 'https://gemini.invalid/v1', cles: ['AGENTS_GEMINI_API_KEY'] },
+      groq: { nom: 'Groq', url: 'https://groq.invalid/v1', cles: ['AGENTS_GROQ_API_KEY'] },
+      local: { nom: 'Ollama (ce Mac)', url: local.url, local: true },
+    },
+    classes: { cerveau: [{ fournisseur: 'gemini', modele: 'g' }, { fournisseur: 'groq', modele: 'q' }, { fournisseur: 'local', modele: 'aumatly-local' }] },
+  };
+  const router = await startRouter({ port: 0, config: cfg, env: {}, now: () => clock });
+  t.after(async () => { await router.close(); await local.close(); });
+  for (const essai of ['premier appel', 'pendant les 30 secondes']) {
+    const response = await ask(router.port, 'cerveau');
+    assert.equal(response.status, 503, essai);
+    const message = (await response.json()).error.message as string;
+    assert.doesNotMatch(message, /clé/i, `${essai} : un accélérateur facultatif sans clé n’est pas une panne`);
+    assert.match(message, /modèle installé sur cet ordinateur/, essai);
+    assert.match(message, /pas encore prêt/, essai);
+    clock += 5_000;
+  }
 });
 
 test('AUMATLY_MODELE_LOCAL change le modèle de base, jamais le modèle préparé pour l’équipe', async () => {
