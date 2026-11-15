@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { assurerRouteur, creneauxPour, libererCreneau, modeleLocalPour, prendreCreneau } from '../scripts/agents/creneau.mjs';
-import { preparerCommandeAgents } from '../scripts/agents/equipe.mjs';
+import { preparerCommandesMoteurs } from '../scripts/agents/moteurs.mjs';
 
 const GIB = 2 ** 30;
 
@@ -74,7 +74,7 @@ test('« opencode models » (vérification de Paperclip) ne fait pas la queue', 
 test('commande des agents : un petit script exécutable, chemins avec espaces et apostrophes bien protégés', () => {
   const dossier = mkdtempSync(join(tmpdir(), 'bin-'));
   const racine = "/Users/axel/saas-mariage-v2/saas-mariage-v2 2/l'équipe";
-  const chemin = preparerCommandeAgents({ dossier, racine, node: '/usr/local/bin/node', opencode: '/Users/axel/.opencode/bin/opencode', simultanes: 2 });
+  const chemin = preparerCommandesMoteurs({ dossier, racine, node: '/usr/local/bin/node', commandes: { opencode: '/Users/axel/.opencode/bin/opencode' }, simultanes: 2 }).opencode!;
   assert.equal(chemin, join(dossier, 'opencode-equipe'));
   assert.equal(statSync(chemin).mode & 0o111, 0o111, 'exécutable');
   const script = readFileSync(chemin, 'utf8');
@@ -82,7 +82,7 @@ test('commande des agents : un petit script exécutable, chemins avec espaces et
   assert.ok(script.includes("AUMATLY_AGENTS_SIMULTANES='2'"));
   assert.ok(script.includes(`'/Users/axel/saas-mariage-v2/saas-mariage-v2 2/l'\\''équipe/scripts/agents/creneau.mjs'`));
   assert.ok(script.includes(`'/Users/axel/.opencode/bin/opencode' "$@"`));
-  const sansOpencode = readFileSync(preparerCommandeAgents({ dossier, racine, node: '/usr/local/bin/node', opencode: null, simultanes: 1 }), 'utf8');
+  const sansOpencode = readFileSync(preparerCommandesMoteurs({ dossier, racine, node: '/usr/local/bin/node', commandes: { opencode: 'opencode' }, simultanes: 1 }).opencode!, 'utf8');
   assert.ok(sansOpencode.includes(`'opencode' "$@"`), 'sans OpenCode sur le Mac : celui de Paperclip');
 });
 

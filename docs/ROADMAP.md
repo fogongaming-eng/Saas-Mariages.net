@@ -617,3 +617,12 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   5 min) ; consigne d'équipe : jamais de clé d'API demandée, une panne se signale à DevOps avec son message exact, rien
   d'hypothétique. (2) Paperclip ouvert sans « Démarrer Aumatly » : les séances échouaient en « ECONNREFUSED » ; le
   garde-fou de chaque séance relance maintenant le routeur s'il ne répond pas.
+- 2026-11-15 — Moteurs des agents triés par leurs performances (demande du fondateur : OpenCode n'est plus partout).
+  Trois moteurs libres sur le modèle du Mac, sans clé : OpenCode, Hermes Agent (dossier Hermes à part) et Codex CLI
+  (fournisseur local imposé à chaque appel, jamais le compte ChatGPT). Banc d'essai réel dans une société Paperclip à
+  part : code qui doit passer des tests, analyse vérifiée au chiffre près, rédaction sous contraintes ; réussir = faire
+  le travail et fermer la tâche. Chaque classe (`cerveau`, `code`, `rapide`) reçoit le moteur au meilleur taux de
+  réussite, puis le plus rapide ; OpenCode par défaut tant qu'aucun n'a réussi. Lancé seul en arrière-plan quand des
+  résultats manquent ou ont plus de 7 jours. Contexte du modèle porté à 64K (Hermes l'exige). Aussi corrigés : le
+  Décisionnaire resté « error » après une séance ratée n'était jamais réveillé, et il était réveillé hors de sa tâche,
+  donc sans le dépôt (dossier de secours vide) ; il l'est maintenant dans sa tâche ouverte du projet.

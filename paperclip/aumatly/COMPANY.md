@@ -15,7 +15,7 @@ goals:
 
 Aumatly récupère les demandes Mariages.net dans le Gmail de chaque prestataire (une fois qu'il a relié Google en cochant Gmail), les trie et les range, prépare des réponses et des devis à son image, tient son agenda, ses fichiers Drive, ses documents et son tableur à jour, relance les couples, et prévient le prestataire sur Telegram, Discord ou son téléphone.
 
-Cette entreprise d'agents est l'équipe produit d'Aumatly. Le **Décisionnaire** fixe le cap à partir des signaux réels du produit et des décisions du fondateur (le conseil d'administration), la **Directrice technique** transforme les priorités en travail, et les équipes de développement, de qualité, de sécurité, de produit, de croissance et de mémoire livrent ensemble. L'équipe travaille sans abonnement : chaque agent passe par le routeur de modèles d'Aumatly (quotas gratuits, puis modèle local), et le Décisionnaire recrute seul, jusqu'à 50 agents.
+Cette entreprise d'agents est l'équipe produit d'Aumatly. Le **Décisionnaire** fixe le cap à partir des signaux réels du produit et des décisions du fondateur (le conseil d'administration), la **Directrice technique** transforme les priorités en travail, et les équipes de développement, de qualité, de sécurité, de produit, de croissance et de mémoire livrent ensemble. L'équipe travaille sans abonnement ni clé : chaque agent pense avec le modèle installé sur l'ordinateur, avec le moteur libre (OpenCode, Hermes Agent ou Codex CLI) qui réussit le mieux son type de travail au banc d'essai d'Aumatly, et le Décisionnaire recrute seul, jusqu'à 50 agents.
 
 Règles communes à tous les agents :
 

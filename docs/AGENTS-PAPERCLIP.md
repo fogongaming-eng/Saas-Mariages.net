@@ -2,9 +2,10 @@
 
 Aumatly est développé en continu par une équipe d'agents IA qui écoute les prestataires, décide, développe, teste,
 relit et livre. Elle travaille dans **Paperclip** (orchestrateur d'agents open source) sur le Mac du fondateur,
-**sans l'abonnement Claude** (décision du fondateur, 14 nov. 2026) : chaque agent passe par **OpenCode** et par le
-**routeur de modèles d'Aumatly**, qui enchaîne des modèles gratuits en ligne puis le modèle local d'**Ollama**. Avec
-Ollama installé, elle ne s'arrête donc jamais faute de quota, et elle ne coûte rien. Elle travaille sur une copie du dépôt clonée par
+**sans l'abonnement Claude** (décision du fondateur, 14 nov. 2026) et sans aucune clé : chaque agent pense avec le
+modèle installé sur le Mac (**Ollama**), avec le **moteur** libre qui réussit le mieux son type de travail au banc
+d'essai d'Aumatly (**OpenCode**, **Hermes Agent** ou **Codex CLI**, voir « Moteurs des agents » plus bas). Elle ne
+s'arrête donc jamais faute de quota, et elle ne coûte rien. Elle travaille sur une copie du dépôt clonée par
 Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jamais dans le dossier du fondateur.
 
 ## Mettre en route (une fois)
@@ -130,14 +131,45 @@ choix, les options et la recommandation de l'équipe.
 
 ## Modèles : jamais bloqués, jamais facturés
 
-Trois classes, chacune avec sa liste de repli (`paperclip/routeur.json`) : `cerveau` (décider, planifier, relire),
-`code` (écrire et corriger), `rapide` (textes, tri). Le routeur essaie les modèles gratuits dont une clé d'équipe est
-présente, met en pause un fournisseur saturé le temps qu'il indique (jusqu'au lendemain pour un quota du jour), et
-finit toujours par le modèle local, une requête à la fois pour ne pas écraser le Mac. Aucun contenu de requête n'est
-enregistré. État en direct : http://127.0.0.1:4141/sante.
+Les moteurs appellent directement le modèle préparé d'Ollama (`aumatly-local`, contexte de 64K dès 16 Go de mémoire
+vive). Trois classes de travail répartissent les agents : `cerveau` (décider, planifier, relire), `code` (écrire et
+corriger), `rapide` (textes, tri) ; le banc d'essai choisit le moteur de chacune.
+
+Le routeur de modèles (`paperclip/routeur.json`, http://127.0.0.1:4141/sante) reste en place avec ses accélérateurs
+gratuits facultatifs (Gemini, Groq, OpenRouter), mais depuis OpenCode 2 (15 nov. 2026) aucun moteur ne passe par lui :
+les clés de ces accélérateurs ne changent donc rien au travail de l'équipe pour l'instant. Le rebrancher derrière les
+moteurs est une évolution possible, à mesurer au banc avant de l'adopter.
 
 Claude reste possible, jamais par l'abonnement : clé d'API `AGENTS_ANTHROPIC_API_KEY` et `"actif": true` pour le
 fournisseur `claude` dans `paperclip/routeur.json`. C'est payant à l'usage : votre décision.
+
+## Moteurs des agents : chacun là où il est le meilleur
+
+Décision du fondateur (15 nov. 2026) : OpenCode n'est plus mis partout ; on trie les moteurs d'après leurs
+performances réelles. Trois moteurs libres tournent sur le modèle du Mac, sans clé :
+
+| Moteur | Licence | Comment il pense |
+|---|---|---|
+| OpenCode | MIT | modèle préparé d'Ollama (`ollama/aumatly-local:latest`) |
+| Hermes Agent (Nous Research) | MIT | Ollama, dans un dossier Hermes à part (`~/.aumatly/hermes`, jamais votre `~/.hermes`) ; il exige un contexte d'au moins 64 000 jetons |
+| Codex CLI | Apache 2.0 | Ollama ; le fournisseur local est imposé à chaque appel, Codex ne peut pas utiliser votre compte ChatGPT |
+
+**Le banc d'essai** (`scripts/agents/banc-moteurs.mjs`) donne à chaque moteur installé les mêmes vraies tâches, dans
+une société Paperclip à part (« Aumatly — banc d'essai des moteurs ») : du code qui doit passer des tests (classe
+`code`), une analyse de demandes dont la réponse est vérifiée au chiffre près (`cerveau`), une réponse à un couple
+sous contraintes (`rapide` : longueur, vouvoiement, aucun prix, signature). Réussir, c'est faire le travail **et**
+fermer la tâche dans Paperclip, comme un agent de l'équipe doit le faire. « Démarrer Aumatly » le lance tout seul, en
+arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de 7 jours ; résultats dans
+`.data/banc-moteurs.json`.
+
+**L'affectation** : chaque agent reçoit le moteur qui a le meilleur taux de réussite pour sa classe de travail (sur
+les 5 derniers essais), puis le plus rapide ; tant qu'aucun moteur n'a réussi une classe, OpenCode la garde. Le
+Terminal l'annonce : `[équipe] Moteur de chaque classe — cerveau : …`. Un moteur qui se dégrade perd sa place au banc
+suivant ; un nouveau moteur installé est essayé au lancement suivant.
+
+Réglages facultatifs dans `.env` : `AUMATLY_MOTEURS=opencode,codex` (moteurs autorisés), `AUMATLY_BANC=0` (pas de
+banc), `AUMATLY_CONTEXTE_LOCAL` (contexte du modèle, défaut 65536 dès 16 Go), `AUMATLY_HERMES` et `AUMATLY_CODEX`
+(chemins des moteurs s'ils ne sont pas trouvés).
 
 ## Pause, arrêt, mise à jour
 
@@ -184,13 +216,14 @@ npm run agents:paperclip -- --brancher    # le projet d'une société existante 
 ```
 
 `PAPERCLIP_API_URL` (défaut `http://localhost:3100`) désigne un autre Paperclip ; `PAPERCLIP_API_KEY` n'est utile que
-pour un Paperclip en mode authentifié ; `AUMATLY_OPENCODE` impose un chemin vers OpenCode (sinon celui du Mac,
-`~/.opencode/bin/opencode`, ou celui de Paperclip).
+pour un Paperclip en mode authentifié ; `AUMATLY_OPENCODE`, `AUMATLY_HERMES` et `AUMATLY_CODEX` imposent un chemin
+vers chaque moteur (sinon celui du Mac, ou, pour OpenCode, celui de Paperclip).
 
 ## Limites et garde-fous
 
 **Mémoire vive (le vrai plafond d'un Mac de 16 Go).** Le modèle local `qwen3.5:9b` prend environ 8,4 Go une fois
-chargé ; s'y ajoutent Aumatly, Paperclip, macOS et un OpenCode par agent au travail. Le lancement règle donc tout
+chargé avec un contexte de 32K, environ 1 Go de plus en 64K (contexte de l'équipe dès 16 Go, exigé par Hermes) ; s'y
+ajoutent Aumatly, Paperclip, macOS et un moteur par agent au travail. Le lancement règle donc tout
 d'après la mémoire de l'ordinateur et l'annonce dans le Terminal (`[équipe] Mémoire vive : …`) :
 
 | Mémoire vive | Agents au travail en même temps | Modèle local |
@@ -201,7 +234,7 @@ d'après la mémoire de l'ordinateur et l'annonce dans le Terminal (`[équipe] M
 | 32 Go | 4 | `qwen3.5:9b` |
 | plus | 6 | `qwen3.5:9b` |
 
-Le garde-fou (`scripts/agents/creneau.mjs`) se place devant OpenCode : un agent de trop attend qu'un collègue ait fini
+Le garde-fou (`scripts/agents/creneau.mjs`) se place devant chaque moteur : un agent de trop attend qu'un collègue ait fini
 au lieu de saturer la mémoire ; un créneau laissé par un programme arrêté est repris. Le routeur n'envoie qu'une
 requête à la fois au modèle local ; quand Aumatly démarre Ollama lui-même, Ollama ne garde aussi qu'un modèle chargé.
 Dans tous les cas, Ollama libère la mémoire après quelques minutes sans travail. `AUMATLY_AGENTS_SIMULTANES` et

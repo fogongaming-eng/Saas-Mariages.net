@@ -11,6 +11,7 @@ import {
   activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
 } from '../scripts/paperclip-import.mjs';
 import { PAPERCLIP_PAQUET, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
+import { configMoteur } from '../scripts/agents/moteurs.mjs';
 
 type Agent = {
   id: string; companyId: string; name: string; adapterType: string; status: string; lifecycleState: string;
@@ -25,6 +26,8 @@ async function fakePaperclip() {
   const agents: Agent[] = [];
   const skills: { id: string; companyId: string; key: string; slug: string; files: Record<string, string> }[] = [];
   const writes: string[] = [];
+  const corps: { route: string; body: any }[] = [];
+  const issues: { id: string; companyId: string; assigneeAgentId: string; status: string; projectId?: string | null }[] = [];
   const secrets: { id: string; companyId: string; name: string; value: string }[] = [];
   // Modèles qu'OpenCode voit (GET …/adapters/opencode_local/models) : le routeur d'Aumatly par défaut.
   const modelesOpencode = { liste: ['aumatly/cerveau', 'aumatly/code', 'aumatly/rapide', 'ollama/aumatly-local:latest'] };
@@ -45,8 +48,14 @@ async function fakePaperclip() {
     const body = raw ? JSON.parse(raw) : {};
     const url = new URL(req.url ?? '/', 'http://paperclip.local');
     const route = `${req.method} ${url.pathname}`;
-    if (req.method !== 'GET') writes.push(route);
+    if (req.method !== 'GET') { writes.push(route); corps.push({ route, body }); }
     const send = (status: number, value: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
+    // Comme Paperclip : les valeurs de `env` des agents ne sont jamais rendues.
+    const masque = (agent: Agent) => {
+      const env = agent.adapterConfig.env as Record<string, unknown> | undefined;
+      if (!env) return agent;
+      return { ...agent, adapterConfig: { ...agent.adapterConfig, env: Object.fromEntries(Object.keys(env).map((key) => [key, { type: 'plain', value: '***REDACTED***' }])) } };
+    };
     let m: RegExpExecArray | null;
     if (route === 'GET /api/companies') return send(200, companies);
     if ((m = /^GET \/api\/companies\/([^/]+)\/secrets$/.exec(route))) {
@@ -92,7 +101,8 @@ async function fakePaperclip() {
       }
       return send(201, { company: { ...company, action: 'created' }, agents: created, warnings: [], errors: [] });
     }
-    if ((m = /^GET \/api\/companies\/([^/]+)\/agents$/.exec(route))) return send(200, agents.filter((agent) => agent.companyId === m![1]));
+    if ((m = /^GET \/api\/companies\/([^/]+)\/agents$/.exec(route))) return send(200, agents.filter((agent) => agent.companyId === m![1]).map(masque));
+    if ((m = /^GET \/api\/companies\/([^/]+)\/issues$/.exec(route))) return send(200, issues.filter((issue) => issue.companyId === m![1]));
     if ((m = /^POST \/api\/companies\/([^/]+)\/agents$/.exec(route))) {
       const agent = addAgent(m[1]!, {
         name: body.name, adapterType: body.adapterType, adapterConfig: body.adapterConfig, runtimeConfig: body.runtimeConfig,
@@ -126,7 +136,13 @@ async function fakePaperclip() {
       }
       if (route.endsWith('/wakeup') || route.endsWith('/resume')) return send(200, agent);
       if (req.method === 'PATCH') {
-        if (body.adapterConfig) agent.adapterConfig = { ...agent.adapterConfig, ...body.adapterConfig };
+        if (body.adapterType && body.adapterType !== agent.adapterType) {
+          // Changement de moteur : Paperclip repart des réglages envoyés et garde `env` s'il n'en reçoit pas.
+          const ancien = agent.adapterConfig;
+          agent.adapterType = body.adapterType;
+          agent.adapterConfig = { ...(body.adapterConfig ?? {}) };
+          if (agent.adapterConfig.env === undefined && ancien.env !== undefined) agent.adapterConfig.env = ancien.env;
+        } else if (body.adapterConfig) agent.adapterConfig = { ...agent.adapterConfig, ...body.adapterConfig };
         if (body.runtimeConfig) agent.runtimeConfig = body.runtimeConfig;
         if (body.metadata) agent.metadata = body.metadata;
         return send(200, agent);
@@ -139,7 +155,7 @@ async function fakePaperclip() {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { api, companies, agents, skills, secrets, writes, addAgent, modelesOpencode, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  return { api, companies, agents, skills, secrets, writes, corps, issues, addAgent, modelesOpencode, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
 test('le paquet se lit tel qu’il est : réglages YAML, en-têtes et consignes', async () => {
@@ -164,6 +180,17 @@ test('le paquet se lit tel qu’il est : réglages YAML, en-têtes et consignes'
   assert.ok(team.every((agent) => agent.adaptateur === 'opencode_local' && /^aumatly\//.test(String(agent.config.model))));
   assert.equal(team.find((agent) => agent.slug === 'decisionnaire')!.reveil!.enabled, true);
   assert.equal(team.find((agent) => agent.slug === 'qa-recette')!.responsable, 'directrice-technique');
+});
+
+test('modèle de l’équipe recréé quand son contexte ne correspond plus (Hermes exige 64K), jamais retéléchargé', () => {
+  const ollama = { installe: true, joignable: true, modeles: ['qwen3.5:9b', 'aumatly-local:latest'], contexte: 32768 };
+  const agrandir = decisionLancement({ env: {}, cles: [], ollama, paperclip: { joignable: true }, contexte: 65536 });
+  assert.equal(agrandir.creerModele, true);
+  assert.equal(agrandir.telecharger, false);
+  assert.match(agrandir.phrases.join('\n'), /contexte porté à 65536 jetons \(était 32768\)/);
+  assert.equal(decisionLancement({ env: {}, cles: [], ollama: { ...ollama, contexte: 65536 }, paperclip: { joignable: true }, contexte: 65536 }).creerModele, false);
+  assert.equal(decisionLancement({ env: {}, cles: [], ollama: { ...ollama, contexte: null }, paperclip: { joignable: true }, contexte: 65536 }).creerModele, true, 'contexte illisible : recréé (rapide, rien à télécharger)');
+  assert.equal(decisionLancement({ env: {}, cles: [], ollama, paperclip: { joignable: true } }).creerModele, false, 'sans contexte demandé : comme avant');
 });
 
 test('la version du paquet ne change qu’avec son contenu', async () => {
@@ -416,6 +443,78 @@ test('un Décisionnaire resté « error » après une séance ratée est réveil
   const again = await activerEquipe({ call, files, etat: first.etat });
   assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [`POST /api/agents/${ceo.id}/wakeup`]);
   assert.equal(again.etat.reveil, versionPaquet(files));
+});
+
+test('le Décisionnaire est réveillé dans sa tâche du projet (dépôt cloné), pas dans un dossier vide', async (t) => {
+  // 15 nov. 2026 : réveillé sans tâche, il travaillait dans un dossier de secours vide et réécrivait des documents au hasard.
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  for (const agent of paperclip.agents.filter((item) => item.companyId === first.societe.id)) {
+    delete (agent as Partial<typeof agent>).lifecycleState;
+    agent.status = 'idle';
+  }
+  const ceo = paperclip.agents.find((agent) => agent.companyId === first.societe.id && agent.name === 'Décisionnaire')!;
+  paperclip.issues.push(
+    { id: 'faite', companyId: first.societe.id, assigneeAgentId: ceo.id, status: 'done', projectId: 'projet' },
+    { id: 'feuille-de-route', companyId: first.societe.id, assigneeAgentId: ceo.id, status: 'in_progress', projectId: 'projet' },
+  );
+  await activerEquipe({ call, files, etat: first.etat });
+  const reveil = paperclip.corps.find((ecrit) => ecrit.route === `POST /api/agents/${ceo.id}/wakeup`)!;
+  assert.deepEqual(reveil.body.payload, { issueId: 'feuille-de-route' });
+});
+
+const MOTEURS_ESSAI = {
+  hermes: configMoteur('hermes', { modele: 'aumatly-local:latest', commande: '/b/hermes-equipe', contexte: 65536, hermesHome: '/a/hermes' }),
+  codex: configMoteur('codex', { modele: 'aumatly-local:latest', commande: '/b/codex-equipe', contexte: 65536 }),
+};
+
+test('chaque agent reçoit le moteur choisi pour sa classe, une seule écriture par changement, et revient à OpenCode si le banc le dit', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  const agentDe = (nom: string) => paperclip.agents.find((agent) => agent.companyId === first.societe.id && agent.name === nom)!;
+
+  const moteurs = { choix: { cerveau: 'hermes', code: 'codex', rapide: 'opencode' }, reglages: MOTEURS_ESSAI };
+  const second = await activerEquipe({ call, files, etat: first.etat, moteurs });
+  assert.equal(agentDe('Décisionnaire').adapterType, 'hermes_local');
+  assert.equal(agentDe('Décisionnaire').adapterConfig.model, 'aumatly-local:latest');
+  assert.deepEqual(agentDe('Décisionnaire').adapterConfig.env, { HERMES_HOME: '/a/hermes' }, 'pas les variables d’OpenCode');
+  assert.equal(agentDe('Dev web interface').adapterType, 'codex_local');
+  assert.equal(agentDe('Dev web interface').adapterConfig.engine, 'cli');
+  assert.equal(agentDe('Rédacteur').adapterType, 'opencode_local');
+  assert.equal(agentDe('Rédacteur').adapterConfig.model, 'aumatly/rapide');
+
+  paperclip.writes.length = 0;
+  const troisieme = await activerEquipe({ call, files, etat: second.etat, moteurs });
+  assert.deepEqual(paperclip.writes.filter((write) => write.startsWith('PATCH /api/agents/')), [], 'déjà en place : rien à réécrire');
+
+  await activerEquipe({ call, files, etat: troisieme.etat, moteurs: { choix: { cerveau: 'opencode', code: 'opencode', rapide: 'opencode' }, reglages: MOTEURS_ESSAI } });
+  assert.equal(agentDe('Décisionnaire').adapterType, 'opencode_local');
+  assert.equal(agentDe('Décisionnaire').adapterConfig.model, 'aumatly/cerveau');
+  assert.ok((agentDe('Décisionnaire').adapterConfig.env as Record<string, string>).PAPERCLIP_OPENCODE_PROVIDERS, 'réglages d’OpenCode remis');
+});
+
+test('l’équipe se retrouve même quand plus aucun agent n’est sous OpenCode, et la société du banc n’est jamais prise pour elle', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  paperclip.companies.push({ id: 'banc', name: 'Aumatly — banc d’essai des moteurs', status: 'active' });
+  paperclip.addAgent('banc', { name: 'Banc — OpenCode', adapterType: 'opencode_local', adapterConfig: { model: 'aumatly/code' }, metadata: { aumatlyBanc: 'opencode' } });
+  const first = await activerEquipe({ call, files, etat: {} });
+  assert.notEqual(first.societe.id, 'banc');
+  const moteurs = { choix: { cerveau: 'hermes', code: 'codex', rapide: 'hermes' }, reglages: MOTEURS_ESSAI };
+  await activerEquipe({ call, files, etat: first.etat, moteurs });
+  // État perdu (~/.aumatly effacé) : l'équipe est retrouvée par ses agents, pas réimportée.
+  const again = await activerEquipe({ call, files, etat: {}, moteurs });
+  assert.equal(again.societe.id, first.societe.id);
+  assert.equal(paperclip.writes.filter((write) => write === 'POST /api/companies/import').length, 1);
+  assert.equal(paperclip.companies.find((company) => company.id === 'banc')!.status, 'active', 'le banc n’est jamais archivé');
 });
 
 test('OpenCode 2 ignore le fournisseur du routeur : les agents passent sur le modèle d’Ollama qu’il voit, sans rien casser sinon', async (t) => {

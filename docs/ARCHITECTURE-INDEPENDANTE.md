@@ -27,13 +27,34 @@ Ce document est la référence technique de cette décision, pour le fondateur c
 | IA du produit | `runAgent` (tracé, plafonné) ; Ollama et vLLM auto-hébergés ; Gemini ou Grok seulement si leur clé est posée | `lib/control/runner.ts`, `lib/ai/provider.ts` |
 | Graphes d'IA | LangGraph, la bibliothèque MIT (pas sa plateforme commerciale) | `@langchain/langgraph`, `autonomous-engine/` |
 | Données | Postgres (PGlite en local), Drizzle, migrations SQL versionnées | `lib/db/` |
-| Équipe d'agents | Paperclip (MIT) sur le Mac, OpenCode, routeur de modèles, Ollama | `paperclip/`, `scripts/agents/` |
-| Routeur de modèles | classes `cerveau`, `code`, `rapide` ; repli automatique jusqu'au modèle local | `scripts/agents/routeur.mjs`, `paperclip/routeur.json` |
+| Équipe d'agents | Paperclip (MIT) sur le Mac ; moteurs libres OpenCode (MIT), Hermes Agent (MIT), Codex CLI (Apache 2.0) sur le modèle d'Ollama | `paperclip/`, `scripts/agents/` |
+| Banc d'essai des moteurs | mêmes vraies tâches vérifiées pour chaque moteur ; chaque classe de travail reçoit le meilleur | `scripts/agents/banc-moteurs.mjs`, `scripts/agents/moteurs.mjs` |
+| Routeur de modèles | classes `cerveau`, `code`, `rapide` ; repli jusqu'au modèle local ; en réserve depuis OpenCode 2 (aucun moteur ne l'appelle) | `scripts/agents/routeur.mjs`, `paperclip/routeur.json` |
 | Évaluation | jeux de cas réels pour comparer des modèles sur nos tâches | `evals/` |
 
 Conséquence de la décision : l'équipe d'agents n'a plus besoin que d'un réglage, l'accès au dépôt GitHub. Gemini, Groq
-et OpenRouter gratuits restent des accélérateurs facultatifs (assistant « Configurer l'équipe d'agents »). Ollama Cloud
-et Mistral, devenus payants en 2026, sont désactivés.
+et OpenRouter gratuits restent des accélérateurs facultatifs du routeur (assistant « Configurer l'équipe d'agents »),
+inutilisés tant qu'aucun moteur ne passe par le routeur. Ollama Cloud et Mistral, devenus payants en 2026, sont
+désactivés. Les moteurs propriétaires ou payants (Claude Code, Gemini CLI, Cursor, Grok) ne sont pas candidats.
+
+## Correspondance avec l'architecture de référence (document Manus partagé par le fondateur, 15 nov. 2026)
+
+Le document décrit une entreprise menée par des agents : un « Company Brain » qui reçoit les événements, choisit le
+travail et les agents, impose règles et validations, vérifie les résultats et apprend des mesures. Chez Aumatly :
+
+| Couche du document | Chez Aumatly |
+|---|---|
+| Company Brain (orchestrateur, machine à états) | le Décisionnaire dans Paperclip ; les tâches suivent `todo → in_progress → in_review → done / blocked` |
+| Agents spécialisés par domaine | 21 rôles du paquet (`paperclip/aumatly/`), répartis en classes `cerveau`, `code`, `rapide` |
+| Choix de l'exécutant | le banc d'essai : chaque classe reçoit le moteur qui réussit le mieux nos vraies tâches |
+| Couche d'intégration découplée | `connector/` (Discord, Telegram, Google…), robot Mariages.net, Temporal pour les processus longs |
+| Système de référence, mémoire | Postgres (état métier), `docs/equipe/` (mémoire de l'équipe), dépôt Git (code et décisions) |
+| Registre des décisions | `agent_runs` / `agent_steps` (IA du produit), séances et commentaires Paperclip (équipe), `.data/banc-moteurs.json` (moteurs) |
+| Contrôles (validation humaine, idempotence, arrêt d'urgence) | `CONSTITUTION.md`, approbations Paperclip, clés d'idempotence, `AGENTS_DISABLED` |
+| Métriques et apprentissage | banc d'essai périodique et boucle d'amélioration ci-dessous |
+
+Le document recommande de commencer par peu d'agents robustes et de ne les subdiviser que si leurs responsabilités,
+permissions ou critères de qualité diffèrent : c'est la règle de recrutement du Décisionnaire (50 agents au plus).
 
 ## Ce qui est écarté, et pourquoi
 
@@ -51,7 +72,7 @@ Licences vérifiées le 15 nov. 2026. Mémoire indicative une fois le modèle ch
 
 | Modèle | Licence | Mémoire | Où il tourne |
 |---|---|---|---|
-| `qwen3.5:9b` (modèle actuel de l'équipe) | Apache 2.0 | environ 8,4 Go | Mac de 16 Go (2 agents à la fois, environ 10 mots par seconde) |
+| `qwen3.5:9b` (modèle actuel de l'équipe) | Apache 2.0 | environ 8,4 Go en 32K, environ 9,4 Go en 64K | Mac de 16 Go (2 agents à la fois, environ 10 mots par seconde) |
 | `qwen3.5:4b` | Apache 2.0 | environ 3 Go | ordinateurs de 12 Go ou moins |
 | `gpt-oss-20b` | Apache 2.0 | environ 14 Go | Mac de 32 Go, ou carte graphique de 16 Go |
 | `gpt-oss-120b` | Apache 2.0 | 65 à 80 Go | serveur à carte graphique de 80 Go |
@@ -87,8 +108,9 @@ Tous exposent une API compatible OpenAI : le routeur passe de l'un à l'autre sa
 
 L'équipe cherche en continu de meilleurs choix et sait migrer quand c'est rentable, en cinq temps :
 
-1. **Veille** : nouveaux modèles, logiciels et licences (Architecte, Sécurité pour les licences).
-2. **Banc d'essai** : le candidat tourne à part sur nos cas réels (`evals/`) : qualité, vitesse, mémoire, erreurs.
+1. **Veille** : nouveaux modèles, moteurs, logiciels et licences (Architecte, Sécurité pour les licences).
+2. **Banc d'essai** : le candidat tourne à part sur nos cas réels (`evals/` pour les modèles du produit,
+   `scripts/agents/banc-moteurs.mjs` pour les moteurs de l'équipe) : qualité, vitesse, mémoire, erreurs.
 3. **Comparaison** : coût par tâche réussie face au choix actuel.
 4. **Déploiement progressif** : une petite part du travail d'abord, résultats comparés.
 5. **Bascule ou retour arrière** : le candidat ne remplace l'actuel que s'il fait mieux.

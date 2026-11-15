@@ -1,9 +1,10 @@
 # Réglages Paperclip de l'équipe Aumatly (format agentcompanies/v1, extension Paperclip).
 # Mise en place : « Démarrer Aumatly » (ou `npm run agents:paperclip -- --activer`) ; voir docs/AGENTS-PAPERCLIP.md.
 #
-# Équipe ouverte (décision du fondateur, 14 nov. 2026) : aucun agent ne dépend de l'abonnement Claude. Chaque agent
-# travaille avec OpenCode et le fournisseur « aumatly », qui pointe vers le routeur de modèles d'Aumatly
-# (scripts/agents/routeur.mjs, 127.0.0.1:4141) : quotas gratuits d'abord, puis le modèle local d'Ollama, sans blocage.
+# Équipe ouverte (décision du fondateur, 14 nov. 2026) : aucun agent ne dépend de l'abonnement Claude. Les réglages
+# ci-dessous (OpenCode, classe de modèle « aumatly/<classe> ») sont ceux par défaut ; au lancement, chaque agent reçoit
+# le moteur libre qui réussit le mieux sa classe au banc d'essai (scripts/agents/banc-moteurs.mjs, décision du
+# 15 nov. 2026), toujours avec le modèle installé sur l'ordinateur.
 # Les agents travaillent sur une copie du dépôt clonée par Paperclip, jamais dans le dossier du fondateur ; la version
 # réelle est la branche plan-de-controle. Le Décisionnaire recrute seul, jusqu'à 50 agents. Le fondateur n'est
 # sollicité que pour une nouvelle fonctionnalité ou ce que la constitution lui réserve.

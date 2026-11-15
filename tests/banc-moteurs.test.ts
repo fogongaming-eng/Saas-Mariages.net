@@ -1,0 +1,261 @@
+/**
+ * Banc d'essai des moteurs : chaque moteur reçoit, dans une société Paperclip à part, de vraies tâches vérifiables
+ * (code, analyse, rédaction). Réussir, c'est faire le travail ET fermer la tâche dans Paperclip. Les vérifications
+ * tournent pour de vrai (tests Node, lecture des fichiers) ; Paperclip est ici une API en mémoire dont les « agents »
+ * se comportent comme on le demande.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SOCIETE_BANC, TACHES, lancerBanc, planBanc } from '../scripts/agents/banc-moteurs.mjs';
+import { configMoteur } from '../scripts/agents/moteurs.mjs';
+
+const MODELE = 'aumatly-local:latest';
+const SOLUTIONS: Record<string, Record<string, string>> = {
+  code: {
+    'devis.mjs': [
+      'export function totalTTC(lignes, tauxTVA) {',
+      '  let ht = 0;',
+      '  for (const { quantite, prixUnitaireHT } of lignes) {',
+      '    if (quantite < 0) throw new Error("quantité négative");',
+      '    ht += quantite * prixUnitaireHT;',
+      '  }',
+      '  return Math.round(ht * (1 + tauxTVA) * 100) / 100;',
+      '}',
+      '',
+    ].join('\n'),
+  },
+  analyse: { 'reponse.json': '{"aRelancer": ["D-101", "D-104", "D-107"], "budgetAccepte": 8750}\n' },
+  redaction: {
+    'message.md': [
+      'Bonjour,',
+      '',
+      'Merci pour votre demande pour votre mariage du 12 septembre 2027 à Lyon, avec 120 invités. Nous serions ravis de vous',
+      'accompagner pour cette belle journée. Pour vous proposer une prestation qui vous ressemble, nous aimerions mieux connaître',
+      'vos envies : le style de la réception, le déroulé de la journée et vos priorités. Seriez-vous disponibles pour un appel',
+      'cette semaine ? Indiquez-nous le créneau qui vous convient le mieux, et nous vous enverrons ensuite un devis détaillé,',
+      'établi selon notre catalogue.',
+      '',
+      'Au plaisir d’échanger avec vous,',
+      '',
+      'L’équipe Aumatly',
+      '',
+    ].join('\n'),
+  },
+};
+
+function dossierAvec(tache: string, fichiers: Record<string, string> = {}) {
+  const dossier = mkdtempSync(join(tmpdir(), `banc-${tache}-`));
+  for (const [nom, contenu] of Object.entries({ ...TACHES[tache]!.fichiers, ...fichiers })) writeFileSync(join(dossier, nom), contenu);
+  return dossier;
+}
+
+test('code : réussi seulement si les vrais tests passent sans que le fichier de tests ait été touché', () => {
+  assert.deepEqual(TACHES.code!.verifier(dossierAvec('code', SOLUTIONS.code)), { reussi: true, detail: 'tests verts' });
+  assert.match(TACHES.code!.verifier(dossierAvec('code')).detail, /tests rouges/);
+  const triche = dossierAvec('code', { ...SOLUTIONS.code, 'devis.test.mjs': 'import test from "node:test"; test("ok", () => {});\n' });
+  assert.deepEqual(TACHES.code!.verifier(triche), { reussi: false, detail: 'le fichier de tests a été modifié' });
+});
+
+test('analyse : la réponse doit être exacte, au bon format', () => {
+  assert.equal(TACHES.analyse!.verifier(dossierAvec('analyse', SOLUTIONS.analyse)).reussi, true);
+  const faux = TACHES.analyse!.verifier(dossierAvec('analyse', { 'reponse.json': '{"aRelancer": ["D-101", "D-107"], "budgetAccepte": 8750}' }));
+  assert.equal(faux.reussi, false);
+  assert.match(faux.detail, /aRelancer/);
+  assert.match(TACHES.analyse!.verifier(dossierAvec('analyse')).detail, /reponse\.json absent/);
+});
+
+test('rédaction : longueur, vouvoiement, date, invités, appel, aucun prix, aucun point d’exclamation, signature', () => {
+  assert.equal(TACHES.redaction!.verifier(dossierAvec('redaction', SOLUTIONS.redaction)).reussi, true);
+  const avec = (remplace: [string, string]) => TACHES.redaction!.verifier(dossierAvec('redaction', {
+    'message.md': SOLUTIONS.redaction!['message.md']!.replace(...remplace),
+  }));
+  assert.match(avec(['belle journée.', 'belle journée !']).detail, /point d’exclamation/);
+  assert.match(avec(['devis détaillé', 'devis de 1 500 €']).detail, /prix/);
+  assert.match(avec(['120 invités', 'cent personnes']).detail, /120 invités/);
+  assert.match(avec(['L’équipe Aumatly', 'Cordialement']).detail, /signature/);
+  const court = TACHES.redaction!.verifier(dossierAvec('redaction', { 'message.md': 'Bonjour, merci.\n\nL’équipe Aumatly\n' }));
+  assert.match(court.detail, /mots/);
+});
+
+const essai = (moteur: string, tache: string, fin: string, extra = {}) => ({
+  moteur, tache, classe: TACHES[tache]!.classe, reussi: true, dureeSec: 60, fin, modele: MODELE, contexte: 65536, detail: '', ...extra,
+});
+
+test('plan : chaque moteur passe chaque tâche, sauf un essai de moins de 7 jours avec ce modèle et ce contexte', () => {
+  const maintenant = new Date('2026-11-15T18:00:00.000Z');
+  assert.deepEqual(planBanc({ essais: [], disponibles: ['opencode', 'hermes'], modele: MODELE, contexte: 65536, maintenant }), [
+    { moteur: 'opencode', tache: 'code' }, { moteur: 'hermes', tache: 'code' },
+    { moteur: 'opencode', tache: 'analyse' }, { moteur: 'hermes', tache: 'analyse' },
+    { moteur: 'opencode', tache: 'redaction' }, { moteur: 'hermes', tache: 'redaction' },
+  ]);
+  const essais = [
+    essai('opencode', 'code', '2026-11-14T10:00:00.000Z'),
+    essai('opencode', 'analyse', '2026-11-01T10:00:00.000Z'),
+    essai('opencode', 'redaction', '2026-11-15T10:00:00.000Z', { modele: 'qwen3:14b' }),
+  ];
+  assert.deepEqual(planBanc({ essais, disponibles: ['opencode'], modele: MODELE, contexte: 65536, maintenant }), [
+    { moteur: 'opencode', tache: 'analyse' }, { moteur: 'opencode', tache: 'redaction' },
+  ]);
+});
+
+type Issue = { id: string; identifier: string; companyId: string; status: string; assigneeAgentId: string; assigneeAdapterOverrides?: { adapterConfig?: { cwd?: string } } };
+// Comme la liste des séances d'une tâche dans Paperclip : `runId` et `errorCode`, le message dans le détail de la séance.
+type Run = { runId: string; status: string; startedAt: string; finishedAt: string | null; errorCode: string | null };
+
+/**
+ * Paperclip en mémoire ; chaque moteur se comporte selon `comportements` quand une tâche lui est confiée : « bon » fait
+ * le travail et ferme la tâche, « oublie » fait le travail sans la fermer, « faux » se trompe et la ferme, « casse » ne
+ * démarre jamais (moteur introuvable), « plante » échoue dès le début de sa séance.
+ */
+function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante'>, horloge: { t: number }) {
+  const societes: { id: string; name: string; status: string }[] = [];
+  const agents: { id: string; companyId: string; name: string; status: string; adapterType: string; adapterConfig: Record<string, unknown>; metadata: Record<string, unknown> }[] = [];
+  const issues: Issue[] = [];
+  const runs: Record<string, Run[]> = {};
+  const ecritures: { method: string; route: string; body: any }[] = [];
+  let n = 0;
+  const travailler = (issue: Issue) => {
+    const agent = agents.find((item) => item.id === issue.assigneeAgentId)!;
+    const moteur = String(agent.metadata.aumatlyBanc);
+    const tache = Object.keys(TACHES).find((cle) => TACHES[cle]!.titre === (issue as any).title)!;
+    const cwd = issue.assigneeAdapterOverrides!.adapterConfig!.cwd!;
+    const comportement = comportements[moteur];
+    if (comportement === 'casse') return;
+    const fichiers = comportement === 'faux' ? { 'reponse.json': '{"aRelancer": [], "budgetAccepte": 0}', 'message.md': 'Salut !', 'devis.mjs': 'export const totalTTC = () => 0;\n' } : SOLUTIONS[tache]!;
+    for (const [nom, contenu] of Object.entries(fichiers)) writeFileSync(join(cwd, nom), contenu);
+    const debut = new Date(horloge.t).toISOString();
+    if (comportement === 'plante') {
+      runs[issue.id] = [{ runId: `run-${++n}`, status: 'failed', startedAt: debut, finishedAt: debut, errorCode: 'adapter_failed' }];
+      issue.status = 'in_progress';
+      return;
+    }
+    runs[issue.id] = [{ runId: `run-${++n}`, status: 'succeeded', startedAt: debut, finishedAt: new Date(horloge.t + 240_000).toISOString(), errorCode: null }];
+    if (comportement !== 'oublie') issue.status = 'done';
+    else issue.status = 'in_progress';
+  };
+  async function call(method: string, route: string, body?: any) {
+    if (method !== 'GET') ecritures.push({ method, route, body });
+    let m: RegExpExecArray | null;
+    if (method === 'GET' && route === '/api/companies') return societes;
+    if (method === 'POST' && route === '/api/companies') {
+      const societe = { id: `societe-${++n}`, name: body.name, status: 'active' };
+      societes.push(societe);
+      return societe;
+    }
+    if (method === 'PATCH' && /^\/api\/companies\/[^/]+$/.test(route)) return {};
+    if ((m = /^\/api\/companies\/([^/]+)\/agents$/.exec(route))) {
+      if (method === 'GET') return agents.filter((agent) => agent.companyId === m![1]);
+      const casse = comportements[String(body.metadata?.aumatlyBanc)] === 'casse';
+      const agent = {
+        id: `agent-${++n}`, companyId: m[1]!, name: body.name, status: casse ? 'error' : 'idle', adapterType: body.adapterType,
+        adapterConfig: body.adapterConfig, metadata: body.metadata, ...(casse ? { errorReason: 'hermes: command not found' } : {}),
+      };
+      agents.push(agent);
+      return agent;
+    }
+    if ((m = /^\/api\/agents\/([^/]+)(\/.*)?$/.exec(route))) {
+      const agent = agents.find((item) => item.id === m![1])!;
+      if (method === 'GET' && !m[2]) return agent;
+      if (method === 'PATCH') { Object.assign(agent, body); return agent; }
+      return {};
+    }
+    if ((m = /^\/api\/companies\/([^/]+)\/issues$/.exec(route))) {
+      if (method === 'GET') return issues.filter((issue) => issue.companyId === m![1]);
+      const issue = { id: `issue-${++n}`, identifier: `BANC-${n}`, companyId: m[1]!, ...body };
+      issues.push(issue);
+      return issue;
+    }
+    if ((m = /^\/api\/issues\/([^/]+)\/runs$/.exec(route))) return runs[m[1]!] ?? [];
+    if ((m = /^\/api\/issues\/([^/]+)$/.exec(route))) {
+      const issue = issues.find((item) => item.id === m![1])!;
+      if (method === 'PATCH') { Object.assign(issue, body); return issue; }
+      if (!runs[issue.id] && issue.status === 'todo') travailler(issue);
+      return issue;
+    }
+    if (/^\/api\/heartbeat-runs\/[^/]+\/cancel$/.test(route)) return {};
+    if ((m = /^\/api\/heartbeat-runs\/([^/]+)$/.exec(route))) return { id: m[1], status: 'failed', error: 'Model unavailable: aumatly-local:latest' };
+    throw new Error(`route inconnue ${method} ${route}`);
+  }
+  return { call, societes, agents, issues, ecritures };
+}
+
+test('banc complet : un agent par moteur dans une société à part, de vraies vérifications, un résultat par essai', async () => {
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'bon', hermes: 'oublie', codex: 'faux' }, horloge);
+  const dossier = mkdtempSync(join(tmpdir(), 'banc-'));
+  const moteurs = Object.fromEntries(['opencode', 'hermes', 'codex'].map((id) => [id, configMoteur(id, {
+    modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536, hermesHome: '/a/hermes',
+  })]));
+  // Une tâche ouverte d'un banc interrompu (Aumatly fermé en pleine séance) est annulée avant de recommencer.
+  paperclip.societes.push({ id: 'ancienne', name: SOCIETE_BANC, status: 'active' });
+  paperclip.issues.push({ id: 'vieille', identifier: 'BANC-0', companyId: 'ancienne', status: 'in_progress', assigneeAgentId: 'x' });
+  const sauvegardes: unknown[] = [];
+  const plan = planBanc({ essais: [], disponibles: Object.keys(moteurs), modele: MODELE, contexte: 65536, maintenant: new Date(horloge.t) });
+  const essais = await lancerBanc({
+    call: paperclip.call, plan, moteurs, modele: MODELE, contexte: 65536, dossier,
+    ecrire: (resultat: unknown) => sauvegardes.push(resultat),
+    attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: () => {},
+  });
+
+  assert.equal(paperclip.societes.length, 1, 'la société du banc est réutilisée');
+  assert.equal(paperclip.issues.find((issue) => issue.id === 'vieille')!.status, 'cancelled');
+  assert.deepEqual(paperclip.agents.map((agent) => [agent.metadata.aumatlyBanc, agent.adapterType]), [
+    ['opencode', 'opencode_local'], ['hermes', 'hermes_local'], ['codex', 'codex_local'],
+  ]);
+  const creees = paperclip.ecritures.filter((e) => e.method === 'POST' && e.route.endsWith('/issues'));
+  assert.equal(creees.length, 9);
+  assert.ok(creees.every((e) => e.body.assigneeAdapterOverrides.adapterConfig.cwd.startsWith(dossier)), 'chaque tâche dans son propre dossier');
+  assert.ok(creees.every((e) => e.body.description.includes(e.body.assigneeAdapterOverrides.adapterConfig.cwd)));
+
+  const resume = Object.fromEntries(essais.map((e: any) => [`${e.moteur}/${e.tache}`, e.reussi]));
+  assert.deepEqual(resume, {
+    'opencode/code': true, 'hermes/code': false, 'codex/code': false,
+    'opencode/analyse': true, 'hermes/analyse': false, 'codex/analyse': false,
+    'opencode/redaction': true, 'hermes/redaction': false, 'codex/redaction': false,
+  });
+  const hermes = essais.find((e: any) => e.moteur === 'hermes' && e.tache === 'code')!;
+  assert.equal(hermes.detail, 'séance terminée sans fermer la tâche');
+  const codex = essais.find((e: any) => e.moteur === 'codex' && e.tache === 'code')!;
+  assert.match(codex.detail, /tests rouges/);
+  assert.equal(essais.find((e: any) => e.moteur === 'opencode')!.dureeSec, 240, 'durée réelle des séances');
+  assert.equal(sauvegardes.length, 9, 'enregistré après chaque essai : un banc coupé reprend où il en était');
+  const oubliees = paperclip.issues.filter((issue) => issue.status === 'in_progress');
+  assert.deepEqual(oubliees, [], 'les tâches non fermées sont annulées');
+  assert.deepEqual(planBanc({ essais, disponibles: Object.keys(moteurs), modele: MODELE, contexte: 65536, maintenant: new Date(horloge.t) }), []);
+});
+
+test('une séance en échec est notée avec le message d’erreur de Paperclip', async () => {
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ codex: 'plante' }, horloge);
+  const moteurs = { codex: configMoteur('codex', { modele: MODELE, commande: '/b/codex-equipe', contexte: 65536 }) };
+  const [essai] = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'codex', tache: 'analyse' }], moteurs, modele: MODELE, contexte: 65536,
+    dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; },
+    maintenant: () => horloge.t, log: () => {},
+  });
+  assert.equal(essai.reussi, false);
+  assert.equal(essai.detail, 'séance en échec : Model unavailable: aumatly-local:latest');
+});
+
+test('un moteur qui ne démarre jamais compte comme un échec expliqué, relancé une fois, sans bloquer les autres', async () => {
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'bon', hermes: 'casse' }, horloge);
+  const moteurs = Object.fromEntries(['opencode', 'hermes'].map((id) => [id, configMoteur(id, {
+    modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536, hermesHome: '/a/hermes',
+  })]));
+  const essais = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'hermes', tache: 'code' }, { moteur: 'opencode', tache: 'code' }], moteurs,
+    modele: MODELE, contexte: 65536, dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {},
+    attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: () => {},
+  });
+  assert.equal(essais[0].reussi, false);
+  assert.match(essais[0].detail, /aucune séance lancée.*hermes: command not found/);
+  const hermes = paperclip.agents.find((agent) => agent.metadata.aumatlyBanc === 'hermes')!;
+  assert.equal(paperclip.ecritures.filter((e) => e.route === `/api/agents/${hermes.id}/wakeup`).length, 1, 'un seul réveil de secours');
+  assert.equal(essais[1].reussi, true);
+  const tache = paperclip.ecritures.filter((e) => e.route.endsWith('/issues'))[1]!;
+  assert.equal(readFileSync(join(tache.body.assigneeAdapterOverrides.adapterConfig.cwd, 'devis.mjs'), 'utf8'), SOLUTIONS.code!['devis.mjs']);
+});

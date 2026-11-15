@@ -22,6 +22,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SOCIETE_BANC, classeDuModele, reglagesDifferent } from './agents/moteurs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'paperclip', 'aumatly');
 /** Ce que la dernière mise en route a laissé (société, version du paquet) : propre à cet ordinateur. */
@@ -230,7 +231,10 @@ const enc = encodeURIComponent;
 const GITHUB_TOKEN_NAMES = ['GITHUB_TOKEN', 'GH_TOKEN', 'PAPERCLIP_GITHUB_TOKEN'];
 /** Ajouts propres au lancement : vérification patiente (modèle local lent au premier appel). */
 const LANCEMENT = { helloProbeTimeoutSec: 300 };
-const isOpenTeamAgent = (agent) => agent.adapterType === 'opencode_local' && String(agent.adapterConfig?.model ?? '').startsWith('aumatly/');
+// Agent de l'équipe ouverte : marqué par la mise en route (aumatlySlug), quel que soit son moteur ; ou, avant ce marquage,
+// sous OpenCode avec un modèle du routeur d'Aumatly.
+const isOpenTeamAgent = (agent) => Boolean(agent.metadata?.aumatlySlug)
+  || (agent.adapterType === 'opencode_local' && String(agent.adapterConfig?.model ?? '').startsWith('aumatly/'));
 const skillsFor = (member, companyId) => [...member.competences.map((skill) => `company/${companyId}/${skill}`), ...paperclipSkillsFor(member.slug)];
 
 /**
@@ -336,15 +340,18 @@ export function etatAgent(agent) {
 }
 
 /**
+ * `moteurs` (scripts/agents/moteurs.mjs) : moteur choisi par classe de travail d'après le banc d'essai, et réglages
+ * Paperclip de chaque moteur. Absent : toute l'équipe sous OpenCode, comme le paquet.
  * @param {{ call: (method: string, route: string, body?: unknown) => Promise<any>, files: Record<string, string>,
  *   etat?: Record<string, any>, pause?: boolean, opencode?: string | null, jetonGithub?: string | null,
- *   log?: (line: string) => void, companyName?: string }} options
+ *   log?: (line: string) => void, companyName?: string,
+ *   moteurs?: { choix: Record<string, string>, reglages: Record<string, { adapterType: string, adapterConfig: Record<string, unknown> }> } | null }} options
  */
-export async function activerEquipe({ call, files, etat = {}, pause = false, opencode = null, jetonGithub = null, log = () => {}, companyName = 'Aumatly' }) {
+export async function activerEquipe({ call, files, etat = {}, pause = false, opencode = null, jetonGithub = null, log = () => {}, companyName = 'Aumatly', moteurs = null }) {
   const version = versionPaquet(files);
   const team = agentsDuPaquet(files);
   const companies = list(await call('GET', '/api/companies'), 'companies');
-  const alive = companies.filter((company) => company.status !== 'archived');
+  const alive = companies.filter((company) => company.status !== 'archived' && company.name !== SOCIETE_BANC);
   const agentsOf = async (id) => list(await call('GET', `/api/companies/${enc(id)}/agents`), 'agents');
 
   let company = alive.find((item) => item.id === etat.societe) ?? null;
@@ -384,12 +391,33 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
   const disponibles = await call('GET', `/api/companies/${enc(company.id)}/adapters/opencode_local/models`)
     .then((list) => (Array.isArray(list) ? list.map((item) => String(item?.id ?? item)) : null))
     .catch(() => null);
-  const modeleDe = (member) => ((member.adaptateur ?? 'opencode_local') === 'opencode_local'
-    ? modeleOpencode(member.config?.model, disponibles, bySlug.get(member.slug)?.adapterConfig?.model)
-    : member.config?.model);
-  const modelesAJour = team.every((member) => !bySlug.get(member.slug) || bySlug.get(member.slug).adapterConfig?.model === modeleDe(member));
+  const modeleDe = (member) => {
+    if ((member.adaptateur ?? 'opencode_local') !== 'opencode_local') return member.config?.model;
+    const agent = bySlug.get(member.slug);
+    return modeleOpencode(member.config?.model, disponibles, agent?.adapterType === 'opencode_local' ? agent.adapterConfig?.model : undefined);
+  };
+  // Moteur et réglages voulus pour chaque agent : le moteur que le banc d'essai a choisi pour sa classe de travail,
+  // sinon OpenCode avec les réglages du paquet.
+  const voulu = (member) => {
+    const classe = classeDuModele(member.config?.model);
+    const choisi = classe ? moteurs?.choix?.[classe] : null;
+    const reglage = choisi && choisi !== 'opencode' ? moteurs?.reglages?.[choisi] : null;
+    if (reglage) return { adapterType: reglage.adapterType, adapterConfig: { ...reglage.adapterConfig, ...LANCEMENT } };
+    const model = modeleDe(member);
+    return {
+      adapterType: member.adaptateur ?? 'opencode_local',
+      adapterConfig: { ...member.config, ...(model ? { model } : {}), ...LANCEMENT, ...(opencode ? { command: opencode } : {}) },
+    };
+  };
+  const empreinteReglages = createHash('sha256').update(JSON.stringify(team.map((member) => [member.slug, voulu(member)]))).digest('hex').slice(0, 16);
+  const moteursAJour = team.every((member) => {
+    const agent = bySlug.get(member.slug);
+    if (!agent) return true;
+    const { adapterType, adapterConfig } = voulu(member);
+    return agent.adapterType === adapterType && agent.adapterConfig?.model === adapterConfig.model;
+  });
   const upToDate = !importe && etat.version === version && etat.societe === company.id
-    && (etat.opencode ?? null) === (opencode ?? null) && modelesAJour;
+    && (etat.opencode ?? null) === (opencode ?? null) && moteursAJour && (etat.empreinteReglages ?? null) === empreinteReglages;
   let misAJour = false;
   if (!upToDate) {
     if (!importe) {
@@ -405,9 +433,11 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
       const patch = {};
       const heartbeat = { ...(agent.runtimeConfig?.heartbeat ?? {}), ...(member.reveil ?? {}) };
       if (member.reveil && !same(heartbeat, agent.runtimeConfig?.heartbeat)) patch.runtimeConfig = { ...(agent.runtimeConfig ?? {}), heartbeat };
-      const model = modeleDe(member);
-      const config = { ...member.config, ...(model ? { model } : {}), ...LANCEMENT, ...(opencode ? { command: opencode } : {}) };
-      if (Object.entries(config).some(([key, value]) => !same(agent.adapterConfig?.[key], value))) patch.adapterConfig = config;
+      const { adapterType, adapterConfig } = voulu(member);
+      if (agent.adapterType !== adapterType) {
+        patch.adapterType = adapterType;
+        patch.adapterConfig = adapterConfig;
+      } else if (reglagesDifferent(agent.adapterConfig, adapterConfig)) patch.adapterConfig = adapterConfig;
       if (agent.metadata?.aumatlySlug !== member.slug) patch.metadata = { ...(agent.metadata ?? {}), aumatlySlug: member.slug };
       if (Object.keys(patch).length) await call('PATCH', `/api/agents/${enc(agent.id)}`, patch);
       if (agent.permissions?.canCreateAgents !== member.recrute || agent.permissions?.canAssignTasks !== true) {
@@ -426,6 +456,7 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     next.version = version;
     next.societe = company.id;
     next.opencode = opencode ?? null;
+    next.empreinteReglages = empreinteReglages;
   }
 
   const status = importe ? 'active' : company.status;
@@ -445,9 +476,15 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
   // n'est que l'issue de sa dernière séance (la cause a pu être corrigée depuis) : il est réveillé quand même.
   const ceo = bySlug.get('decisionnaire');
   if (!pause && ['ready', 'error'].includes(etatAgent(ceo)) && next.reveil !== version) {
+    // Réveillé dans sa tâche ouverte du projet : Paperclip lui donne alors le dépôt cloné, pas un dossier de secours vide.
+    const ouvertes = list(await call('GET', `/api/companies/${enc(company.id)}/issues?assigneeAgentId=${enc(ceo.id)}`).catch(() => []), 'issues')
+      .filter((issue) => issue.assigneeAgentId === ceo.id && ['in_progress', 'todo'].includes(issue.status));
+    const tache = ouvertes.find((issue) => issue.status === 'in_progress' && issue.projectId)
+      ?? ouvertes.find((issue) => issue.projectId) ?? ouvertes[0];
     await call('POST', `/api/agents/${enc(ceo.id)}/wakeup`, {
       source: 'on_demand', triggerDetail: 'manual', idempotencyKey: `aumatly-equipe-${version}`,
       reason: 'Équipe mise en route depuis le dépôt Aumatly : lis les signaux et la mémoire de l’équipe, puis reprends le cap.',
+      ...(tache ? { payload: { issueId: tache.id } } : {}),
     });
     next.reveil = version;
     log('Décisionnaire réveillé : l’équipe reprend le travail.');

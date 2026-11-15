@@ -2,13 +2,18 @@
 // de l'équipe (scripts/paperclip-import.mjs). Appelé par « Démarrer Aumatly » ; rien ici ne bloque l'application :
 // ce qui manque est dit en clair et l'application démarre quand même.
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, platform, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CONFIG, MODELE_PREPARE, keyFor, loadConfig } from './routeur.mjs';
 import { creneauxPour, modeleLocalPour } from './creneau.mjs';
+import {
+  MODELE_EQUIPE, MOTEURS, choisirMoteurs, configHermes, configMoteur, contextePour, moteursAutorises, moteursDisponibles,
+  preparerCommandesMoteurs,
+} from './moteurs.mjs';
+import { ecrireBanc, lancerBanc, lireBanc, planBanc } from './banc-moteurs.mjs';
 import { JETON_GITHUB_MANQUANT, activerEquipe, client, ecrireEtat, lireEtat, packageFiles } from '../paperclip-import.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,31 +36,14 @@ export function versionAuMoins(paquet, minimum) {
 }
 /** Modèle local par défaut (Mac de 16 Go et plus) ; choisi d'après la mémoire vive, AUMATLY_MODELE_LOCAL en impose un. */
 export const MODELE_LOCAL_BASE = 'qwen3.5:9b';
-/** Contexte du modèle préparé : les consignes d'un agent et ses outils dépassent le contexte par défaut d'Ollama. */
-export const CONTEXTE_LOCAL = 32768;
+// Contexte du modèle préparé : contextePour (scripts/agents/moteurs.mjs), 64K dès 16 Go (Hermes refuse les outils en
+// dessous), 32K sinon ; AUMATLY_CONTEXTE_LOCAL en impose un.
 const OLLAMA = 'http://127.0.0.1:11434';
 const GIB = 2 ** 30;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const shQuote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
-/**
- * Commande que Paperclip lance pour chaque agent : OpenCode derrière le garde-fou de mémoire (scripts/agents/creneau.mjs),
- * écrite dans ~/.aumatly/bin avec des chemins absolus (le dossier d'Aumatly contient une espace).
- */
-/** @param {{ dossier?: string, racine?: string, node?: string, opencode?: string | null, simultanes?: number }} [options] */
-export function preparerCommandeAgents({ dossier = join(homedir(), '.aumatly', 'bin'), racine = ROOT, node = process.execPath, opencode = null, simultanes = creneauxPour() } = {}) {
-  mkdirSync(dossier, { recursive: true });
-  const chemin = join(dossier, 'opencode-equipe');
-  const script = [
-    '#!/bin/sh',
-    '# Commande des agents d’Aumatly, écrite par « Démarrer Aumatly » : OpenCode derrière le garde-fou de mémoire.',
-    `AUMATLY_AGENTS_SIMULTANES=${shQuote(simultanes)} exec ${shQuote(node)} ${shQuote(join(racine, 'scripts', 'agents', 'creneau.mjs'))} ${shQuote(opencode ?? 'opencode')} "$@"`,
-    '',
-  ].join('\n');
-  writeFileSync(chemin, script, { mode: 0o755 });
-  chmodSync(chemin, 0o755);
-  return chemin;
-}
+// Commande que Paperclip lance pour chaque moteur : preparerCommandesMoteurs (scripts/agents/moteurs.mjs), le moteur
+// derrière le garde-fou de mémoire, écrite dans ~/.aumatly/bin avec des chemins absolus.
 
 export function equipeEnPause(env) {
   return String(env.EQUIPE_AGENTS ?? '').trim().toLowerCase() === 'pause';
@@ -69,10 +57,11 @@ export function clesGratuites(env, config = loadConfig(DEFAULT_CONFIG)) {
 }
 
 /**
- * Ce que le lancement fait pour l'équipe, et les phrases qui le disent.
- * @param {{ env: Record<string, string | undefined>, cles: string[], ollama: { installe: boolean, joignable: boolean, modeles: string[] }, paperclip: { joignable: boolean }, modeleBase?: string }} input
+ * Ce que le lancement fait pour l'équipe, et les phrases qui le disent. `contexte` : contexte voulu pour le modèle de
+ * l'équipe (ollama.contexte : celui qu'il a, null s'il est illisible) ; absent, le contexte n'est pas vérifié.
+ * @param {{ env: Record<string, string | undefined>, cles: string[], ollama: { installe: boolean, joignable: boolean, modeles: string[], contexte?: number | null }, paperclip: { joignable: boolean }, modeleBase?: string, contexte?: number | null }} input
  */
-export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = MODELE_LOCAL_BASE }) {
+export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = MODELE_LOCAL_BASE, contexte = null }) {
   const phrases = [];
   const decision = { lancer: true, pause: false, telecharger: false, creerModele: false, demarrerPaperclip: false, phrases };
   if (equipeEnPause(env)) {
@@ -95,6 +84,10 @@ export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = M
     decision.telecharger = !has(modeleBase);
     decision.creerModele = !has(MODELE_PREPARE);
     if (decision.telecharger) phrases.push(`Modèle local ${modeleBase} absent : téléchargement en arrière-plan (environ 7 Go, une seule fois).`);
+    if (!decision.creerModele && contexte && ollama.contexte !== contexte) {
+      decision.creerModele = true;
+      phrases.push(`Modèle de l’équipe : contexte porté à ${contexte} jetons (était ${ollama.contexte ?? 'illisible'}), sans rien retélécharger.`);
+    }
   }
   if (!paperclip.joignable) {
     decision.demarrerPaperclip = true;
@@ -129,6 +122,22 @@ export function trouverOpencode(env = process.env) {
     .find((candidate) => candidate && existsSync(candidate)) ?? null;
 }
 
+/**
+ * Commandes des moteurs libres installés (scripts/agents/moteurs.mjs) : réglage de .env (AUMATLY_OPENCODE,
+ * AUMATLY_HERMES, AUMATLY_CODEX), puis le PATH, puis les emplacements d'installation habituels. OpenCode est toujours là :
+ * Paperclip a le sien.
+ * @param {Record<string, string | undefined>} [env]
+ * @param {{ home?: string, quiCherche?: (nom: string) => string | null, existe?: (chemin: string) => boolean }} [outils]
+ */
+export function trouverCommandes(env = process.env, { home = homedir(), quiCherche = which, existe = existsSync } = {}) {
+  const premier = (...candidats) => candidats.find((candidat) => candidat && existe(candidat)) ?? null;
+  return {
+    opencode: premier(env.AUMATLY_OPENCODE?.trim(), quiCherche('opencode'), join(home, '.opencode', 'bin', 'opencode')) ?? 'opencode',
+    hermes: premier(env.AUMATLY_HERMES?.trim(), quiCherche('hermes'), join(home, '.local', 'bin', 'hermes'), join(home, '.hermes', 'hermes-agent', 'venv', 'bin', 'hermes')),
+    codex: premier(env.AUMATLY_CODEX?.trim(), quiCherche('codex'), '/opt/homebrew/bin/codex', '/usr/local/bin/codex'),
+  };
+}
+
 const portOpen = (port, host = '127.0.0.1') => new Promise((done) => {
   const socket = createConnection({ port, host });
   socket.once('connect', () => { socket.end(); done(true); });
@@ -146,8 +155,18 @@ async function localModels() {
   } catch { return []; }
 }
 
+/** Contexte (num_ctx) du modèle préparé, lu chez Ollama ; null s'il est absent ou illisible. */
+async function contexteDuModele(nom = MODELE_PREPARE) {
+  try {
+    const response = await fetch(`${OLLAMA}/api/show`, { method: 'POST', body: JSON.stringify({ model: nom }), signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return null;
+    const match = /num_ctx\s+(\d+)/.exec(String((await response.json()).parameters ?? ''));
+    return match ? Number(match[1]) : null;
+  } catch { return null; }
+}
+
 /** Télécharge le modèle de base (progression tous les 10 %) puis prépare « aumatly-local » avec un grand contexte. */
-async function prepareLocalModel({ base, download, say }) {
+async function prepareLocalModel({ base, download, say, contexte }) {
   if (download) {
     const response = await fetch(`${OLLAMA}/api/pull`, { method: 'POST', body: JSON.stringify({ model: base, stream: true }) });
     if (!response.ok || !response.body) throw new Error(`Ollama refuse le téléchargement de ${base} (${response.status}).`);
@@ -172,10 +191,10 @@ async function prepareLocalModel({ base, download, say }) {
   }
   const created = await fetch(`${OLLAMA}/api/create`, {
     method: 'POST',
-    body: JSON.stringify({ model: MODELE_PREPARE, from: base, parameters: { num_ctx: CONTEXTE_LOCAL }, stream: false }),
+    body: JSON.stringify({ model: MODELE_PREPARE, from: base, parameters: { num_ctx: contexte }, stream: false }),
   });
   if (!created.ok) throw new Error(`Ollama n’a pas préparé ${MODELE_PREPARE} (${created.status}).`);
-  say(`Modèle local prêt pour l’équipe (${MODELE_PREPARE}, à partir de ${base}).`);
+  say(`Modèle local prêt pour l’équipe (${MODELE_PREPARE}, à partir de ${base}, contexte de ${contexte} jetons).`);
 }
 
 /** Un processus de fond qui s'arrête avec le lanceur ; sa sortie va dans un journal, pas dans le Terminal. */
@@ -202,18 +221,37 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   const paperclipUrl = (env.PAPERCLIP_API_URL || 'http://localhost:3100').replace(/\/+$/, '');
   const { call } = client({ api: paperclipUrl, apiKey: env.PAPERCLIP_API_KEY });
   let paperclipUp = await answers(`${paperclipUrl}/api/health`);
-  // Réglé d'après la mémoire vive : agents simultanés (garde-fou de mémoire) et modèle local.
+  // Réglé d'après la mémoire vive : agents simultanés (garde-fou de mémoire), modèle local et son contexte.
   const memoire = totalmem();
   const simultanes = creneauxPour(memoire, env.AUMATLY_AGENTS_SIMULTANES);
   const base = env.AUMATLY_MODELE_LOCAL?.trim() || modeleLocalPour(memoire);
-  const commandeAgents = () => (platform() === 'win32'
-    ? trouverOpencode(env)
-    : preparerCommandeAgents({ opencode: trouverOpencode(env), simultanes }));
+  const contexte = contextePour(memoire, env.AUMATLY_CONTEXTE_LOCAL);
+
+  // Moteurs libres installés (OpenCode, Hermes, Codex), chacun derrière le garde-fou de mémoire ; le banc d'essai décide
+  // du moteur de chaque classe de travail (scripts/agents/moteurs.mjs). Windows : OpenCode seul.
+  const commandes = trouverCommandes(env);
+  const disponibles = platform() === 'win32' ? ['opencode'] : moteursAutorises(env, moteursDisponibles({ commandes, contexte }));
+  const chemins = platform() === 'win32'
+    ? { opencode: trouverOpencode(env) ?? 'opencode' }
+    : preparerCommandesMoteurs({
+      dossier: join(homedir(), '.aumatly', 'bin'), racine: ROOT, node: process.execPath, simultanes,
+      commandes: Object.fromEntries(disponibles.map((id) => [id, commandes[id]])),
+    });
+  const hermesHome = join(homedir(), '.aumatly', 'hermes');
+  if (disponibles.includes('hermes')) {
+    mkdirSync(hermesHome, { recursive: true });
+    writeFileSync(join(hermesHome, 'config.yaml'), configHermes({ modele: MODELE_EQUIPE, contexte }));
+  }
+  const reglages = Object.fromEntries(disponibles.map((id) => [id, configMoteur(id, { modele: MODELE_EQUIPE, commande: chemins[id] ?? commandes[id] ?? id, contexte, hermesHome })]));
+  const moteursDuBanc = () => ({ ...choisirMoteurs({ essais: lireBanc().essais, disponibles, modele: MODELE_EQUIPE, contexte }), reglages });
+  let moteurs = moteursDuBanc();
+  const direMoteurs = () => say(`Moteur de chaque classe — ${Object.entries(moteurs.raisons).map(([classe, raison]) => `${classe} : ${raison}`).join(' ; ')}.`);
+  const opencode = chemins.opencode ?? null;
 
   if (equipeEnPause(env)) {
     say('En pause (EQUIPE_AGENTS=pause dans .env) : elle ne travaille pas pendant ce lancement.');
     if (paperclipUp) {
-      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode: commandeAgents(), jetonGithub: env.AGENTS_GITHUB_TOKEN?.trim() || null, log: say });
+      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode, jetonGithub: env.AGENTS_GITHUB_TOKEN?.trim() || null, log: say, moteurs });
       ecrireEtat(result.etat);
     }
     return { lancee: false };
@@ -238,15 +276,18 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   }
   say(`Mémoire vive : ${Math.round(memoire / GIB)} Go → ${simultanes} agent${simultanes > 1 ? 's' : ''} à la fois au plus, modèle local ${base}.`);
   const decision = decisionLancement({
-    env, cles: clesGratuites(env), modeleBase: base,
-    ollama: { installe: Boolean(ollamaBin), joignable: ollamaUp, modeles: ollamaUp ? await localModels() : [] },
+    env, cles: clesGratuites(env), modeleBase: base, contexte,
+    ollama: { installe: Boolean(ollamaBin), joignable: ollamaUp, modeles: ollamaUp ? await localModels() : [], contexte: ollamaUp ? await contexteDuModele() : null },
     paperclip: { joignable: paperclipUp },
   });
   for (const line of decision.phrases) say(line);
   if (!decision.lancer) return { lancee: false };
+  // Le banc d'essai attend que le modèle soit prêt (téléchargé, contexte à jour) : sinon il mesurerait une panne.
+  let modelePret = Promise.resolve();
   if (decision.telecharger || decision.creerModele) {
-    prepareLocalModel({ base, download: decision.telecharger, say }).catch((cause) => say(`! ${cause.message}`));
+    modelePret = prepareLocalModel({ base, download: decision.telecharger, say, contexte }).catch((cause) => say(`! ${cause.message}`));
   }
+  say(`Moteurs des agents sur ce Mac : ${disponibles.map((id) => MOTEURS[id].nom).join(', ')} (contexte du modèle : ${contexte} jetons).`);
 
   // 3. Paperclip : démarré avec la version vérifiée s'il ne répond pas ; journal dans .data/paperclip.log.
   if (decision.demarrerPaperclip) {
@@ -267,22 +308,42 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
     say(`Paperclip prêt : ${paperclipUrl}`);
   }
 
-  // 4. Mise en route : import ou mise à jour depuis le dépôt, réveils, droits ; puis suivi jusqu'à ce que l'équipe soit prête.
+  // 4. Mise en route : import ou mise à jour depuis le dépôt, moteur de chaque agent, réveils, droits ; puis suivi
+  // jusqu'à ce que l'équipe soit prête.
   const files = await packageFiles();
-  const opencode = commandeAgents();
   const jetonGithub = env.AGENTS_GITHUB_TOKEN?.trim() || null;
-  let result = await activerEquipe({ call, files, etat: lireEtat(), opencode, jetonGithub, log: say });
+  direMoteurs();
+  let result = await activerEquipe({ call, files, etat: lireEtat(), opencode, jetonGithub, log: say, moteurs });
   ecrireEtat(result.etat);
   onSociete(result.societe.id);
   say(`« ${result.societe.name} » : ${result.prets}/${result.total} agents prêts (${paperclipUrl}).`);
   if (result.jetonGithub === false) say(JETON_GITHUB_MANQUANT);
+
+  // 5. Banc d'essai des moteurs, en arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de
+  // 7 jours ; à la fin, chaque agent passe au moteur qui a le mieux réussi sa classe. AUMATLY_BANC=0 le coupe.
+  const plan = planBanc({ essais: lireBanc().essais, disponibles, modele: MODELE_EQUIPE, contexte });
+  if (plan.length && disponibles.length > 1 && env.AUMATLY_BANC !== '0') {
+    say(`Banc d’essai des moteurs : ${plan.length} essai${plan.length > 1 ? 's' : ''} en arrière-plan, un à la fois (résultats : .data/banc-moteurs.json).`);
+    const banc = lireBanc();
+    void modelePret.then(() => lancerBanc({
+      call, plan, moteurs: reglages, modele: MODELE_EQUIPE, contexte, dossier: join(homedir(), '.aumatly', 'banc'), log: say,
+      ecrire: (essai) => { banc.essais = [...banc.essais, essai].slice(-300); ecrireBanc(banc); },
+    })).then(async () => {
+      moteurs = moteursDuBanc();
+      say('Banc d’essai terminé.');
+      direMoteurs();
+      result = await activerEquipe({ call, files, etat: result.etat, opencode, jetonGithub, log: say, moteurs });
+      ecrireEtat(result.etat);
+    }).catch((cause) => say(`! Banc d’essai interrompu : ${cause.message}`));
+  }
+
   void (async () => {
     let shown = result.prets;
     const errors = new Set();
     for (let i = 0; i < suivreMinutes * 2 && (result.prets < result.total || result.etat.reveil !== result.version); i++) {
       await wait(30_000);
       try {
-        result = await activerEquipe({ call, files, etat: result.etat, opencode, jetonGithub, log: say });
+        result = await activerEquipe({ call, files, etat: result.etat, opencode, jetonGithub, log: say, moteurs });
         ecrireEtat(result.etat);
       } catch (cause) { say(`! ${cause.message}`); return; }
       if (result.prets !== shown) { shown = result.prets; say(`${result.prets}/${result.total} agents prêts.`); }
