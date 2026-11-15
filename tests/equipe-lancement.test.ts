@@ -26,6 +26,8 @@ async function fakePaperclip() {
   const skills: { id: string; companyId: string; key: string; slug: string; files: Record<string, string> }[] = [];
   const writes: string[] = [];
   const secrets: { id: string; companyId: string; name: string; value: string }[] = [];
+  // Modèles qu'OpenCode voit (GET …/adapters/opencode_local/models) : le routeur d'Aumatly par défaut.
+  const modelesOpencode = { liste: ['aumatly/cerveau', 'aumatly/code', 'aumatly/rapide', 'ollama/aumatly-local:latest'] };
   let next = 1;
   const id = (prefix: string) => `${prefix}-${next++}`;
   const addAgent = (companyId: string, fields: Partial<Agent> & { name: string }) => {
@@ -130,11 +132,14 @@ async function fakePaperclip() {
         return send(200, agent);
       }
     }
+    if (/^GET \/api\/companies\/[^/]+\/adapters\/opencode_local\/models$/.test(route)) {
+      return send(200, modelesOpencode.liste.map((id) => ({ id, label: id })));
+    }
     return send(404, { error: `route inconnue ${route}` });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { api, companies, agents, skills, secrets, writes, addAgent, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+  return { api, companies, agents, skills, secrets, writes, addAgent, modelesOpencode, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
 test('le paquet se lit tel qu’il est : réglages YAML, en-têtes et consignes', async () => {
@@ -391,4 +396,24 @@ test('Paperclip 2026.1106.0 ne montre pas l’état de vie des agents : « idle 
   paperclip.writes.length = 0;
   await activerEquipe({ call, files, etat: again.etat });
   assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [], 'une seule fois par version');
+});
+
+test('OpenCode 2 ignore le fournisseur du routeur : les agents passent sur le modèle d’Ollama qu’il voit, sans rien casser sinon', async (t) => {
+  // 15 nov. 2026 : après la mise à jour automatique d'OpenCode, « Model unavailable: aumatly/cerveau » à chaque séance ;
+  // OpenCode ne listait plus que ses modèles et ceux d'Ollama (dont ollama/aumatly-local:latest).
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  const team = () => paperclip.agents.filter((agent) => agent.companyId === first.societe.id);
+  assert.ok(team().every((agent) => String(agent.adapterConfig.model).startsWith('aumatly/')), 'routeur visible : rien ne change');
+
+  paperclip.modelesOpencode.liste = ['ollama/aumatly-local:latest', 'ollama/qwen3.5:9b', 'opencode/big-pickle'];
+  await activerEquipe({ call, files, etat: first.etat });
+  assert.ok(team().every((agent) => agent.adapterConfig.model === 'ollama/aumatly-local:latest'), 'modèle préparé d’Ollama, jamais un modèle hébergé');
+
+  paperclip.modelesOpencode.liste = [];
+  await activerEquipe({ call, files, etat: first.etat });
+  assert.ok(team().every((agent) => agent.adapterConfig.model === 'ollama/aumatly-local:latest'), 'liste vide (OpenCode injoignable) : on garde le dernier réglage valable');
 });

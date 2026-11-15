@@ -309,6 +309,21 @@ async function syncAgents({ call, team, companyId, bySlug, opencode, log }) {
  *   l'avait mise en pause.
  */
 /**
+ * Modèle d'OpenCode pour un agent, d'après ce qu'OpenCode voit vraiment (`GET …/adapters/opencode_local/models`) :
+ * le modèle du paquet (routeur d'Aumatly) s'il est listé ; sinon le modèle préparé d'Ollama (OpenCode 2 ignore les
+ * fournisseurs déclarés à l'ancienne, 15 nov. 2026) ; liste indisponible : le dernier réglage valable.
+ * @param {string | undefined} voulu
+ * @param {string[] | null} disponibles
+ * @param {string | undefined} actuel
+ */
+export function modeleOpencode(voulu, disponibles, actuel) {
+  if (!disponibles?.length) return actuel ?? voulu;
+  if (voulu && disponibles.includes(voulu)) return voulu;
+  const local = ['ollama/aumatly-local:latest', 'ollama/aumatly-local'].find((id) => disponibles.includes(id));
+  return local ?? voulu;
+}
+
+/**
  * État de vie d'un agent. Paperclip 2026.1106.0 garde `lifecycleState` en base sans le renvoyer par l'API des agents :
  * on le déduit alors de `status` (« idle » ou « running » : prêt).
  * @param {any} agent
@@ -365,7 +380,16 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     return bySlug;
   };
   let bySlug = indexBySlug();
-  const upToDate = !importe && etat.version === version && etat.societe === company.id && (etat.opencode ?? null) === (opencode ?? null);
+  // Ce qu'OpenCode voit vraiment décide du modèle de chaque agent (voir modeleOpencode) : un changement relance la mise à jour.
+  const disponibles = await call('GET', `/api/companies/${enc(company.id)}/adapters/opencode_local/models`)
+    .then((list) => (Array.isArray(list) ? list.map((item) => String(item?.id ?? item)) : null))
+    .catch(() => null);
+  const modeleDe = (member) => ((member.adaptateur ?? 'opencode_local') === 'opencode_local'
+    ? modeleOpencode(member.config?.model, disponibles, bySlug.get(member.slug)?.adapterConfig?.model)
+    : member.config?.model);
+  const modelesAJour = team.every((member) => !bySlug.get(member.slug) || bySlug.get(member.slug).adapterConfig?.model === modeleDe(member));
+  const upToDate = !importe && etat.version === version && etat.societe === company.id
+    && (etat.opencode ?? null) === (opencode ?? null) && modelesAJour;
   let misAJour = false;
   if (!upToDate) {
     if (!importe) {
@@ -381,7 +405,8 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
       const patch = {};
       const heartbeat = { ...(agent.runtimeConfig?.heartbeat ?? {}), ...(member.reveil ?? {}) };
       if (member.reveil && !same(heartbeat, agent.runtimeConfig?.heartbeat)) patch.runtimeConfig = { ...(agent.runtimeConfig ?? {}), heartbeat };
-      const config = { ...member.config, ...LANCEMENT, ...(opencode ? { command: opencode } : {}) };
+      const model = modeleDe(member);
+      const config = { ...member.config, ...(model ? { model } : {}), ...LANCEMENT, ...(opencode ? { command: opencode } : {}) };
       if (Object.entries(config).some(([key, value]) => !same(agent.adapterConfig?.[key], value))) patch.adapterConfig = config;
       if (agent.metadata?.aumatlySlug !== member.slug) patch.metadata = { ...(agent.metadata ?? {}), aumatlySlug: member.slug };
       if (Object.keys(patch).length) await call('PATCH', `/api/agents/${enc(agent.id)}`, patch);
