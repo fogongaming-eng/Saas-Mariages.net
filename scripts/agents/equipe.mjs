@@ -45,6 +45,28 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // Commande que Paperclip lance pour chaque moteur : preparerCommandesMoteurs (scripts/agents/moteurs.mjs), le moteur
 // derrière le garde-fou de mémoire, écrite dans ~/.aumatly/bin avec des chemins absolus.
 
+/**
+ * Place le dépôt de l'équipe (clone géré par Paperclip) sur la branche du projet : Paperclip le laissait sur « main »
+ * (15 nov. 2026), une vieille version du produit. Rien n'est touché si un fichier suivi y est modifié (travail d'un
+ * agent en cours). Une récupération réseau ratée (dépôt privé) n'empêche pas de passer sur la branche déjà connue.
+ * @param {{ dossier: string, ref: string, git?: (args: string[]) => { status: number | null, stdout: string } }} input
+ * @returns {'absent' | 'deja' | 'basculee' | 'modifie' | 'echec'}
+ */
+export function alignerBrancheDepot({ dossier, ref, git = (args) => spawnSync('git', ['-C', dossier, ...args], {
+  encoding: 'utf8', timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+}) }) {
+  if (!dossier || !ref || !existsSync(join(dossier, '.git'))) return 'absent';
+  const actuelle = (git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout ?? '').trim();
+  if (actuelle === ref) return 'deja';
+  if ((git(['status', '--porcelain', '--untracked-files=no']).stdout ?? '').trim()) return 'modifie';
+  git(['fetch', '--quiet', 'origin', ref]);
+  const locale = git(['rev-parse', '--verify', '--quiet', `refs/heads/${ref}`]).status === 0;
+  const bascule = locale ? git(['checkout', '--quiet', ref]) : git(['checkout', '--quiet', '-b', ref, '--track', `origin/${ref}`]);
+  if (bascule.status !== 0) return 'echec';
+  git(['merge', '--ff-only', '--quiet', `origin/${ref}`]);
+  return 'basculee';
+}
+
 export function equipeEnPause(env) {
   return String(env.EQUIPE_AGENTS ?? '').trim().toLowerCase() === 'pause';
 }
@@ -318,6 +340,17 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   onSociete(result.societe.id);
   say(`« ${result.societe.name} » : ${result.prets}/${result.total} agents prêts (${paperclipUrl}).`);
   if (result.jetonGithub === false) say(JETON_GITHUB_MANQUANT);
+  // Dépôt de l'équipe sur la branche de son projet (Paperclip laissait le clone sur « main »).
+  try {
+    const reponse = await call('GET', `/api/companies/${encodeURIComponent(result.societe.id)}/projects`);
+    for (const projet of Array.isArray(reponse) ? reponse : reponse?.projects ?? []) {
+      const { effectiveLocalFolder: dossier, repoRef: ref } = projet.codebase ?? {};
+      const etatDepot = alignerBrancheDepot({ dossier, ref });
+      if (etatDepot === 'basculee') say(`Dépôt de l’équipe placé sur ${ref} (il était sur une autre branche).`);
+      if (etatDepot === 'modifie') say(`! Le dépôt de l’équipe n’est pas sur ${ref} et un agent y a des modifications : laissé tel quel.`);
+      if (etatDepot === 'echec') say(`! Le dépôt de l’équipe n’a pas pu passer sur ${ref}.`);
+    }
+  } catch (cause) { say(`! Branche du dépôt de l’équipe non vérifiée : ${cause.message}`); }
 
   // 5. Banc d'essai des moteurs, en arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de
   // 7 jours ; à la fin, chaque agent passe au moteur qui a le mieux réussi sa classe. AUMATLY_BANC=0 le coupe.

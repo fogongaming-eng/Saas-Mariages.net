@@ -636,3 +636,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   plus de 5 minutes, OpenCode l'abandonnait puis recommençait sans fin ; seul, 2 min 30 pour la première réponse puis
   quelques secondes). Le garde-fou de mémoire écrit « Créneau obtenu » dans le journal de chaque séance : le banc
   d'essai mesure la durée du travail sans l'attente du créneau, et laisse 90 minutes par tâche.
+- 2026-11-15 — Le dépôt cloné par Paperclip pour l'équipe était sur `main` (sans `paperclip/` ni la feuille de route) au
+  lieu de `plan-de-controle` : « Démarrer Aumatly » le place maintenant sur la branche du projet, sans jamais toucher à
+  un travail en cours d'un agent.

@@ -5,12 +5,15 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
 } from '../scripts/paperclip-import.mjs';
-import { PAPERCLIP_PAQUET, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
+import { PAPERCLIP_PAQUET, alignerBrancheDepot, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
 import { configMoteur } from '../scripts/agents/moteurs.mjs';
 
 type Agent = {
@@ -535,4 +538,36 @@ test('OpenCode 2 ignore le fournisseur du routeur : les agents passent sur le mo
   paperclip.modelesOpencode.liste = [];
   await activerEquipe({ call, files, etat: first.etat });
   assert.ok(team().every((agent) => agent.adapterConfig.model === 'ollama/aumatly-local:latest'), 'liste vide (OpenCode injoignable) : on garde le dernier réglage valable');
+});
+
+test('le dépôt de l’équipe est placé sur la branche du projet (Paperclip le laissait sur main), sans jamais écraser un travail en cours', async () => {
+  // 15 nov. 2026 : le clone géré par Paperclip était sur « main », sans paperclip/ ni la feuille de route : l'équipe
+  // aurait travaillé sur une vieille version du produit.
+  const { mkdtempSync: tmp, writeFileSync: ecrire } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const origine = tmp(join(tmpdir(), 'depot-origine-'));
+  const git = (dossier: string, ...args: string[]) => execFileSync('git', ['-C', dossier, ...args], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  git(origine, 'init', '-q', '-b', 'main');
+  ecrire(join(origine, 'LISEZMOI.md'), 'vieux\n');
+  git(origine, 'add', '.');
+  git(origine, 'commit', '-q', '-m', 'vieux');
+  git(origine, 'checkout', '-q', '-b', 'plan-de-controle');
+  ecrire(join(origine, 'ROADMAP.md'), 'réel\n');
+  git(origine, 'add', '.');
+  git(origine, 'commit', '-q', '-m', 'réel');
+  git(origine, 'checkout', '-q', 'main');
+  const clone = tmp(join(tmpdir(), 'depot-equipe-'));
+  execFileSync('git', ['clone', '-q', origine, clone]);
+  assert.equal(git(clone, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main');
+
+  assert.equal(alignerBrancheDepot({ dossier: clone, ref: 'plan-de-controle' }), 'basculee');
+  assert.equal(git(clone, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'plan-de-controle');
+  assert.equal(readFileSync(join(clone, 'ROADMAP.md'), 'utf8'), 'réel\n');
+  assert.equal(alignerBrancheDepot({ dossier: clone, ref: 'plan-de-controle' }), 'deja');
+
+  git(clone, 'checkout', '-q', 'main');
+  ecrire(join(clone, 'LISEZMOI.md'), 'modifié par un agent\n');
+  assert.equal(alignerBrancheDepot({ dossier: clone, ref: 'plan-de-controle' }), 'modifie', 'travail en cours : rien n’est touché');
+  assert.equal(git(clone, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main');
+  assert.equal(alignerBrancheDepot({ dossier: join(clone, 'absent'), ref: 'plan-de-controle' }), 'absent');
 });
