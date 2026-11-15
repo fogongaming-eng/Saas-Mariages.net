@@ -17,6 +17,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -79,7 +80,7 @@ class CallTransferWindowActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.call_window_close).setOnClickListener { finish() }
 
         findViewById<Button>(R.id.call_window_open).setOnClickListener {
-            val caller = Directory.Caller(leadId, name, label, number)
+            val caller = Caller(leadId, name, label, number)
             startActivity(DetailActivity.intent(this, number, caller))
             finish()
         }
@@ -202,5 +203,3 @@ class CallTransferWindowActivity : AppCompatActivity() {
         super.onDestroy()
     }
 }
-
-private data class DeviceInfo(val id: Int, val label: String)

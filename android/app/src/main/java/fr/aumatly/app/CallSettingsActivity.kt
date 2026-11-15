@@ -134,5 +134,3 @@ class CallSettingsActivity : AppCompatActivity() {
         }
     }
 }
-
-private data class DeviceInfo(val id: Int, val label: String)

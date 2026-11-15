@@ -80,7 +80,8 @@ class SendToDeviceActivity : AppCompatActivity() {
                         val id = obj.optInt("id")
                         if (id == myDeviceId) continue // ne pas proposer cet appareil
                         val label = obj.optString("label", "Appareil")
-                        val lastUsed = obj.optString("lastUsedAt", "")
+                        // Une date absente arrive en JSON null : jamais affichée « null ».
+                        val lastUsed = if (obj.isNull("lastUsedAt")) "" else obj.optString("lastUsedAt", "")
                         list.add(DeviceInfo(id, label, lastUsed))
                     }
                 }
@@ -111,6 +112,10 @@ class SendToDeviceActivity : AppCompatActivity() {
         list.adapter = DeviceAdapter(filtered)
     }
 
+    /** « il y a 5 min », comme ailleurs dans l'application ; la date brute si elle est illisible. */
+    private fun lastUsedText(iso: String): String =
+        runCatching { Ago.format(java.time.Instant.parse(iso).toEpochMilli()) }.getOrDefault(iso)
+
     private inner class DeviceAdapter(private val items: List<DeviceInfo>) : BaseAdapter() {
         override fun getCount() = items.size
         override fun getItemId(position: Int) = position.toLong()
@@ -122,7 +127,7 @@ class SendToDeviceActivity : AppCompatActivity() {
             val item = items[position]
 
             view.findViewById<TextView>(R.id.device_label).text = item.label
-            view.findViewById<TextView>(R.id.device_status).text = if (item.lastUsed.isNotBlank()) "Dernière utilisation : ${item.lastUsed}" else "Jamais utilisé"
+            view.findViewById<TextView>(R.id.device_status).text = if (item.lastUsed.isNotBlank()) "Dernière utilisation : ${lastUsedText(item.lastUsed)}" else "Jamais utilisé"
 
             val sendBtn = view.findViewById<Button>(R.id.device_send)
             sendBtn.setOnClickListener {
@@ -160,5 +165,3 @@ class SendToDeviceActivity : AppCompatActivity() {
         }
     }
 }
-
-private data class DeviceInfo(val id: Int, val label: String, val lastUsed: String)

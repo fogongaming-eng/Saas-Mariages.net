@@ -6,6 +6,10 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Alerte affichée sur l'appareil destinataire quand un appel est transféré depuis un autre appareil.
@@ -71,7 +75,7 @@ class TransferActivity : AppCompatActivity() {
             } else {
                 // Appelle l'API pour identifier le client
                 // Pour simplifier, on ouvre quand même DetailActivity avec un Caller minimal
-                startActivity(DetailActivity.intent(this, number, Directory.Caller(leadId, name, label, number)))
+                startActivity(DetailActivity.intent(this, number, Caller(leadId, name, label, number)))
             }
             markDeliveredAndFinish(transferId)
         }
@@ -88,13 +92,13 @@ class TransferActivity : AppCompatActivity() {
             finish()
             return
         }
-        androidx.lifecycle.lifecycleScope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
                 try {
                     Api.request(server, "/api/appels/transferts?id=$transferId", "POST", token, null, 8000)
                 } catch (_: Exception) { }
             }
-            runOnUiThread { finish() }
+            finish()
         }
     }
 }

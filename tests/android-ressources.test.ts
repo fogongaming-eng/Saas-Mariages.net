@@ -29,3 +29,18 @@ test('les écrans Android n’utilisent que des styles Material 3 qui existent',
   }
   assert.deepEqual(unknown, []);
 });
+
+test('aucune classe déclarée deux fois dans le paquet de l’application (même privée, même nom de fichier .class)', () => {
+  const SOURCES = join('android', 'app', 'src', 'main', 'java', 'fr', 'aumatly', 'app');
+  const seen = new Map<string, string>();
+  const duplicates: string[] = [];
+  for (const file of readdirSync(SOURCES).filter((name) => name.endsWith('.kt'))) {
+    const code = readFileSync(join(SOURCES, file), 'utf8');
+    for (const match of code.matchAll(/^(?:(?:private|internal|data|sealed|enum|abstract|open)\s+)*(?:class|object|interface)\s+(\w+)/gm)) {
+      const name = match[1]!;
+      if (seen.has(name)) duplicates.push(`${name} : ${seen.get(name)} et ${file}`);
+      else seen.set(name, file);
+    }
+  }
+  assert.deepEqual(duplicates, []);
+});

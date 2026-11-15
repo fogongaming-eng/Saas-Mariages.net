@@ -25,6 +25,7 @@ import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -288,9 +289,10 @@ class MainActivity : AppCompatActivity() {
                             runOnUiThread {
                                 val transferId = t.optInt("id", 0)
                                 val number = t.optString("number", "")
-                                val name = t.optJSONObject("lead")?.optString("name", "")
-                                val label = t.optJSONObject("lead")?.optString("label", "")
-                                val leadId = t.optJSONObject("lead")?.optInt("leadId", 0)
+                                val lead = t.optJSONObject("lead")
+                                val name = lead?.optString("name", "") ?: ""
+                                val label = lead?.optString("label", "") ?: ""
+                                val leadId = lead?.optInt("leadId", 0) ?: 0
                                 val fromDevice = t.optString("fromDevice", "Autre appareil")
                                 if (transferId > 0) {
                                     stopTransferPolling()
