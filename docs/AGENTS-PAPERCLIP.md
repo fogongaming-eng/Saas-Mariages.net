@@ -12,15 +12,18 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
 1. **Double-cliquer sur « Configurer l'équipe d'agents »** (dans le dossier d'Aumatly, à côté de « Démarrer
    Aumatly »). L'assistant ouvre chaque page dans le navigateur et dit quoi cliquer ; on crée la clé, on la copie, on
    revient et on appuie sur Entrée : il la vérifie auprès du service et la range dans `.env`, sans jamais l'afficher, puis
-   vide le presse-papiers. Quatre réglages, gratuits et sans carte bancaire (« p » passe un réglage, à reprendre plus
-   tard en relançant l'assistant) :
-   - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
-     La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
-   - **Groq** (`AGENTS_GROQ_API_KEY`) : environ 1 000 requêtes par jour par modèle.
-   - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement, 50 requêtes par jour sans crédit.
+   vide le presse-papiers. Un seul réglage requis (décision du fondateur : aucune dépendance à un quota commercial,
+   voir `docs/ARCHITECTURE-INDEPENDANTE.md`) :
    - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
      reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
+
+   Puis, si on le veut, des **accélérateurs facultatifs** : quotas gratuits de services commerciaux, qui peuvent changer ;
+   l'équipe tourne sans eux, sur le modèle installé sur l'ordinateur (« p » passe un réglage) :
+   - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
+     La clé Gemini du produit (`GEMINI_API_KEY`) est refusée.
+   - **Groq** (`AGENTS_GROQ_API_KEY`) : environ 1 000 requêtes par jour par modèle.
+   - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement, 50 requêtes par jour sans crédit.
 
    **Avec Claude (mode guidé)** : Claude crée les comptes et les clés dans le navigateur de l'application Claude et écrit
    l'étape en cours dans `.data/assistant-guide` ; l'assistant, lancé d'un double-clic, n'ouvre alors aucune page et

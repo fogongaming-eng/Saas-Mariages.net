@@ -605,3 +605,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   comptes et les clés dans le navigateur de l'application Claude ; le fondateur clique seulement « Copier » ; l'assistant
   prend la clé dans le presse-papiers (uniquement pendant l'étape annoncée et au format attendu), la vérifie, la range,
   écrit l'avancement sans la clé, puis démarre Aumatly.
+- 2026-11-15 — Architecture indépendante (décision du fondateur) : `docs/ARCHITECTURE-INDEPENDANTE.md` fixe les principes
+  (aucune dépendance à un quota commercial, exécution auto-hébergée, composants remplaçables, données chez nous), l'état
+  vérifié du dépôt, ce qui est écarté (n8n, plateformes commerciales, API de modèles comme socle), le registre des
+  modèles, les limites physiques et les étapes (Mac, VM gratuite, serveur à carte graphique). L'équipe d'agents ne
+  requiert plus que l'accès GitHub ; les quotas gratuits deviennent des accélérateurs facultatifs.

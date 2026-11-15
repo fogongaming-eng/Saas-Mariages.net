@@ -97,12 +97,11 @@ test('GitHub : accès au dépôt vérifié et échéance annoncée, sans autre a
   assert.match(String(missing.raison), /Only select repositories/);
 });
 
-test('sans rien payer : Gemini, Groq et OpenRouter (gratuit, sans crédit) ; Ollama Cloud et Mistral, devenus payants, absents', () => {
-  // Relevé le 15 nov. 2026 : Ollama Cloud se paie à l'usage ; l'offre gratuite de Mistral n'active plus les clés d'API.
-  assert.deepEqual(etapes({ depot: DEPOT }).map((item) => item.cle), [
-    'AGENTS_GEMINI_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_OPENROUTER_API_KEY', 'AGENTS_GITHUB_TOKEN',
-  ]);
-  assert.deepEqual(etapesFacultatives().map((item) => item.cle), []);
+test('aucune dépendance à un quota commercial : seul GitHub est requis, les quotas gratuits ne sont que des accélérateurs facultatifs', () => {
+  // Décision du fondateur (15 nov. 2026) : l'équipe tourne sur des modèles installés chez lui ; Gemini, Groq et OpenRouter
+  // gratuits restent possibles, jamais nécessaires. Ollama Cloud et Mistral, devenus payants, ne sont plus proposés.
+  assert.deepEqual(etapes({ depot: DEPOT }).map((item) => item.cle), ['AGENTS_GITHUB_TOKEN']);
+  assert.deepEqual(etapesFacultatives().map((item) => item.cle), ['AGENTS_GEMINI_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_OPENROUTER_API_KEY']);
 });
 
 test('Groq : gratuit sans carte, vérifié auprès du service', async () => {

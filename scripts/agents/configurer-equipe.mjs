@@ -66,11 +66,44 @@ const verifierListe = (url, service) => async (valeur, { fetch }) => {
 };
 
 /**
- * Les réglages de base, tous gratuits et sans carte bancaire : Gemini, Groq et OpenRouter (modèles gratuits, sans
- * crédit) se relaient pour que l'équipe ne dépende d'aucun quota en particulier ; GitHub donne accès au dépôt.
- * Relevé du 15 nov. 2026 : Ollama Cloud se paie à l'usage et l'offre gratuite de Mistral n'active plus les clés d'API.
+ * Le seul réglage requis : l'accès de l'équipe au dépôt GitHub. L'équipe pense avec les modèles installés sur
+ * l'ordinateur (Ollama), sans quota ni facture d'un fournisseur (décision du fondateur, 15 nov. 2026).
  */
 export function etapes({ depot = DEPOT } = {}) {
+  return [
+    {
+      cle: 'AGENTS_GITHUB_TOKEN',
+      titre: `GitHub : accès de l’équipe au dépôt ${depot.nom}`,
+      page: pageJetonGithub(depot),
+      consignes: [
+        'Le formulaire est déjà rempli : nom, durée d’un an, droits sur le contenu et les demandes de fusion.',
+        `Dans « Repository access », choisis « Only select repositories », puis ${depot.nom}.`,
+        'En bas, clique « Generate token », puis confirme.',
+        'Copie le jeton (il commence par github_pat_).',
+      ],
+      format: /^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/,
+      async verifier(valeur, { fetch }) {
+        const headers = { authorization: `Bearer ${valeur}`, accept: 'application/vnd.github+json', 'user-agent': 'aumatly-equipe' };
+        const reponse = await fetch(`https://api.github.com/repos/${depot.proprietaire}/${depot.nom}`, { headers });
+        if (!reponse.ok) {
+          return { ok: false, raison: reponse.status === 404
+            ? `Ce jeton ne voit pas ${depot.nom} : dans « Repository access », choisis « Only select repositories » puis ${depot.nom}.`
+            : `GitHub refuse ce jeton (${reponse.status}) : recopie-le, ou crée-en un nouveau.` };
+        }
+        const echeance = reponse.headers.get('github-authentication-token-expiration');
+        return { ok: true, detail: echeance ? `valable jusqu’au ${dateFr(echeance)}` : null };
+      },
+    },
+  ];
+}
+
+/**
+ * Accélérateurs facultatifs : quotas gratuits de services commerciaux (Gemini, Groq, OpenRouter), qui peuvent changer ou
+ * devenir payants. L'équipe tourne sans eux ; avec eux, elle va plus vite tant qu'ils restent gratuits. Relevé du
+ * 15 nov. 2026 : Ollama Cloud se paie à l'usage et l'offre gratuite de Mistral n'active plus les clés d'API.
+ * @returns {any[]}
+ */
+export function etapesFacultatives() {
   return [
     {
       cle: 'AGENTS_GEMINI_API_KEY',
@@ -119,38 +152,7 @@ export function etapes({ depot = DEPOT } = {}) {
         return { ok: true, detail: quota?.limit ? `${quota.remaining ?? quota.limit} requêtes gratuites sur ${quota.limit} aujourd’hui` : null };
       },
     },
-    {
-      cle: 'AGENTS_GITHUB_TOKEN',
-      titre: `GitHub : accès de l’équipe au dépôt ${depot.nom}`,
-      page: pageJetonGithub(depot),
-      consignes: [
-        'Le formulaire est déjà rempli : nom, durée d’un an, droits sur le contenu et les demandes de fusion.',
-        `Dans « Repository access », choisis « Only select repositories », puis ${depot.nom}.`,
-        'En bas, clique « Generate token », puis confirme.',
-        'Copie le jeton (il commence par github_pat_).',
-      ],
-      format: /^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/,
-      async verifier(valeur, { fetch }) {
-        const headers = { authorization: `Bearer ${valeur}`, accept: 'application/vnd.github+json', 'user-agent': 'aumatly-equipe' };
-        const reponse = await fetch(`https://api.github.com/repos/${depot.proprietaire}/${depot.nom}`, { headers });
-        if (!reponse.ok) {
-          return { ok: false, raison: reponse.status === 404
-            ? `Ce jeton ne voit pas ${depot.nom} : dans « Repository access », choisis « Only select repositories » puis ${depot.nom}.`
-            : `GitHub refuse ce jeton (${reponse.status}) : recopie-le, ou crée-en un nouveau.` };
-        }
-        const echeance = reponse.headers.get('github-authentication-token-expiration');
-        return { ok: true, detail: echeance ? `valable jusqu’au ${dateFr(echeance)}` : null };
-      },
-    },
   ];
-}
-
-/**
- * Réglages facultatifs : aucun pour l'instant (les services gratuits utiles sont tous dans les réglages de base).
- * @returns {any[]}
- */
-export function etapesFacultatives() {
-  return [];
 }
 
 /**
@@ -337,7 +339,7 @@ async function assistant(demander) {
   if (fin === null) return;
   const facultatives = etapesFacultatives();
   if (facultatives.length) {
-    const plus = await demander('\nRéglages facultatifs, gratuits eux aussi : les faire maintenant ? (o/N) ');
+    const plus = await demander('\nFacultatif : accélérer l’équipe avec les quotas gratuits de Gemini, Groq et OpenRouter (ils peuvent changer ; l’équipe tourne sans) ? (o/N) ');
     if (plus === null) return;
     if (plus.toLowerCase() === 'o') {
       console.log('');
@@ -350,7 +352,7 @@ async function assistant(demander) {
 /** Règle une liste d'étapes ; rend null si l'entrée est fermée. */
 async function regler(demander, liste, bilan) {
   if (!bilan.length) {
-    console.log('\nRéglage de l’équipe d’agents d’Aumatly : quatre réglages gratuits, sans carte bancaire, environ dix minutes.');
+    console.log('\nRéglage de l’équipe d’agents d’Aumatly : l’accès au dépôt GitHub, puis des accélérateurs facultatifs.');
     console.log('Pour chacune, la page s’ouvre dans ton navigateur. Crée la clé, copie-la, reviens ici et appuie sur Entrée :');
     console.log('elle est vérifiée puis rangée dans .env. Elle ne s’affiche jamais et le presse-papiers est vidé ensuite.\n');
   }
