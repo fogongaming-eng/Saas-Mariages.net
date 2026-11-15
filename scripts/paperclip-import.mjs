@@ -309,6 +309,18 @@ async function syncAgents({ call, team, companyId, bySlug, opencode, log }) {
  *   l'avait mise en pause.
  */
 /**
+ * État de vie d'un agent. Paperclip 2026.1106.0 garde `lifecycleState` en base sans le renvoyer par l'API des agents :
+ * on le déduit alors de `status` (« idle » ou « running » : prêt).
+ * @param {any} agent
+ */
+export function etatAgent(agent) {
+  if (!agent) return 'absent';
+  if (agent.lifecycleState) return agent.lifecycleState;
+  if (['paused', 'error', 'terminated', 'pending_approval'].includes(agent.status)) return agent.status;
+  return 'ready';
+}
+
+/**
  * @param {{ call: (method: string, route: string, body?: unknown) => Promise<any>, files: Record<string, string>,
  *   etat?: Record<string, any>, pause?: boolean, opencode?: string | null, jetonGithub?: string | null,
  *   log?: (line: string) => void, companyName?: string }} options
@@ -376,7 +388,7 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
       if (agent.permissions?.canCreateAgents !== member.recrute || agent.permissions?.canAssignTasks !== true) {
         await call('PATCH', `/api/agents/${enc(agent.id)}/permissions`, { canCreateAgents: member.recrute, canAssignTasks: true });
       }
-      if (importe && agent.lifecycleState === 'paused') await call('POST', `/api/agents/${enc(agent.id)}/resume`).catch(() => {});
+      if (importe && etatAgent(agent) === 'paused') await call('POST', `/api/agents/${enc(agent.id)}/resume`).catch(() => {});
     }
     // Anciennes équipes sous Claude : archivées (récupérables dans Paperclip), seulement une fois l'équipe ouverte en place.
     for (const old of alive.filter((item) => item.id !== company.id && /^aumatly/i.test(item.name ?? ''))) {
@@ -406,7 +418,7 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
 
   // Le Décisionnaire est réveillé une fois par version du paquet, dès qu'il est prêt : il reprend le cap seul.
   const ceo = bySlug.get('decisionnaire');
-  if (!pause && ceo?.lifecycleState === 'ready' && next.reveil !== version) {
+  if (!pause && etatAgent(ceo) === 'ready' && next.reveil !== version) {
     await call('POST', `/api/agents/${enc(ceo.id)}/wakeup`, {
       source: 'on_demand', triggerDetail: 'manual', idempotencyKey: `aumatly-equipe-${version}`,
       reason: 'Équipe mise en route depuis le dépôt Aumatly : lis les signaux et la mémoire de l’équipe, puis reprends le cap.',
@@ -449,8 +461,8 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     version,
     etat: next,
     total: team.length,
-    prets: members.filter((member) => member.agent?.lifecycleState === 'ready').length,
-    agents: members.map((member) => ({ slug: member.slug, nom: member.nom, id: member.agent?.id ?? null, etat: member.agent?.lifecycleState ?? 'absent', erreur: member.agent?.lifecycleError ?? null })),
+    prets: members.filter((member) => etatAgent(member.agent) === 'ready').length,
+    agents: members.map((member) => ({ slug: member.slug, nom: member.nom, id: member.agent?.id ?? null, etat: etatAgent(member.agent), erreur: member.agent?.lifecycleError ?? member.agent?.errorReason ?? null })),
   };
 }
 

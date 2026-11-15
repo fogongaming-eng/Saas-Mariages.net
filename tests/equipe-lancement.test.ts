@@ -369,3 +369,26 @@ test('un jeton GitHub posé à la main dans Paperclip n’est jamais remplacé',
   assert.deepEqual(paperclip.writes, []);
   assert.equal(paperclip.secrets.find((secret) => secret.id === 'manuel')!.value, 'posé à la main');
 });
+
+test('Paperclip 2026.1106.0 ne montre pas l’état de vie des agents : « idle » compte comme prêt, et le Décisionnaire est réveillé', async (t) => {
+  // 15 nov. 2026 : sur le vrai Paperclip, l'API des agents ne renvoie que `status` ; le lancement annonçait « 0/21 agents
+  // prêts » et ne réveillait jamais le Décisionnaire après une mise à jour.
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  for (const agent of paperclip.agents.filter((item) => item.companyId === first.societe.id)) {
+    delete (agent as Partial<typeof agent>).lifecycleState;
+    agent.status = 'idle';
+  }
+  paperclip.writes.length = 0;
+  const again = await activerEquipe({ call, files, etat: first.etat });
+  assert.equal(again.prets, 21);
+  const ceo = paperclip.agents.find((agent) => agent.companyId === first.societe.id && agent.name === 'Décisionnaire')!;
+  assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [`POST /api/agents/${ceo.id}/wakeup`]);
+  assert.equal(again.etat.reveil, versionPaquet(files));
+  paperclip.writes.length = 0;
+  await activerEquipe({ call, files, etat: again.etat });
+  assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [], 'une seule fois par version');
+});
