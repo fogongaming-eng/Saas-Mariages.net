@@ -140,3 +140,14 @@ test('chaque agent a, dans ses consignes mêmes, le protocole Paperclip concret 
   assert.doesNotMatch(PROTOCOLE_PAPERCLIP, /npx paperclip/, 'aucune commande à installer, même l’officielle');
   assert.notEqual(versionPaquet(files, 'protocole A'), versionPaquet(files, 'protocole B'), 'changer le protocole met l’équipe à jour');
 });
+
+test('les consignes ne lancent plus les agents à la recherche du routeur de modèles, qu’aucun moteur n’utilise', async () => {
+  // 15 nov. 2026 : le Décisionnaire passait ses séances à chercher « le routeur » sur des ports inventés (4000, 12995…),
+  // parce que ses consignes lui demandaient d'en lire la capacité.
+  const files = await packageFiles();
+  for (const member of agentsDuPaquet(files)) {
+    assert.doesNotMatch(member.instructions, /routeur de modèles|4141|quotas gratuits/, member.slug);
+    assert.match(member.instructions, /Ta classe de travail : `(cerveau|code|rapide)`/, member.slug);
+  }
+  assert.doesNotMatch(files['skills/aumatly-collaboration/SKILL.md']!, /Si le routeur répond|modèles gratuits ont des quotas/);
+});

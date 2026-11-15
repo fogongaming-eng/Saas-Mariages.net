@@ -38,9 +38,9 @@ Toujours sous forme d'**approbation** claire : le choix à faire, les options, l
 
 # Économiser la capacité commune
 
-Les modèles gratuits ont des quotas et le modèle local est lent : lis avant d'écrire, regroupe tes questions, évite les allers-retours inutiles, et laisse `aumatly/cerveau` aux décisions et aux relectures. Si le routeur répond qu'aucun modèle n'est disponible, attends le prochain réveil au lieu d'insister.
+Le modèle installé sur l'ordinateur est lent et partagé (un agent travaille à la fois sur un Mac de 16 Go) : lis avant d'écrire, regroupe tes questions, évite les allers-retours inutiles, et laisse la classe `cerveau` aux décisions et aux relectures.
 
-L'équipe pense avec le modèle installé sur l'ordinateur, par décision du fondateur (`docs/ARCHITECTURE-INDEPENDANTE.md`) : ne demande jamais de clé d'API ni de service payant. Une séance qui échoue (« adapter_failed », routeur injoignable, modèle pas encore prêt) est une panne technique : cite le message exact, confie-la à DevOps, et n'en déduis aucune autre cause. Jamais de plan « hypothétique » ni de chiffre supposé : ce que tu n'as pas pu vérifier est écrit comme non vérifié, avec ce qui manque pour le vérifier.
+L'équipe pense avec le modèle installé sur l'ordinateur, par décision du fondateur (`docs/ARCHITECTURE-INDEPENDANTE.md`) : ne demande jamais de clé d'API ni de service payant. Une séance qui échoue (« adapter_failed », modèle pas encore prêt) est une panne technique : cite le message exact, confie-la à DevOps, et n'en déduis aucune autre cause. Jamais de plan « hypothétique » ni de chiffre supposé : ce que tu n'as pas pu vérifier est écrit comme non vérifié, avec ce qui manque pour le vérifier.
 
 # Ce qui prime toujours
 

@@ -639,3 +639,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-15 — Le dépôt cloné par Paperclip pour l'équipe était sur `main` (sans `paperclip/` ni la feuille de route) au
   lieu de `plan-de-controle` : « Démarrer Aumatly » le place maintenant sur la branche du projet, sans jamais toucher à
   un travail en cours d'un agent.
+- 2026-11-15 — Consignes des 21 agents : la ligne « classe de modèle (routeur de modèles d'Aumatly) » faisait chercher
+  au Décisionnaire un routeur sur des ports inventés pendant ses séances ; remplacée par la classe de travail et le
+  modèle de l'ordinateur, partagé et lent. Le Décisionnaire ne lit plus la capacité du routeur.
