@@ -12,14 +12,12 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
 1. **Double-cliquer sur « Configurer l'équipe d'agents »** (dans le dossier d'Aumatly, à côté de « Démarrer
    Aumatly »). L'assistant ouvre chaque page dans le navigateur et dit quoi cliquer ; on crée la clé, on la copie, on
    revient et on appuie sur Entrée : il la vérifie auprès du service et la range dans `.env`, sans jamais l'afficher, puis
-   vide le presse-papiers. Cinq réglages, gratuits et sans carte bancaire (« p » passe un réglage, à reprendre plus tard
-   en relançant l'assistant) :
+   vide le presse-papiers. Quatre réglages, gratuits et sans carte bancaire (« p » passe un réglage, à reprendre plus
+   tard en relançant l'assistant) :
    - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
      La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
-   - **Ollama Cloud** (`AGENTS_OLLAMA_API_KEY`) : grands modèles ouverts (gpt-oss 120B) sur les serveurs d'Ollama, une
-     requête à la fois, quotas par session de 5 h et par semaine.
-   - **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour) et **Mistral** (`AGENTS_MISTRAL_API_KEY`,
-     crédits gratuits chaque mois).
+   - **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour par modèle) et **Mistral**
+     (`AGENTS_MISTRAL_API_KEY`, offre gratuite « Experiment » : numéro de téléphone vérifié par SMS, sans carte).
    - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
      reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
@@ -208,17 +206,17 @@ requête à la fois au modèle local ; quand Aumatly démarre Ollama lui-même, 
 Dans tous les cas, Ollama libère la mémoire après quelques minutes sans travail. `AUMATLY_AGENTS_SIMULTANES` et
 `AUMATLY_MODELE_LOCAL` imposent d'autres valeurs.
 
-**Débit (quotas gratuits, relevés au 15 nov. 2026, ils changent souvent).** Gemini : selon le modèle ; Ollama Cloud :
-une requête à la fois, quotas par session de 5 h et par semaine ; Groq : environ 1 000 requêtes par jour ; Mistral :
-crédits du mois ; OpenRouter (facultatif) : 20 par minute et 50 par jour sur ses modèles gratuits. Une tâche d'agent
+**Débit (quotas gratuits, relevés au 15 nov. 2026, ils changent souvent).** Gemini : selon le modèle ; Groq : environ
+1 000 requêtes par jour par modèle ; Mistral : offre gratuite « Experiment » ; OpenRouter (facultatif) : 20 par minute
+et 50 par jour sur ses modèles gratuits. Une tâche d'agent
 demande des dizaines de requêtes : ces fournisseurs se relaient (un fournisseur occupé ou à court de quota passe la main
 au suivant), puis le modèle local prend le relais (environ 10 mots par seconde, plus lent sur les longues consignes). Les modèles gratuits d'OpenRouter changent toutes les quelques semaines : le routeur relit leur liste
 toutes les 12 h et ne garde que ceux qui savent appeler des outils, donc un modèle disparu ne bloque plus personne.
-GitHub Models (fermé le 30 juillet 2026) et Cerebras (carte bancaire exigée) ne sont plus utilisés.
+GitHub Models (fermé le 30 juillet 2026), Cerebras (carte bancaire exigée) et Ollama Cloud (payant à l'usage depuis
+novembre 2026, plus d'offre gratuite) ne sont plus utilisés.
 
 **À décider par le fondateur (rien n'est fait sans son accord) :**
-- **10 $ de crédit OpenRouter** : écarté (budget nul, 15 nov. 2026) ; Ollama Cloud, Groq et Mistral, gratuits, le
-  remplacent.
+- **10 $ de crédit OpenRouter** : écarté (budget nul, 15 nov. 2026) ; Groq et Mistral, gratuits, passent devant.
 - **Un serveur allumé 24 h sur 24** pour que l'équipe travaille Mac éteint (offres gratuites possibles, avec création
   de compte, parfois une carte bancaire en garantie).
 

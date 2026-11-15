@@ -97,9 +97,9 @@ test('GitHub : accès au dépôt vérifié et échéance annoncée, sans autre a
   assert.match(String(missing.raison), /Only select repositories/);
 });
 
-test('sans payer OpenRouter : Gemini, Ollama Cloud, Groq et Mistral de base, OpenRouter en option', () => {
+test('sans rien payer : Gemini, Groq et Mistral de base, OpenRouter en option ; Ollama Cloud (payant à l’usage) absent', () => {
   assert.deepEqual(etapes({ depot: DEPOT }).map((item) => item.cle), [
-    'AGENTS_GEMINI_API_KEY', 'AGENTS_OLLAMA_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_GITHUB_TOKEN',
+    'AGENTS_GEMINI_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_GITHUB_TOKEN',
   ]);
   assert.deepEqual(etapesFacultatives().map((item) => item.cle), ['AGENTS_OPENROUTER_API_KEY']);
 });
@@ -115,22 +115,6 @@ test('Groq et Mistral : gratuits sans carte, vérifiés auprès du service', asy
     ['https://api.mistral.ai/v1/models', `Bearer ${mistral}`],
   ]);
   assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), mistral, { env: {}, fetch: impl })).ok, false, 'une clé Mistral n’est pas une clé Groq');
-});
-
-test('Ollama Cloud : la clé est essayée sur l’adresse que l’équipe utilisera, avec un appel minuscule', async () => {
-  const requests: { url: string; body: string; authorization?: string }[] = [];
-  const impl = async (url: string, init: { headers?: Record<string, string>; body?: string } = {}) => {
-    requests.push({ url, body: String(init.body ?? ''), authorization: init.headers?.authorization });
-    return new Response('{}', { status: url === 'https://ollama.com/v1/chat/completions' ? 200 : 404 });
-  };
-  const key = `${'f'.repeat(32)}.${'G'.repeat(24)}`;
-  const result = await verifierEtape(step('AGENTS_OLLAMA_API_KEY'), key, { env: {}, fetch: impl });
-  assert.equal(result.ok, true);
-  assert.equal(requests[0]!.url, 'https://ollama.com/v1/chat/completions');
-  assert.equal(requests[0]!.authorization, `Bearer ${key}`);
-  assert.equal(JSON.parse(requests[0]!.body).max_tokens, 1, 'un seul mot demandé : le quota gratuit est préservé');
-  const refused = async () => new Response('{"error":"unauthorized"}', { status: 401 });
-  assert.equal((await verifierEtape(step('AGENTS_OLLAMA_API_KEY'), key, { env: {}, fetch: refused })).ok, false);
 });
 
 // ── Mode guidé : Claude crée les clés dans le navigateur de l'application Claude, le fondateur clique « Copier » ──────

@@ -66,8 +66,9 @@ const verifierListe = (url, service) => async (valeur, { fetch }) => {
 };
 
 /**
- * Les réglages de base, tous gratuits et sans carte bancaire : Gemini, Ollama Cloud, Groq et Mistral se relaient pour
- * que l'équipe ne dépende d'aucun quota en particulier ; GitHub donne accès au dépôt.
+ * Les réglages de base, tous gratuits et sans carte bancaire : Gemini, Groq et Mistral se relaient pour que l'équipe ne
+ * dépende d'aucun quota en particulier ; GitHub donne accès au dépôt. (Ollama Cloud est payant à l'usage depuis
+ * novembre 2026 : il n'en fait plus partie.)
  */
 export function etapes({ depot = DEPOT } = {}) {
   return [
@@ -87,30 +88,6 @@ export function etapes({ depot = DEPOT } = {}) {
       async verifier(valeur, { fetch }) {
         const reponse = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': valeur } });
         return reponse.ok ? { ok: true } : { ok: false, raison: `Google refuse cette clé (${reponse.status}) : recopie-la depuis AI Studio.` };
-      },
-    },
-    {
-      cle: 'AGENTS_OLLAMA_API_KEY',
-      titre: 'Ollama Cloud : grands modèles gratuits (gpt-oss 120B et d’autres)',
-      page: 'https://ollama.com/settings/keys',
-      consignes: [
-        'Connecte-toi à ton compte Ollama, ou crée-le : gratuit, sans carte bancaire.',
-        'Clique « Add API Key » (« Ajouter une clé »), nom : Aumatly équipe.',
-        'Copie la clé affichée.',
-      ],
-      format: /^[A-Za-z0-9._-]{20,}$/,
-      async verifier(valeur, { fetch }) {
-        // Un seul mot demandé, sur l'adresse même que l'équipe utilisera : la clé et le chemin sont vérifiés ensemble.
-        const reponse = await fetch('https://ollama.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${valeur}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ model: 'gpt-oss:20b', messages: [{ role: 'user', content: 'ok' }], max_tokens: 1 }),
-        });
-        if (reponse.ok) return { ok: true };
-        if (reponse.status === 429) return { ok: true, detail: 'quota de la session déjà atteint, la clé est bonne (il revient toutes les 5 h)' };
-        return { ok: false, raison: reponse.status === 401 || reponse.status === 403
-          ? 'Ollama refuse cette clé : recopie-la depuis ollama.com/settings/keys.'
-          : `Ollama Cloud ne répond pas comme prévu (${reponse.status}) : réessaie dans un instant.` };
       },
     },
     {
@@ -380,7 +357,7 @@ async function assistant(demander) {
 /** Règle une liste d'étapes ; rend null si l'entrée est fermée. */
 async function regler(demander, liste, bilan) {
   if (!bilan.length) {
-    console.log('\nRéglage de l’équipe d’agents d’Aumatly : cinq réglages gratuits, sans carte bancaire, environ dix minutes.');
+    console.log('\nRéglage de l’équipe d’agents d’Aumatly : quatre réglages gratuits, sans carte bancaire, environ dix minutes.');
     console.log('Pour chacune, la page s’ouvre dans ton navigateur. Crée la clé, copie-la, reviens ici et appuie sur Entrée :');
     console.log('elle est vérifiée puis rangée dans .env. Elle ne s’affiche jamais et le presse-papiers est vidé ensuite.\n');
   }

@@ -254,16 +254,12 @@ test('budget nul : la clé Gemini du produit (facturée) ne sert jamais à l’�
   assert.equal(cfg.fournisseurs.github, undefined, 'GitHub Models est fermé depuis le 30 juillet 2026');
   assert.ok(Object.values(cfg.classes).flat().every((entry) => entry.fournisseur !== 'github'));
   assert.equal((cfg.fournisseurs.cerebras as { actif?: boolean }).actif, false, 'Cerebras exige une carte bancaire : désactivé');
-  const cloud = cfg.fournisseurs.ollamacloud as { url?: string; cles?: string[]; simultanes?: number; local?: boolean } | undefined;
-  assert.equal(cloud?.url, 'https://ollama.com/v1', 'Ollama Cloud : alternative gratuite à OpenRouter');
-  assert.deepEqual(cloud?.cles, ['AGENTS_OLLAMA_API_KEY']);
-  assert.equal(cloud?.simultanes, 1, 'une requête à la fois sur l’offre gratuite');
-  assert.notEqual(cloud?.local, true);
+  const cloud = cfg.fournisseurs.ollamacloud as { actif?: boolean } | undefined;
+  assert.equal(cloud?.actif, false, 'Ollama Cloud : payant à l’usage depuis novembre 2026 (plus d’offre gratuite), désactivé');
   for (const [name, chain] of Object.entries(cfg.classes)) {
-    assert.ok(chain.some((entry) => entry.fournisseur === 'ollamacloud'), `${name} : Ollama Cloud dans la chaîne`);
     const firstOpenRouter = chain.findIndex((entry) => entry.fournisseur === 'openrouter');
-    const firstFree = chain.findIndex((entry) => ['groq', 'ollamacloud'].includes(entry.fournisseur));
-    assert.ok(firstOpenRouter === -1 || firstFree < firstOpenRouter, `${name} : Groq ou Ollama Cloud passent avant OpenRouter (50 requêtes par jour)`);
+    const firstGroq = chain.findIndex((entry) => entry.fournisseur === 'groq');
+    assert.ok(firstGroq >= 0 && (firstOpenRouter === -1 || firstGroq < firstOpenRouter), `${name} : Groq passe avant OpenRouter (50 requêtes par jour)`);
   }
   const discovery = (cfg.fournisseurs.openrouter as { decouverte?: { url: string; outils: boolean; contexteMin: number } }).decouverte;
   assert.equal(discovery?.url, 'https://openrouter.ai/api/v1/models', 'liste des modèles gratuits du moment');

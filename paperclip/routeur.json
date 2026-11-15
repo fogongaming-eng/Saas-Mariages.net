@@ -1,5 +1,5 @@
 {
-  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé propre à l'équipe (AGENTS_…) est présente dans .env servent — jamais la clé Gemini du produit, facturée ; Ollama Cloud (gratuit, une requête à la fois : occupé, il passe la main) et Groq passent avant OpenRouter, limité à 50 requêtes gratuites par jour sans crédit ; OpenRouter seulement en modèles « :free », dont la liste du moment est relue toutes les 12 h (modèles qui savent appeler des outils) ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama : « aumatly-local » (préparé au lancement avec un grand contexte), puis le modèle brut tant qu'il n'est pas prêt. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
+  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé propre à l'équipe (AGENTS_…) est présente dans .env servent — jamais la clé Gemini du produit, facturée ; Groq passe avant OpenRouter, limité à 50 requêtes gratuites par jour sans crédit ; Ollama Cloud, payant à l'usage depuis novembre 2026, reste désactivé ; OpenRouter seulement en modèles « :free », dont la liste du moment est relue toutes les 12 h (modèles qui savent appeler des outils) ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama : « aumatly-local » (préparé au lancement avec un grand contexte), puis le modèle brut tant qu'il n'est pas prêt. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
   "fournisseurs": {
     "gemini": {
       "nom": "Google Gemini",
@@ -20,11 +20,12 @@
       }
     },
     "ollamacloud": {
-      "nom": "Ollama Cloud",
+      "nom": "Ollama Cloud (payant à l'usage depuis novembre 2026 : désactivé)",
       "url": "https://ollama.com/v1",
       "cles": ["AGENTS_OLLAMA_API_KEY"],
       "parMinute": 20,
-      "simultanes": 1
+      "simultanes": 3,
+      "actif": false
     },
     "mistral": {
       "nom": "Mistral",

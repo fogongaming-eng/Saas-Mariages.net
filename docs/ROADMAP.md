@@ -591,10 +591,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   30 juillet 2026) retiré, Cerebras (carte bancaire exigée) désactivé ; Groq et Mistral proposés en option dans
   l'assistant de réglage. Restent au fondateur : 10 $ de crédit OpenRouter une fois (50 → 1 000 requêtes gratuites par
   jour) et un serveur 24 h sur 24, s'il le souhaite.
-- 2026-11-15 — Équipe d'agents sans OpenRouter (décision du fondateur : pas de 10 $) : Ollama Cloud (gpt-oss 120B,
-  gratuit sans carte) entre dans le routeur et l'assistant, avec Groq et Mistral devenus des réglages de base ; ils
-  passent avant OpenRouter, désormais facultatif. Un fournisseur limité à une requête à la fois passe la main au suivant
-  quand il est occupé au lieu de faire attendre. Boucle de réveil signalée chez Paperclip (paperclipai/paperclip#13513,
+- 2026-11-15 — Équipe d'agents sans OpenRouter (décision du fondateur : pas de 10 $) : Groq et Mistral deviennent des
+  réglages de base et passent avant OpenRouter, désormais facultatif. Ollama Cloud, d'abord retenu, est payant à l'usage
+  depuis novembre 2026 (page de prix relue le 15 nov.) : retiré de l'assistant, désactivé dans le routeur. Un
+  fournisseur limité à N requêtes à la fois passe la main au suivant quand il est occupé au lieu de faire attendre. Boucle de réveil signalée chez Paperclip (paperclipai/paperclip#13513,
   version 2026.831.1) vérifiée dans le code de la version utilisée : déjà corrigée en 2026.1106.0 (le commentaire d'un
   agent ne réveille pas son auteur, un jeton d'agent expiré est refusé) ; un test interdit de redescendre sous cette
   version. Donner du travail à l'équipe :
