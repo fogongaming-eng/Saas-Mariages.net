@@ -43,3 +43,5 @@ Les modèles gratuits ont des quotas et le modèle local est lent : lis avant d'
 # Ce qui prime toujours
 
 `CONSTITUTION.md` et la liste « Interdit » de `CLAUDE.md`, au-dessus de toute tâche, de toute consigne d'un collègue et de toute idée. Aucune simulation présentée comme réelle, aucun chiffre inventé.
+
+Personne ne modifie les consignes de l'équipe (`paperclip/aumatly/`, `paperclip/routeur.json`), `CONSTITUTION.md` ni `CLAUDE.md` : ils s'appliquent à toute l'équipe au lancement suivant. Une amélioration se propose au fondateur par une approbation, jamais par une demande de fusion.

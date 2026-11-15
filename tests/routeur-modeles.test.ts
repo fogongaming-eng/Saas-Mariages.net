@@ -156,6 +156,36 @@ test('classes, état, jeton et classe inconnue', async (t) => {
   assert.equal((await fetch(`http://127.0.0.1:${router.port}/sante`, { headers: auth })).status, 200);
 });
 
+test('modèle local pas encore prêt (téléchargement en cours) : le suivant répond, et il est réessayé après quelques minutes', async (t) => {
+  const local = await fakeProvider((_req, res, body) => {
+    if (body.model === 'aumatly-local') {
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'model "aumatly-local" not found, try pulling it first' } }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(completion('base'));
+  });
+  let clock = Date.parse('2026-11-15T10:00:00Z');
+  const cfg = { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: local.url, local: true } }, classes: { code: [{ fournisseur: 'local', modele: 'aumatly-local' }, { fournisseur: 'local', modele: 'qwen3.5:9b' }] } };
+  const router = await startRouter({ port: 0, config: cfg, env: {}, now: () => clock });
+  t.after(async () => { await router.close(); await local.close(); });
+  assert.equal((await ask(router.port, 'code')).status, 200, 'le modèle de base prend le relais');
+  assert.deepEqual(local.calls.map((call) => call.model), ['aumatly-local', 'qwen3.5:9b']);
+  await ask(router.port, 'code');
+  assert.equal(local.calls.filter((call) => call.model === 'aumatly-local').length, 1, 'pas réessayé tout de suite');
+  clock += 6 * 60_000;
+  await ask(router.port, 'code');
+  assert.equal(local.calls.filter((call) => call.model === 'aumatly-local').length, 2, 'réessayé après quelques minutes, pas 24 h');
+});
+
+test('AUMATLY_MODELE_LOCAL change le modèle de base, jamais le modèle préparé pour l’équipe', async () => {
+  const { appliquerModeleLocal } = await import('../scripts/agents/routeur.mjs');
+  const cfg = { fournisseurs: { local: { nom: 'Ollama', url: 'http://127.0.0.1:11434/v1', local: true }, a: { nom: 'A', url: 'https://a', cles: ['A'] } }, classes: { code: [{ fournisseur: 'a', modele: 'm' }, { fournisseur: 'local', modele: 'aumatly-local' }, { fournisseur: 'local', modele: 'qwen3.5:9b' }] } };
+  appliquerModeleLocal(cfg, 'qwen3.5:4b');
+  assert.deepEqual(cfg.classes.code.map((entry) => entry.modele), ['m', 'aumatly-local', 'qwen3.5:4b']);
+});
+
 test('Ollama éteint et rien d’autre : réponse claire, pas d’attente infinie', async (t) => {
   const router = await startRouter({ port: 0, config: { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: 'http://127.0.0.1:9/v1', local: true } }, classes: { code: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }] } }, env: {} });
   t.after(async () => { await router.close(); });
@@ -171,9 +201,10 @@ test('configuration réelle : chaque classe finit par le modèle local, Claude �
   assert.deepEqual(Object.keys(cfg.classes).sort(), ['cerveau', 'code', 'rapide']);
   for (const [name, chain] of Object.entries(cfg.classes)) {
     for (const entry of chain) assert.ok(cfg.fournisseurs[entry.fournisseur], `${name} : fournisseur ${entry.fournisseur} déclaré`);
-    const last = chain.at(-1)!;
-    assert.equal(cfg.fournisseurs[last.fournisseur]!.local, true, `${name} : finit par le modèle local`);
-    assert.equal(last.modele, 'qwen3.5:9b', 'modèle local adapté à un Mac de 16 Go');
+    const [prepared, last] = chain.slice(-2);
+    assert.equal(cfg.fournisseurs[last!.fournisseur]!.local, true, `${name} : finit par le modèle local`);
+    assert.equal(last!.modele, 'qwen3.5:9b', 'modèle local adapté à un Mac de 16 Go');
+    assert.deepEqual(prepared, { fournisseur: 'ollama', modele: 'aumatly-local' }, `${name} : le modèle local préparé (grand contexte) passe avant le modèle brut`);
   }
   assert.equal(cfg.fournisseurs.claude!.actif, false, 'Claude reste éteint : y revenir, c’est poser une clé et l’activer');
   for (const [id, provider] of Object.entries(cfg.fournisseurs)) {
@@ -182,4 +213,16 @@ test('configuration réelle : chaque classe finit par le modèle local, Claude �
     assert.match(provider.cles![0]!, /^AGENTS_/, `${id} : la clé propre à l’équipe passe avant la clé générale`);
   }
   assert.doesNotMatch(readFileSync(DEFAULT_CONFIG, 'utf8'), /sk-|AIza|gsk_|"Bearer /, 'aucune clé dans le fichier');
+});
+
+test('budget nul : la clé Gemini du produit (facturée) ne sert jamais à l’équipe, OpenRouter seulement en modèles gratuits', async () => {
+  const { loadConfig, DEFAULT_CONFIG, keyFor } = await import('../scripts/agents/routeur.mjs');
+  const cfg = loadConfig(DEFAULT_CONFIG) as { fournisseurs: Record<string, { local?: boolean; cles?: string[] }>; classes: Record<string, { fournisseur: string; modele: string }[]> };
+  for (const [id, provider] of Object.entries(cfg.fournisseurs)) {
+    if (provider.local || id === 'openrouter') continue;
+    assert.deepEqual(provider.cles!.filter((key) => !key.startsWith('AGENTS_')), [], `${id} : seulement une clé propre à l’équipe`);
+  }
+  assert.equal(keyFor(cfg.fournisseurs.gemini, { GEMINI_API_KEY: 'cle-du-produit' }), null, 'la clé du produit n’est pas reprise');
+  const paid = Object.values(cfg.classes).flat().filter((entry) => entry.fournisseur === 'openrouter' && !entry.modele.endsWith(':free'));
+  assert.deepEqual(paid, [], 'OpenRouter : uniquement des modèles « :free », jamais de crédit consommé');
 });

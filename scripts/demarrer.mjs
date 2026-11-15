@@ -1,5 +1,5 @@
 // « npm run demarrer » : vérifie et répare les connexions, installe ce qui manque, puis lance tout
-// (application, connecteur, Temporal + worker, tâches de fond). Ctrl+C arrête tout.
+// (application, connecteur, Temporal + worker, tâches de fond, équipe d’agents). Ctrl+C arrête tout.
 // Journal complet : .data/demarrage.log
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
@@ -165,6 +165,21 @@ if (['localhost', '127.0.0.1'].includes(appUrl.hostname) && await portOpen(appPo
 run('app', process.execPath, [NEXT, 'dev', '--turbopack', '-p', String(appPort)]);
 run('connecteur', process.execPath, ['connector/index.mjs']);
 log(`\nDémarrage de l’application sur ${APP}…`);
+
+// 5 bis. Équipe d'agents hors Claude (routeur de modèles, Ollama, Paperclip, mise à jour depuis paperclip/aumatly),
+// en parallèle : un manque est dit en clair et n'arrête jamais l'application. EQUIPE_AGENTS=pause la met en pause.
+import('./agents/equipe.mjs')
+  .then(({ lancerEquipe }) => lancerEquipe({
+    env: process.env, log, garder: (child) => kids.push(child), journaux: join(process.cwd(), '.data'),
+    // Un PAPERCLIP_COMPANY_ID déjà posé suit la société de l'équipe (l'ancienne équipe sous Claude est archivée).
+    onSociete: (id) => {
+      if (!process.env.PAPERCLIP_COMPANY_ID || process.env.PAPERCLIP_COMPANY_ID === id) return;
+      writeEnvValue('PAPERCLIP_COMPANY_ID', id);
+      process.env.PAPERCLIP_COMPANY_ID = id;
+      log('[équipe] PAPERCLIP_COMPANY_ID mis à jour dans .env : société de l’équipe ouverte.');
+    },
+  }))
+  .catch((error) => log(`[équipe] ! ${error instanceof Error ? error.message : error} (Aumatly continue sans l’équipe).`));
 
 // 6. Prérequis : Temporal (moteur de workflows) et le navigateur du robot Mariages.net
 const outils = process.env.AUMATLY_OUTILS_DIR || (existsSync(join(homedir(), 'Claude')) ? join(homedir(), 'Claude', 'outils') : join(homedir(), '.aumatly', 'outils'));

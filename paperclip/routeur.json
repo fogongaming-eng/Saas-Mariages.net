@@ -1,10 +1,10 @@
 {
-  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé est présente dans .env servent ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
+  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé propre à l'équipe (AGENTS_…) est présente dans .env servent — jamais la clé Gemini du produit, facturée ; OpenRouter seulement en modèles « :free » ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama : « aumatly-local » (préparé au lancement avec un grand contexte), puis le modèle brut tant qu'il n'est pas prêt. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
   "fournisseurs": {
     "gemini": {
       "nom": "Google Gemini",
       "url": "https://generativelanguage.googleapis.com/v1beta/openai",
-      "cles": ["AGENTS_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"],
+      "cles": ["AGENTS_GEMINI_API_KEY"],
       "parMinute": 9,
       "quotaParModele": true
     },
@@ -18,20 +18,20 @@
     "mistral": {
       "nom": "Mistral",
       "url": "https://api.mistral.ai/v1",
-      "cles": ["AGENTS_MISTRAL_API_KEY", "MISTRAL_API_KEY"],
+      "cles": ["AGENTS_MISTRAL_API_KEY"],
       "parMinute": 50
     },
     "cerebras": {
       "nom": "Cerebras",
       "url": "https://api.cerebras.ai/v1",
-      "cles": ["AGENTS_CEREBRAS_API_KEY", "CEREBRAS_API_KEY"],
+      "cles": ["AGENTS_CEREBRAS_API_KEY"],
       "parMinute": 25,
       "quotaParModele": true
     },
     "groq": {
       "nom": "Groq",
       "url": "https://api.groq.com/openai/v1",
-      "cles": ["AGENTS_GROQ_API_KEY", "GROQ_API_KEY"],
+      "cles": ["AGENTS_GROQ_API_KEY"],
       "parMinute": 25,
       "quotaParModele": true
     },
@@ -45,7 +45,7 @@
     "nvidia": {
       "nom": "NVIDIA NIM",
       "url": "https://integrate.api.nvidia.com/v1",
-      "cles": ["AGENTS_NVIDIA_API_KEY", "NVIDIA_API_KEY"],
+      "cles": ["AGENTS_NVIDIA_API_KEY"],
       "parMinute": 30,
       "quotaParModele": true
     },
@@ -74,6 +74,7 @@
       { "fournisseur": "nvidia", "modele": "openai/gpt-oss-120b" },
       { "fournisseur": "openrouter", "modele": "nvidia/nemotron-3-super-120b-a12b:free" },
       { "fournisseur": "gemini", "modele": "gemini-flash-latest" },
+      { "fournisseur": "ollama", "modele": "aumatly-local" },
       { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
     ],
     "code": [
@@ -89,6 +90,7 @@
       { "fournisseur": "nvidia", "modele": "qwen/qwen3-coder-480b-a35b-instruct" },
       { "fournisseur": "github", "modele": "openai/gpt-4.1" },
       { "fournisseur": "gemini", "modele": "gemini-flash-lite-latest" },
+      { "fournisseur": "ollama", "modele": "aumatly-local" },
       { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
     ],
     "rapide": [
@@ -99,6 +101,7 @@
       { "fournisseur": "mistral", "modele": "mistral-small-latest" },
       { "fournisseur": "openrouter", "modele": "openai/gpt-oss-20b:free" },
       { "fournisseur": "github", "modele": "openai/gpt-4.1-mini" },
+      { "fournisseur": "ollama", "modele": "aumatly-local" },
       { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
     ]
   }

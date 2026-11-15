@@ -1,0 +1,314 @@
+/**
+ * Lancement de l'équipe d'agents : décision de lancement en phrases claires, lecture du paquet, et mise en route dans
+ * Paperclip (import la première fois, mise à jour en place quand le paquet change, rien quand il n'a pas changé).
+ * Paperclip est ici un vrai serveur HTTP local qui garde ses sociétés et ses agents en mémoire et note chaque écriture.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
+} from '../scripts/paperclip-import.mjs';
+import { commandePaperclip, decisionLancement, equipeEnPause } from '../scripts/agents/equipe.mjs';
+
+type Agent = {
+  id: string; companyId: string; name: string; adapterType: string; status: string; lifecycleState: string;
+  adapterConfig: Record<string, unknown>; runtimeConfig: Record<string, unknown>; metadata: Record<string, unknown> | null;
+  permissions: { canCreateAgents?: boolean; canAssignTasks?: boolean }; reportsTo: string | null; instructions: string;
+  desiredSkills: string[];
+};
+type Company = { id: string; name: string; status: string };
+
+async function fakePaperclip() {
+  const companies: Company[] = [];
+  const agents: Agent[] = [];
+  const skills: { id: string; companyId: string; key: string; slug: string; files: Record<string, string> }[] = [];
+  const writes: string[] = [];
+  const secrets: { companyId: string; name: string }[] = [];
+  let next = 1;
+  const id = (prefix: string) => `${prefix}-${next++}`;
+  const addAgent = (companyId: string, fields: Partial<Agent> & { name: string }) => {
+    const agent: Agent = {
+      id: id('agent'), companyId, adapterType: 'opencode_local', status: 'paused', lifecycleState: 'verifying',
+      adapterConfig: {}, runtimeConfig: {}, metadata: null, permissions: { canCreateAgents: true }, reportsTo: null,
+      instructions: '', desiredSkills: [], ...fields,
+    };
+    agents.push(agent);
+    return agent;
+  };
+  const server = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = raw ? JSON.parse(raw) : {};
+    const url = new URL(req.url ?? '/', 'http://paperclip.local');
+    const route = `${req.method} ${url.pathname}`;
+    if (req.method !== 'GET') writes.push(route);
+    const send = (status: number, value: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
+    let m: RegExpExecArray | null;
+    if (route === 'GET /api/companies') return send(200, companies);
+    if ((m = /^GET \/api\/companies\/([^/]+)\/secrets$/.exec(route))) return send(200, secrets.filter((secret) => secret.companyId === m![1]));
+    if (route === 'POST /api/companies/import' && body.target.mode === 'existing_company') {
+      // Comme Paperclip : seul un import « replace » remplace une compétence importée, en gardant son identifiant.
+      assert.equal(body.collisionStrategy, 'replace');
+      assert.deepEqual(body.include, { company: false, agents: false, projects: false, issues: false, skills: true });
+      for (const [path, content] of Object.entries(body.source.files as Record<string, string>)) {
+        const skill = /^skills\/([^/]+)\/(.+)$/.exec(path);
+        if (!skill) continue;
+        const found = skills.find((item) => item.companyId === body.target.companyId && item.slug === skill[1]);
+        if (found) found.files[skill[2]!] = content;
+        else skills.push({ id: id('skill'), companyId: body.target.companyId, key: `company/${body.target.companyId}/${skill[1]}`, slug: skill[1]!, files: { [skill[2]!]: content } });
+      }
+      return send(200, { company: { id: body.target.companyId, action: 'unchanged' }, agents: [], warnings: [], errors: [] });
+    }
+    if (route === 'POST /api/companies/import') {
+      const company = { id: id('company'), name: body.target.newCompanyName, status: 'active' };
+      companies.push(company);
+      const created = [];
+      for (const member of agentsDuPaquet(body.source.files)) {
+        const agent = addAgent(company.id, {
+          name: member.nom, adapterConfig: { ...member.config }, instructions: member.instructions,
+          runtimeConfig: { heartbeat: { ...(member.reveil ?? {}), enabled: false } },
+          desiredSkills: member.competences.map((skill: string) => `company/${company.id}/${skill}`),
+        });
+        created.push({ slug: member.slug, id: agent.id, action: 'created' });
+      }
+      for (const path of Object.keys(body.source.files)) {
+        const skill = /^skills\/([^/]+)\/SKILL\.md$/.exec(path);
+        if (skill) skills.push({ id: id('skill'), companyId: company.id, key: `company/${company.id}/${skill[1]}`, slug: skill[1]!, files: { 'SKILL.md': body.source.files[path] } });
+      }
+      return send(201, { company: { ...company, action: 'created' }, agents: created, warnings: [], errors: [] });
+    }
+    if ((m = /^GET \/api\/companies\/([^/]+)\/agents$/.exec(route))) return send(200, agents.filter((agent) => agent.companyId === m![1]));
+    if ((m = /^POST \/api\/companies\/([^/]+)\/agents$/.exec(route))) {
+      const agent = addAgent(m[1]!, {
+        name: body.name, adapterType: body.adapterType, adapterConfig: body.adapterConfig, runtimeConfig: body.runtimeConfig,
+        metadata: body.metadata, reportsTo: body.reportsTo, permissions: body.permissions, instructions: body.instructionsBundle.files['AGENTS.md'],
+        desiredSkills: body.desiredSkills,
+      });
+      return send(201, agent);
+    }
+    if ((m = /^POST \/api\/companies\/([^/]+)\/archive$/.exec(route))) {
+      companies.find((company) => company.id === m![1])!.status = 'archived';
+      return send(200, {});
+    }
+    if ((m = /^PATCH \/api\/companies\/([^/]+)$/.exec(route))) {
+      Object.assign(companies.find((company) => company.id === m![1])!, body);
+      return send(200, {});
+    }
+    if ((m = /^GET \/api\/companies\/([^/]+)\/skills$/.exec(route))) return send(200, skills.filter((skill) => skill.companyId === m![1]));
+    if ((m = /^GET \/api\/companies\/([^/]+)\/skills\/([^/]+)\/files$/.exec(route))) {
+      const path = url.searchParams.get('path') ?? 'SKILL.md';
+      return send(200, { path, content: skills.find((skill) => skill.id === m![2])!.files[path] ?? '' });
+    }
+    if (/^PATCH \/api\/companies\/([^/]+)\/skills\/([^/]+)\/files$/.test(route)) return send(422, { error: 'This skill source is read-only.' });
+    const agent = (m = /^\w+ \/api\/agents\/([^/]+)/.exec(route)) ? agents.find((item) => item.id === m![1]) : undefined;
+    if (agent) {
+      if (route.endsWith('/permissions')) { agent.permissions = { ...agent.permissions, ...body }; return send(200, agent); }
+      if (route.endsWith('/skills/sync')) { agent.desiredSkills = [...new Set([...agent.desiredSkills, ...body.desiredSkills])]; return send(200, {}); }
+      if (route.endsWith('/skills')) return send(200, { desiredSkills: agent.desiredSkills });
+      if (route.endsWith('/instructions-bundle/file')) {
+        if (req.method === 'PUT') agent.instructions = body.content;
+        return send(200, { path: 'AGENTS.md', content: agent.instructions });
+      }
+      if (route.endsWith('/wakeup') || route.endsWith('/resume')) return send(200, agent);
+      if (req.method === 'PATCH') {
+        if (body.adapterConfig) agent.adapterConfig = { ...agent.adapterConfig, ...body.adapterConfig };
+        if (body.runtimeConfig) agent.runtimeConfig = body.runtimeConfig;
+        if (body.metadata) agent.metadata = body.metadata;
+        return send(200, agent);
+      }
+    }
+    return send(404, { error: `route inconnue ${route}` });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return { api, companies, agents, skills, secrets, writes, addAgent, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+}
+
+test('le paquet se lit tel qu’il est : réglages YAML, en-têtes et consignes', async () => {
+  const files = await packageFiles();
+  const yaml = lireYaml(files['.paperclip.yaml']!) as {
+    agents: Record<string, { runtime: { heartbeat: { enabled: boolean; intervalSec: number } }; permissionGrants: { permissionKey: string }[] }>;
+    routines: Record<string, { triggers: { cronExpression: string; timezone: string }[] }>;
+  };
+  assert.equal(Object.keys(yaml.agents).length, 21);
+  assert.equal(yaml.agents.decisionnaire!.runtime.heartbeat.intervalSec, 14400);
+  assert.deepEqual(yaml.agents.decisionnaire!.permissionGrants.map((grant) => grant.permissionKey), ['tasks:assign', 'agents:create']);
+  assert.equal(yaml.routines['revue-quotidienne']!.triggers[0]!.timezone, 'Europe/Paris');
+
+  const { entete, corps } = separerEntete(files['agents/architecte/AGENTS.md']!);
+  assert.equal(entete.name, 'Architecte');
+  assert.deepEqual((entete.skills as string[]).slice(0, 1), ['aumatly-collaboration']);
+  assert.match(corps, /^# Rôle/);
+
+  const team = agentsDuPaquet(files);
+  assert.equal(team.length, 21);
+  assert.deepEqual(team.filter((agent) => agent.recrute).map((agent) => agent.slug), ['decisionnaire'], 'seul le Décisionnaire recrute');
+  assert.ok(team.every((agent) => agent.adaptateur === 'opencode_local' && /^aumatly\//.test(String(agent.config.model))));
+  assert.equal(team.find((agent) => agent.slug === 'decisionnaire')!.reveil!.enabled, true);
+  assert.equal(team.find((agent) => agent.slug === 'qa-recette')!.responsable, 'directrice-technique');
+});
+
+test('la version du paquet ne change qu’avec son contenu', async () => {
+  const files = await packageFiles();
+  assert.equal(versionPaquet(files), versionPaquet({ ...files }));
+  assert.notEqual(versionPaquet(files), versionPaquet({ ...files, 'COMPANY.md': `${files['COMPANY.md']}\n` }));
+  assert.equal(importRequest(files).pauseAutomations, false, 'les routines tournent dès l’import');
+});
+
+test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip absent, dits en phrases claires', () => {
+  const ollamaOk = { installe: true, joignable: true, modeles: ['qwen3.5:9b', 'aumatly-local:latest'] };
+  assert.equal(equipeEnPause({ EQUIPE_AGENTS: 'pause' }), true);
+  assert.equal(equipeEnPause({ EQUIPE_AGENTS: 'Pause ' }), true);
+  assert.equal(equipeEnPause({}), false);
+
+  const paused = decisionLancement({ env: { EQUIPE_AGENTS: 'pause' }, cles: ['Google Gemini'], ollama: ollamaOk, paperclip: { joignable: true } });
+  assert.equal(paused.lancer, false);
+  assert.match(paused.phrases.join('\n'), /en pause.*EQUIPE_AGENTS=pause/);
+
+  const ready = decisionLancement({ env: {}, cles: ['Google Gemini', 'OpenRouter'], ollama: ollamaOk, paperclip: { joignable: true } });
+  assert.equal(ready.lancer, true);
+  assert.equal(ready.telecharger, false);
+  assert.equal(ready.creerModele, false);
+  assert.equal(ready.demarrerPaperclip, false);
+  assert.match(ready.phrases.join('\n'), /Google Gemini, OpenRouter/);
+
+  const noOllama = decisionLancement({ env: {}, cles: ['OpenRouter'], ollama: { installe: false, joignable: false, modeles: [] }, paperclip: { joignable: true } });
+  assert.equal(noOllama.lancer, true, 'les modèles en ligne suffisent pour commencer');
+  assert.match(noOllama.phrases.join('\n'), /Ollama n’est pas installé.*https:\/\/ollama\.com\/download/);
+
+  const nothing = decisionLancement({ env: {}, cles: [], ollama: { installe: false, joignable: false, modeles: [] }, paperclip: { joignable: true } });
+  assert.equal(nothing.lancer, false);
+  assert.match(nothing.phrases.join('\n'), /Ni clé gratuite ni Ollama/);
+
+  const missing = decisionLancement({ env: {}, cles: [], ollama: { installe: true, joignable: true, modeles: [] }, paperclip: { joignable: false } });
+  assert.equal(missing.lancer, true);
+  assert.equal(missing.telecharger, true);
+  assert.equal(missing.creerModele, true);
+  assert.equal(missing.demarrerPaperclip, true);
+  const said = missing.phrases.join('\n');
+  assert.match(said, /Aucune clé gratuite/);
+  assert.match(said, /qwen3\.5:9b absent : téléchargement/);
+  assert.match(said, /Paperclip ne répond pas : démarrage/);
+
+  const asleep = decisionLancement({ env: {}, cles: ['OpenRouter'], ollama: { installe: true, joignable: false, modeles: [] }, paperclip: { joignable: true } });
+  assert.equal(asleep.telecharger, false, 'Ollama éteint : rien à télécharger tant qu’il ne répond pas');
+  assert.match(asleep.phrases.join('\n'), /Ollama ne répond pas/);
+});
+
+test('Paperclip démarre avec un Node assez récent, téléchargé au besoin', () => {
+  assert.deepEqual(commandePaperclip({ versionNode: '22.12.0', plateforme: 'darwin' }).args.slice(0, 3), ['--yes', '-p', 'node@24']);
+  const recent = commandePaperclip({ versionNode: '24.11.1', plateforme: 'darwin' });
+  assert.equal(recent.commande, 'npx');
+  assert.ok(!recent.args.includes('node@24'));
+  assert.deepEqual(recent.args.slice(-2), ['paperclipai', 'run']);
+  assert.match(recent.args.join(' '), /-p paperclipai@\d{4}\.\d+\.\d+/, 'version de Paperclip vérifiée, pas « la dernière »');
+  assert.equal(commandePaperclip({ versionNode: '24.11.1', plateforme: 'win32' }).commande, 'npx.cmd');
+});
+
+test('première mise en route : import, réglages de l’équipe, ancienne équipe sous Claude archivée après coup', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  paperclip.companies.push({ id: 'old', name: 'Aumatly', status: 'active' });
+  paperclip.addAgent('old', { name: 'Décisionnaire', adapterType: 'claude_local' });
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+
+  const result = await activerEquipe({ call, files, etat: {}, opencode: '/Users/fondateur/.opencode/bin/opencode' });
+  assert.equal(result.importe, true);
+  assert.equal(paperclip.writes.filter((write) => write === 'POST /api/companies/import').length, 1);
+  assert.ok(paperclip.writes.indexOf('POST /api/companies/old/archive') > paperclip.writes.indexOf('POST /api/companies/import'), 'archivée seulement une fois la nouvelle équipe créée');
+  assert.equal(paperclip.companies.find((company) => company.id === 'old')!.status, 'archived');
+
+  const team = paperclip.agents.filter((agent) => agent.companyId === result.societe.id);
+  assert.equal(team.length, 21);
+  const ceo = team.find((agent) => agent.name === 'Décisionnaire')!;
+  assert.equal((ceo.runtimeConfig.heartbeat as { enabled: boolean }).enabled, true, 'réveils réactivés selon le paquet');
+  assert.equal(ceo.permissions.canCreateAgents, true);
+  assert.ok(team.filter((agent) => agent !== ceo).every((agent) => agent.permissions.canCreateAgents === false), 'seul le Décisionnaire recrute');
+  assert.ok(team.every((agent) => agent.permissions.canAssignTasks === true), 'chacun peut confier une tâche à un collègue');
+  assert.ok(team.every((agent) => agent.adapterConfig.command === '/Users/fondateur/.opencode/bin/opencode'));
+  assert.ok(team.every((agent) => Number(agent.adapterConfig.helloProbeTimeoutSec) >= 300), 'vérification patiente avec le modèle local');
+  assert.ok(team.every((agent) => typeof agent.metadata?.aumatlySlug === 'string'), 'chaque agent garde son identifiant du paquet');
+  assert.equal(result.etat.version, versionPaquet(files));
+  assert.equal(result.etat.societe, result.societe.id);
+
+  assert.equal(result.jetonGithub, false, 'dépôt privé sans jeton GitHub : signalé au fondateur');
+
+  paperclip.secrets.push({ companyId: result.societe.id, name: 'GITHUB_TOKEN' });
+  paperclip.writes.length = 0;
+  const again = await activerEquipe({ call, files, etat: result.etat, opencode: '/Users/fondateur/.opencode/bin/opencode' });
+  assert.equal(again.jetonGithub, true);
+  assert.equal(again.importe, false);
+  assert.equal(again.misAJour, false);
+  assert.deepEqual(paperclip.writes, [], 'paquet inchangé : aucune écriture, une pause décidée dans Paperclip est respectée');
+});
+
+test('paquet modifié : mise à jour en place, sans recréer la société ni perdre ses tâches', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  const companyId = first.societe.id;
+  // Un agent du paquet a disparu de Paperclip (supprimé à la main) et des consignes ont changé dans le dépôt.
+  const removed = paperclip.agents.findIndex((agent) => agent.name === 'Rédacteur');
+  paperclip.agents.splice(removed, 1);
+  const changed = {
+    ...files,
+    'agents/qa-recette/AGENTS.md': `${files['agents/qa-recette/AGENTS.md']}\n# Nouveau\n\nToujours rejouer le parcours complet.\n`,
+    'skills/aumatly-collaboration/SKILL.md': `${files['skills/aumatly-collaboration/SKILL.md']}\nRègle ajoutée.\n`,
+  };
+  paperclip.writes.length = 0;
+
+  const result = await activerEquipe({ call, files: changed, etat: first.etat });
+  assert.equal(result.importe, false);
+  assert.equal(result.misAJour, true);
+  assert.equal(result.societe.id, companyId, 'même société');
+  const qa = paperclip.agents.find((agent) => agent.name === 'QA & recette')!;
+  assert.match(qa.instructions, /Toujours rejouer le parcours complet/);
+  assert.doesNotMatch(qa.instructions, /^---/, 'consignes sans l’en-tête YAML, comme à l’import');
+  const unchanged = paperclip.agents.find((agent) => agent.name === 'Architecte')!;
+  assert.ok(!paperclip.writes.includes(`PUT /api/agents/${unchanged.id}/instructions-bundle/file`), 'consignes inchangées : pas réécrites');
+  const writer = paperclip.agents.find((agent) => agent.name === 'Rédacteur' && agent.companyId === companyId)!;
+  assert.ok(writer, 'agent manquant recréé');
+  assert.equal(writer.metadata?.aumatlySlug, 'redacteur');
+  assert.equal(writer.reportsTo, paperclip.agents.find((agent) => agent.name === 'Produit & UX')!.id, 'rattaché à son responsable');
+  assert.ok(writer.desiredSkills.includes(`company/${companyId}/aumatly-collaboration`), 'recréé avec les règles communes');
+  assert.ok(writer.desiredSkills.includes('paperclipai/paperclip/paperclip'), 'et l’API des tâches de Paperclip');
+  const skill = paperclip.skills.find((item) => item.companyId === companyId && item.slug === 'aumatly-collaboration')!;
+  assert.match(skill.files['SKILL.md']!, /Règle ajoutée/);
+  assert.equal(paperclip.skills.filter((item) => item.companyId === companyId && item.slug === 'aumatly-collaboration').length, 1, 'remplacée, pas dupliquée');
+  assert.equal(paperclip.writes.filter((write) => write === 'POST /api/companies/import').length, 1, 'un seul import, pour les compétences changées');
+  assert.equal(result.etat.version, versionPaquet(changed));
+});
+
+test('EQUIPE_AGENTS=pause met la société en pause ; la retirer la relance, sans toucher une pause décidée ailleurs', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  const company = paperclip.companies.find((item) => item.id === first.societe.id)!;
+
+  const paused = await activerEquipe({ call, files, etat: first.etat, pause: true });
+  assert.equal(company.status, 'paused');
+  assert.equal(paused.etat.pauseAumatly, true);
+
+  const resumed = await activerEquipe({ call, files, etat: paused.etat });
+  assert.equal(company.status, 'active');
+  assert.equal(resumed.etat.pauseAumatly, false);
+
+  company.status = 'paused'; // mise en pause par le fondateur dans Paperclip
+  await activerEquipe({ call, files, etat: resumed.etat });
+  assert.equal(company.status, 'paused', 'une pause décidée dans Paperclip reste en place');
+});
+
+test('Paperclip en mode authentifié sans clé : la marche à suivre est dite', async (t) => {
+  const server = createServer((_req, res) => { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":"Unauthorized"}'); });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const { call } = client({ api: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, apiKey: '' });
+  await assert.rejects(call('GET', '/api/companies'), /clé Board.*PAPERCLIP_API_KEY/);
+});

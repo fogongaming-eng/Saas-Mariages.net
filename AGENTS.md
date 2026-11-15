@@ -9,6 +9,9 @@ dit où sont les règles.
 3. **`docs/equipe/`** : mémoire commune de l'équipe (leçons, décisions, carte du code). À lire au début de chaque
    tâche, à compléter par une demande de fusion quand on apprend quelque chose qui doit durer.
 4. **`docs/ROADMAP.md`** et **`docs/VISION-PRODUIT.md`** : où en est le produit, ce que le fondateur a décidé.
+5. **`paperclip/aumatly/`** (consignes, compétences et réglages de l'équipe) et **`paperclip/routeur.json`** : « Démarrer
+   Aumatly » les applique à l'équipe à chaque lancement. Aucun agent ne les modifie : un changement se propose au
+   fondateur par une approbation (un agent ne modifie jamais ses propres consignes).
 
 Le travail se fait sur une branche `agents/…` partie de `plan-de-controle`, avec des tests, puis une relecture par
 un autre agent avant toute fusion. Aucune simulation présentée comme réelle, aucun chiffre inventé, aucune donnée

@@ -114,6 +114,12 @@ function loadState(path) {
   try { return { ...empty, ...JSON.parse(readFileSync(path, 'utf8')) }; } catch { return empty; }
 }
 
+/**
+ * @typedef {{ config?: any, env?: Record<string, string | undefined>, now?: () => number, statePath?: string | null,
+ *   fetchImpl?: typeof fetch, cloudTimeoutMs?: number, localTimeoutMs?: number }} RouterOptions
+ */
+
+/** @param {RouterOptions} [options] */
 export function createRouter({
   config,
   env = process.env,
@@ -192,9 +198,10 @@ export function createRouter({
     if (status === 401 || status === 403) { pause(entry.fournisseur, at + 6 * HOUR, 'clé refusée'); return 'clé refusée'; }
     if (status === 402) { pause(entry.fournisseur, at + 24 * HOUR, 'crédit requis'); return 'crédit requis'; }
     if (status === 404) {
-      state.indisponibles[`${entry.fournisseur}/${entry.modele}`] = at + 24 * HOUR;
+      // Un modèle local manquant est souvent en cours de téléchargement : réessayé vite. En ligne : liste changée.
+      state.indisponibles[`${entry.fournisseur}/${entry.modele}`] = at + (provider.local ? 5 * MINUTE : 24 * HOUR);
       save();
-      return 'modèle introuvable';
+      return provider.local ? 'modèle local pas encore prêt' : 'modèle introuvable';
     }
     if (status >= 500) { pause(entry.fournisseur, at + 2 * MINUTE, 'panne'); return 'panne'; }
     return `refus ${status}`;
@@ -321,6 +328,7 @@ export function createRouter({
   return { handler, state: publicState };
 }
 
+/** @param {RouterOptions & { port?: number, host?: string }} [options] */
 export async function startRouter({ port = Number(process.env.AUMATLY_ROUTEUR_PORT || 4141), host = '127.0.0.1', ...options } = {}) {
   const router = createRouter(options);
   const server = createServer((req, res) => { void router.handler(req, res); });
@@ -345,15 +353,26 @@ function loadDotEnv(path = join(ROOT, '.env')) {
   }
 }
 
-async function main() {
-  loadDotEnv();
-  const config = loadConfig(process.env.AUMATLY_ROUTEUR_CONFIG || DEFAULT_CONFIG);
-  const local = process.env.AUMATLY_MODELE_LOCAL?.trim();
-  if (local) {
-    for (const chain of Object.values(config.classes)) {
-      for (const entry of chain) if (config.fournisseurs[entry.fournisseur]?.local) entry.modele = local;
+/** Modèle local préparé par « Démarrer Aumatly » (modèle de base + grand contexte pour les consignes des agents). */
+export const MODELE_PREPARE = 'aumatly-local';
+
+/**
+ * AUMATLY_MODELE_LOCAL choisit le modèle de base d'Ollama (un plus petit sur un Mac modeste) ; le modèle préparé garde
+ * son nom, il est recréé à partir de cette base au lancement.
+ */
+export function appliquerModeleLocal(config, modele) {
+  if (!modele) return config;
+  for (const chain of Object.values(config.classes)) {
+    for (const entry of chain) {
+      if (config.fournisseurs[entry.fournisseur]?.local && entry.modele !== MODELE_PREPARE) entry.modele = modele;
     }
   }
+  return config;
+}
+
+async function main() {
+  loadDotEnv();
+  const config = appliquerModeleLocal(loadConfig(process.env.AUMATLY_ROUTEUR_CONFIG || DEFAULT_CONFIG), process.env.AUMATLY_MODELE_LOCAL?.trim());
   const { port, state } = await startRouter({ config, statePath: DEFAULT_STATE });
   const ready = state().fournisseurs.filter((provider) => provider.actif && provider.cle).map((provider) => provider.nom);
   console.log(`Routeur de modèles prêt : http://127.0.0.1:${port}/v1 — ${ready.join(', ')}`);
