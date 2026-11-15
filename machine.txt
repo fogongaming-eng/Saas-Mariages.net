@@ -1,0 +1,12 @@
+== accélération
+crw-rw-rw- 1 root kvm 10, 232 Nov 15 00:13 /dev/kvm
+2
+2
+               total        used        free      shared  buff/cache   available
+Mem:            7932        1546        4198          48        2526        6386
+Swap:           3071           0        3071
+accel:
+0
+KVM (version 12) is installed and usable.
+accel
+démarré après 40 s

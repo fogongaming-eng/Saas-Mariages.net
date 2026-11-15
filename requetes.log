@@ -1,0 +1,4 @@
+2026-11-15T00:15:21.483Z serveur prêt sur 8787
+2026-11-15T00:15:38.052Z POST /api/appels/appairage/valider auth=false {"code":"CITE-ST01","appareil":"unknown Android SDK built for x86_64"}
+2026-11-15T00:15:38.437Z GET /api/appels/annuaire auth=true 
+2026-11-15T00:15:49.016Z POST /api/appels/evenement auth=true {"numero":"+33612345678","etat":"sonne"}

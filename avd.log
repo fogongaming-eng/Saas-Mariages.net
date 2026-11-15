@@ -1,0 +1,10 @@
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       [=========                              ] 25% Fetch remote repository...        [=======================================] 100% Fetch remote repository...       
+Auto-selecting single ABI x86_64
+
+== AVD disponibles
+ci
+total 16
+drwxr-xr-x 3 runner runner 4096 Nov 15 00:14 .
+drwxr-xr-x 3 runner runner 4096 Nov 15 00:13 ..
+drwxr-xr-x 2 runner runner 4096 Nov 15 00:14 ci.avd
+-rw-r--r-- 1 runner runner   79 Nov 15 00:14 ci.ini
