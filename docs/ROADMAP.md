@@ -642,3 +642,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-15 — Consignes des 21 agents : la ligne « classe de modèle (routeur de modèles d'Aumatly) » faisait chercher
   au Décisionnaire un routeur sur des ports inventés pendant ses séances ; remplacée par la classe de travail et le
   modèle de l'ordinateur, partagé et lent. Le Décisionnaire ne lit plus la capacité du routeur.
+- 2026-11-15 — Même patience pour chaque moteur face au modèle local : 30 minutes avant la première réponse. Au banc
+  réel, OpenCode 2 abandonnait sa première requête à 5 minutes (attente des premiers octets) et recommençait : 13 minutes
+  pour le premier pas d'une séance ; Codex avait le même délai, Hermes déjà 15 minutes. Réglé pour les agents OpenCode
+  de l'équipe comme du banc (configuration que Paperclip fusionne à chaque séance, vérifiée avec le vrai code de son
+  adaptateur), pour Codex et pour Hermes. Un agent du banc dont les réglages changent est remis à jour même si Paperclip
+  masque les valeurs (empreinte notée sur l'agent).

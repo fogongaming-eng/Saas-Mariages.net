@@ -245,6 +245,15 @@ Un seul agent à la fois jusqu'à 16 Go : mesuré le 15 nov. 2026, deux agents q
 chacun plus de 5 minutes par requête, OpenCode abandonne et recommence sans fin ; seul, un agent attend environ
 2 min 30 sa première réponse (lecture de ses consignes, environ 20 000 jetons), puis quelques secondes les suivantes.
 
+**Patience face au modèle local : 30 minutes pour chaque moteur.** Quand l'ordinateur est chargé, la première réponse
+peut dépasser 5 minutes ; OpenCode 2 (`headerTimeout`) et Codex (`stream_idle_timeout_ms`) abandonnaient alors à
+5 minutes et recommençaient (13 minutes pour le premier pas d'une séance du banc). Le lancement leur donne la même
+patience qu'Hermes (`agent.local_stream_stale_timeout`) : 30 minutes (`DELAI_MODELE_LOCAL_MS` dans
+`scripts/agents/moteurs.mjs`), pour que le banc compare les moteurs et non leurs délais. Pour OpenCode, le réglage passe
+par `OPENCODE_CONFIG_CONTENT` (variable de chaque agent OpenCode) que l'adaptateur de Paperclip fusionne dans la
+configuration de chaque séance ; `OPENCODE_ALLOW_ALL_MODELS` évite en plus le « opencode models » lancé avant chaque
+séance (un OpenCode de plus en mémoire).
+
 Le garde-fou (`scripts/agents/creneau.mjs`) se place devant chaque moteur : un agent de trop attend qu'un collègue ait fini
 au lieu de saturer la mémoire ; un créneau laissé par un programme arrêté est repris. Le routeur n'envoie qu'une
 requête à la fois au modèle local ; quand Aumatly démarre Ollama lui-même, Ollama ne garde aussi qu'un modèle chargé.

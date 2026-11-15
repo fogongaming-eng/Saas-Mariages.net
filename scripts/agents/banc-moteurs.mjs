@@ -6,6 +6,7 @@
 // décident du moteur de chaque rôle (choisirMoteurs, scripts/agents/moteurs.mjs). « Démarrer Aumatly » le lance seul,
 // en arrière-plan, quand des résultats manquent ou ont plus de 7 jours (scripts/agents/equipe.mjs).
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -224,6 +225,9 @@ async function assurerSociete(call, log) {
 
 async function assurerAgent(call, societeId, moteur, reglage, existants) {
   const adapterConfig = { ...reglage.adapterConfig, helloProbeTimeoutSec: 300 };
+  // Empreinte des réglages voulus, notée sur l'agent : Paperclip masque les valeurs d'env dans ses réponses, un délai
+  // changé dans OPENCODE_CONFIG_CONTENT ne se verrait pas autrement.
+  const empreinte = createHash('sha256').update(JSON.stringify({ adapterType: reglage.adapterType, adapterConfig })).digest('hex').slice(0, 16);
   const agent = existants.find((item) => item.metadata?.aumatlyBanc === moteur && item.status !== 'terminated');
   if (!agent) {
     return call('POST', `/api/companies/${enc(societeId)}/agents`, {
@@ -233,7 +237,7 @@ async function assurerAgent(call, societeId, moteur, reglage, existants) {
       runtimeConfig: { heartbeat: { enabled: false, wakeOnDemand: true, maxConcurrentRuns: 1, cooldownSec: 0 } },
       instructionsBundle: { entryFile: 'AGENTS.md', files: { 'AGENTS.md': CONSIGNES_AGENT } },
       desiredSkills: ['paperclipai/paperclip/paperclip'],
-      metadata: { aumatlyBanc: moteur },
+      metadata: { aumatlyBanc: moteur, aumatlyReglages: empreinte },
     });
   }
   // Consignes à jour (elles évoluent avec le protocole Paperclip) : réécrites seulement si elles diffèrent.
@@ -241,8 +245,10 @@ async function assurerAgent(call, societeId, moteur, reglage, existants) {
   if ((consignes?.content ?? '').trimEnd() !== CONSIGNES_AGENT.trimEnd()) {
     await call('PUT', `/api/agents/${enc(agent.id)}/instructions-bundle/file`, { path: 'AGENTS.md', content: CONSIGNES_AGENT }).catch(() => {});
   }
-  if (agent.adapterType !== reglage.adapterType || reglagesDifferent(agent.adapterConfig, adapterConfig)) {
-    return call('PATCH', `/api/agents/${enc(agent.id)}`, { adapterType: reglage.adapterType, adapterConfig });
+  if (agent.adapterType !== reglage.adapterType || agent.metadata?.aumatlyReglages !== empreinte || reglagesDifferent(agent.adapterConfig, adapterConfig)) {
+    return call('PATCH', `/api/agents/${enc(agent.id)}`, {
+      adapterType: reglage.adapterType, adapterConfig, metadata: { ...agent.metadata, aumatlyBanc: moteur, aumatlyReglages: empreinte },
+    });
   }
   return agent;
 }

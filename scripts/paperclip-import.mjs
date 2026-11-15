@@ -22,7 +22,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOCIETE_BANC, classeDuModele, reglagesDifferent } from './agents/moteurs.mjs';
+import { ENV_OPENCODE, SOCIETE_BANC, classeDuModele, reglagesDifferent } from './agents/moteurs.mjs';
 import { PROTOCOLE_PAPERCLIP } from './agents/protocole.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'paperclip', 'aumatly');
@@ -409,9 +409,12 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     const reglage = choisi && choisi !== 'opencode' ? moteurs?.reglages?.[choisi] : null;
     if (reglage) return { adapterType: reglage.adapterType, adapterConfig: { ...reglage.adapterConfig, ...LANCEMENT } };
     const model = modeleDe(member);
+    const adapterType = member.adaptateur ?? 'opencode_local';
+    // Variables du paquet, plus celles de tout agent OpenCode d'Aumatly (patience face au modèle local, comme au banc).
+    const env = adapterType === 'opencode_local' ? { ...(member.config?.env ?? {}), ...ENV_OPENCODE } : member.config?.env;
     return {
-      adapterType: member.adaptateur ?? 'opencode_local',
-      adapterConfig: { ...member.config, ...(model ? { model } : {}), ...LANCEMENT, ...(opencode ? { command: opencode } : {}) },
+      adapterType,
+      adapterConfig: { ...member.config, ...(model ? { model } : {}), ...(env ? { env } : {}), ...LANCEMENT, ...(opencode ? { command: opencode } : {}) },
     };
   };
   const empreinteReglages = createHash('sha256').update(JSON.stringify(team.map((member) => [member.slug, voulu(member)]))).digest('hex').slice(0, 16);

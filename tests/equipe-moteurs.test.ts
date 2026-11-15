@@ -8,8 +8,8 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  MOTEURS, choisirMoteurs, classeDuModele, configHermes, configMoteur, contextePour, moteursAutorises, moteursDisponibles,
-  preparerCommandesMoteurs, reglagesDifferent,
+  DELAI_MODELE_LOCAL_MS, ENV_OPENCODE, MOTEURS, choisirMoteurs, classeDuModele, configHermes, configMoteur, contextePour, moteursAutorises,
+  moteursDisponibles, preparerCommandesMoteurs, reglagesDifferent,
 } from '../scripts/agents/moteurs.mjs';
 import { trouverCommandes } from '../scripts/agents/equipe.mjs';
 
@@ -73,6 +73,27 @@ test('Codex : moteur en ligne de commande, fournisseur local imposé à chaque a
   assert.match(args, /-c model_context_window=65536/);
   // Une clé OpenAI dans env ferait isoler le dossier Codex par Paperclip et sauter le fournisseur local.
   assert.equal((adapterConfig.env as Record<string, string> | undefined)?.OPENAI_API_KEY, undefined);
+});
+
+test('même patience pour chaque moteur face au modèle local : 30 minutes avant la première réponse, pas 5', () => {
+  // Mesuré le 15 nov. 2026 sur le Mac de 16 Go : la première requête d'un agent (≈ 15 000 jetons à lire avant de
+  // répondre) dépasse souvent 5 minutes. OpenCode l'abandonnait à 5 minutes et recommençait (13 minutes pour son premier
+  // pas), Codex aussi (stream_idle_timeout_ms : 300 000) ; Hermes patiente déjà 15 minutes. Une même patience pour tous :
+  // le banc compare les moteurs, pas leurs délais d'attente.
+  assert.equal(DELAI_MODELE_LOCAL_MS, 30 * 60_000);
+  const opencode = configMoteur('opencode', { modele: MODELE, commande: '/b/opencode-equipe', contexte: 65536 }).adapterConfig;
+  // OpenCode 2 attend 5 minutes les premiers octets (headerTimeout), puis jusqu'à 15 minutes entre deux morceaux ; sa
+  // forme « provider » (celle que l'adaptateur de Paperclip fusionne) se convertit : options → settings.
+  assert.deepEqual(JSON.parse((opencode.env as Record<string, string>).OPENCODE_CONFIG_CONTENT!), {
+    provider: { ollama: { options: { headerTimeout: 1_800_000 } } },
+  });
+  // Pas de « opencode models » avant chaque séance : un OpenCode de plus en mémoire, et sa découverte d'Ollama abandonne
+  // au bout d'une seconde quand l'ordinateur est chargé (« Unsupported package for ollama/… », vu le 15 nov.).
+  assert.equal((opencode.env as Record<string, string>).OPENCODE_ALLOW_ALL_MODELS, 'true');
+  assert.deepEqual(opencode.env, ENV_OPENCODE, 'mêmes variables pour le banc et pour l’équipe');
+  const codex = (configMoteur('codex', { modele: MODELE, commande: '/b/codex-equipe', contexte: 65536 }).adapterConfig.extraArgs as string[]).join(' ');
+  assert.match(codex, /-c model_providers\.aumatly_local\.stream_idle_timeout_ms=1800000/);
+  assert.match(configHermes({ modele: MODELE, contexte: 65536 }), /^agent:\n(?: {2}.+\n)* {2}local_stream_stale_timeout: 1800$/m);
 });
 
 test('OpenCode : modèle préparé d’Ollama, derrière le garde-fou de mémoire', () => {

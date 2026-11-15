@@ -14,7 +14,7 @@ import {
   activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
 } from '../scripts/paperclip-import.mjs';
 import { PAPERCLIP_PAQUET, alignerBrancheDepot, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
-import { configMoteur } from '../scripts/agents/moteurs.mjs';
+import { ENV_OPENCODE, configMoteur } from '../scripts/agents/moteurs.mjs';
 
 type Agent = {
   id: string; companyId: string; name: string; adapterType: string; status: string; lifecycleState: string;
@@ -500,6 +500,26 @@ test('chaque agent reçoit le moteur choisi pour sa classe, une seule écriture 
   assert.equal(agentDe('Décisionnaire').adapterType, 'opencode_local');
   assert.equal(agentDe('Décisionnaire').adapterConfig.model, 'aumatly/cerveau');
   assert.ok((agentDe('Décisionnaire').adapterConfig.env as Record<string, string>).PAPERCLIP_OPENCODE_PROVIDERS, 'réglages d’OpenCode remis');
+});
+
+test('agents OpenCode de l’équipe : la même patience que le banc face au modèle local, réglages du paquet gardés', async (t) => {
+  // 15 nov. 2026 : la séance du banc sous OpenCode abandonnait sa première requête à 5 minutes, deux fois de suite.
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  const equipe = () => paperclip.agents.filter((agent) => agent.companyId === first.societe.id);
+  assert.ok(equipe().length > 0);
+  for (const agent of equipe()) {
+    const env = agent.adapterConfig.env as Record<string, string>;
+    assert.equal(env.OPENCODE_CONFIG_CONTENT, ENV_OPENCODE.OPENCODE_CONFIG_CONTENT, agent.name);
+    assert.equal(env.OPENCODE_ALLOW_ALL_MODELS, 'true');
+    assert.ok(env.PAPERCLIP_OPENCODE_PROVIDERS, 'variables du paquet gardées');
+  }
+  paperclip.writes.length = 0;
+  await activerEquipe({ call, files, etat: { ...(await activerEquipe({ call, files, etat: first.etat })).etat } });
+  assert.deepEqual(paperclip.writes.filter((write) => write.startsWith('PATCH /api/agents/') && !write.endsWith('/permissions')), [], 'déjà en place : rien à réécrire');
 });
 
 test('l’équipe se retrouve même quand plus aucun agent n’est sous OpenCode, et la société du banc n’est jamais prise pour elle', async (t) => {

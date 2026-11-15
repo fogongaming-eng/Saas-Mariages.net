@@ -294,6 +294,40 @@ test('un agent du banc déjà créé reçoit les consignes à jour (protocole Pa
   assert.ok(consignes?.body.content.includes(PROTOCOLE_PAPERCLIP));
 });
 
+test('un agent du banc aux réglages changés est remis à jour, même quand Paperclip masque les valeurs d’env', async () => {
+  // Paperclip rend « ***REDACTED*** » pour chaque valeur d'env : sans empreinte, un délai changé dans
+  // OPENCODE_CONFIG_CONTENT ne serait jamais réécrit sur l'agent du banc.
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'bon' }, horloge);
+  const moteurs = { opencode: configMoteur('opencode', { modele: MODELE, commande: '/b/opencode-equipe', contexte: 65536 }) };
+  const masque = { type: 'plain', value: '***REDACTED***' };
+  const commeLeRendPaperclip = (config: Record<string, unknown>) => ({ ...config, env: Object.fromEntries(Object.keys((config.env ?? {}) as object).map((nom) => [nom, masque])) });
+  paperclip.societes.push({ id: 'banc', name: SOCIETE_BANC, status: 'active' });
+  paperclip.agents.push({
+    id: 'ancien', companyId: 'banc', name: 'Banc — OpenCode', status: 'idle', adapterType: 'opencode_local',
+    adapterConfig: commeLeRendPaperclip({ ...moteurs.opencode.adapterConfig, helloProbeTimeoutSec: 300 }), metadata: { aumatlyBanc: 'opencode' },
+  });
+  const lancer = () => lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'opencode', tache: 'analyse' }], moteurs, modele: MODELE, contexte: 65536,
+    dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; },
+    maintenant: () => horloge.t, log: () => {},
+  });
+  const reglages = () => paperclip.ecritures.filter((e) => e.method === 'PATCH' && e.route === '/api/agents/ancien' && e.body.adapterType);
+
+  await lancer();
+  const [reecriture] = reglages();
+  assert.ok(reecriture, 'réglages réécrits : l’agent n’en porte pas l’empreinte');
+  assert.equal(reecriture!.body.adapterConfig.env.OPENCODE_CONFIG_CONTENT, (moteurs.opencode.adapterConfig.env as Record<string, string>).OPENCODE_CONFIG_CONTENT);
+  assert.equal(reecriture!.body.metadata.aumatlyBanc, 'opencode', 'le moteur du banc reste noté sur l’agent');
+  assert.match(String(reecriture!.body.metadata.aumatlyReglages), /^[0-9a-f]{16}$/);
+
+  // Lancement suivant : Paperclip masque de nouveau les valeurs, l'empreinte est la même, rien n'est réécrit.
+  const agent = paperclip.agents.find((item) => item.id === 'ancien')!;
+  agent.adapterConfig = commeLeRendPaperclip({ ...moteurs.opencode.adapterConfig, helloProbeTimeoutSec: 300 });
+  await lancer();
+  assert.equal(reglages().length, 1);
+});
+
 test('une séance en échec est notée avec le message d’erreur de Paperclip', async () => {
   const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
   const paperclip = fauxPaperclip({ codex: 'plante' }, horloge);

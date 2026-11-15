@@ -20,6 +20,27 @@ export const CLASSES = ['cerveau', 'code', 'rapide'];
 export const MOTEUR_PAR_DEFAUT = 'opencode';
 
 /**
+ * Patience de chaque moteur avant la première réponse du modèle local : 30 minutes. Mesuré le 15 nov. 2026 sur le Mac
+ * de 16 Go : la première requête d'un agent (≈ 15 000 jetons à lire avant de répondre) dépasse souvent les 5 minutes
+ * qu'OpenCode et Codex accordent par défaut ; ils l'abandonnaient puis recommençaient. Même valeur pour tous : le banc
+ * d'essai compare les moteurs, pas leurs délais d'attente.
+ */
+export const DELAI_MODELE_LOCAL_MS = 30 * 60_000;
+
+/**
+ * Variables de chaque agent OpenCode, du banc comme de l'équipe.
+ * - OPENCODE_ALLOW_ALL_MODELS : pas de « opencode models » avant chaque séance ; c'est un OpenCode de plus en mémoire, et
+ *   la découverte d'Ollama par OpenCode 2 abandonne au bout d'une seconde quand l'ordinateur est chargé.
+ * - OPENCODE_CONFIG_CONTENT : OpenCode 2 attend 5 minutes les premiers octets d'une réponse (headerTimeout), puis
+ *   abandonne et recommence. L'adaptateur opencode_local de Paperclip fusionne cette configuration dans celle qu'il
+ *   prépare à chaque séance, sous la forme « provider » qu'OpenCode 2 convertit (options → settings).
+ */
+export const ENV_OPENCODE = Object.freeze({
+  OPENCODE_ALLOW_ALL_MODELS: 'true',
+  OPENCODE_CONFIG_CONTENT: JSON.stringify({ provider: { ollama: { options: { headerTimeout: DELAI_MODELE_LOCAL_MS } } } }),
+});
+
+/**
  * Registre des moteurs, dans l'ordre de préférence à résultats égaux. `contexteMin` : contexte du modèle local en dessous
  * duquel le moteur ne travaille pas correctement (Hermes refuse les outils sous 64 000 jetons avec Ollama).
  */
@@ -75,6 +96,7 @@ export function configHermes({ modele, contexte, ollama = OLLAMA_OPENAI }) {
     `  context_length: ${contexte}`,
     'agent:',
     '  max_turns: 90',
+    `  local_stream_stale_timeout: ${DELAI_MODELE_LOCAL_MS / 1000}`,
     '',
   ].join('\n');
 }
@@ -90,7 +112,7 @@ export function configMoteur(id, { modele, commande, contexte, hermesHome, ollam
   if (id === 'opencode') {
     return {
       adapterType: 'opencode_local',
-      adapterConfig: { ...commun, model: `ollama/${modele}`, command: commande, dangerouslySkipPermissions: true },
+      adapterConfig: { ...commun, model: `ollama/${modele}`, command: commande, dangerouslySkipPermissions: true, env: { ...ENV_OPENCODE } },
     };
   }
   if (id === 'hermes') {
@@ -112,6 +134,7 @@ export function configMoteur(id, { modele, commande, contexte, hermesHome, ollam
           '-c', `model_providers.${fournisseur}.name="Ollama sur cet ordinateur (Aumatly)"`,
           '-c', `model_providers.${fournisseur}.base_url="${ollama}"`,
           '-c', `model_providers.${fournisseur}.wire_api="responses"`,
+          '-c', `model_providers.${fournisseur}.stream_idle_timeout_ms=${DELAI_MODELE_LOCAL_MS}`,
           '-c', `model_context_window=${contexte}`,
         ],
       },
