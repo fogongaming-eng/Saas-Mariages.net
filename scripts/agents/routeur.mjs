@@ -61,6 +61,12 @@ const DAILY = /per[-_ ]?day|daily|perday|free-models-per-day/i;
 /** File d'attente simple : `max` requêtes à la fois, les suivantes attendent leur tour dans l'ordre. */
 class Gate {
   constructor(max) { this.max = max; this.active = 0; this.waiting = []; }
+  /** Sans attendre : vrai si une place était libre (et elle est prise). */
+  tryAcquire() {
+    if (this.active >= this.max) return false;
+    this.active += 1;
+    return true;
+  }
   async acquire() {
     if (this.active < this.max) { this.active += 1; return; }
     await new Promise((resolve) => this.waiting.push(resolve));
@@ -304,8 +310,11 @@ export function createRouter({
       if ((state.indisponibles[`${entry.fournisseur}/${entry.modele}`] ?? 0) > at) continue;
       if (provider.parMinute && overRate(entry.fournisseur, provider.parMinute, at)) { attempts.push(`${provider.nom} : limite à la minute`); continue; }
 
+      // Le modèle local est le dernier recours : on y attend son tour. Un fournisseur en ligne limité à N requêtes à la
+      // fois (Ollama Cloud gratuit : une) passe la main au suivant quand il est occupé, au lieu de faire attendre.
       const gate = gateFor(entry.fournisseur, provider);
-      if (gate) await gate.acquire();
+      if (gate && provider.local) await gate.acquire();
+      else if (gate && !gate.tryAcquire()) { attempts.push(`${provider.nom} : occupé`); continue; }
       try {
         recent.get(entry.fournisseur)?.push(now()) ?? recent.set(entry.fournisseur, [now()]);
         count(entry.fournisseur);

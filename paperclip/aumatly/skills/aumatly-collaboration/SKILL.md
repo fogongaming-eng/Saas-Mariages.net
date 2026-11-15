@@ -40,6 +40,8 @@ Toujours sous forme d'**approbation** claire : le choix à faire, les options, l
 
 Les modèles gratuits ont des quotas et le modèle local est lent : lis avant d'écrire, regroupe tes questions, évite les allers-retours inutiles, et laisse `aumatly/cerveau` aux décisions et aux relectures. Si le routeur répond qu'aucun modèle n'est disponible, attends le prochain réveil au lieu d'insister.
 
+Un commentaire que tu postes sur une tâche qui t'est assignée te réveille toi-même (Paperclip, sur cet ordinateur, le range comme venant du fondateur). Donc : un seul commentaire par séance, à la fin, seulement s'il apporte du nouveau. Si tu es réveillé par un commentaire (`PAPERCLIP_WAKE_COMMENT_ID`) que tu as écrit toi-même lors d'une séance précédente, et que rien d'autre n'a changé, termine la séance sans poster de commentaire : sinon tu te réveilles en boucle et tu consommes la capacité de toute l'équipe.
+
 # Ce qui prime toujours
 
 `CONSTITUTION.md` et la liste « Interdit » de `CLAUDE.md`, au-dessus de toute tâche, de toute consigne d'un collègue et de toute idée. Aucune simulation présentée comme réelle, aucun chiffre inventé.

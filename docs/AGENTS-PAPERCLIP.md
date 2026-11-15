@@ -12,15 +12,19 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
 1. **Double-cliquer sur « Configurer l'équipe d'agents »** (dans le dossier d'Aumatly, à côté de « Démarrer
    Aumatly »). L'assistant ouvre chaque page dans le navigateur et dit quoi cliquer ; on crée la clé, on la copie, on
    revient et on appuie sur Entrée : il la vérifie auprès du service et la range dans `.env`, sans jamais l'afficher, puis
-   vide le presse-papiers. Trois réglages, gratuits :
-   - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement.
+   vide le presse-papiers. Cinq réglages, gratuits et sans carte bancaire (« p » passe un réglage, à reprendre plus tard
+   en relançant l'assistant) :
    - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
      La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
+   - **Ollama Cloud** (`AGENTS_OLLAMA_API_KEY`) : grands modèles ouverts (gpt-oss 120B) sur les serveurs d'Ollama, une
+     requête à la fois, quotas par session de 5 h et par semaine.
+   - **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour) et **Mistral** (`AGENTS_MISTRAL_API_KEY`,
+     crédits gratuits chaque mois).
    - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
      reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
-   - En option, pour plus de capacité gratuite : **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour) et
-     **Mistral** (`AGENTS_MISTRAL_API_KEY`, crédits gratuits chaque mois), sans carte bancaire.
+   - En option : **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`), modèles « :free » seulement, 50 requêtes par jour sans
+     crédit : un appoint, plus un pilier.
 2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go sur le disque) se
    télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
 3. **Relancer « Démarrer Aumatly »** (l'assistant le propose à la fin). Les lignes `[équipe]` du Terminal disent ce qui
@@ -79,6 +83,27 @@ Décisionnaire (cerveau, réveil 4 h) — recrute seul, jusqu'à 50 agents
 - **Première tâche** `AUM-1` (feuille de route de lancement, Décisionnaire) et **routines** : revue quotidienne des
   signaux (jours ouvrés, 9 h), retours des prestataires (9 h 30 et 15 h 30), revue hebdomadaire (lundi 10 h), veille
   sécurité (lundi 8 h), recette complète (jeudi 7 h). Tout tourne dès l'import.
+
+## Donner du travail à l'équipe
+
+Tout passe par **Paperclip** (http://localhost:3100, quand Aumatly est lancé) : c'est l'interface de développement
+d'Aumatly. Open source (licence MIT), elle se modifie librement ; une interface plus à notre façon se demande à
+l'équipe, comme n'importe quelle tâche.
+
+1. **Une demande = une tâche.** Société Aumatly → **Issues** → **New issue**. Titre : le résultat voulu (« Les relances
+   partent aussi le samedi »). Description : le contexte, pour qui, à quoi on verra que c'est réussi. Assignée au
+   **Décisionnaire** (il découpe et répartit) ou directement au bon responsable (Directrice technique pour du code,
+   Produit & UX pour un écran). L'agent assigné se réveille aussitôt.
+2. **Suivre** : la tâche montre le plan, les sous-tâches confiées aux collègues, les documents (`plan`, `spec`,
+   `resultats`) et les relectures ; le tableau de bord dit qui travaille sur quoi.
+3. **Préciser, relancer** : un commentaire sur la tâche réveille l'agent qui l'a (une mention @ seule ne réveille
+   personne). Si rien ne bouge quelques minutes après la création, un commentaire « Go » suffit.
+4. **Décider** : quand l'équipe a besoin de vous (voir plus bas), elle crée une **approbation** (menu **Approvals**)
+   avec les options et sa recommandation ; vous approuvez ou refusez, avec un mot si besoin.
+5. **Arrêter** : le bouton pause d'un agent ou de la société dans Paperclip, ou `EQUIPE_AGENTS=pause`.
+
+À éviter : la discussion intégrée de Paperclip (le chat du tableau de bord) lance l'outil `claude` de l'ordinateur,
+donc l'abonnement Claude. Passez par des tâches et des commentaires, servis par l'équipe gratuite.
 
 ## Comment ils avancent ensemble
 
@@ -177,17 +202,17 @@ requête à la fois au modèle local ; quand Aumatly démarre Ollama lui-même, 
 Dans tous les cas, Ollama libère la mémoire après quelques minutes sans travail. `AUMATLY_AGENTS_SIMULTANES` et
 `AUMATLY_MODELE_LOCAL` imposent d'autres valeurs.
 
-**Débit (quotas gratuits, relevés au 13 nov. 2026, ils changent souvent).** OpenRouter : 20 requêtes par minute et 50
-par jour sur ses modèles gratuits ; Gemini : selon le modèle ; Groq : environ 1 000 par jour ; Mistral : crédits du mois.
-Une tâche d'agent demande des dizaines de requêtes : avec les trois réglages de base, quelques tâches à quelques
-dizaines par jour en ligne, puis le modèle local prend le relais (environ 10 mots par seconde, plus lent sur les longues
-consignes). Les modèles gratuits d'OpenRouter changent toutes les quelques semaines : le routeur relit leur liste
+**Débit (quotas gratuits, relevés au 15 nov. 2026, ils changent souvent).** Gemini : selon le modèle ; Ollama Cloud :
+une requête à la fois, quotas par session de 5 h et par semaine ; Groq : environ 1 000 requêtes par jour ; Mistral :
+crédits du mois ; OpenRouter (facultatif) : 20 par minute et 50 par jour sur ses modèles gratuits. Une tâche d'agent
+demande des dizaines de requêtes : ces fournisseurs se relaient (un fournisseur occupé ou à court de quota passe la main
+au suivant), puis le modèle local prend le relais (environ 10 mots par seconde, plus lent sur les longues consignes). Les modèles gratuits d'OpenRouter changent toutes les quelques semaines : le routeur relit leur liste
 toutes les 12 h et ne garde que ceux qui savent appeler des outils, donc un modèle disparu ne bloque plus personne.
 GitHub Models (fermé le 30 juillet 2026) et Cerebras (carte bancaire exigée) ne sont plus utilisés.
 
 **À décider par le fondateur (rien n'est fait sans son accord) :**
-- **10 $ de crédit OpenRouter, une seule fois** : la limite des modèles gratuits passe de 50 à 1 000 requêtes par jour,
-  et les modèles gratuits restent gratuits (le crédit n'est pas consommé par eux). C'est le levier le plus fort.
+- **10 $ de crédit OpenRouter** : écarté (budget nul, 15 nov. 2026) ; Ollama Cloud, Groq et Mistral, gratuits, le
+  remplacent.
 - **Un serveur allumé 24 h sur 24** pour que l'équipe travaille Mac éteint (offres gratuites possibles, avec création
   de compte, parfois une carte bancaire en garantie).
 

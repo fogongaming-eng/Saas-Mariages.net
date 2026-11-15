@@ -137,6 +137,32 @@ test('modèle local : une seule requête à la fois, les autres attendent leur t
   assert.equal(local.calls.length, 5);
 });
 
+test('fournisseur en ligne limité à une requête à la fois (Ollama Cloud gratuit) : occupé, il passe la main au suivant sans attendre', async (t) => {
+  const cloud = await fakeProvider(async (_req, res) => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(completion('cloud'));
+  });
+  const next = await fakeProvider(ok('suivant'));
+  const router = await startRouter({
+    port: 0,
+    config: {
+      fournisseurs: {
+        cloud: { nom: 'Ollama Cloud', url: cloud.url, cles: ['CLE_CLOUD'], simultanes: 1 },
+        next: { nom: 'Suivant', url: next.url, cles: ['CLE_NEXT'] },
+      },
+      classes: { cerveau: [{ fournisseur: 'cloud', modele: 'gpt-oss:120b' }, { fournisseur: 'next', modele: 'm' }] },
+    },
+    env: { CLE_CLOUD: 'c', CLE_NEXT: 'n' },
+  });
+  t.after(async () => { await router.close(); await cloud.close(); await next.close(); });
+  const responses = await Promise.all([ask(router.port, 'cerveau'), ask(router.port, 'cerveau')]);
+  assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+  assert.deepEqual(responses.map((response) => response.headers.get('x-aumatly-fournisseur')).sort(), ['cloud', 'next']);
+  assert.equal(cloud.maxActive(), 1, 'jamais deux requêtes en même temps : l’offre gratuite le refuserait');
+  assert.equal(cloud.calls.length, 1);
+});
+
 test('classes, état, jeton et classe inconnue', async (t) => {
   const local = await fakeProvider(ok('locale'));
   const cfg = { fournisseurs: { local: { nom: 'Ollama (ce Mac)', url: local.url, local: true } }, classes: { cerveau: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }], code: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }], rapide: [{ fournisseur: 'local', modele: 'qwen3.5:9b' }] } };
@@ -228,6 +254,17 @@ test('budget nul : la clé Gemini du produit (facturée) ne sert jamais à l’�
   assert.equal(cfg.fournisseurs.github, undefined, 'GitHub Models est fermé depuis le 30 juillet 2026');
   assert.ok(Object.values(cfg.classes).flat().every((entry) => entry.fournisseur !== 'github'));
   assert.equal((cfg.fournisseurs.cerebras as { actif?: boolean }).actif, false, 'Cerebras exige une carte bancaire : désactivé');
+  const cloud = cfg.fournisseurs.ollamacloud as { url?: string; cles?: string[]; simultanes?: number; local?: boolean } | undefined;
+  assert.equal(cloud?.url, 'https://ollama.com/v1', 'Ollama Cloud : alternative gratuite à OpenRouter');
+  assert.deepEqual(cloud?.cles, ['AGENTS_OLLAMA_API_KEY']);
+  assert.equal(cloud?.simultanes, 1, 'une requête à la fois sur l’offre gratuite');
+  assert.notEqual(cloud?.local, true);
+  for (const [name, chain] of Object.entries(cfg.classes)) {
+    assert.ok(chain.some((entry) => entry.fournisseur === 'ollamacloud'), `${name} : Ollama Cloud dans la chaîne`);
+    const firstOpenRouter = chain.findIndex((entry) => entry.fournisseur === 'openrouter');
+    const firstFree = chain.findIndex((entry) => ['groq', 'ollamacloud'].includes(entry.fournisseur));
+    assert.ok(firstOpenRouter === -1 || firstFree < firstOpenRouter, `${name} : Groq ou Ollama Cloud passent avant OpenRouter (50 requêtes par jour)`);
+  }
   const discovery = (cfg.fournisseurs.openrouter as { decouverte?: { url: string; outils: boolean; contexteMin: number } }).decouverte;
   assert.equal(discovery?.url, 'https://openrouter.ai/api/v1/models', 'liste des modèles gratuits du moment');
   assert.equal(discovery?.outils, true, 'seulement des modèles qui savent appeler des outils (les agents en ont besoin)');

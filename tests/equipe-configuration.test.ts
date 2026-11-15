@@ -11,7 +11,7 @@ const OPENROUTER = `sk-or-v1-${'a'.repeat(64)}`;
 const GEMINI = `AIza${'B'.repeat(35)}`;
 const GITHUB = `github_pat_${'C'.repeat(82)}`;
 const DEPOT = { proprietaire: 'fogongaming-eng', nom: 'Saas-Mariages.net' };
-const step = (cle: string) => etapes({ depot: DEPOT }).find((item) => item.cle === cle)!;
+const step = (cle: string) => [...etapes({ depot: DEPOT }), ...etapesFacultatives()].find((item) => item.cle === cle)!;
 
 function fakeFetch(routes: Record<string, { status: number; body?: unknown; headers?: Record<string, string> }>) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
@@ -97,17 +97,38 @@ test('GitHub : accès au dépôt vérifié et échéance annoncée, sans autre a
   assert.match(String(missing.raison), /Only select repositories/);
 });
 
-test('capacité en plus, facultative : Groq et Mistral, gratuits sans carte, vérifiés auprès du service', async () => {
-  const extra = etapesFacultatives();
-  assert.deepEqual(extra.map((item) => item.cle), ['AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY']);
+test('sans payer OpenRouter : Gemini, Ollama Cloud, Groq et Mistral de base, OpenRouter en option', () => {
+  assert.deepEqual(etapes({ depot: DEPOT }).map((item) => item.cle), [
+    'AGENTS_GEMINI_API_KEY', 'AGENTS_OLLAMA_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_GITHUB_TOKEN',
+  ]);
+  assert.deepEqual(etapesFacultatives().map((item) => item.cle), ['AGENTS_OPENROUTER_API_KEY']);
+});
+
+test('Groq et Mistral : gratuits sans carte, vérifiés auprès du service', async () => {
   const { impl, calls } = fakeFetch({ 'https://api.groq.com/openai/v1/models': { status: 200 }, 'https://api.mistral.ai/v1/models': { status: 200 } });
   const groq = `gsk_${'D'.repeat(52)}`;
   const mistral = 'E'.repeat(32);
-  assert.equal((await verifierEtape(extra[0]!, groq, { env: {}, fetch: impl })).ok, true);
-  assert.equal((await verifierEtape(extra[1]!, mistral, { env: {}, fetch: impl })).ok, true);
+  assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), groq, { env: {}, fetch: impl })).ok, true);
+  assert.equal((await verifierEtape(step('AGENTS_MISTRAL_API_KEY'), mistral, { env: {}, fetch: impl })).ok, true);
   assert.deepEqual(calls.map((call) => [call.url, call.headers.authorization]), [
     ['https://api.groq.com/openai/v1/models', `Bearer ${groq}`],
     ['https://api.mistral.ai/v1/models', `Bearer ${mistral}`],
   ]);
-  assert.equal((await verifierEtape(extra[0]!, mistral, { env: {}, fetch: impl })).ok, false, 'une clé Mistral n’est pas une clé Groq');
+  assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), mistral, { env: {}, fetch: impl })).ok, false, 'une clé Mistral n’est pas une clé Groq');
+});
+
+test('Ollama Cloud : la clé est essayée sur l’adresse que l’équipe utilisera, avec un appel minuscule', async () => {
+  const requests: { url: string; body: string; authorization?: string }[] = [];
+  const impl = async (url: string, init: { headers?: Record<string, string>; body?: string } = {}) => {
+    requests.push({ url, body: String(init.body ?? ''), authorization: init.headers?.authorization });
+    return new Response('{}', { status: url === 'https://ollama.com/v1/chat/completions' ? 200 : 404 });
+  };
+  const key = `${'f'.repeat(32)}.${'G'.repeat(24)}`;
+  const result = await verifierEtape(step('AGENTS_OLLAMA_API_KEY'), key, { env: {}, fetch: impl });
+  assert.equal(result.ok, true);
+  assert.equal(requests[0]!.url, 'https://ollama.com/v1/chat/completions');
+  assert.equal(requests[0]!.authorization, `Bearer ${key}`);
+  assert.equal(JSON.parse(requests[0]!.body).max_tokens, 1, 'un seul mot demandé : le quota gratuit est préservé');
+  const refused = async () => new Response('{"error":"unauthorized"}', { status: 401 });
+  assert.equal((await verifierEtape(step('AGENTS_OLLAMA_API_KEY'), key, { env: {}, fetch: refused })).ok, false);
 });
