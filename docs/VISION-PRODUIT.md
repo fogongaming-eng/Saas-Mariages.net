@@ -38,6 +38,7 @@ chaque environnement. On ne développe pas plusieurs logiciels indépendants.
 | 14 nov. 2026 | **Les cases du calendrier servent l'animation de bienvenue, et seulement elle** ; le reste du site reste professionnel et clair (pas d'esthétique « tout en cases »). | Mise en route en trois étapes, page introuvable et chargement sobres ; pas d'icônes dessinées en cases. |
 | 14 nov. 2026 | Le logo actuel reste en place ; un logo typographique viendra plus tard. | Ne pas toucher au logo d'ici là. |
 | 14 nov. 2026 | Le halo violet et cyan qui suivait la souris sur tout le site est retiré. | Fait : la lumière reste au focus et aux états, comme le veut la charte. |
+| 14 nov. 2026 | **L'équipe d'agents sort de l'abonnement Claude** et travaille « en 1 pour 50 » : des agents qui se confient leurs tâches, partagent leurs données et avancent ensemble vers un seul but, développer Aumatly ; le fondateur n'est sollicité que pour une nouvelle fonctionnalité ou ce que la constitution lui réserve. Sur son Mac d'abord (16 Go), clés gratuites OpenRouter et Google AI Studio, le Décisionnaire recrute seul jusqu'à 50 agents. | Fait : 21 agents sur OpenCode et le routeur de modèles d'Aumatly (modèles gratuits puis Ollama), lancés et tenus à jour par « Démarrer Aumatly » ; voir `docs/AGENTS-PAPERCLIP.md`. Budget nul : jamais la clé Gemini facturée du produit. |
 
 ## 3. Cartographie
 
@@ -58,7 +59,7 @@ Les familles sont des ensembles de fonctions, pas des applications séparées. �
 | Intelligence | Recommandations (ce qu'il faut changer pour signer plus) | idée | Rapports, historique | Produit & UX, Croissance | moyenne |
 | Agents | `runAgent` tracé et plafonné, arrêt d'urgence | fait | — | Directrice technique, Sécurité | — |
 | Agents | Tri Gmail, réponses préparées, relances | fait | `runAgent`, Temporal | Intégrations Google | — |
-| Agents | Équipe de développement (Paperclip) | fait, en pause | `AGENTS_API_TOKEN` | Décisionnaire | — |
+| Agents | Équipe de développement (Paperclip, hors Claude, 21 agents qui se coordonnent) | fait, démarrée avec Aumatly | Clés gratuites de l'équipe, Ollama, jeton GitHub dans Paperclip, `AGENTS_API_TOKEN` | Décisionnaire | — |
 | Agents | Workflows d'agents pour le prestataire (orchestration visible, réglable) | décidé | Centre des automatisations, journal des validations | Directrice technique, Produit & UX | très haute |
 | Flow | Identification des appels (Android) et alerte sur l'ordinateur | fait | Adresse https | Dev Android | — |
 | Flow | Dossier client glissé vers un autre appareil, choix de ce qu'on envoie, appel repris sur l'ordinateur | idée, prototype en cours chez le fondateur | Appairage des appareils (fait pour Android) | Dev Android, Dev web | haute |

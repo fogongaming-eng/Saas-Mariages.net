@@ -561,3 +561,20 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   appliquée au prochain lancement). Corrigé à l'intégration : retirer un appareil échouait s'il avait des transferts,
   un numéro trop long faisait échouer l'enregistrement, l'adresse « transférer » portait un accent ; destinataire et
   demande vérifiés dans l'équipe, chaque requête filtrée par équipe. Tests serveur et de bout en bout (49 parcours).
+- 2026-11-15 — Équipe d'agents ouverte, hors de l'abonnement Claude (demande du fondateur du 14 nov., 23 h 28 et 23 h 38) :
+  21 agents dans Paperclip (direction, technique, qualité, sécurité, produit, croissance, mémoire), chacun sur OpenCode
+  et le routeur de modèles d'Aumatly (`scripts/agents/routeur.mjs`, 127.0.0.1:4141) qui enchaîne les quotas gratuits
+  (Gemini, OpenRouter « :free », puis Mistral, Cerebras, Groq, GitHub Models, NVIDIA si leurs clés sont posées) et finit
+  toujours par le modèle local d'Ollama, une requête à la fois ; jamais la clé Gemini facturée du produit. Les agents se
+  confient des sous-tâches, se relisent et partagent ce qu'ils apprennent (compétence `aumatly-collaboration`,
+  `docs/equipe/`) ; le Décisionnaire recrute seul jusqu'à 50 agents ; le fondateur n'est sollicité que pour une nouvelle
+  fonctionnalité ou ce que la constitution lui réserve. « Démarrer Aumatly » lance le routeur, Ollama (modèle
+  `qwen3.5:9b` téléchargé une fois, puis `aumatly-local` à grand contexte) et Paperclip (version vérifiée), importe
+  l'équipe ou la met à jour en place quand `paperclip/aumatly/` change, règle réveils et droits, réveille le
+  Décisionnaire, archive l'ancienne équipe sous Claude et rappelle le jeton GitHub manquant ; `EQUIPE_AGENTS=pause` met
+  la société en pause. Vérifié sur un vrai Paperclip (2026.1106.0) : import, mise à jour, vérification de chaque agent
+  par OpenCode jusqu'au modèle, réveil, pause et reprise. Reste au fondateur : ses clés gratuites dans `.env` et le
+  jeton GitHub dans Paperclip. Doc : `docs/AGENTS-PAPERCLIP.md`. Plan : `docs/superpowers/plans/2026-11-15-equipe-ouverte.md`.
+- 2026-11-15 — Application Android : la compilation signée échouait sur GitHub depuis l'intégration des transferts
+  d'appels (style de bouton « FilledButton » inexistant dans Material 1.12). Le bouton plein utilise
+  `Widget.Material3.Button` ; un test vérifie chaque style Material 3 des écrans (`tests/android-ressources.test.ts`).

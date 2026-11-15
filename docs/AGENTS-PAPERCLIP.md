@@ -1,29 +1,122 @@
-# Équipe d'agents Aumatly (Paperclip)
+# Équipe d'agents Aumatly (Paperclip, hors Claude)
 
-Aumatly est accompagné d'une équipe d'agents IA qui écoute les prestataires, décide, développe, teste et livre. Elle tourne dans **Paperclip** (orchestrateur d'agents open source) sur le Mac du fondateur, avec l'abonnement Claude déjà connecté sur ce Mac. Elle travaille sur une copie du dépôt clonée par Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jamais dans le dossier du fondateur.
+Aumatly est développé en continu par une équipe d'agents IA qui écoute les prestataires, décide, développe, teste,
+relit et livre. Elle travaille dans **Paperclip** (orchestrateur d'agents open source) sur le Mac du fondateur,
+**sans l'abonnement Claude** (décision du fondateur, 14 nov. 2026) : chaque agent passe par **OpenCode** et par le
+**routeur de modèles d'Aumatly**, qui enchaîne des modèles gratuits en ligne puis le modèle local d'**Ollama**. Avec
+Ollama installé, elle ne s'arrête donc jamais faute de quota, et elle ne coûte rien. Elle travaille sur une copie du dépôt clonée par
+Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jamais dans le dossier du fondateur.
+
+## Mettre en route (une fois)
+
+1. **Deux clés gratuites** dans le `.env` d'Aumatly (vous seul les collez ; aucun agent ne les lit ni ne les affiche) :
+   - `AGENTS_GEMINI_API_KEY` : Google AI Studio → « Get API key », dans un projet **sans facturation**. La clé Gemini
+     du produit (`GEMINI_API_KEY`, facturée) ne sert jamais à l'équipe.
+   - `AGENTS_OPENROUTER_API_KEY` : openrouter.ai → Keys. Seuls les modèles « :free » sont utilisés.
+   - Facultatif, gratuit aussi, plus de capacité : `AGENTS_MISTRAL_API_KEY`, `AGENTS_CEREBRAS_API_KEY`,
+     `AGENTS_GROQ_API_KEY`, `AGENTS_GITHUB_MODELS_TOKEN`, `AGENTS_NVIDIA_API_KEY`.
+2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go, adapté à 16 Go de
+   mémoire) se télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
+3. **Relancer « Démarrer Aumatly »**. Les lignes `[équipe]` du Terminal disent ce qui se passe ; l'équipe est visible
+   dans Paperclip : http://localhost:3100.
+4. **Un jeton GitHub dans Paperclip** (obligatoire : le dépôt est privé et Paperclip ne se sert pas des accès git du
+   Mac) : sur GitHub, un jeton à accès fin limité au dépôt `Saas-Mariages.net` (contenu et demandes de fusion en
+   lecture et écriture), rangé dans Paperclip → Aumatly → Secrets sous le nom `GITHUB_TOKEN`. Tant qu'il manque, le
+   lancement le rappelle.
+
+À chaque lancement, « Démarrer Aumatly » (`scripts/agents/equipe.mjs`), en parallèle de l'application :
+
+- démarre le routeur de modèles (`http://127.0.0.1:4141`, cet ordinateur seulement) ;
+- démarre Ollama s'il est installé et éteint, télécharge le modèle s'il manque, puis prépare `aumatly-local` (le même
+  modèle avec un contexte de 32 768 jetons, nécessaire aux consignes et aux outils d'un agent) ;
+- démarre Paperclip s'il ne répond pas, dans la version vérifiée avec ce paquet (`paperclipai@2026.1106.0`, avec un
+  Node 24 téléchargé à part si celui du Mac est plus ancien) ;
+- met l'équipe en route : import la première fois, mise à jour en place quand `paperclip/aumatly/` a changé, réveils
+  et droits selon le paquet, puis réveil du Décisionnaire dès que Paperclip a vérifié qu'il répond.
+
+Rien de cela ne bloque l'application : ce qui manque est dit en clair et Aumatly démarre quand même. Journaux :
+`.data/routeur.log`, `.data/ollama.log`, `.data/paperclip.log` ; état de la dernière mise en route :
+`~/.aumatly/equipe.json`. Fermer Aumatly arrête aussi ce qu'il a lancé (routeur, Ollama, Paperclip).
 
 ## L'équipe
 
-Société **Aumatly** dans Paperclip (http://localhost:3100, tâches préfixées `AUM`), décrite dans le dossier `paperclip/aumatly/` de ce dépôt (format ouvert `agentcompanies/v1`).
+Société **Aumatly** dans Paperclip (tâches préfixées `AUM`), décrite dans `paperclip/aumatly/` (format ouvert
+`agentcompanies/v1`). Entre parenthèses, la classe de modèle et la fréquence du réveil automatique ; les autres
+agents se réveillent quand on leur confie une tâche, leur répond ou leur demande une relecture.
 
 ```
-Décisionnaire (direction générale, Claude Opus 5.5)
-├── Directrice technique (Claude Opus 5.5)
-│   ├── Dev web (Claude Sonnet 5.5)
-│   ├── Dev Android (Claude Sonnet 5.5)
-│   ├── Intégrations Google (Claude Sonnet 5.5)
-│   └── QA & recette (Claude Sonnet 5.5)
-├── Sécurité & conformité (Claude Opus 5.5) — peut bloquer une livraison
-├── Produit & UX (Claude Sonnet 5.5)
-│   └── Support & retours (Claude Sonnet 5.5)
-└── Croissance (Claude Sonnet 5.5)
+Décisionnaire (cerveau, réveil 4 h) — recrute seul, jusqu'à 50 agents
+├── Croissance (cerveau, réveil 24 h)
+│   └── Contenu (rapide)
+├── Directrice technique (cerveau, réveil 2 h)
+│   ├── Architecte (cerveau)
+│   ├── Dev Android (code)
+│   ├── Dev connecteurs (code)
+│   ├── Dev IA produit (code)
+│   ├── Dev web interface (code)
+│   ├── Dev web serveur (code)
+│   ├── DevOps (code)
+│   ├── Intégrations Google (code)
+│   └── QA & recette (cerveau, réveil 4 h)
+│       ├── Relecteur de code (cerveau)
+│       └── Testeur de bout en bout (code)
+├── Mémoire de l'équipe (rapide, réveil 24 h)
+├── Produit & UX (cerveau, réveil 4 h)
+│   ├── Designer UI (code)
+│   ├── Rédacteur (rapide)
+│   └── Support & retours (rapide, réveil 6 h)
+└── Sécurité & conformité (cerveau, réveil 24 h)
 ```
 
-- **Règles** : `CONSTITUTION.md` et `CLAUDE.md` priment (Claude Code les lit à chaque démarrage dans le dépôt). Aucune simulation, aucun chiffre inventé ; tout ce qui est risqué (Google, données personnelles, prix, paiement, textes juridiques) passe par l'accord du fondateur.
-- **Compétences** : `aumatly-produit` (le produit, ses clients, ses contraintes), `aumatly-code` (travailler dans le dépôt), `aumatly-livraison` (définition de « terminé », niveaux de risque, revues, fusion, retour arrière), `aumatly-signaux` (lire l'usage réel et répondre aux retours), plus les compétences de fonctionnement de Paperclip (tâches, plans, mémoire).
-- **Projet** « Produit Aumatly » : chaque tâche de code se fait sur une branche `agents/…` partie de `plan-de-controle`, avec tests, revue et demande de fusion vers `plan-de-controle`.
-- **Première tâche** : `AUM-1 Établir la feuille de route de lancement` (Décisionnaire), en attente.
-- **Routines** : revue quotidienne des signaux (jours ouvrés, 9 h), retours des prestataires (9 h 30 et 15 h 30), revue hebdomadaire et nouvelles idées (lundi 10 h), veille sécurité (lundi 8 h), recette complète (jeudi 7 h).
+- **Règles** : `CONSTITUTION.md` et `CLAUDE.md` priment (OpenCode lit `AGENTS.md`, qui y renvoie). Aucune simulation,
+  aucun chiffre inventé.
+- **Compétences du paquet** : `aumatly-collaboration` (travailler ensemble, voir plus bas), `aumatly-produit`,
+  `aumatly-code`, `aumatly-livraison`, `aumatly-signaux`, plus celles de Paperclip (tâches, plans, mémoire).
+- **Projet** « Produit Aumatly » : chaque changement se fait sur une branche `agents/…` partie de `plan-de-controle`,
+  passe les tests (`npm test`, typecheck, e2e, vérification GitHub) et la relecture d'un autre agent avant fusion.
+- **Première tâche** `AUM-1` (feuille de route de lancement, Décisionnaire) et **routines** : revue quotidienne des
+  signaux (jours ouvrés, 9 h), retours des prestataires (9 h 30 et 15 h 30), revue hebdomadaire (lundi 10 h), veille
+  sécurité (lundi 8 h), recette complète (jeudi 7 h). Tout tourne dès l'import.
+
+## Comment ils avancent ensemble
+
+La compétence `aumatly-collaboration` fixe les règles communes :
+
+- **Se confier du travail** : une sous-tâche assignée au collègue qui sait faire (il se réveille aussitôt), ou un
+  commentaire suivi d'un passage de relais. Une simple mention ne réveille personne.
+- **Partager ce qu'on sait** : les documents de la tâche (`plan`, `spec`, `resultats`) pendant le travail ; ce qui doit
+  durer dans `docs/equipe/` (`MEMOIRE.md`, `DECISIONS.md`, `CARTE-DU-CODE.md`), lus au début de chaque tâche.
+- **Se relire** : « en revue » avant « terminé », relecture par Relecteur de code et QA (Sécurité si c'est sensible,
+  Produit & UX si un écran change). Personne ne fusionne son propre travail.
+- **Lever les blocages** : statut « bloqué », ce qui manque, et une sous-tâche à la personne qui peut le lever.
+- **Le Décisionnaire recrute** quand une équipe a plus de travail qu'elle ne peut en faire, jusqu'à 50 agents.
+
+**Vous n'êtes sollicité que pour** une nouvelle fonctionnalité (décision produit) ou ce que la constitution vous
+réserve (sécurité des comptes, autorisations Google, données personnelles et leur suppression, paiement, prix et
+forfaits, textes juridiques, publication publique, dépense d'argent) : une **approbation** dans Paperclip, avec le
+choix, les options et la recommandation de l'équipe.
+
+## Modèles : jamais bloqués, jamais facturés
+
+Trois classes, chacune avec sa liste de repli (`paperclip/routeur.json`) : `cerveau` (décider, planifier, relire),
+`code` (écrire et corriger), `rapide` (textes, tri). Le routeur essaie les modèles gratuits dont une clé d'équipe est
+présente, met en pause un fournisseur saturé le temps qu'il indique (jusqu'au lendemain pour un quota du jour), et
+finit toujours par le modèle local, une requête à la fois pour ne pas écraser le Mac. Aucun contenu de requête n'est
+enregistré. État en direct : http://127.0.0.1:4141/sante.
+
+Claude reste possible, jamais par l'abonnement : clé d'API `AGENTS_ANTHROPIC_API_KEY` et `"actif": true` pour le
+fournisseur `claude` dans `paperclip/routeur.json`. C'est payant à l'usage : votre décision.
+
+## Pause, arrêt, mise à jour
+
+- **Pause** : `EQUIPE_AGENTS=pause` dans `.env`, puis relancer → la société passe en pause dans Paperclip. Retirer la
+  ligne et relancer la remet au travail. Une pause décidée dans Paperclip (société ou agent) est respectée.
+- **Mise à jour** : quand `paperclip/aumatly/` change (mise à jour du dépôt), le lancement suivant met l'équipe à jour
+  en place : consignes, compétences, agents manquants recréés, réveils et droits. La société, ses tâches et ses
+  échanges restent. Le dépôt fait foi : une consigne changée dans le dépôt remplace celle de Paperclip.
+- **Aucun agent ne modifie ses propres consignes** (`paperclip/aumatly/`, `paperclip/routeur.json`) ni `CONSTITUTION.md`
+  ou `CLAUDE.md` : il le propose par une approbation.
+- **Ancienne équipe sous Claude** : archivée à la première mise en route (récupérable dans Paperclip), jamais supprimée.
 
 ## La boucle avec le produit
 
@@ -41,36 +134,33 @@ Les erreurs serveur (pages, actions, routes) sont enregistrées par `instrumenta
 
 L'espace fondateur → Paperclip indique si le jeton est en place. Sans ces deux valeurs, les agents le disent dans leurs tâches et ne fabriquent aucun chiffre.
 
-## Ce qui reste à la main du fondateur
-
-L'import est volontairement prudent : **rien ne tourne tant que vous ne l'avez pas décidé.**
-
-| Réglage à l'import | Pourquoi | Pour changer |
-| --- | --- | --- |
-| Agents en pause | aucun travail ni coût sans votre accord | tableau de bord Paperclip → bandeau « imported agents are paused » → **Resume all** |
-| Chaque action d'un agent demande une autorisation | un agent qui écrit du code et lance des commandes sur votre Mac sans demander, c'est votre choix, pas le nôtre | fiche de l'agent → Configuration → **Skip permissions**. Nécessaire pour qu'un agent travaille sans vous (Dev web, Dev Android, Intégrations Google, QA) ; à éviter pour les autres |
-| Routines en pause | pas de réveil automatique avant que l'équipe soit prête | Routines → reprendre chaque routine |
-| Aucun agent ne peut en recruter d'autres | toute embauche passe par vous | la société exige déjà votre approbation pour chaque nouvel agent |
-| `AUM-1` en attente | la première réunion démarre quand vous voulez | passer la tâche en « Todo » |
-
-Recommandé pour commencer : relancer le Décisionnaire et la Directrice technique, passer `AUM-1` en « Todo », lire le plan qu'il soumet, puis activer les développeurs.
-
-## Installer, réinstaller, rebrancher
-
-```bash
-npm run agents:paperclip -- --apercu      # ce qui serait créé
-npm run agents:paperclip                  # crée une nouvelle société « Aumatly » (agents et routines en pause)
-npm run agents:paperclip -- --brancher    # société déjà importée : son projet travaille sur plan-de-controle
-```
-
-`PAPERCLIP_API_URL` (défaut `http://localhost:3100`) désigne un autre Paperclip ; `PAPERCLIP_API_KEY` n'est utile que pour un Paperclip en mode authentifié ; `--brancher` demande `PAPERCLIP_COMPANY_ID` (affiché à l'import) et vérifie auprès de Paperclip que la branche a bien changé.
-
-Les modèles Claude Opus 5.5 et Sonnet 5.5 demandent une version récente de Claude Code sur le Mac (`claude update`) ; sinon Paperclip l'indique (`claude_cli_version_incompatible`).
-
 ## Dépôt privé
 
-Paperclip clone le dépôt GitHub privé avec les accès git de ce Mac. Si un agent signale qu'il ne peut pas cloner : créer un jeton GitHub (accès en lecture et écriture au seul dépôt `Saas-Mariages.net`) et l'enregistrer dans Paperclip → Aumatly → Secrets sous le nom `GITHUB_TOKEN`.
+Paperclip clone le dépôt avec le seul jeton rangé dans les secrets de la société (`GITHUB_TOKEN`, ou `GH_TOKEN`,
+`PAPERCLIP_GITHUB_TOKEN`) ; il écarte volontairement les accès git du Mac. Sans ce jeton, chaque tâche échoue au
+clonage (« Configured project workspace is unavailable ») et le lancement le rappelle. Le jeton ne sort jamais de
+Paperclip : il n'est ni dans le dépôt, ni dans `.env`.
 
-## Coûts
+## Commandes à la main
 
-Les agents utilisent l'abonnement Claude connecté sur le Mac : leur travail compte dans les limites de cet abonnement. Opus pour les décisions et la sécurité, Sonnet pour l'exécution. Réveils seulement sur tâche, sur routine ou sur votre demande ; plusieurs exécutions en parallèle seulement pour Dev web.
+```bash
+npm run agents:routeur                    # le routeur seul (Démarrer Aumatly le lance déjà)
+npm run agents:paperclip -- --activer     # mise en route ou mise à jour de l'équipe, comme au lancement
+npm run agents:paperclip -- --apercu      # ce qu'un import créerait, sans rien créer
+npm run agents:paperclip -- --brancher    # le projet d'une société existante travaille sur plan-de-controle
+```
+
+`PAPERCLIP_API_URL` (défaut `http://localhost:3100`) désigne un autre Paperclip ; `PAPERCLIP_API_KEY` n'est utile que
+pour un Paperclip en mode authentifié ; `AUMATLY_OPENCODE` impose un chemin vers OpenCode (sinon celui du Mac,
+`~/.opencode/bin/opencode`, ou celui de Paperclip).
+
+## Limites, dites franchement
+
+- **Le débit dépend des quotas gratuits** (instantané du printemps 2026, ils changent souvent) : OpenRouter 50
+  requêtes par jour sans crédit, Gemini de quelques dizaines à 1 500 par jour selon le modèle. Une tâche d'agent
+  demande des dizaines de requêtes : avec deux clés, quelques tâches à quelques dizaines par jour en ligne, puis le
+  modèle local prend le relais, lent sur 16 Go (de l'ordre de la minute par étape). Chaque clé gratuite ajoutée
+  augmente la capacité sans coût.
+- **Les modèles gratuits et le modèle local sont moins forts que Claude** : les tests, la recette et les relectures
+  croisées sont le garde-fou ; rien n'entre dans `plan-de-controle` sans eux.
+- **L'équipe ne travaille que quand le Mac est allumé et Aumatly lancé.** Un serveur gratuit 24 h sur 24 viendra ensuite.
