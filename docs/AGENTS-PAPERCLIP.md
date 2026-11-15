@@ -162,6 +162,13 @@ fermer la tâche dans Paperclip, comme un agent de l'équipe doit le faire. « D
 arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de 7 jours ; résultats dans
 `.data/banc-moteurs.json`.
 
+**Le protocole Paperclip dans les consignes mêmes** (`scripts/agents/protocole.mjs`) : au premier banc réel, OpenCode
+avait fait le travail et vérifié les tests, mais ne savait pas fermer sa tâche ; la compétence « paperclip » (près de
+800 lignes en anglais) est trop longue pour le modèle local, qui a inventé des commandes puis lancé `npx
+paperclip@latest`, un paquet npm sans rapport. Chaque agent (équipe et banc) a donc, à la fin de ses consignes,
+les trois commandes curl exactes (prendre la tâche, la fermer, la bloquer) avec les variables que Paperclip fournit,
+et l'interdiction d'installer quoi que ce soit pour parler à Paperclip.
+
 **L'affectation** : chaque agent reçoit le moteur qui a le meilleur taux de réussite pour sa classe de travail (sur
 les 5 derniers essais), puis le plus rapide ; tant qu'aucun moteur n'a réussi une classe, OpenCode la garde. Le
 Terminal l'annonce : `[équipe] Moteur de chaque classe — cerveau : …`. Un moteur qui se dégrade perd sa place au banc

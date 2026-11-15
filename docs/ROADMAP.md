@@ -626,3 +626,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   résultats manquent ou ont plus de 7 jours. Contexte du modèle porté à 64K (Hermes l'exige). Aussi corrigés : le
   Décisionnaire resté « error » après une séance ratée n'était jamais réveillé, et il était réveillé hors de sa tâche,
   donc sans le dépôt (dossier de secours vide) ; il l'est maintenant dans sa tâche ouverte du projet.
+- 2026-11-15 — Premier banc réel sur le Mac : OpenCode a fait le travail (tests verts) mais ne savait pas fermer sa
+  tâche dans Paperclip (commandes inventées, puis `npx paperclip@latest`, un paquet npm sans rapport). Chaque agent,
+  de l'équipe comme du banc, a maintenant à la fin de ses consignes le protocole Paperclip concret (trois commandes
+  curl avec les variables fournies, rien à installer). Le banc attend aussi la séance que Paperclip relance après un
+  échec passager, pose le dossier de travail sur l'agent avant chaque tâche et arrête les séances d'un banc
+  interrompu.

@@ -23,6 +23,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SOCIETE_BANC, classeDuModele, reglagesDifferent } from './agents/moteurs.mjs';
+import { PROTOCOLE_PAPERCLIP } from './agents/protocole.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'paperclip', 'aumatly');
 /** Ce que la dernière mise en route a laissé (société, version du paquet) : propre à cet ordinateur. */
@@ -150,19 +151,23 @@ export function agentsDuPaquet(files) {
       config: r.adapter?.config ?? {},
       reveil: r.runtime?.heartbeat ?? null,
       recrute: (r.permissionGrants ?? []).some((grant) => grant?.permissionKey === 'agents:create'),
-      instructions: corps,
+      // Le protocole Paperclip concret, à la fin des consignes de chaque agent (scripts/agents/protocole.mjs).
+      instructions: `${corps.trimEnd()}\n\n${PROTOCOLE_PAPERCLIP}`,
     });
   }
   return agents.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 /**
- * Empreinte du paquet : elle ne change qu'avec son contenu, et décide s'il faut mettre l'équipe à jour.
+ * Empreinte du paquet : elle ne change qu'avec son contenu (protocole Paperclip compris), et décide s'il faut mettre
+ * l'équipe à jour.
  * @param {Record<string, string>} files
+ * @param {string} [protocole]
  */
-export function versionPaquet(files) {
+export function versionPaquet(files, protocole = PROTOCOLE_PAPERCLIP) {
   const hash = createHash('sha256');
   for (const name of Object.keys(files).sort()) hash.update(`${name}\0${files[name]}\0`);
+  hash.update(`protocole\0${protocole}`);
   return hash.digest('hex').slice(0, 16);
 }
 

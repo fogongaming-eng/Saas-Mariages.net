@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SOCIETE_BANC, TACHES, lancerBanc, planBanc } from '../scripts/agents/banc-moteurs.mjs';
 import { configMoteur } from '../scripts/agents/moteurs.mjs';
+import { PROTOCOLE_PAPERCLIP } from '../scripts/agents/protocole.mjs';
 
 const MODELE = 'aumatly-local:latest';
 const SOLUTIONS: Record<string, Record<string, string>> = {
@@ -222,6 +223,8 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   assert.equal(paperclip.societes.length, 1, 'la société du banc est réutilisée');
   assert.equal(paperclip.issues.find((issue) => issue.id === 'vieille')!.status, 'cancelled');
   assert.ok(paperclip.ecritures.some((e) => e.route === '/api/heartbeat-runs/seance-orpheline/cancel'), 'sa séance encore en cours est arrêtée');
+  const creations = paperclip.ecritures.filter((e) => e.method === 'POST' && e.route.endsWith('/agents'));
+  assert.ok(creations.every((e) => e.body.instructionsBundle.files['AGENTS.md'].includes(PROTOCOLE_PAPERCLIP)), 'même protocole Paperclip que l’équipe');
   assert.deepEqual(paperclip.agents.map((agent) => [agent.metadata.aumatlyBanc, agent.adapterType]), [
     ['opencode', 'opencode_local'], ['hermes', 'hermes_local'], ['codex', 'codex_local'],
   ]);
@@ -265,6 +268,22 @@ test('une séance que Paperclip va relancer (« scheduled_retry ») est attendue
     maintenant: () => horloge.t, log: () => {},
   });
   assert.equal(essai.reussi, true, essai.detail);
+});
+
+test('un agent du banc déjà créé reçoit les consignes à jour (protocole Paperclip compris)', async () => {
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'bon' }, horloge);
+  const moteurs = { opencode: configMoteur('opencode', { modele: MODELE, commande: '/b/opencode-equipe', contexte: 65536 }) };
+  paperclip.societes.push({ id: 'banc', name: SOCIETE_BANC, status: 'active' });
+  paperclip.agents.push({ id: 'ancien', companyId: 'banc', name: 'Banc — OpenCode', status: 'idle', adapterType: 'opencode_local', adapterConfig: moteurs.opencode.adapterConfig, metadata: { aumatlyBanc: 'opencode' } });
+  await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'opencode', tache: 'analyse' }], moteurs, modele: MODELE, contexte: 65536,
+    dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; },
+    maintenant: () => horloge.t, log: () => {},
+  });
+  const consignes = paperclip.ecritures.find((e) => e.method === 'PUT' && e.route === '/api/agents/ancien/instructions-bundle/file');
+  assert.equal(consignes?.body.path, 'AGENTS.md');
+  assert.ok(consignes?.body.content.includes(PROTOCOLE_PAPERCLIP));
 });
 
 test('une séance en échec est notée avec le message d’erreur de Paperclip', async () => {

@@ -4,7 +4,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importRequest, packageFiles, packageRef, paperclipSkillsFor } from '../scripts/paperclip-import.mjs';
+import { agentsDuPaquet, importRequest, packageFiles, packageRef, paperclipSkillsFor, versionPaquet } from '../scripts/paperclip-import.mjs';
+import { PROTOCOLE_PAPERCLIP } from '../scripts/agents/protocole.mjs';
 
 /** Clés d'un bloc YAML de premier niveau (`agents:`, `routines:`…), deux espaces de retrait. */
 function blockKeys(yaml: string, block: string): string[] {
@@ -121,4 +122,21 @@ test('les agents travaillent sur la version réelle, avec ses règles', async ()
     assert.ok(task, `tâche ${routine} présente`);
     assert.match(frontMatter(task), /recurring: true/);
   }
+});
+
+test('chaque agent a, dans ses consignes mêmes, le protocole Paperclip concret : curl, variables fournies, rien à installer', async () => {
+  // Premier banc réel (15 nov. 2026) : le travail était fait et vérifié, mais l'agent ne savait pas fermer sa tâche ;
+  // il a essayé des commandes inventées puis « npx paperclip@latest », un paquet npm sans rapport avec Paperclip.
+  const files = await packageFiles();
+  for (const member of agentsDuPaquet(files)) {
+    assert.ok(member.instructions.trimEnd().endsWith(PROTOCOLE_PAPERCLIP.trimEnd()), member.slug);
+  }
+  assert.match(PROTOCOLE_PAPERCLIP, /curl -s -X POST "\$PAPERCLIP_API_URL\/api\/issues\/\$PAPERCLIP_TASK_ID\/checkout"/);
+  assert.match(PROTOCOLE_PAPERCLIP, /curl -s -X PATCH "\$PAPERCLIP_API_URL\/api\/issues\/\$PAPERCLIP_TASK_ID"/);
+  assert.match(PROTOCOLE_PAPERCLIP, /-H "X-Paperclip-Run-Id: \$PAPERCLIP_RUN_ID"/);
+  assert.match(PROTOCOLE_PAPERCLIP, /"status":"done"/);
+  assert.match(PROTOCOLE_PAPERCLIP, /"status":"blocked"/);
+  assert.match(PROTOCOLE_PAPERCLIP, /n’installe jamais rien/);
+  assert.doesNotMatch(PROTOCOLE_PAPERCLIP, /npx paperclip/, 'aucune commande à installer, même l’officielle');
+  assert.notEqual(versionPaquet(files, 'protocole A'), versionPaquet(files, 'protocole B'), 'changer le protocole met l’équipe à jour');
 });

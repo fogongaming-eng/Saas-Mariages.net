@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MOTEURS, SOCIETE_BANC, reglagesDifferent } from './moteurs.mjs';
+import { PROTOCOLE_PAPERCLIP } from './protocole.mjs';
 
 export { SOCIETE_BANC };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -200,6 +201,7 @@ const CONSIGNES_AGENT = [
   '- Vérifie ton travail toi-même avant de finir.',
   '- Termine toujours la tâche dans Paperclip : statut « done » avec un court commentaire, ou « blocked » avec la raison.',
   '',
+  PROTOCOLE_PAPERCLIP,
 ].join('\n');
 
 // « scheduled_retry » : séance en échec passager que Paperclip relance seul (vu au premier banc réel, 15 nov. 2026).
@@ -233,6 +235,11 @@ async function assurerAgent(call, societeId, moteur, reglage, existants) {
       desiredSkills: ['paperclipai/paperclip/paperclip'],
       metadata: { aumatlyBanc: moteur },
     });
+  }
+  // Consignes à jour (elles évoluent avec le protocole Paperclip) : réécrites seulement si elles diffèrent.
+  const consignes = await call('GET', `/api/agents/${enc(agent.id)}/instructions-bundle/file?path=AGENTS.md`).catch(() => null);
+  if ((consignes?.content ?? '').trimEnd() !== CONSIGNES_AGENT.trimEnd()) {
+    await call('PUT', `/api/agents/${enc(agent.id)}/instructions-bundle/file`, { path: 'AGENTS.md', content: CONSIGNES_AGENT }).catch(() => {});
   }
   if (agent.adapterType !== reglage.adapterType || reglagesDifferent(agent.adapterConfig, adapterConfig)) {
     return call('PATCH', `/api/agents/${enc(agent.id)}`, { adapterType: reglage.adapterType, adapterConfig });
