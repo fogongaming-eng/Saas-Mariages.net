@@ -44,10 +44,10 @@ export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = M
   }
   phrases.push(cles.length
     ? `Modèles gratuits en ligne : ${cles.join(', ')}.`
-    : 'Aucune clé gratuite dans .env (AGENTS_GEMINI_API_KEY, AGENTS_OPENROUTER_API_KEY) : l’équipe n’utilisera que le modèle local, plus lent.');
+    : 'Aucune clé gratuite pour l’équipe : elle n’utilisera que le modèle local, plus lent. Double-clique sur « Configurer l’équipe d’agents » (dossier d’Aumatly) pour les créer en cinq minutes.');
   if (!ollama.installe && !ollama.joignable) {
     if (!cles.length) {
-      phrases.push('Ni clé gratuite ni Ollama : l’équipe ne peut pas travailler. Ajoutez une clé gratuite dans .env ou installez Ollama (https://ollama.com/download), puis relancez Aumatly.');
+      phrases.push('Ni clé gratuite ni Ollama : l’équipe ne peut pas travailler. Double-clique sur « Configurer l’équipe d’agents » (dossier d’Aumatly) ou installe Ollama (https://ollama.com/download), puis relance Aumatly.');
       return { ...decision, lancer: false };
     }
     phrases.push('Ollama n’est pas installé : sans modèle local, l’équipe s’arrête quand les quotas gratuits du jour sont épuisés. Installez-le (https://ollama.com/download), puis relancez Aumatly.');
@@ -169,7 +169,7 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   if (equipeEnPause(env)) {
     say('En pause (EQUIPE_AGENTS=pause dans .env) : elle ne travaille pas pendant ce lancement.');
     if (paperclipUp) {
-      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode: trouverOpencode(env), log: say });
+      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode: trouverOpencode(env), jetonGithub: env.AGENTS_GITHUB_TOKEN?.trim() || null, log: say });
       ecrireEtat(result.etat);
     }
     return { lancee: false };
@@ -222,7 +222,8 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   // 4. Mise en route : import ou mise à jour depuis le dépôt, réveils, droits ; puis suivi jusqu'à ce que l'équipe soit prête.
   const files = await packageFiles();
   const opencode = trouverOpencode(env);
-  let result = await activerEquipe({ call, files, etat: lireEtat(), opencode, log: say });
+  const jetonGithub = env.AGENTS_GITHUB_TOKEN?.trim() || null;
+  let result = await activerEquipe({ call, files, etat: lireEtat(), opencode, jetonGithub, log: say });
   ecrireEtat(result.etat);
   onSociete(result.societe.id);
   say(`« ${result.societe.name} » : ${result.prets}/${result.total} agents prêts (${paperclipUrl}).`);
@@ -233,7 +234,7 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
     for (let i = 0; i < suivreMinutes * 2 && (result.prets < result.total || result.etat.reveil !== result.version); i++) {
       await wait(30_000);
       try {
-        result = await activerEquipe({ call, files, etat: result.etat, opencode, log: say });
+        result = await activerEquipe({ call, files, etat: result.etat, opencode, jetonGithub, log: say });
         ecrireEtat(result.etat);
       } catch (cause) { say(`! ${cause.message}`); return; }
       if (result.prets !== shown) { shown = result.prets; say(`${result.prets}/${result.total} agents prêts.`); }

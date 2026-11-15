@@ -9,20 +9,21 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
 
 ## Mettre en route (une fois)
 
-1. **Deux clés gratuites** dans le `.env` d'Aumatly (vous seul les collez ; aucun agent ne les lit ni ne les affiche) :
-   - `AGENTS_GEMINI_API_KEY` : Google AI Studio → « Get API key », dans un projet **sans facturation**. La clé Gemini
-     du produit (`GEMINI_API_KEY`, facturée) ne sert jamais à l'équipe.
-   - `AGENTS_OPENROUTER_API_KEY` : openrouter.ai → Keys. Seuls les modèles « :free » sont utilisés.
-   - Facultatif, gratuit aussi, plus de capacité : `AGENTS_MISTRAL_API_KEY`, `AGENTS_CEREBRAS_API_KEY`,
-     `AGENTS_GROQ_API_KEY`, `AGENTS_GITHUB_MODELS_TOKEN`, `AGENTS_NVIDIA_API_KEY`.
-2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go, adapté à 16 Go de
-   mémoire) se télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
-3. **Relancer « Démarrer Aumatly »**. Les lignes `[équipe]` du Terminal disent ce qui se passe ; l'équipe est visible
-   dans Paperclip : http://localhost:3100.
-4. **Un jeton GitHub dans Paperclip** (obligatoire : le dépôt est privé et Paperclip ne se sert pas des accès git du
-   Mac) : sur GitHub, un jeton à accès fin limité au dépôt `Saas-Mariages.net` (contenu et demandes de fusion en
-   lecture et écriture), rangé dans Paperclip → Aumatly → Secrets sous le nom `GITHUB_TOKEN`. Tant qu'il manque, le
-   lancement le rappelle.
+1. **Double-cliquer sur « Configurer l'équipe d'agents »** (dans le dossier d'Aumatly, à côté de « Démarrer
+   Aumatly »). L'assistant ouvre chaque page dans le navigateur et dit quoi cliquer ; on crée la clé, on la copie, on
+   revient et on appuie sur Entrée : il la vérifie auprès du service et la range dans `.env`, sans jamais l'afficher, puis
+   vide le presse-papiers. Trois réglages, gratuits :
+   - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement.
+   - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
+     La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
+   - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, modèles GitHub
+     en lecture, un an) ; il reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets
+     de Paperclip (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change. Si le
+     jeton donne accès aux modèles GitHub, `AGENTS_GITHUB_MODELS_TOKEN` est posé en prime (capacité gratuite en plus).
+2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go sur le disque) se
+   télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
+3. **Relancer « Démarrer Aumatly »** (l'assistant le propose à la fin). Les lignes `[équipe]` du Terminal disent ce qui
+   se passe ; l'équipe est visible dans Paperclip : http://localhost:3100.
 
 À chaque lancement, « Démarrer Aumatly » (`scripts/agents/equipe.mjs`), en parallèle de l'application :
 
@@ -137,9 +138,10 @@ L'espace fondateur → Paperclip indique si le jeton est en place. Sans ces deux
 ## Dépôt privé
 
 Paperclip clone le dépôt avec le seul jeton rangé dans les secrets de la société (`GITHUB_TOKEN`, ou `GH_TOKEN`,
-`PAPERCLIP_GITHUB_TOKEN`) ; il écarte volontairement les accès git du Mac. Sans ce jeton, chaque tâche échoue au
-clonage (« Configured project workspace is unavailable ») et le lancement le rappelle. Le jeton ne sort jamais de
-Paperclip : il n'est ni dans le dépôt, ni dans `.env`.
+`PAPERCLIP_GITHUB_TOKEN`) ; il écarte volontairement les accès git du Mac. « Démarrer Aumatly » y range le jeton de
+`.env` (`AGENTS_GITHUB_TOKEN`) et le remplace quand il change ; un secret posé à la main dans Paperclip n'est jamais
+touché. L'état de la mise en route (`~/.aumatly/equipe.json`) ne garde qu'une empreinte du jeton. Sans jeton, chaque
+tâche échoue au clonage (« Configured project workspace is unavailable ») et le lancement le rappelle.
 
 ## Commandes à la main
 

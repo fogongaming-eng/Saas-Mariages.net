@@ -1,0 +1,101 @@
+/**
+ * Assistant de réglage de l'équipe d'agents : il range les clés dans .env sans rien abîmer, refuse la clé facturée du
+ * produit, vérifie chaque clé auprès du service et prépare le formulaire du jeton GitHub. Les services sont ici des
+ * réponses HTTP locales : aucune vraie clé dans les tests.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ecrireValeur, etapes, lireValeurs, masquer, pageJetonGithub, verifierEtape } from '../scripts/agents/configurer-equipe.mjs';
+
+const OPENROUTER = `sk-or-v1-${'a'.repeat(64)}`;
+const GEMINI = `AIza${'B'.repeat(35)}`;
+const GITHUB = `github_pat_${'C'.repeat(82)}`;
+const DEPOT = { proprietaire: 'fogongaming-eng', nom: 'Saas-Mariages.net' };
+const step = (cle: string) => etapes({ depot: DEPOT }).find((item) => item.cle === cle)!;
+
+function fakeFetch(routes: Record<string, { status: number; body?: unknown; headers?: Record<string, string> }>) {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const impl = async (url: string, init: { headers?: Record<string, string> } = {}) => {
+    calls.push({ url, headers: init.headers ?? {} });
+    const match = Object.entries(routes).find(([prefix]) => url.startsWith(prefix));
+    const { status, body = {}, headers = {} } = match ? match[1] : { status: 404 };
+    return new Response(JSON.stringify(body), { status, headers });
+  };
+  return { impl, calls };
+}
+
+test('.env : la clé remplace sa ligne ou s’ajoute à la fin, sans toucher au reste', () => {
+  const env = '# Réglages\nGEMINI_API_KEY=cle-du-produit\n# AGENTS_OPENROUTER_API_KEY=ancienne\nAGENTS_OPENROUTER_API_KEY=\nAUTRE=1';
+  const updated = ecrireValeur(env, 'AGENTS_OPENROUTER_API_KEY', 'sk-or-$&-x');
+  assert.equal(updated, '# Réglages\nGEMINI_API_KEY=cle-du-produit\n# AGENTS_OPENROUTER_API_KEY=ancienne\nAGENTS_OPENROUTER_API_KEY=sk-or-$&-x\nAUTRE=1');
+  const added = ecrireValeur(updated, 'AGENTS_GEMINI_API_KEY', GEMINI);
+  assert.ok(added.startsWith(updated), 'rien de déplacé ni de perdu');
+  assert.ok(added.endsWith(`\nAGENTS_GEMINI_API_KEY=${GEMINI}\n`));
+  assert.equal(ecrireValeur(added, 'AGENTS_GEMINI_API_KEY', GEMINI), added, 'réécrire la même valeur ne change rien');
+  assert.equal(ecrireValeur('', 'X', '1'), 'X=1\n');
+  assert.deepEqual(lireValeurs(added), {
+    GEMINI_API_KEY: 'cle-du-produit', AGENTS_OPENROUTER_API_KEY: 'sk-or-$&-x', AUTRE: '1', AGENTS_GEMINI_API_KEY: GEMINI,
+  });
+});
+
+test('une clé ne s’affiche jamais en entier', () => {
+  assert.equal(masquer(OPENROUTER), '…aaaa');
+  assert.ok(!masquer(GEMINI).includes(GEMINI.slice(0, 12)));
+});
+
+test('le formulaire GitHub arrive prérempli : dépôt du fondateur, un an, droits minimaux', () => {
+  const url = new URL(pageJetonGithub(DEPOT));
+  assert.equal(url.origin + url.pathname, 'https://github.com/settings/personal-access-tokens/new');
+  assert.equal(url.searchParams.get('target_name'), 'fogongaming-eng');
+  assert.equal(url.searchParams.get('expires_in'), '366');
+  assert.equal(url.searchParams.get('contents'), 'write');
+  assert.equal(url.searchParams.get('pull_requests'), 'write');
+  assert.equal(url.searchParams.get('user_models'), 'read');
+  assert.ok((url.searchParams.get('name') ?? '').length <= 40);
+  assert.equal(url.searchParams.get('workflows'), null, 'pas de droit sur les workflows');
+});
+
+test('OpenRouter : clé vérifiée auprès du service, quota gratuit du jour annoncé', async () => {
+  const { impl, calls } = fakeFetch({ 'https://openrouter.ai/api/v1/key': { status: 200, body: { data: { free_model_daily_requests: { used: 3, limit: 50, remaining: 47 } } } } });
+  const result = await verifierEtape(step('AGENTS_OPENROUTER_API_KEY'), OPENROUTER, { env: {}, fetch: impl });
+  assert.equal(result.ok, true);
+  assert.match(String(result.detail), /47.*50/);
+  assert.equal(calls[0]!.headers.authorization, `Bearer ${OPENROUTER}`);
+  assert.equal((await verifierEtape(step('AGENTS_OPENROUTER_API_KEY'), 'pas-une-cle', { env: {}, fetch: impl })).ok, false, 'format refusé avant tout appel');
+  assert.equal(calls.length, 1);
+  const refused = fakeFetch({ 'https://openrouter.ai/api/v1/key': { status: 401 } });
+  const bad = await verifierEtape(step('AGENTS_OPENROUTER_API_KEY'), OPENROUTER, { env: {}, fetch: refused.impl });
+  assert.equal(bad.ok, false);
+  assert.match(String(bad.raison), /refuse/);
+});
+
+test('Gemini : la clé facturée du produit est refusée, la clé gratuite vérifiée sans passer dans l’adresse', async () => {
+  const { impl, calls } = fakeFetch({ 'https://generativelanguage.googleapis.com/': { status: 200, body: { models: [] } } });
+  const product = await verifierEtape(step('AGENTS_GEMINI_API_KEY'), GEMINI, { env: { GEMINI_API_KEY: GEMINI }, fetch: impl });
+  assert.equal(product.ok, false);
+  assert.match(String(product.raison), /produit.*factur/i);
+  assert.equal(calls.length, 0, 'refusée avant tout appel');
+  const free = await verifierEtape(step('AGENTS_GEMINI_API_KEY'), GEMINI, { env: { GEMINI_API_KEY: `AIza${'Z'.repeat(35)}` }, fetch: impl });
+  assert.equal(free.ok, true);
+  assert.equal(calls[0]!.headers['x-goog-api-key'], GEMINI);
+  assert.ok(!calls[0]!.url.includes(GEMINI), 'jamais dans l’adresse');
+});
+
+test('GitHub : accès au dépôt vérifié, échéance annoncée, modèles GitHub ajoutés s’ils répondent', async () => {
+  const { impl } = fakeFetch({
+    'https://api.github.com/repos/fogongaming-eng/Saas-Mariages.net': { status: 200, body: {}, headers: { 'github-authentication-token-expiration': '2027-11-16 10:00:00 UTC' } },
+    'https://models.github.ai/': { status: 200, body: { choices: [] } },
+  });
+  const result = await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: impl });
+  assert.equal(result.ok, true);
+  assert.match(String(result.detail), /2027/);
+  assert.deepEqual(result.aussi, { AGENTS_GITHUB_MODELS_TOKEN: GITHUB });
+
+  const noModels = fakeFetch({ 'https://api.github.com/repos/fogongaming-eng/Saas-Mariages.net': { status: 200 }, 'https://models.github.ai/': { status: 403 } });
+  assert.deepEqual((await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: noModels.impl })).aussi, {});
+
+  const blind = fakeFetch({ 'https://api.github.com/repos/': { status: 404 } });
+  const missing = await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: blind.impl });
+  assert.equal(missing.ok, false);
+  assert.match(String(missing.raison), /Only select repositories/);
+});

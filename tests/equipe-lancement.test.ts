@@ -25,7 +25,7 @@ async function fakePaperclip() {
   const agents: Agent[] = [];
   const skills: { id: string; companyId: string; key: string; slug: string; files: Record<string, string> }[] = [];
   const writes: string[] = [];
-  const secrets: { companyId: string; name: string }[] = [];
+  const secrets: { id: string; companyId: string; name: string; value: string }[] = [];
   let next = 1;
   const id = (prefix: string) => `${prefix}-${next++}`;
   const addAgent = (companyId: string, fields: Partial<Agent> & { name: string }) => {
@@ -47,7 +47,18 @@ async function fakePaperclip() {
     const send = (status: number, value: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
     let m: RegExpExecArray | null;
     if (route === 'GET /api/companies') return send(200, companies);
-    if ((m = /^GET \/api\/companies\/([^/]+)\/secrets$/.exec(route))) return send(200, secrets.filter((secret) => secret.companyId === m![1]));
+    if ((m = /^GET \/api\/companies\/([^/]+)\/secrets$/.exec(route))) {
+      return send(200, secrets.filter((secret) => secret.companyId === m![1]).map(({ value: _value, ...meta }) => meta));
+    }
+    if ((m = /^POST \/api\/companies\/([^/]+)\/secrets$/.exec(route))) {
+      const secret = { id: id('secret'), companyId: m[1]!, name: body.name, value: body.value };
+      secrets.push(secret);
+      return send(201, { id: secret.id, name: secret.name });
+    }
+    if ((m = /^POST \/api\/secrets\/([^/]+)\/rotate$/.exec(route))) {
+      secrets.find((secret) => secret.id === m![1])!.value = body.value;
+      return send(200, {});
+    }
     if (route === 'POST /api/companies/import' && body.target.mode === 'existing_company') {
       // Comme Paperclip : seul un import « replace » remplace une compétence importée, en gardant son identifiant.
       assert.equal(body.collisionStrategy, 'replace');
@@ -236,7 +247,7 @@ test('première mise en route : import, réglages de l’équipe, ancienne équi
 
   assert.equal(result.jetonGithub, false, 'dépôt privé sans jeton GitHub : signalé au fondateur');
 
-  paperclip.secrets.push({ companyId: result.societe.id, name: 'GITHUB_TOKEN' });
+  paperclip.secrets.push({ id: 'manuel', companyId: result.societe.id, name: 'GITHUB_TOKEN', value: 'posé à la main' });
   paperclip.writes.length = 0;
   const again = await activerEquipe({ call, files, etat: result.etat, opencode: '/Users/fondateur/.opencode/bin/opencode' });
   assert.equal(again.jetonGithub, true);
@@ -311,4 +322,39 @@ test('Paperclip en mode authentifié sans clé : la marche à suivre est dite', 
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const { call } = client({ api: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, apiKey: '' });
   await assert.rejects(call('GET', '/api/companies'), /clé Board.*PAPERCLIP_API_KEY/);
+});
+
+test('jeton GitHub de .env : rangé dans les secrets de Paperclip, remplacé s’il change, jamais gardé en clair', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const token = `github_pat_${'A'.repeat(82)}`;
+  const first = await activerEquipe({ call, files, etat: {}, jetonGithub: token });
+  const stored = paperclip.secrets.filter((secret) => secret.companyId === first.societe.id);
+  assert.deepEqual(stored.map((secret) => [secret.name, secret.value]), [['GITHUB_TOKEN', token]]);
+  assert.equal(first.jetonGithub, true);
+  assert.ok(!JSON.stringify(first.etat).includes(token), 'l’état garde une empreinte, jamais le jeton');
+
+  paperclip.writes.length = 0;
+  const same = await activerEquipe({ call, files, etat: first.etat, jetonGithub: token });
+  assert.deepEqual(paperclip.writes, [], 'même jeton : rien à écrire');
+
+  const renewed = `github_pat_${'B'.repeat(82)}`;
+  await activerEquipe({ call, files, etat: same.etat, jetonGithub: renewed });
+  assert.deepEqual(paperclip.writes, [`POST /api/secrets/${stored[0]!.id}/rotate`]);
+  assert.equal(paperclip.secrets.find((secret) => secret.id === stored[0]!.id)!.value, renewed);
+});
+
+test('un jeton GitHub posé à la main dans Paperclip n’est jamais remplacé', async (t) => {
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  paperclip.secrets.push({ id: 'manuel', companyId: first.societe.id, name: 'GITHUB_TOKEN', value: 'posé à la main' });
+  paperclip.writes.length = 0;
+  await activerEquipe({ call, files, etat: first.etat, jetonGithub: `github_pat_${'C'.repeat(82)}` });
+  assert.deepEqual(paperclip.writes, []);
+  assert.equal(paperclip.secrets.find((secret) => secret.id === 'manuel')!.value, 'posé à la main');
 });

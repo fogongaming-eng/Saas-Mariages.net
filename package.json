@@ -17,6 +17,7 @@
     "connecteur": "node connector/index.mjs",
     "demarrer": "node scripts/demarrer.mjs",
     "agents:routeur": "node scripts/agents/routeur.mjs",
+    "agents:configurer": "node scripts/agents/configurer-equipe.mjs",
     "agents:paperclip": "node scripts/paperclip-import.mjs",
     "android:apk": "node scripts/recuperer-apk.mjs",
     "cles": "node scripts/configurer-cles.mjs",

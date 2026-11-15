@@ -310,9 +310,10 @@ async function syncAgents({ call, team, companyId, bySlug, opencode, log }) {
  */
 /**
  * @param {{ call: (method: string, route: string, body?: unknown) => Promise<any>, files: Record<string, string>,
- *   etat?: Record<string, any>, pause?: boolean, opencode?: string | null, log?: (line: string) => void, companyName?: string }} options
+ *   etat?: Record<string, any>, pause?: boolean, opencode?: string | null, jetonGithub?: string | null,
+ *   log?: (line: string) => void, companyName?: string }} options
  */
-export async function activerEquipe({ call, files, etat = {}, pause = false, opencode = null, log = () => {}, companyName = 'Aumatly' }) {
+export async function activerEquipe({ call, files, etat = {}, pause = false, opencode = null, jetonGithub = null, log = () => {}, companyName = 'Aumatly' }) {
   const version = versionPaquet(files);
   const team = agentsDuPaquet(files);
   const companies = list(await call('GET', '/api/companies'), 'companies');
@@ -414,16 +415,35 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     log('Décisionnaire réveillé : l’équipe reprend le travail.');
   }
 
-  // Dépôt privé : Paperclip ne clone qu'avec un jeton GitHub rangé dans les secrets de la société (noms seulement lus ici).
-  const secrets = await call('GET', `/api/companies/${enc(company.id)}/secrets`).catch(() => null);
-  const jetonGithub = Array.isArray(secrets)
-    ? secrets.some((secret) => GITHUB_TOKEN_NAMES.includes(secret?.name) || GITHUB_TOKEN_NAMES.includes(secret?.key))
-    : null;
+  // Dépôt privé : Paperclip ne clone qu'avec un jeton GitHub rangé dans les secrets de la société. Le jeton de .env
+  // (AGENTS_GITHUB_TOKEN, posé par « Configurer l'équipe d'agents ») y est rangé, puis remplacé s'il change ; un secret
+  // posé à la main dans Paperclip n'est jamais touché. L'état ne garde qu'une empreinte du jeton.
+  let secrets = await call('GET', `/api/companies/${enc(company.id)}/secrets`).catch(() => null);
+  const githubSecret = () => (Array.isArray(secrets) ? secrets.find((secret) => GITHUB_TOKEN_NAMES.includes(secret?.name) || GITHUB_TOKEN_NAMES.includes(secret?.key)) : undefined);
+  if (jetonGithub && Array.isArray(secrets)) {
+    const empreinte = createHash('sha256').update(jetonGithub).digest('hex').slice(0, 16);
+    const existing = githubSecret();
+    if (!existing) {
+      const created = await call('POST', `/api/companies/${enc(company.id)}/secrets`, {
+        name: 'GITHUB_TOKEN', value: jetonGithub,
+        description: 'Jeton GitHub de l’équipe (dépôt Saas-Mariages.net), rangé par « Démarrer Aumatly » depuis .env.',
+      });
+      next.secretGithubId = created?.id ?? null;
+      next.secretGithubEmpreinte = empreinte;
+      secrets = [...secrets, { id: created?.id, name: 'GITHUB_TOKEN' }];
+      log('✓ Jeton GitHub rangé dans les secrets de Paperclip : les agents peuvent cloner le dépôt.');
+    } else if (existing.id === etat.secretGithubId && etat.secretGithubEmpreinte !== empreinte) {
+      await call('POST', `/api/secrets/${enc(existing.id)}/rotate`, { value: jetonGithub });
+      next.secretGithubEmpreinte = empreinte;
+      log('↻ Jeton GitHub remplacé dans Paperclip.');
+    }
+  }
+  const hasGithubToken = Array.isArray(secrets) ? Boolean(githubSecret()) : null;
 
   const members = team.map((member) => ({ slug: member.slug, nom: member.nom, agent: bySlug.get(member.slug) ?? null }));
   return {
     societe: { id: company.id, name: company.name },
-    jetonGithub,
+    jetonGithub: hasGithubToken,
     importe,
     misAJour,
     version,
@@ -434,7 +454,7 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
   };
 }
 
-export const JETON_GITHUB_MANQUANT = '! Jeton GitHub absent : les agents ne peuvent pas cloner le dépôt privé. Créez un jeton GitHub (lecture et écriture sur le seul dépôt Saas-Mariages.net) et rangez-le dans Paperclip → Aumatly → Secrets sous le nom GITHUB_TOKEN.';
+export const JETON_GITHUB_MANQUANT = '! Jeton GitHub absent : les agents ne peuvent pas cloner le dépôt privé. Double-clique sur « Configurer l’équipe d’agents » (dossier d’Aumatly, étape GitHub), puis relance Aumatly.';
 
 export function lireEtat(chemin = ETAT_EQUIPE) {
   try { return JSON.parse(readFileSync(chemin, 'utf8')); } catch { return {}; }
@@ -479,7 +499,10 @@ async function main() {
   if (args.includes('--activer')) {
     const { api, call } = client();
     const pause = process.env.EQUIPE_AGENTS?.trim().toLowerCase() === 'pause';
-    const result = await activerEquipe({ call, files, etat: lireEtat(), pause, opencode: process.env.AUMATLY_OPENCODE?.trim() || null, log: console.log });
+    const result = await activerEquipe({
+      call, files, etat: lireEtat(), pause, opencode: process.env.AUMATLY_OPENCODE?.trim() || null,
+      jetonGithub: process.env.AGENTS_GITHUB_TOKEN?.trim() || null, log: console.log,
+    });
     ecrireEtat(result.etat);
     console.log(`Équipe « ${result.societe.name} » : ${result.prets}/${result.total} agents prêts${result.misAJour ? ', mise à jour depuis le dépôt' : ''}. ${api}`);
     for (const agent of result.agents.filter((item) => item.erreur)) console.log(`  ! ${agent.nom} : ${agent.erreur}`);

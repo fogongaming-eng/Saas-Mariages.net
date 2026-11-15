@@ -578,3 +578,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-15 — Application Android : la compilation signée échouait sur GitHub depuis l'intégration des transferts
   d'appels (style de bouton « FilledButton » inexistant dans Material 1.12). Le bouton plein utilise
   `Widget.Material3.Button` ; un test vérifie chaque style Material 3 des écrans (`tests/android-ressources.test.ts`).
+- 2026-11-15 — Réglage de l'équipe d'agents en un double-clic (« Configurer l'équipe d'agents », demande du
+  fondateur) : l'assistant ouvre chaque page (OpenRouter, Google AI Studio en nouveau projet, formulaire GitHub
+  prérempli), prend la clé copiée, la vérifie auprès du service et la range dans `.env` sans l'afficher ; la clé Gemini
+  facturée du produit est refusée. Le lancement range le jeton GitHub dans les secrets de Paperclip et le remplace s'il
+  change (un secret posé à la main n'est jamais touché) ; avec le droit « Models », les modèles GitHub gratuits s'ajoutent.
