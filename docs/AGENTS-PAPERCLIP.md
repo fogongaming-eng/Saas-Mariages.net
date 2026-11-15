@@ -14,7 +14,7 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
    revient et on appuie sur Entrée : il la vérifie auprès du service et la range dans `.env`, sans jamais l'afficher, puis
    vide le presse-papiers. Un seul réglage requis (décision du fondateur : aucune dépendance à un quota commercial,
    voir `docs/ARCHITECTURE-INDEPENDANTE.md`) :
-   - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
+   - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, 365 jours, le maximum de GitHub) ; il
      reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
 

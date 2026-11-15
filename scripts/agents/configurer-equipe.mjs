@@ -47,7 +47,7 @@ export function pageJetonGithub(depot = DEPOT) {
     name: 'Aumatly equipe d agents',
     description: `Equipe d'agents Aumatly (Paperclip) : cloner ${depot.nom}, pousser ses branches, ouvrir les demandes de fusion.`,
     target_name: depot.proprietaire,
-    expires_in: '366',
+    expires_in: '365',
     contents: 'write',
     pull_requests: 'write',
   });

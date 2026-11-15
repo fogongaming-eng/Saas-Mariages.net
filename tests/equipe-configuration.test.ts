@@ -47,7 +47,7 @@ test('le formulaire GitHub arrive prérempli : dépôt du fondateur, un an, droi
   const url = new URL(pageJetonGithub(DEPOT));
   assert.equal(url.origin + url.pathname, 'https://github.com/settings/personal-access-tokens/new');
   assert.equal(url.searchParams.get('target_name'), 'fogongaming-eng');
-  assert.equal(url.searchParams.get('expires_in'), '366');
+  assert.equal(url.searchParams.get('expires_in'), '365', 'GitHub refuse plus de 365 jours (le formulaire retombe sinon à 30 jours)');
   assert.equal(url.searchParams.get('contents'), 'write');
   assert.equal(url.searchParams.get('pull_requests'), 'write');
   assert.equal(url.searchParams.get('user_models'), null, 'GitHub Models est fermé depuis le 30 juillet 2026');
