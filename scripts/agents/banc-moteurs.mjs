@@ -354,9 +354,14 @@ export async function lancerBanc({
 }) {
   const delais = { sondage: 15_000, demarrage: 5 * MINUTE, abandon: 12 * MINUTE, grace: 3 * MINUTE, tache: 45 * MINUTE, ...reglages };
   const societe = await assurerSociete(call, log);
-  // Tâches ouvertes d'un banc interrompu : annulées, leurs résultats ne comptent pas.
+  // Tâches ouvertes d'un banc interrompu (Aumatly fermé en pleine séance) : leurs séances encore en cours sont arrêtées
+  // (elles prendraient le modèle à l'équipe) et elles sont annulées ; leurs résultats ne comptent pas.
   for (const issue of list(await call('GET', `/api/companies/${enc(societe.id)}/issues`).catch(() => []), 'issues')) {
-    if (!FERMEES.has(issue.status)) await call('PATCH', `/api/issues/${enc(issue.id)}`, { status: 'cancelled' }).catch(() => {});
+    if (FERMEES.has(issue.status)) continue;
+    for (const seance of list(await call('GET', `/api/issues/${enc(issue.id)}/runs`).catch(() => []), 'runs')) {
+      if (ACTIFS.has(seance.status)) await call('POST', `/api/heartbeat-runs/${enc(seance.runId ?? seance.id)}/cancel`, {}).catch(() => {});
+    }
+    await call('PATCH', `/api/issues/${enc(issue.id)}`, { status: 'cancelled' }).catch(() => {});
   }
   const existants = list(await call('GET', `/api/companies/${enc(societe.id)}/agents`), 'agents');
   /** @type {Record<string, any>} */

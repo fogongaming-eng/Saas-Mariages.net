@@ -197,7 +197,7 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
     if ((m = /^\/api\/heartbeat-runs\/([^/]+)$/.exec(route))) return { id: m[1], status: 'failed', error: 'Model unavailable: aumatly-local:latest' };
     throw new Error(`route inconnue ${method} ${route}`);
   }
-  return { call, societes, agents, issues, ecritures };
+  return { call, societes, agents, issues, runs, ecritures };
 }
 
 test('banc complet : un agent par moteur dans une société à part, de vraies vérifications, un résultat par essai', async () => {
@@ -210,6 +210,7 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   // Une tâche ouverte d'un banc interrompu (Aumatly fermé en pleine séance) est annulée avant de recommencer.
   paperclip.societes.push({ id: 'ancienne', name: SOCIETE_BANC, status: 'active' });
   paperclip.issues.push({ id: 'vieille', identifier: 'BANC-0', companyId: 'ancienne', status: 'in_progress', assigneeAgentId: 'x' });
+  paperclip.runs.vieille = [{ runId: 'seance-orpheline', status: 'running', startedAt: '2026-11-15T17:00:00.000Z', finishedAt: null, errorCode: null }];
   const sauvegardes: unknown[] = [];
   const plan = planBanc({ essais: [], disponibles: Object.keys(moteurs), modele: MODELE, contexte: 65536, maintenant: new Date(horloge.t) });
   const essais = await lancerBanc({
@@ -220,6 +221,7 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
 
   assert.equal(paperclip.societes.length, 1, 'la société du banc est réutilisée');
   assert.equal(paperclip.issues.find((issue) => issue.id === 'vieille')!.status, 'cancelled');
+  assert.ok(paperclip.ecritures.some((e) => e.route === '/api/heartbeat-runs/seance-orpheline/cancel'), 'sa séance encore en cours est arrêtée');
   assert.deepEqual(paperclip.agents.map((agent) => [agent.metadata.aumatlyBanc, agent.adapterType]), [
     ['opencode', 'opencode_local'], ['hermes', 'hermes_local'], ['codex', 'codex_local'],
   ]);
