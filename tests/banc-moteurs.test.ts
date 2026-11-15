@@ -108,9 +108,10 @@ type Run = { runId: string; status: string; startedAt: string; finishedAt: strin
 /**
  * Paperclip en mémoire ; chaque moteur se comporte selon `comportements` quand une tâche lui est confiée : « bon » fait
  * le travail et ferme la tâche, « oublie » fait le travail sans la fermer, « faux » se trompe et la ferme, « casse » ne
- * démarre jamais (moteur introuvable), « plante » échoue dès le début de sa séance.
+ * démarre jamais (moteur introuvable), « plante » échoue dès le début de sa séance, « reessaie » échoue puis réussit
+ * quand Paperclip relance la séance 5 minutes plus tard.
  */
-function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante'>, horloge: { t: number }) {
+function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante' | 'reessaie'>, horloge: { t: number }) {
   const societes: { id: string; name: string; status: string }[] = [];
   const agents: { id: string; companyId: string; name: string; status: string; adapterType: string; adapterConfig: Record<string, unknown>; metadata: Record<string, unknown> }[] = [];
   const issues: Issue[] = [];
@@ -127,6 +128,15 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
     const fichiers = comportement === 'faux' ? { 'reponse.json': '{"aRelancer": [], "budgetAccepte": 0}', 'message.md': 'Salut !', 'devis.mjs': 'export const totalTTC = () => 0;\n' } : SOLUTIONS[tache]!;
     for (const [nom, contenu] of Object.entries(fichiers)) writeFileSync(join(cwd, nom), contenu);
     const debut = new Date(horloge.t).toISOString();
+    if (comportement === 'reessaie' && !(issue as any).relanceA) {
+      (issue as any).relanceA = horloge.t + 5 * 60_000;
+      runs[issue.id] = [
+        { runId: `run-${++n}`, status: 'scheduled_retry', startedAt: '', finishedAt: null, errorCode: null },
+        { runId: `run-${++n}`, status: 'failed', startedAt: debut, finishedAt: debut, errorCode: 'adapter_failed' },
+      ];
+      issue.status = 'in_progress';
+      return;
+    }
     if (comportement === 'plante') {
       runs[issue.id] = [{ runId: `run-${++n}`, status: 'failed', startedAt: debut, finishedAt: debut, errorCode: 'adapter_failed' }];
       issue.status = 'in_progress';
@@ -173,6 +183,14 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
       const issue = issues.find((item) => item.id === m![1])!;
       if (method === 'PATCH') { Object.assign(issue, body); return issue; }
       if (!runs[issue.id] && issue.status === 'todo') travailler(issue);
+      else if ((issue as any).relanceA && horloge.t >= (issue as any).relanceA && issue.status === 'in_progress') {
+        (issue as any).relanceA = Number.POSITIVE_INFINITY;
+        const comportement = comportements[String(agents.find((item) => item.id === issue.assigneeAgentId)!.metadata.aumatlyBanc)];
+        comportements[String(agents.find((item) => item.id === issue.assigneeAgentId)!.metadata.aumatlyBanc)] = 'bon';
+        delete runs[issue.id];
+        travailler(issue);
+        comportements[String(agents.find((item) => item.id === issue.assigneeAgentId)!.metadata.aumatlyBanc)] = comportement!;
+      }
       return issue;
     }
     if (/^\/api\/heartbeat-runs\/[^/]+\/cancel$/.test(route)) return {};
@@ -225,6 +243,19 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   const oubliees = paperclip.issues.filter((issue) => issue.status === 'in_progress');
   assert.deepEqual(oubliees, [], 'les tâches non fermées sont annulées');
   assert.deepEqual(planBanc({ essais, disponibles: Object.keys(moteurs), modele: MODELE, contexte: 65536, maintenant: new Date(horloge.t) }), []);
+});
+
+test('une séance que Paperclip va relancer (« scheduled_retry ») est attendue, pas comptée comme un échec', async () => {
+  // 15 nov. 2026, premier banc réel : modèle recréé à 64K, première séance d'OpenCode en échec passager, relancée seule.
+  const horloge = { t: Date.parse('2026-11-15T18:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'reessaie' }, horloge);
+  const moteurs = { opencode: configMoteur('opencode', { modele: MODELE, commande: '/b/opencode-equipe', contexte: 65536 }) };
+  const [essai] = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'opencode', tache: 'analyse' }], moteurs, modele: MODELE, contexte: 65536,
+    dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; },
+    maintenant: () => horloge.t, log: () => {},
+  });
+  assert.equal(essai.reussi, true, essai.detail);
 });
 
 test('une séance en échec est notée avec le message d’erreur de Paperclip', async () => {

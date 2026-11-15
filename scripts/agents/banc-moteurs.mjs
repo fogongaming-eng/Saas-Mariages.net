@@ -202,7 +202,8 @@ const CONSIGNES_AGENT = [
   '',
 ].join('\n');
 
-const ACTIFS = new Set(['queued', 'pending', 'starting', 'running']);
+// « scheduled_retry » : séance en échec passager que Paperclip relance seul (vu au premier banc réel, 15 nov. 2026).
+const ACTIFS = new Set(['queued', 'pending', 'starting', 'running', 'scheduled_retry', 'retrying']);
 const FERMEES = new Set(['done', 'blocked', 'cancelled']);
 
 async function assurerSociete(call, log) {
