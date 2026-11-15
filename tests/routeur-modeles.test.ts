@@ -256,6 +256,7 @@ test('budget nul : la clé Gemini du produit (facturée) ne sert jamais à l’�
   assert.equal((cfg.fournisseurs.cerebras as { actif?: boolean }).actif, false, 'Cerebras exige une carte bancaire : désactivé');
   const cloud = cfg.fournisseurs.ollamacloud as { actif?: boolean } | undefined;
   assert.equal(cloud?.actif, false, 'Ollama Cloud : payant à l’usage depuis novembre 2026 (plus d’offre gratuite), désactivé');
+  assert.equal((cfg.fournisseurs.mistral as { actif?: boolean }).actif, false, 'Mistral : l’offre gratuite n’active plus les clés d’API (nov. 2026), désactivé');
   for (const [name, chain] of Object.entries(cfg.classes)) {
     const firstOpenRouter = chain.findIndex((entry) => entry.fournisseur === 'openrouter');
     const firstGroq = chain.findIndex((entry) => entry.fournisseur === 'groq');

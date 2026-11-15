@@ -28,10 +28,11 @@
       "actif": false
     },
     "mistral": {
-      "nom": "Mistral",
+      "nom": "Mistral (l'offre gratuite n'active plus les clés d'API depuis 2026 : désactivé)",
       "url": "https://api.mistral.ai/v1",
       "cles": ["AGENTS_MISTRAL_API_KEY"],
-      "parMinute": 50
+      "parMinute": 50,
+      "actif": false
     },
     "cerebras": {
       "nom": "Cerebras (carte bancaire exigée depuis 2026 : désactivé)",

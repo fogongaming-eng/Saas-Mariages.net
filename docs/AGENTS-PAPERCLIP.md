@@ -16,13 +16,11 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
    tard en relançant l'assistant) :
    - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
      La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
-   - **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour par modèle) et **Mistral**
-     (`AGENTS_MISTRAL_API_KEY`, offre gratuite « Experiment » : numéro de téléphone vérifié par SMS, sans carte).
+   - **Groq** (`AGENTS_GROQ_API_KEY`) : environ 1 000 requêtes par jour par modèle.
+   - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement, 50 requêtes par jour sans crédit.
    - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
      reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
-   - En option : **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`), modèles « :free » seulement, 50 requêtes par jour sans
-     crédit : un appoint, plus un pilier.
 
    **Avec Claude (mode guidé)** : Claude crée les comptes et les clés dans le navigateur de l'application Claude et écrit
    l'étape en cours dans `.data/assistant-guide` ; l'assistant, lancé d'un double-clic, n'ouvre alors aucune page et
@@ -207,16 +205,16 @@ Dans tous les cas, Ollama libère la mémoire après quelques minutes sans trava
 `AUMATLY_MODELE_LOCAL` imposent d'autres valeurs.
 
 **Débit (quotas gratuits, relevés au 15 nov. 2026, ils changent souvent).** Gemini : selon le modèle ; Groq : environ
-1 000 requêtes par jour par modèle ; Mistral : offre gratuite « Experiment » ; OpenRouter (facultatif) : 20 par minute
-et 50 par jour sur ses modèles gratuits. Une tâche d'agent
+1 000 requêtes par jour par modèle ; OpenRouter : 20 par minute et 50 par jour sur ses modèles gratuits. Une tâche d'agent
 demande des dizaines de requêtes : ces fournisseurs se relaient (un fournisseur occupé ou à court de quota passe la main
 au suivant), puis le modèle local prend le relais (environ 10 mots par seconde, plus lent sur les longues consignes). Les modèles gratuits d'OpenRouter changent toutes les quelques semaines : le routeur relit leur liste
 toutes les 12 h et ne garde que ceux qui savent appeler des outils, donc un modèle disparu ne bloque plus personne.
-GitHub Models (fermé le 30 juillet 2026), Cerebras (carte bancaire exigée) et Ollama Cloud (payant à l'usage depuis
-novembre 2026, plus d'offre gratuite) ne sont plus utilisés.
+GitHub Models (fermé le 30 juillet 2026), Cerebras (carte bancaire exigée), Ollama Cloud (payant à l'usage depuis
+novembre 2026) et Mistral (son offre gratuite n'active plus les clés d'API) ne sont plus utilisés.
 
 **À décider par le fondateur (rien n'est fait sans son accord) :**
-- **10 $ de crédit OpenRouter** : écarté (budget nul, 15 nov. 2026) ; Groq et Mistral, gratuits, passent devant.
+- **10 $ de crédit OpenRouter** : écarté (budget nul, 15 nov. 2026) ; l'équipe garde les 50 requêtes gratuites par jour
+  d'OpenRouter, derrière Gemini et Groq.
 - **Un serveur allumé 24 h sur 24** pour que l'équipe travaille Mac éteint (offres gratuites possibles, avec création
   de compte, parfois une carte bancaire en garantie).
 

@@ -66,9 +66,9 @@ const verifierListe = (url, service) => async (valeur, { fetch }) => {
 };
 
 /**
- * Les réglages de base, tous gratuits et sans carte bancaire : Gemini, Groq et Mistral se relaient pour que l'équipe ne
- * dépende d'aucun quota en particulier ; GitHub donne accès au dépôt. (Ollama Cloud est payant à l'usage depuis
- * novembre 2026 : il n'en fait plus partie.)
+ * Les réglages de base, tous gratuits et sans carte bancaire : Gemini, Groq et OpenRouter (modèles gratuits, sans
+ * crédit) se relaient pour que l'équipe ne dépende d'aucun quota en particulier ; GitHub donne accès au dépôt.
+ * Relevé du 15 nov. 2026 : Ollama Cloud se paie à l'usage et l'offre gratuite de Mistral n'active plus les clés d'API.
  */
 export function etapes({ depot = DEPOT } = {}) {
   return [
@@ -103,16 +103,21 @@ export function etapes({ depot = DEPOT } = {}) {
       verifier: verifierListe('https://api.groq.com/openai/v1/models', 'Groq'),
     },
     {
-      cle: 'AGENTS_MISTRAL_API_KEY',
-      titre: 'Mistral : crédits gratuits chaque mois',
-      page: 'https://console.mistral.ai/api-keys',
+      cle: 'AGENTS_OPENROUTER_API_KEY',
+      titre: 'OpenRouter : 50 requêtes gratuites par jour, sans crédit',
+      page: 'https://openrouter.ai/settings/keys',
       consignes: [
-        'Connecte-toi. Si on te le demande, choisis l’offre gratuite : pas de carte bancaire (un numéro de téléphone peut être demandé).',
-        'Clique « Create new key » (« Créer une clé »), nom : Aumatly équipe.',
-        'Copie la clé (32 lettres et chiffres).',
+        'Connecte-toi (« Sign in ») : le plus simple est « Continue with Google ».',
+        'Clique « Create API Key ». Nom : Aumatly équipe. Laisse « Credit limit » vide, puis « Create ».',
+        'Copie la clé affichée (elle commence par sk-or-) avec le bouton de copie.',
       ],
-      format: /^[A-Za-z0-9]{32}$/,
-      verifier: verifierListe('https://api.mistral.ai/v1/models', 'Mistral'),
+      format: /^sk-or-[A-Za-z0-9_-]{20,}$/,
+      async verifier(valeur, { fetch }) {
+        const reponse = await fetch('https://openrouter.ai/api/v1/key', { headers: { authorization: `Bearer ${valeur}` } });
+        if (!reponse.ok) return { ok: false, raison: `OpenRouter refuse cette clé (${reponse.status}) : recopie-la depuis la page des clés.` };
+        const quota = (await reponse.json().catch(() => ({})))?.data?.free_model_daily_requests;
+        return { ok: true, detail: quota?.limit ? `${quota.remaining ?? quota.limit} requêtes gratuites sur ${quota.limit} aujourd’hui` : null };
+      },
     },
     {
       cle: 'AGENTS_GITHUB_TOKEN',
@@ -140,27 +145,12 @@ export function etapes({ depot = DEPOT } = {}) {
   ];
 }
 
-/** En option : OpenRouter (50 requêtes gratuites par jour sans crédit), utile en appoint seulement. */
+/**
+ * Réglages facultatifs : aucun pour l'instant (les services gratuits utiles sont tous dans les réglages de base).
+ * @returns {any[]}
+ */
 export function etapesFacultatives() {
-  return [
-    {
-      cle: 'AGENTS_OPENROUTER_API_KEY',
-      titre: 'OpenRouter : 50 requêtes gratuites de plus par jour',
-      page: 'https://openrouter.ai/settings/keys',
-      consignes: [
-        'Connecte-toi (« Sign in ») : le plus simple est « Continue with Google ».',
-        'Clique « Create API Key ». Nom : Aumatly équipe. Laisse « Credit limit » vide, puis « Create ».',
-        'Copie la clé affichée (elle commence par sk-or-) avec le bouton de copie.',
-      ],
-      format: /^sk-or-[A-Za-z0-9_-]{20,}$/,
-      async verifier(valeur, { fetch }) {
-        const reponse = await fetch('https://openrouter.ai/api/v1/key', { headers: { authorization: `Bearer ${valeur}` } });
-        if (!reponse.ok) return { ok: false, raison: `OpenRouter refuse cette clé (${reponse.status}) : recopie-la depuis la page des clés.` };
-        const quota = (await reponse.json().catch(() => ({})))?.data?.free_model_daily_requests;
-        return { ok: true, detail: quota?.limit ? `${quota.remaining ?? quota.limit} requêtes gratuites sur ${quota.limit} aujourd’hui` : null };
-      },
-    },
-  ];
+  return [];
 }
 
 /**
@@ -345,11 +335,14 @@ async function assistant(demander) {
   const bilan = [];
   const fin = await regler(demander, etapes(), bilan);
   if (fin === null) return;
-  const plus = await demander('\nFacultatif : ajouter aussi OpenRouter (50 requêtes gratuites de plus par jour), deux minutes ? (o/N) ');
-  if (plus === null) return;
-  if (plus.toLowerCase() === 'o') {
-    console.log('');
-    if ((await regler(demander, etapesFacultatives(), bilan)) === null) return;
+  const facultatives = etapesFacultatives();
+  if (facultatives.length) {
+    const plus = await demander('\nRéglages facultatifs, gratuits eux aussi : les faire maintenant ? (o/N) ');
+    if (plus === null) return;
+    if (plus.toLowerCase() === 'o') {
+      console.log('');
+      if ((await regler(demander, facultatives, bilan)) === null) return;
+    }
   }
   await conclure(demander, bilan);
 }

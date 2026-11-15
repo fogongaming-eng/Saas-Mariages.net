@@ -97,24 +97,20 @@ test('GitHub : accès au dépôt vérifié et échéance annoncée, sans autre a
   assert.match(String(missing.raison), /Only select repositories/);
 });
 
-test('sans rien payer : Gemini, Groq et Mistral de base, OpenRouter en option ; Ollama Cloud (payant à l’usage) absent', () => {
+test('sans rien payer : Gemini, Groq et OpenRouter (gratuit, sans crédit) ; Ollama Cloud et Mistral, devenus payants, absents', () => {
+  // Relevé le 15 nov. 2026 : Ollama Cloud se paie à l'usage ; l'offre gratuite de Mistral n'active plus les clés d'API.
   assert.deepEqual(etapes({ depot: DEPOT }).map((item) => item.cle), [
-    'AGENTS_GEMINI_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_GITHUB_TOKEN',
+    'AGENTS_GEMINI_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_OPENROUTER_API_KEY', 'AGENTS_GITHUB_TOKEN',
   ]);
-  assert.deepEqual(etapesFacultatives().map((item) => item.cle), ['AGENTS_OPENROUTER_API_KEY']);
+  assert.deepEqual(etapesFacultatives().map((item) => item.cle), []);
 });
 
-test('Groq et Mistral : gratuits sans carte, vérifiés auprès du service', async () => {
-  const { impl, calls } = fakeFetch({ 'https://api.groq.com/openai/v1/models': { status: 200 }, 'https://api.mistral.ai/v1/models': { status: 200 } });
+test('Groq : gratuit sans carte, vérifié auprès du service', async () => {
+  const { impl, calls } = fakeFetch({ 'https://api.groq.com/openai/v1/models': { status: 200 } });
   const groq = `gsk_${'D'.repeat(52)}`;
-  const mistral = 'E'.repeat(32);
   assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), groq, { env: {}, fetch: impl })).ok, true);
-  assert.equal((await verifierEtape(step('AGENTS_MISTRAL_API_KEY'), mistral, { env: {}, fetch: impl })).ok, true);
-  assert.deepEqual(calls.map((call) => [call.url, call.headers.authorization]), [
-    ['https://api.groq.com/openai/v1/models', `Bearer ${groq}`],
-    ['https://api.mistral.ai/v1/models', `Bearer ${mistral}`],
-  ]);
-  assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), mistral, { env: {}, fetch: impl })).ok, false, 'une clé Mistral n’est pas une clé Groq');
+  assert.deepEqual(calls.map((call) => [call.url, call.headers.authorization]), [['https://api.groq.com/openai/v1/models', `Bearer ${groq}`]]);
+  assert.equal((await verifierEtape(step('AGENTS_GROQ_API_KEY'), OPENROUTER, { env: {}, fetch: impl })).ok, false, 'une clé OpenRouter n’est pas une clé Groq');
 });
 
 // ── Mode guidé : Claude crée les clés dans le navigateur de l'application Claude, le fondateur clique « Copier » ──────
@@ -165,13 +161,12 @@ test('mode guidé : une valeur déjà dans le presse-papiers avant l’étape n�
 });
 
 test('mode guidé : une clé refusée est signalée une fois, sans boucle d’appels', async () => {
-  const mistral = 'E'.repeat(32);
   const s = scenario(
-    ['AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'FIN'],
-    ['', mistral, mistral, mistral, mistral],
+    ['AGENTS_OPENROUTER_API_KEY', 'AGENTS_OPENROUTER_API_KEY', 'AGENTS_OPENROUTER_API_KEY', 'AGENTS_OPENROUTER_API_KEY', 'FIN'],
+    ['', OPENROUTER, OPENROUTER, OPENROUTER, OPENROUTER],
   );
   const etat = await guider(s.options);
-  assert.match(String(etat.AGENTS_MISTRAL_API_KEY), /^refusée/);
+  assert.match(String(etat.AGENTS_OPENROUTER_API_KEY), /^refusée/);
   assert.equal(s.appels.length, 1);
   assert.deepEqual(s.ranges, []);
   assert.equal(s.vides(), 0);
