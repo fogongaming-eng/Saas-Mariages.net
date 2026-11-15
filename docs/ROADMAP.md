@@ -632,3 +632,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   curl avec les variables fournies, rien à installer). Le banc attend aussi la séance que Paperclip relance après un
   échec passager, pose le dossier de travail sur l'agent avant chaque tâche et arrête les séances d'un banc
   interrompu.
+- 2026-11-15 — Un seul agent à la fois sur un Mac de 16 Go (mesuré : à deux, chaque requête au modèle local attendait
+  plus de 5 minutes, OpenCode l'abandonnait puis recommençait sans fin ; seul, 2 min 30 pour la première réponse puis
+  quelques secondes). Le garde-fou de mémoire écrit « Créneau obtenu » dans le journal de chaque séance : le banc
+  d'essai mesure la durée du travail sans l'attente du créneau, et laisse 90 minutes par tâche.

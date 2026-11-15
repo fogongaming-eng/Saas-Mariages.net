@@ -247,11 +247,29 @@ async function assurerAgent(call, societeId, moteur, reglage, existants) {
   return agent;
 }
 
-const dureeDesSeances = (seances) => seances.reduce((total, seance) => {
-  const debut = Date.parse(seance.startedAt ?? '');
-  const fin = Date.parse(seance.finishedAt ?? '');
-  return Number.isFinite(debut) && Number.isFinite(fin) && fin >= debut ? total + (fin - debut) / 1000 : total;
-}, 0);
+/**
+ * Durée du travail des séances, en secondes : à partir du repère « Créneau obtenu » du garde-fou de mémoire quand le
+ * journal l'a (l'attente d'un créneau, pendant qu'un autre agent travaille, ne compte pas), sinon depuis le début.
+ */
+async function dureeDesSeances(call, seances) {
+  let total = 0;
+  for (const seance of seances) {
+    let debut = Date.parse(seance.startedAt ?? '');
+    const fin = Date.parse(seance.finishedAt ?? '');
+    if (!Number.isFinite(debut) || !Number.isFinite(fin)) continue;
+    const journal = await call('GET', `/api/heartbeat-runs/${enc(seance.runId ?? seance.id)}/log`).catch(() => null);
+    for (const ligne of String(journal?.content ?? '').split('\n')) {
+      if (!ligne.includes('Créneau obtenu')) continue;
+      try {
+        const repere = Date.parse(JSON.parse(ligne).ts);
+        if (Number.isFinite(repere) && repere >= debut && repere <= fin) debut = repere;
+      } catch { /* ligne illisible */ }
+      break;
+    }
+    if (fin >= debut) total += (fin - debut) / 1000;
+  }
+  return total;
+}
 
 /**
  * Un essai : dossier de travail préparé, tâche confiée à l'agent du moteur, attente de sa fermeture (ou abandon), puis
@@ -341,7 +359,7 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
   }
   return {
     moteur, tache, classe: def.classe, reussi: statut === 'done' && verification.reussi,
-    dureeSec: Math.round(dureeDesSeances(seances) || (maintenant() - debut) / 1000),
+    dureeSec: Math.round((await dureeDesSeances(call, seances)) || (maintenant() - debut) / 1000),
     fin: new Date(maintenant()).toISOString(), modele, contexte, detail,
     tacheId: issue.identifier ?? issue.id, seances: seances.length,
   };
@@ -359,7 +377,8 @@ export async function lancerBanc({
   call, plan, moteurs, modele, contexte, dossier, ecrire, log = () => {},
   attendre = (ms) => new Promise((done) => setTimeout(done, ms)), maintenant = () => Date.now(), delais: reglages = {},
 }) {
-  const delais = { sondage: 15_000, demarrage: 5 * MINUTE, abandon: 12 * MINUTE, grace: 3 * MINUTE, tache: 45 * MINUTE, ...reglages };
+  // Jusqu'à 16 Go, un seul agent travaille à la fois : une tâche du banc peut attendre la fin de celle d'un collègue.
+  const delais = { sondage: 15_000, demarrage: 5 * MINUTE, abandon: 12 * MINUTE, grace: 3 * MINUTE, tache: 90 * MINUTE, ...reglages };
   const societe = await assurerSociete(call, log);
   // Tâches ouvertes d'un banc interrompu (Aumatly fermé en pleine séance) : leurs séances encore en cours sont arrêtées
   // (elles prendraient le modèle à l'équipe) et elles sont annulées ; leurs résultats ne comptent pas.

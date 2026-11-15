@@ -117,6 +117,7 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
   const agents: { id: string; companyId: string; name: string; status: string; adapterType: string; adapterConfig: Record<string, unknown>; metadata: Record<string, unknown> }[] = [];
   const issues: Issue[] = [];
   const runs: Record<string, Run[]> = {};
+  const journaux: Record<string, string> = {};
   const ecritures: { method: string; route: string; body: any }[] = [];
   let n = 0;
   const travailler = (issue: Issue) => {
@@ -143,7 +144,13 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
       issue.status = 'in_progress';
       return;
     }
-    runs[issue.id] = [{ runId: `run-${++n}`, status: 'succeeded', startedAt: debut, finishedAt: new Date(horloge.t + 240_000).toISOString(), errorCode: null }];
+    const runId = `run-${++n}`;
+    runs[issue.id] = [{ runId, status: 'succeeded', startedAt: debut, finishedAt: new Date(horloge.t + 240_000).toISOString(), errorCode: null }];
+    // 100 s d'attente du créneau (un autre agent travaillait) avant que le moteur ne démarre vraiment.
+    journaux[runId] = [
+      { ts: debut, stream: 'stdout', chunk: '[paperclip] No project or prior session workspace was available.\n' },
+      { ts: new Date(horloge.t + 100_000).toISOString(), stream: 'stderr', chunk: '[aumatly] Créneau obtenu (1/1).\n' },
+    ].map((ligne) => JSON.stringify(ligne)).join('\n');
     if (comportement !== 'oublie') issue.status = 'done';
     else issue.status = 'in_progress';
   };
@@ -195,6 +202,7 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
       return issue;
     }
     if (/^\/api\/heartbeat-runs\/[^/]+\/cancel$/.test(route)) return {};
+    if ((m = /^\/api\/heartbeat-runs\/([^/]+)\/log$/.exec(route))) return { runId: m[1], content: journaux[m[1]!] ?? '' };
     if ((m = /^\/api\/heartbeat-runs\/([^/]+)$/.exec(route))) return { id: m[1], status: 'failed', error: 'Model unavailable: aumatly-local:latest' };
     throw new Error(`route inconnue ${method} ${route}`);
   }
@@ -250,7 +258,7 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   assert.equal(hermes.detail, 'séance terminée sans fermer la tâche');
   const codex = essais.find((e: any) => e.moteur === 'codex' && e.tache === 'code')!;
   assert.match(codex.detail, /tests rouges/);
-  assert.equal(essais.find((e: any) => e.moteur === 'opencode')!.dureeSec, 240, 'durée réelle des séances');
+  assert.equal(essais.find((e: any) => e.moteur === 'opencode')!.dureeSec, 140, 'durée du travail, sans l’attente du créneau');
   assert.equal(sauvegardes.length, 9, 'enregistré après chaque essai : un banc coupé reprend où il en était');
   const oubliees = paperclip.issues.filter((issue) => issue.status === 'in_progress');
   assert.deepEqual(oubliees, [], 'les tâches non fermées sont annulées');

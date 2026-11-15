@@ -24,12 +24,15 @@ function fauxOpencode(dossier: string, code: string) {
 
 test('mémoire vive → agents simultanés et modèle local', () => {
   assert.equal(creneauxPour(8 * GIB), 1);
-  assert.equal(creneauxPour(16 * GIB), 2, 'Mac de 16 Go : deux agents à la fois, le modèle local garde sa place');
-  assert.equal(creneauxPour(24 * GIB), 3);
-  assert.equal(creneauxPour(32 * GIB), 4);
-  assert.equal(creneauxPour(64 * GIB), 6);
+  // Mesuré le 15 nov. 2026 sur le Mac de 16 Go : à deux, les agents se partagent le modèle local, chaque requête attend
+  // plus de 5 minutes et OpenCode l'abandonne puis recommence, sans fin. Un à la fois : 2 min 30 pour la première
+  // requête, quelques secondes pour les suivantes.
+  assert.equal(creneauxPour(16 * GIB), 1, 'Mac de 16 Go : un agent à la fois');
+  assert.equal(creneauxPour(24 * GIB), 2);
+  assert.equal(creneauxPour(32 * GIB), 3);
+  assert.equal(creneauxPour(64 * GIB), 4);
   assert.equal(creneauxPour(16 * GIB, '5'), 5, 'AUMATLY_AGENTS_SIMULTANES force le nombre');
-  assert.equal(creneauxPour(16 * GIB, 'abc'), 2, 'valeur illisible : calcul normal');
+  assert.equal(creneauxPour(16 * GIB, 'abc'), 1, 'valeur illisible : calcul normal');
   assert.equal(modeleLocalPour(16 * GIB), 'qwen3.5:9b');
   assert.equal(modeleLocalPour(8 * GIB), 'qwen3.5:4b', 'petit Mac : modèle plus léger');
 });
@@ -57,6 +60,8 @@ test('le garde-fou lance le vrai programme avec ses arguments et rend sa sortie 
   });
   assert.equal(result.status, 3, 'code de fin transmis');
   assert.deepEqual(JSON.parse(result.stdout.trim()), ['run', '--format', 'json']);
+  // Repère horodaté dans le journal de la séance : le banc d'essai compte la durée à partir d'ici, pas l'attente.
+  assert.match(result.stderr, /^\[aumatly\] Créneau obtenu \(1\/1\)\.$/m);
   assert.equal(prendreCreneau({ dossier, total: 1, pid: process.pid, estVivant: () => true }), 0, 'créneau libéré à la fin');
 });
 

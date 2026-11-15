@@ -72,7 +72,7 @@ Licences vérifiées le 15 nov. 2026. Mémoire indicative une fois le modèle ch
 
 | Modèle | Licence | Mémoire | Où il tourne |
 |---|---|---|---|
-| `qwen3.5:9b` (modèle actuel de l'équipe) | Apache 2.0 | environ 8,4 Go en 32K, environ 9,4 Go en 64K | Mac de 16 Go (2 agents à la fois, environ 10 mots par seconde) |
+| `qwen3.5:9b` (modèle actuel de l'équipe) | Apache 2.0 | environ 8,4 Go en 32K, environ 9,4 Go en 64K | Mac de 16 Go (1 agent à la fois, première réponse en 2 min 30 puis quelques secondes) |
 | `qwen3.5:4b` | Apache 2.0 | environ 3 Go | ordinateurs de 12 Go ou moins |
 | `gpt-oss-20b` | Apache 2.0 | environ 14 Go | Mac de 32 Go, ou carte graphique de 16 Go |
 | `gpt-oss-120b` | Apache 2.0 | 65 à 80 Go | serveur à carte graphique de 80 Go |

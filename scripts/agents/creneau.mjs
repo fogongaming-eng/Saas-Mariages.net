@@ -14,7 +14,9 @@ import { fileURLToPath } from 'node:url';
 const GIB = 2 ** 30;
 
 /**
- * Agents simultanés pour cette mémoire vive : 2 sur un Mac de 16 Go, pour laisser sa place au modèle local.
+ * Agents simultanés pour cette mémoire vive : un seul jusqu'à 16 Go. Mesuré le 15 nov. 2026 sur le Mac de 16 Go : à
+ * deux, les agents se partagent le modèle local, chaque requête attend plus de 5 minutes et OpenCode l'abandonne puis
+ * recommence, sans fin ; seul, un agent attend 2 min 30 sa première réponse puis quelques secondes les suivantes.
  * @param {number} [memoire] octets de mémoire vive
  * @param {string | number | null} [force] valeur de AUMATLY_AGENTS_SIMULTANES
  */
@@ -22,11 +24,10 @@ export function creneauxPour(memoire = totalmem(), force = undefined) {
   const forced = Number.parseInt(String(force ?? ''), 10);
   if (Number.isInteger(forced) && forced >= 1) return Math.min(forced, 50);
   const go = memoire / GIB;
-  if (go <= 12.5) return 1;
-  if (go <= 16.5) return 2;
-  if (go <= 24.5) return 3;
-  if (go <= 32.5) return 4;
-  return 6;
+  if (go <= 16.5) return 1;
+  if (go <= 24.5) return 2;
+  if (go <= 32.5) return 3;
+  return 4;
 }
 
 /** Modèle local d'Ollama pour cette mémoire vive : le 9B (environ 8,4 Go chargé) dès 16 Go, le 4B en dessous. */
@@ -146,6 +147,8 @@ async function main() {
   }
   if (!QUICK.has(args[0])) {
     while ((creneau = prendreCreneau({ dossier, total })) === null) await new Promise((done) => setTimeout(done, 2000));
+    // Repère horodaté dans le journal de la séance : le banc d'essai mesure le travail à partir d'ici, sans l'attente.
+    console.error(`[aumatly] Créneau obtenu (${creneau + 1}/${total}).`);
     const port = Number(process.env.AUMATLY_ROUTEUR_PORT || 4141);
     // AUMATLY_ROUTEUR_AUTO=0 : ne jamais relancer le routeur (tests, ou routeur géré ailleurs).
     const routeur = process.env.AUMATLY_ROUTEUR_AUTO === '0'

@@ -236,10 +236,14 @@ d'après la mémoire de l'ordinateur et l'annonce dans le Terminal (`[équipe] M
 | Mémoire vive | Agents au travail en même temps | Modèle local |
 |---|---|---|
 | 12 Go ou moins | 1 | `qwen3.5:4b` (environ 3 Go) |
-| 16 Go | 2 | `qwen3.5:9b` |
-| 24 Go | 3 | `qwen3.5:9b` |
-| 32 Go | 4 | `qwen3.5:9b` |
-| plus | 6 | `qwen3.5:9b` |
+| 16 Go | 1 | `qwen3.5:9b` |
+| 24 Go | 2 | `qwen3.5:9b` |
+| 32 Go | 3 | `qwen3.5:9b` |
+| plus | 4 | `qwen3.5:9b` |
+
+Un seul agent à la fois jusqu'à 16 Go : mesuré le 15 nov. 2026, deux agents qui se partagent le modèle local attendent
+chacun plus de 5 minutes par requête, OpenCode abandonne et recommence sans fin ; seul, un agent attend environ
+2 min 30 sa première réponse (lecture de ses consignes, environ 20 000 jetons), puis quelques secondes les suivantes.
 
 Le garde-fou (`scripts/agents/creneau.mjs`) se place devant chaque moteur : un agent de trop attend qu'un collègue ait fini
 au lieu de saturer la mémoire ; un créneau laissé par un programme arrêté est repris. Le routeur n'envoie qu'une
