@@ -2,23 +2,45 @@
 // de l'équipe (scripts/paperclip-import.mjs). Appelé par « Démarrer Aumatly » ; rien ici ne bloque l'application :
 // ce qui manque est dit en clair et l'application démarre quand même.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { homedir, platform } from 'node:os';
+import { homedir, platform, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CONFIG, MODELE_PREPARE, keyFor, loadConfig } from './routeur.mjs';
+import { creneauxPour, modeleLocalPour } from './creneau.mjs';
 import { JETON_GITHUB_MANQUANT, activerEquipe, client, ecrireEtat, lireEtat, packageFiles } from '../paperclip-import.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Version de Paperclip vérifiée avec ce paquet (import, réveils, vérification des agents). */
 export const PAPERCLIP_PAQUET = 'paperclipai@2026.1106.0';
-/** Modèle local adapté à un Mac de 16 Go ; AUMATLY_MODELE_LOCAL en choisit un autre. */
+/** Modèle local par défaut (Mac de 16 Go et plus) ; choisi d'après la mémoire vive, AUMATLY_MODELE_LOCAL en impose un. */
 export const MODELE_LOCAL_BASE = 'qwen3.5:9b';
 /** Contexte du modèle préparé : les consignes d'un agent et ses outils dépassent le contexte par défaut d'Ollama. */
 export const CONTEXTE_LOCAL = 32768;
 const OLLAMA = 'http://127.0.0.1:11434';
+const GIB = 2 ** 30;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const shQuote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
+
+/**
+ * Commande que Paperclip lance pour chaque agent : OpenCode derrière le garde-fou de mémoire (scripts/agents/creneau.mjs),
+ * écrite dans ~/.aumatly/bin avec des chemins absolus (le dossier d'Aumatly contient une espace).
+ */
+/** @param {{ dossier?: string, racine?: string, node?: string, opencode?: string | null, simultanes?: number }} [options] */
+export function preparerCommandeAgents({ dossier = join(homedir(), '.aumatly', 'bin'), racine = ROOT, node = process.execPath, opencode = null, simultanes = creneauxPour() } = {}) {
+  mkdirSync(dossier, { recursive: true });
+  const chemin = join(dossier, 'opencode-equipe');
+  const script = [
+    '#!/bin/sh',
+    '# Commande des agents d’Aumatly, écrite par « Démarrer Aumatly » : OpenCode derrière le garde-fou de mémoire.',
+    `AUMATLY_AGENTS_SIMULTANES=${shQuote(simultanes)} exec ${shQuote(node)} ${shQuote(join(racine, 'scripts', 'agents', 'creneau.mjs'))} ${shQuote(opencode ?? 'opencode')} "$@"`,
+    '',
+  ].join('\n');
+  writeFileSync(chemin, script, { mode: 0o755 });
+  chmodSync(chemin, 0o755);
+  return chemin;
+}
 
 export function equipeEnPause(env) {
   return String(env.EQUIPE_AGENTS ?? '').trim().toLowerCase() === 'pause';
@@ -165,11 +187,18 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   const paperclipUrl = (env.PAPERCLIP_API_URL || 'http://localhost:3100').replace(/\/+$/, '');
   const { call } = client({ api: paperclipUrl, apiKey: env.PAPERCLIP_API_KEY });
   let paperclipUp = await answers(`${paperclipUrl}/api/health`);
+  // Réglé d'après la mémoire vive : agents simultanés (garde-fou de mémoire) et modèle local.
+  const memoire = totalmem();
+  const simultanes = creneauxPour(memoire, env.AUMATLY_AGENTS_SIMULTANES);
+  const base = env.AUMATLY_MODELE_LOCAL?.trim() || modeleLocalPour(memoire);
+  const commandeAgents = () => (platform() === 'win32'
+    ? trouverOpencode(env)
+    : preparerCommandeAgents({ opencode: trouverOpencode(env), simultanes }));
 
   if (equipeEnPause(env)) {
     say('En pause (EQUIPE_AGENTS=pause dans .env) : elle ne travaille pas pendant ce lancement.');
     if (paperclipUp) {
-      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode: trouverOpencode(env), jetonGithub: env.AGENTS_GITHUB_TOKEN?.trim() || null, log: say });
+      const result = await activerEquipe({ call, files: await packageFiles(), etat: lireEtat(), pause: true, opencode: commandeAgents(), jetonGithub: env.AGENTS_GITHUB_TOKEN?.trim() || null, log: say });
       ecrireEtat(result.etat);
     }
     return { lancee: false };
@@ -178,17 +207,21 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   // 1. Routeur de modèles (127.0.0.1 seulement) : les agents n'ont pas d'autre accès aux modèles.
   const routerPort = Number(env.AUMATLY_ROUTEUR_PORT || 4141);
   if (!(await portOpen(routerPort))) {
-    background('routeur', process.execPath, [join(ROOT, 'scripts', 'agents', 'routeur.mjs')], { env, journal: join(journaux, 'routeur.log'), garder });
+    background('routeur', process.execPath, [join(ROOT, 'scripts', 'agents', 'routeur.mjs')], { env: { ...env, AUMATLY_MODELE_LOCAL: base }, journal: join(journaux, 'routeur.log'), garder });
   }
 
   // 2. Ollama : démarré s'il est installé et éteint.
   const ollamaBin = trouverOllama();
   let ollamaUp = await answers(`${OLLAMA}/api/tags`);
   if (!ollamaUp && ollamaBin) {
-    background('ollama', ollamaBin, ['serve'], { env, journal: join(journaux, 'ollama.log'), garder });
+    // Lancé par Aumatly : un seul modèle chargé, une requête à la fois, attention rapide (réglages de .env prioritaires).
+    background('ollama', ollamaBin, ['serve'], {
+      env: { OLLAMA_MAX_LOADED_MODELS: '1', OLLAMA_NUM_PARALLEL: '1', OLLAMA_FLASH_ATTENTION: '1', ...env },
+      journal: join(journaux, 'ollama.log'), garder,
+    });
     for (let i = 0; i < 20 && !ollamaUp; i++) { await wait(1000); ollamaUp = await answers(`${OLLAMA}/api/tags`); }
   }
-  const base = env.AUMATLY_MODELE_LOCAL?.trim() || MODELE_LOCAL_BASE;
+  say(`Mémoire vive : ${Math.round(memoire / GIB)} Go → ${simultanes} agent${simultanes > 1 ? 's' : ''} à la fois au plus, modèle local ${base}.`);
   const decision = decisionLancement({
     env, cles: clesGratuites(env), modeleBase: base,
     ollama: { installe: Boolean(ollamaBin), joignable: ollamaUp, modeles: ollamaUp ? await localModels() : [] },
@@ -221,7 +254,7 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
 
   // 4. Mise en route : import ou mise à jour depuis le dépôt, réveils, droits ; puis suivi jusqu'à ce que l'équipe soit prête.
   const files = await packageFiles();
-  const opencode = trouverOpencode(env);
+  const opencode = commandeAgents();
   const jetonGithub = env.AGENTS_GITHUB_TOKEN?.trim() || null;
   let result = await activerEquipe({ call, files, etat: lireEtat(), opencode, jetonGithub, log: say });
   ecrireEtat(result.etat);

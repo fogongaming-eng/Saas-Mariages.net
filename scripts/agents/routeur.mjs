@@ -109,7 +109,7 @@ async function pipeStream(stream, res) {
 }
 
 function loadState(path) {
-  const empty = { pauses: {}, raisons: {}, indisponibles: {}, compteurs: {}, erreurs: {} };
+  const empty = { pauses: {}, raisons: {}, indisponibles: {}, compteurs: {}, erreurs: {}, catalogues: {} };
   if (!path || !existsSync(path)) return empty;
   try { return { ...empty, ...JSON.parse(readFileSync(path, 'utf8')) }; } catch { return empty; }
 }
@@ -171,6 +171,84 @@ export function createRouter({
     return gates.get(providerId);
   }
 
+  // ── Modèles gratuits du moment ────────────────────────────────────────────────────────────
+  // Les listes de modèles gratuits changent toutes les quelques semaines : pour un fournisseur marqué « decouverte »,
+  // le routeur lit son catalogue public (gardé 12 h), retient les modèles gratuits qui savent appeler des outils (les
+  // agents en ont besoin) avec un grand contexte, et les essaie après les modèles fixes de ce fournisseur.
+  const inFlight = new Map();
+
+  function freeToolModel(model, rules) {
+    const id = String(model?.id ?? '');
+    const pricing = model?.pricing ?? {};
+    const free = id.endsWith(':free') && Number(pricing.prompt ?? 1) === 0 && Number(pricing.completion ?? 1) === 0;
+    const tools = !rules.outils || (Array.isArray(model?.supported_parameters) && model.supported_parameters.includes('tools'));
+    return free && tools && Number(model?.context_length ?? 0) >= (rules.contexteMin ?? 0);
+  }
+
+  async function refreshCatalog(providerId, provider) {
+    const rules = provider.decouverte;
+    try {
+      const response = await fetchImpl(rules.url, { headers: { accept: 'application/json', ...(provider.entetes ?? {}) }, signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(String(response.status));
+      const body = await response.json();
+      const models = (Array.isArray(body?.data) ? body.data : [])
+        .filter((model) => freeToolModel(model, rules))
+        .sort((a, b) => Number(b.context_length ?? 0) - Number(a.context_length ?? 0) || String(a.id).localeCompare(String(b.id)))
+        .slice(0, rules.max ?? 8)
+        .map((model) => String(model.id));
+      state.catalogues[providerId] = { maj: now(), modeles: models };
+    } catch {
+      // Catalogue injoignable : la liste précédente reste, nouvel essai dans 10 minutes.
+      state.catalogues[providerId] = { ...(state.catalogues[providerId] ?? { modeles: [] }), essai: now() };
+    }
+    save();
+  }
+
+  async function catalogFor(providerId, provider) {
+    const cached = state.catalogues[providerId];
+    const fresh = cached?.maj && now() - cached.maj < 12 * HOUR;
+    const triedRecently = cached?.essai && now() - cached.essai < 10 * MINUTE;
+    if (!fresh && !triedRecently && !inFlight.has(providerId)) {
+      inFlight.set(providerId, refreshCatalog(providerId, provider).finally(() => inFlight.delete(providerId)));
+    }
+    if (!cached?.modeles?.length && inFlight.has(providerId)) await inFlight.get(providerId);
+    return state.catalogues[providerId]?.modeles ?? [];
+  }
+
+  const SMALL = /(mini|small|lite|flash|nano)|(^|[^a-z0-9.])\d{1,2}(\.\d)?b([^a-z0-9]|$)/i;
+  function rank(models, className) {
+    const score = (id) => {
+      if (className === 'code') return /cod(er|e)/i.test(id) ? 0 : 1;
+      if (className === 'rapide') return SMALL.test(id) ? 0 : 1;
+      return SMALL.test(id) ? 1 : 0; // cerveau : les grands modèles d'abord
+    };
+    return [...models].sort((a, b) => score(a) - score(b));
+  }
+
+  /** Chaîne d'une classe : modèles fixes, plus les gratuits découverts après ceux du même fournisseur (ou avant le local). */
+  async function chainFor(className) {
+    const chain = [...config.classes[className]];
+    for (const [providerId, provider] of Object.entries(config.fournisseurs)) {
+      if (!provider.decouverte || provider.actif === false || !keyFor(provider, env)) continue;
+      const known = new Set(chain.filter((entry) => entry.fournisseur === providerId).map((entry) => entry.modele));
+      const extra = rank(await catalogFor(providerId, provider), className)
+        .filter((modele) => !known.has(modele))
+        .map((modele) => ({ fournisseur: providerId, modele }));
+      if (!extra.length) continue;
+      const last = chain.map((entry) => entry.fournisseur).lastIndexOf(providerId);
+      const firstLocal = chain.findIndex((entry) => config.fournisseurs[entry.fournisseur]?.local);
+      chain.splice(last >= 0 ? last + 1 : firstLocal >= 0 ? firstLocal : chain.length, 0, ...extra);
+    }
+    return chain;
+  }
+
+  /** Lit les catalogues dès le démarrage, pour que les premières requêtes en profitent. */
+  function warmup() {
+    return Promise.all(Object.entries(config.fournisseurs)
+      .filter(([, provider]) => provider.decouverte && provider.actif !== false && keyFor(provider, env))
+      .map(([providerId, provider]) => catalogFor(providerId, provider)));
+  }
+
   function failure(entry, provider, status, retryAfter, text) {
     const reason = classify(entry, provider, status, retryAfter, text);
     // Diagnostic seulement : le statut et la raison, jamais le contenu de la réponse.
@@ -209,7 +287,7 @@ export function createRouter({
 
   async function route(res, body) {
     const wanted = String(body.model ?? '').replace(/^aumatly\//, '');
-    const chain = Object.hasOwn(config.classes, wanted) ? config.classes[wanted] : null;
+    const chain = Object.hasOwn(config.classes, wanted) ? await chainFor(wanted) : null;
     if (!chain) {
       sendJson(res, 404, error(`Classe de modèle inconnue : « ${wanted || '(vide)'} ». Classes : ${Object.keys(config.classes).join(', ')}.`, 'model_not_found'));
       return;
@@ -294,6 +372,7 @@ export function createRouter({
         .filter(([, until]) => until > at)
         .map(([model, until]) => ({ modele: model, jusqua: new Date(until).toISOString() })),
       classes: Object.fromEntries(Object.entries(config.classes).map(([name, chain]) => [name, chain.map((entry) => `${entry.fournisseur}/${entry.modele}`)])),
+      decouverts: Object.fromEntries(Object.entries(state.catalogues).map(([id, catalog]) => [id, catalog.modeles ?? []])),
     };
   }
 
@@ -325,12 +404,13 @@ export function createRouter({
     }
   }
 
-  return { handler, state: publicState };
+  return { handler, state: publicState, warmup };
 }
 
 /** @param {RouterOptions & { port?: number, host?: string }} [options] */
 export async function startRouter({ port = Number(process.env.AUMATLY_ROUTEUR_PORT || 4141), host = '127.0.0.1', ...options } = {}) {
   const router = createRouter(options);
+  void router.warmup();
   const server = createServer((req, res) => { void router.handler(req, res); });
   await new Promise((resolveListen, reject) => {
     server.once('error', reject);

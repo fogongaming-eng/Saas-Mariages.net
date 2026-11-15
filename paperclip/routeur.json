@@ -1,5 +1,5 @@
 {
-  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé propre à l'équipe (AGENTS_…) est présente dans .env servent — jamais la clé Gemini du produit, facturée ; OpenRouter seulement en modèles « :free » ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama : « aumatly-local » (préparé au lancement avec un grand contexte), puis le modèle brut tant qu'il n'est pas prêt. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
+  "$commentaire": "Routeur de modèles de l'équipe d'agents (scripts/agents/routeur.mjs). Chaque classe essaie ses modèles dans l'ordre : seuls les fournisseurs dont une clé propre à l'équipe (AGENTS_…) est présente dans .env servent — jamais la clé Gemini du produit, facturée ; OpenRouter seulement en modèles « :free », dont la liste du moment est relue toutes les 12 h (modèles qui savent appeler des outils) ; un fournisseur saturé est mis en pause ; la chaîne finit toujours par le modèle local d'Ollama : « aumatly-local » (préparé au lancement avec un grand contexte), puis le modèle brut tant qu'il n'est pas prêt. Les listes de modèles gratuits changent souvent : un modèle introuvable est sauté pendant 24 h sans bloquer l'équipe.",
   "fournisseurs": {
     "gemini": {
       "nom": "Google Gemini",
@@ -13,7 +13,11 @@
       "url": "https://openrouter.ai/api/v1",
       "cles": ["AGENTS_OPENROUTER_API_KEY", "OPENROUTER_API_KEY"],
       "parMinute": 18,
-      "entetes": { "HTTP-Referer": "https://github.com/fogongaming-eng/Saas-Mariages.net", "X-Title": "Aumatly - equipe d'agents" }
+      "decouverte": { "url": "https://openrouter.ai/api/v1/models", "outils": true, "contexteMin": 32000, "max": 8 },
+      "entetes": {
+        "HTTP-Referer": "https://github.com/fogongaming-eng/Saas-Mariages.net",
+        "X-Title": "Aumatly - equipe d'agents"
+      }
     },
     "mistral": {
       "nom": "Mistral",
@@ -22,24 +26,18 @@
       "parMinute": 50
     },
     "cerebras": {
-      "nom": "Cerebras",
+      "nom": "Cerebras (carte bancaire exigée depuis 2026 : désactivé)",
       "url": "https://api.cerebras.ai/v1",
       "cles": ["AGENTS_CEREBRAS_API_KEY"],
       "parMinute": 25,
-      "quotaParModele": true
+      "quotaParModele": true,
+      "actif": false
     },
     "groq": {
       "nom": "Groq",
       "url": "https://api.groq.com/openai/v1",
       "cles": ["AGENTS_GROQ_API_KEY"],
       "parMinute": 25,
-      "quotaParModele": true
-    },
-    "github": {
-      "nom": "GitHub Models",
-      "url": "https://models.github.ai/inference",
-      "cles": ["AGENTS_GITHUB_MODELS_TOKEN"],
-      "parMinute": 10,
       "quotaParModele": true
     },
     "nvidia": {
@@ -88,7 +86,6 @@
       { "fournisseur": "groq", "modele": "openai/gpt-oss-120b" },
       { "fournisseur": "mistral", "modele": "codestral-latest" },
       { "fournisseur": "nvidia", "modele": "qwen/qwen3-coder-480b-a35b-instruct" },
-      { "fournisseur": "github", "modele": "openai/gpt-4.1" },
       { "fournisseur": "gemini", "modele": "gemini-flash-lite-latest" },
       { "fournisseur": "ollama", "modele": "aumatly-local" },
       { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
@@ -96,11 +93,11 @@
     "rapide": [
       { "fournisseur": "gemini", "modele": "gemini-flash-lite-latest" },
       { "fournisseur": "gemini", "modele": "gemini-2.5-flash-lite" },
+      { "fournisseur": "groq", "modele": "openai/gpt-oss-20b" },
       { "fournisseur": "groq", "modele": "llama-3.3-70b-versatile" },
       { "fournisseur": "cerebras", "modele": "llama-3.3-70b" },
       { "fournisseur": "mistral", "modele": "mistral-small-latest" },
       { "fournisseur": "openrouter", "modele": "openai/gpt-oss-20b:free" },
-      { "fournisseur": "github", "modele": "openai/gpt-4.1-mini" },
       { "fournisseur": "ollama", "modele": "aumatly-local" },
       { "fournisseur": "ollama", "modele": "qwen3.5:9b" }
     ]

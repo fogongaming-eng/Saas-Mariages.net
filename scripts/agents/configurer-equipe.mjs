@@ -37,7 +37,7 @@ export function masquer(valeur) {
   return `…${String(valeur).slice(-4)}`;
 }
 
-/** Formulaire GitHub prérempli : propriétaire du dépôt, un an, contenu et demandes de fusion en écriture, modèles en lecture. */
+/** Formulaire GitHub prérempli : propriétaire du dépôt, un an, contenu et demandes de fusion en écriture. */
 export function pageJetonGithub(depot = DEPOT) {
   const params = new URLSearchParams({
     name: 'Aumatly equipe d agents',
@@ -46,7 +46,6 @@ export function pageJetonGithub(depot = DEPOT) {
     expires_in: '366',
     contents: 'write',
     pull_requests: 'write',
-    user_models: 'read',
   });
   return `https://github.com/settings/personal-access-tokens/new?${params}`;
 }
@@ -99,7 +98,7 @@ export function etapes({ depot = DEPOT } = {}) {
       titre: `GitHub : accès de l’équipe au dépôt ${depot.nom}`,
       page: pageJetonGithub(depot),
       consignes: [
-        'Le formulaire est déjà rempli : nom, durée d’un an, droits sur le contenu et les demandes de fusion, modèles GitHub en lecture.',
+        'Le formulaire est déjà rempli : nom, durée d’un an, droits sur le contenu et les demandes de fusion.',
         `Dans « Repository access », choisis « Only select repositories », puis ${depot.nom}.`,
         'En bas, clique « Generate token », puis confirme.',
         'Copie le jeton (il commence par github_pat_).',
@@ -114,18 +113,43 @@ export function etapes({ depot = DEPOT } = {}) {
             : `GitHub refuse ce jeton (${reponse.status}) : recopie-le, ou crée-en un nouveau.` };
         }
         const echeance = reponse.headers.get('github-authentication-token-expiration');
-        // Bonus gratuit : avec le droit « Models », le même jeton donne accès aux modèles GitHub (un appel d'un mot).
-        const modeles = await fetch('https://models.github.ai/inference/chat/completions', {
-          method: 'POST',
-          headers: { authorization: `Bearer ${valeur}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ model: 'openai/gpt-4.1-mini', messages: [{ role: 'user', content: 'ok' }], max_tokens: 1 }),
-        }).then((r) => r.ok, () => false);
-        return {
-          ok: true,
-          detail: [echeance ? `valable jusqu’au ${dateFr(echeance)}` : null, modeles ? 'modèles GitHub gratuits activés en prime' : null].filter(Boolean).join(', ') || null,
-          aussi: modeles ? { AGENTS_GITHUB_MODELS_TOKEN: valeur } : {},
-        };
+        return { ok: true, detail: echeance ? `valable jusqu’au ${dateFr(echeance)}` : null };
       },
+    },
+  ];
+}
+
+const verifierListe = (url, service) => async (valeur, { fetch }) => {
+  const reponse = await fetch(url, { headers: { authorization: `Bearer ${valeur}` } });
+  return reponse.ok ? { ok: true } : { ok: false, raison: `${service} refuse cette clé (${reponse.status}) : recopie-la depuis sa page.` };
+};
+
+/** Capacité gratuite en plus, facultative : chaque clé ajoute des requêtes par jour, sans carte bancaire. */
+export function etapesFacultatives() {
+  return [
+    {
+      cle: 'AGENTS_GROQ_API_KEY',
+      titre: 'Groq : environ 1 000 requêtes gratuites de plus par jour',
+      page: 'https://console.groq.com/keys',
+      consignes: [
+        'Connecte-toi (le plus simple : avec Google).',
+        'Clique « Create API Key », nom : Aumatly équipe, puis « Submit ».',
+        'Copie la clé (elle commence par gsk_).',
+      ],
+      format: /^gsk_[A-Za-z0-9]{20,}$/,
+      verifier: verifierListe('https://api.groq.com/openai/v1/models', 'Groq'),
+    },
+    {
+      cle: 'AGENTS_MISTRAL_API_KEY',
+      titre: 'Mistral : crédits gratuits chaque mois',
+      page: 'https://console.mistral.ai/api-keys',
+      consignes: [
+        'Connecte-toi. Si on te le demande, choisis l’offre gratuite : pas de carte bancaire (un numéro de téléphone peut être demandé).',
+        'Clique « Create new key » (« Créer une clé »), nom : Aumatly équipe.',
+        'Copie la clé (32 lettres et chiffres).',
+      ],
+      format: /^[A-Za-z0-9]{32}$/,
+      verifier: verifierListe('https://api.mistral.ai/v1/models', 'Mistral'),
     },
   ];
 }
@@ -213,17 +237,31 @@ async function main() {
 }
 
 async function assistant(demander) {
-  const liste = etapes();
-  console.log('\nRéglage de l’équipe d’agents d’Aumatly : trois clés gratuites, environ cinq minutes.');
-  console.log('Pour chacune, la page s’ouvre dans ton navigateur. Crée la clé, copie-la, reviens ici et appuie sur Entrée :');
-  console.log('elle est vérifiée puis rangée dans .env. Elle ne s’affiche jamais et le presse-papiers est vidé ensuite.\n');
   const bilan = [];
+  const fin = await regler(demander, etapes(), bilan);
+  if (fin === null) return;
+  const plus = await demander('\nPlus de capacité gratuite (facultatif) : ajouter aussi Groq et Mistral, deux minutes chacun ? (o/N) ');
+  if (plus === null) return;
+  if (plus.toLowerCase() === 'o') {
+    console.log('');
+    if ((await regler(demander, etapesFacultatives(), bilan)) === null) return;
+  }
+  await conclure(demander, bilan);
+}
+
+/** Règle une liste d'étapes ; rend null si l'entrée est fermée. */
+async function regler(demander, liste, bilan) {
+  if (!bilan.length) {
+    console.log('\nRéglage de l’équipe d’agents d’Aumatly : trois clés gratuites, environ cinq minutes.');
+    console.log('Pour chacune, la page s’ouvre dans ton navigateur. Crée la clé, copie-la, reviens ici et appuie sur Entrée :');
+    console.log('elle est vérifiée puis rangée dans .env. Elle ne s’affiche jamais et le presse-papiers est vidé ensuite.\n');
+  }
   for (const [index, etape] of liste.entries()) {
     const env = existsSync(ENV) ? lireValeurs(readFileSync(ENV, 'utf8')) : {};
     console.log(`— ${index + 1}/${liste.length} · ${etape.titre}`);
     if (env[etape.cle]) {
       const choix = await demander(`  Déjà réglée (${masquer(env[etape.cle])}). Entrée pour la garder, « r » pour la remplacer : `);
-      if (choix === null) return;
+      if (choix === null) return null;
       if (choix.toLowerCase() !== 'r') { bilan.push(`${etape.titre} : gardée`); console.log(''); continue; }
     }
     etape.consignes.forEach((ligne, i) => console.log(`  ${i + 1}. ${ligne}`));
@@ -232,7 +270,7 @@ async function assistant(demander) {
     let fait = false;
     for (let essai = 1; essai <= 3 && !fait; essai++) {
       const saisie = await demander('  Quand la clé est copiée, appuie sur Entrée (ou colle-la puis Entrée ; « p » pour passer) : ', { cache: true });
-      if (saisie === null) return;
+      if (saisie === null) return null;
       if (saisie.toLowerCase() === 'p') break;
       const depuisPressePapiers = !saisie;
       const valeur = saisie || lirePressePapiers();
@@ -248,7 +286,11 @@ async function assistant(demander) {
     if (!fait && !bilan.some((ligne) => ligne.startsWith(etape.titre))) bilan.push(`${etape.titre} : à faire`);
     console.log('');
   }
-  console.log('Bilan :');
+  return true;
+}
+
+async function conclure(demander, bilan) {
+  console.log('\nBilan :');
   for (const ligne of bilan) console.log(`  • ${ligne}`);
   if (bilan.some((ligne) => ligne.endsWith('à faire'))) console.log('\nRelance ce fichier quand tu veux pour finir les réglages restants.');
   if (await portOuvert(Number(process.env.PORT || 3000))) {

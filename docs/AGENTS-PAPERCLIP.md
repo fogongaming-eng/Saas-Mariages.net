@@ -16,10 +16,11 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
    - **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`) : modèles « :free » seulement.
    - **Google AI Studio** (`AGENTS_GEMINI_API_KEY`) : une clé créée dans un **nouveau projet**, donc sans facturation.
      La clé Gemini du produit (`GEMINI_API_KEY`, facturée) est refusée.
-   - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, modèles GitHub
-     en lecture, un an) ; il reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets
-     de Paperclip (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change. Si le
-     jeton donne accès aux modèles GitHub, `AGENTS_GITHUB_MODELS_TOKEN` est posé en prime (capacité gratuite en plus).
+   - **GitHub** (`AGENTS_GITHUB_TOKEN`) : formulaire prérempli (contenu et demandes de fusion en écriture, un an) ; il
+     reste à choisir le dépôt `Saas-Mariages.net`. Le lancement range ce jeton dans les secrets de Paperclip
+     (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
+   - En option, pour plus de capacité gratuite : **Groq** (`AGENTS_GROQ_API_KEY`, environ 1 000 requêtes par jour) et
+     **Mistral** (`AGENTS_MISTRAL_API_KEY`, crédits gratuits chaque mois), sans carte bancaire.
 2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go sur le disque) se
    télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
 3. **Relancer « Démarrer Aumatly »** (l'assistant le propose à la fin). Les lignes `[équipe]` du Terminal disent ce qui
@@ -156,13 +157,39 @@ npm run agents:paperclip -- --brancher    # le projet d'une société existante 
 pour un Paperclip en mode authentifié ; `AUMATLY_OPENCODE` impose un chemin vers OpenCode (sinon celui du Mac,
 `~/.opencode/bin/opencode`, ou celui de Paperclip).
 
-## Limites, dites franchement
+## Limites et garde-fous
 
-- **Le débit dépend des quotas gratuits** (instantané du printemps 2026, ils changent souvent) : OpenRouter 50
-  requêtes par jour sans crédit, Gemini de quelques dizaines à 1 500 par jour selon le modèle. Une tâche d'agent
-  demande des dizaines de requêtes : avec deux clés, quelques tâches à quelques dizaines par jour en ligne, puis le
-  modèle local prend le relais, lent sur 16 Go (de l'ordre de la minute par étape). Chaque clé gratuite ajoutée
-  augmente la capacité sans coût.
-- **Les modèles gratuits et le modèle local sont moins forts que Claude** : les tests, la recette et les relectures
-  croisées sont le garde-fou ; rien n'entre dans `plan-de-controle` sans eux.
-- **L'équipe ne travaille que quand le Mac est allumé et Aumatly lancé.** Un serveur gratuit 24 h sur 24 viendra ensuite.
+**Mémoire vive (le vrai plafond d'un Mac de 16 Go).** Le modèle local `qwen3.5:9b` prend environ 8,4 Go une fois
+chargé ; s'y ajoutent Aumatly, Paperclip, macOS et un OpenCode par agent au travail. Le lancement règle donc tout
+d'après la mémoire de l'ordinateur et l'annonce dans le Terminal (`[équipe] Mémoire vive : …`) :
+
+| Mémoire vive | Agents au travail en même temps | Modèle local |
+|---|---|---|
+| 12 Go ou moins | 1 | `qwen3.5:4b` (environ 3 Go) |
+| 16 Go | 2 | `qwen3.5:9b` |
+| 24 Go | 3 | `qwen3.5:9b` |
+| 32 Go | 4 | `qwen3.5:9b` |
+| plus | 6 | `qwen3.5:9b` |
+
+Le garde-fou (`scripts/agents/creneau.mjs`) se place devant OpenCode : un agent de trop attend qu'un collègue ait fini
+au lieu de saturer la mémoire ; un créneau laissé par un programme arrêté est repris. Le routeur n'envoie qu'une
+requête à la fois au modèle local ; quand Aumatly démarre Ollama lui-même, Ollama ne garde aussi qu'un modèle chargé.
+Dans tous les cas, Ollama libère la mémoire après quelques minutes sans travail. `AUMATLY_AGENTS_SIMULTANES` et
+`AUMATLY_MODELE_LOCAL` imposent d'autres valeurs.
+
+**Débit (quotas gratuits, relevés au 13 nov. 2026, ils changent souvent).** OpenRouter : 20 requêtes par minute et 50
+par jour sur ses modèles gratuits ; Gemini : selon le modèle ; Groq : environ 1 000 par jour ; Mistral : crédits du mois.
+Une tâche d'agent demande des dizaines de requêtes : avec les trois réglages de base, quelques tâches à quelques
+dizaines par jour en ligne, puis le modèle local prend le relais (environ 10 mots par seconde, plus lent sur les longues
+consignes). Les modèles gratuits d'OpenRouter changent toutes les quelques semaines : le routeur relit leur liste
+toutes les 12 h et ne garde que ceux qui savent appeler des outils, donc un modèle disparu ne bloque plus personne.
+GitHub Models (fermé le 30 juillet 2026) et Cerebras (carte bancaire exigée) ne sont plus utilisés.
+
+**À décider par le fondateur (rien n'est fait sans son accord) :**
+- **10 $ de crédit OpenRouter, une seule fois** : la limite des modèles gratuits passe de 50 à 1 000 requêtes par jour,
+  et les modèles gratuits restent gratuits (le crédit n'est pas consommé par eux). C'est le levier le plus fort.
+- **Un serveur allumé 24 h sur 24** pour que l'équipe travaille Mac éteint (offres gratuites possibles, avec création
+  de compte, parfois une carte bancaire en garantie).
+
+**Qualité.** Les modèles gratuits et le modèle local sont moins forts que Claude : les tests, la recette et les
+relectures croisées sont le garde-fou ; rien n'entre dans `plan-de-controle` sans eux.

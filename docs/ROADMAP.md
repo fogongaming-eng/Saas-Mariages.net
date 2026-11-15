@@ -582,4 +582,12 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   fondateur) : l'assistant ouvre chaque page (OpenRouter, Google AI Studio en nouveau projet, formulaire GitHub
   prérempli), prend la clé copiée, la vérifie auprès du service et la range dans `.env` sans l'afficher ; la clé Gemini
   facturée du produit est refusée. Le lancement range le jeton GitHub dans les secrets de Paperclip et le remplace s'il
-  change (un secret posé à la main n'est jamais touché) ; avec le droit « Models », les modèles GitHub gratuits s'ajoutent.
+  change (un secret posé à la main n'est jamais touché).
+- 2026-11-15 — Limites de l'équipe réglées (demande du fondateur) : garde-fou de mémoire (au plus 2 agents au travail en
+  même temps sur un Mac de 16 Go, 1 à 6 selon la mémoire vive ; les suivants attendent au lieu de saturer la mémoire),
+  modèle local choisi d'après la mémoire (`qwen3.5:9b` dès 16 Go, `qwen3.5:4b` en dessous), Ollama lancé avec un seul
+  modèle et une requête à la fois. Le routeur relit toutes les 12 h la liste des modèles gratuits d'OpenRouter (avec
+  outils, grand contexte, jamais un payant) : un modèle disparu ne bloque plus l'équipe. GitHub Models (fermé le
+  30 juillet 2026) retiré, Cerebras (carte bancaire exigée) désactivé ; Groq et Mistral proposés en option dans
+  l'assistant de réglage. Restent au fondateur : 10 $ de crédit OpenRouter une fois (50 → 1 000 requêtes gratuites par
+  jour) et un serveur 24 h sur 24, s'il le souhaite.

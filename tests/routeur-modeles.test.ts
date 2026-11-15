@@ -225,4 +225,80 @@ test('budget nul : la clé Gemini du produit (facturée) ne sert jamais à l’�
   assert.equal(keyFor(cfg.fournisseurs.gemini, { GEMINI_API_KEY: 'cle-du-produit' }), null, 'la clé du produit n’est pas reprise');
   const paid = Object.values(cfg.classes).flat().filter((entry) => entry.fournisseur === 'openrouter' && !entry.modele.endsWith(':free'));
   assert.deepEqual(paid, [], 'OpenRouter : uniquement des modèles « :free », jamais de crédit consommé');
+  assert.equal(cfg.fournisseurs.github, undefined, 'GitHub Models est fermé depuis le 30 juillet 2026');
+  assert.ok(Object.values(cfg.classes).flat().every((entry) => entry.fournisseur !== 'github'));
+  assert.equal((cfg.fournisseurs.cerebras as { actif?: boolean }).actif, false, 'Cerebras exige une carte bancaire : désactivé');
+  const discovery = (cfg.fournisseurs.openrouter as { decouverte?: { url: string; outils: boolean; contexteMin: number } }).decouverte;
+  assert.equal(discovery?.url, 'https://openrouter.ai/api/v1/models', 'liste des modèles gratuits du moment');
+  assert.equal(discovery?.outils, true, 'seulement des modèles qui savent appeler des outils (les agents en ont besoin)');
+  assert.ok((discovery?.contexteMin ?? 0) >= 32000);
+});
+
+// Catalogue public d'OpenRouter au format réel (/api/v1/models) : gratuits ou non, avec ou sans outils.
+const CATALOGUE = { data: [
+  { id: 'labo/grand-coder:free', context_length: 262144, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools', 'tool_choice'] },
+  { id: 'labo/petit-8b:free', context_length: 131072, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools'] },
+  { id: 'labo/sans-outils:free', context_length: 200000, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['temperature'] },
+  { id: 'labo/contexte-court:free', context_length: 8192, pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools'] },
+  { id: 'labo/payant', context_length: 1000000, pricing: { prompt: '0.000001', completion: '0.000002' }, supported_parameters: ['tools'] },
+  { id: 'labo/faux-gratuit:free', context_length: 100000, pricing: { prompt: '0.000001', completion: '0' }, supported_parameters: ['tools'] },
+] };
+
+function openRouterLike(dead: Set<string>) {
+  return fakeProvider((req, res, body) => {
+    if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(CATALOGUE)); return; }
+    if (dead.has(String(body.model))) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":{"message":"No endpoints found"}}'); return; }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(completion(String(body.model)));
+  });
+}
+
+const decouverteConfig = (url: string, local: string) => ({
+  fournisseurs: {
+    or: { nom: 'OpenRouter', url, cles: ['CLE_OR'], decouverte: { url: `${url}/models`, outils: true, contexteMin: 32000, max: 6 } },
+    local: { nom: 'Ollama (ce Mac)', url: local, local: true, simultanes: 1 },
+  },
+  classes: {
+    code: [{ fournisseur: 'or', modele: 'ancien/disparu:free' }, { fournisseur: 'local', modele: 'aumatly-local' }],
+    rapide: [{ fournisseur: 'local', modele: 'aumatly-local' }],
+  },
+});
+
+test('modèles gratuits du moment découverts : un modèle disparu passe la main au suivant, jamais un payant', async (t) => {
+  const openrouter = await openRouterLike(new Set(['ancien/disparu:free']));
+  const local = await fakeProvider(ok('local'));
+  const router = await startRouter({ port: 0, config: decouverteConfig(openrouter.url, local.url), env: { CLE_OR: 'k' } });
+  t.after(async () => { await router.close(); await openrouter.close(); await local.close(); });
+  const response = await ask(router.port, 'code');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-aumatly-modele'), 'labo/grand-coder:free', 'le modèle disparu est remplacé par un gratuit du moment');
+  const tried = openrouter.calls.map((call) => call.model).filter(Boolean);
+  assert.deepEqual(tried, ['ancien/disparu:free', 'labo/grand-coder:free']);
+  const discovered = (router.state() as { decouverts: Record<string, string[]> }).decouverts.or;
+  assert.deepEqual(discovered, ['labo/grand-coder:free', 'labo/petit-8b:free'], 'gratuits avec outils et grand contexte seulement');
+  assert.equal(local.calls.length, 0);
+});
+
+test('classe rapide : les petits modèles découverts passent devant ; sans clé, pas de catalogue', async (t) => {
+  const openrouter = await openRouterLike(new Set());
+  const local = await fakeProvider(ok('local'));
+  const router = await startRouter({ port: 0, config: decouverteConfig(openrouter.url, local.url), env: { CLE_OR: 'k' } });
+  t.after(async () => { await router.close(); await openrouter.close(); await local.close(); });
+  const response = await ask(router.port, 'rapide');
+  assert.equal(response.headers.get('x-aumatly-modele'), 'labo/petit-8b:free', 'découverts avant le modèle local, les petits d’abord');
+
+  const sansCle = await startRouter({ port: 0, config: decouverteConfig(openrouter.url, local.url), env: {} });
+  t.after(() => sansCle.close());
+  const before = openrouter.calls.length;
+  assert.equal((await ask(sansCle.port, 'rapide')).headers.get('x-aumatly-fournisseur'), 'local');
+  assert.equal(openrouter.calls.length, before, 'aucun appel vers OpenRouter sans clé');
+});
+
+test('catalogue injoignable : la chaîne fixe continue de servir', async (t) => {
+  const local = await fakeProvider(ok('local'));
+  const router = await startRouter({ port: 0, config: decouverteConfig('http://127.0.0.1:9/v1', local.url), env: { CLE_OR: 'k' } });
+  t.after(async () => { await router.close(); await local.close(); });
+  const response = await ask(router.port, 'code');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-aumatly-fournisseur'), 'local');
 });

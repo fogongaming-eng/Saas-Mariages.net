@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ecrireValeur, etapes, lireValeurs, masquer, pageJetonGithub, verifierEtape } from '../scripts/agents/configurer-equipe.mjs';
+import { ecrireValeur, etapes, etapesFacultatives, lireValeurs, masquer, pageJetonGithub, verifierEtape } from '../scripts/agents/configurer-equipe.mjs';
 
 const OPENROUTER = `sk-or-v1-${'a'.repeat(64)}`;
 const GEMINI = `AIza${'B'.repeat(35)}`;
@@ -50,7 +50,7 @@ test('le formulaire GitHub arrive prérempli : dépôt du fondateur, un an, droi
   assert.equal(url.searchParams.get('expires_in'), '366');
   assert.equal(url.searchParams.get('contents'), 'write');
   assert.equal(url.searchParams.get('pull_requests'), 'write');
-  assert.equal(url.searchParams.get('user_models'), 'read');
+  assert.equal(url.searchParams.get('user_models'), null, 'GitHub Models est fermé depuis le 30 juillet 2026');
   assert.ok((url.searchParams.get('name') ?? '').length <= 40);
   assert.equal(url.searchParams.get('workflows'), null, 'pas de droit sur les workflows');
 });
@@ -81,21 +81,33 @@ test('Gemini : la clé facturée du produit est refusée, la clé gratuite véri
   assert.ok(!calls[0]!.url.includes(GEMINI), 'jamais dans l’adresse');
 });
 
-test('GitHub : accès au dépôt vérifié, échéance annoncée, modèles GitHub ajoutés s’ils répondent', async () => {
-  const { impl } = fakeFetch({
+test('GitHub : accès au dépôt vérifié et échéance annoncée, sans autre appel', async () => {
+  const { impl, calls } = fakeFetch({
     'https://api.github.com/repos/fogongaming-eng/Saas-Mariages.net': { status: 200, body: {}, headers: { 'github-authentication-token-expiration': '2027-11-16 10:00:00 UTC' } },
-    'https://models.github.ai/': { status: 200, body: { choices: [] } },
   });
   const result = await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: impl });
   assert.equal(result.ok, true);
   assert.match(String(result.detail), /2027/);
-  assert.deepEqual(result.aussi, { AGENTS_GITHUB_MODELS_TOKEN: GITHUB });
-
-  const noModels = fakeFetch({ 'https://api.github.com/repos/fogongaming-eng/Saas-Mariages.net': { status: 200 }, 'https://models.github.ai/': { status: 403 } });
-  assert.deepEqual((await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: noModels.impl })).aussi, {});
+  assert.deepEqual(result.aussi, {});
+  assert.deepEqual(calls.map((call) => call.url), ['https://api.github.com/repos/fogongaming-eng/Saas-Mariages.net']);
 
   const blind = fakeFetch({ 'https://api.github.com/repos/': { status: 404 } });
   const missing = await verifierEtape(step('AGENTS_GITHUB_TOKEN'), GITHUB, { env: {}, fetch: blind.impl });
   assert.equal(missing.ok, false);
   assert.match(String(missing.raison), /Only select repositories/);
+});
+
+test('capacité en plus, facultative : Groq et Mistral, gratuits sans carte, vérifiés auprès du service', async () => {
+  const extra = etapesFacultatives();
+  assert.deepEqual(extra.map((item) => item.cle), ['AGENTS_GROQ_API_KEY', 'AGENTS_MISTRAL_API_KEY']);
+  const { impl, calls } = fakeFetch({ 'https://api.groq.com/openai/v1/models': { status: 200 }, 'https://api.mistral.ai/v1/models': { status: 200 } });
+  const groq = `gsk_${'D'.repeat(52)}`;
+  const mistral = 'E'.repeat(32);
+  assert.equal((await verifierEtape(extra[0]!, groq, { env: {}, fetch: impl })).ok, true);
+  assert.equal((await verifierEtape(extra[1]!, mistral, { env: {}, fetch: impl })).ok, true);
+  assert.deepEqual(calls.map((call) => [call.url, call.headers.authorization]), [
+    ['https://api.groq.com/openai/v1/models', `Bearer ${groq}`],
+    ['https://api.mistral.ai/v1/models', `Bearer ${mistral}`],
+  ]);
+  assert.equal((await verifierEtape(extra[0]!, mistral, { env: {}, fetch: impl })).ok, false, 'une clé Mistral n’est pas une clé Groq');
 });
