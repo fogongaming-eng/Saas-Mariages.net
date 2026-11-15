@@ -4,7 +4,7 @@
 // Elle n'est jamais affichée, et le presse-papiers est vidé après coup.
 // Usage : double-clic sur « Configurer l'équipe d'agents.command », ou « npm run agents:configurer ».
 import { execFile, execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -13,6 +13,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENV = path.join(ROOT, '.env');
 const DEPOT = { proprietaire: 'fogongaming-eng', nom: 'Saas-Mariages.net' };
+// Mode guidé : Claude crée les clés dans le navigateur de l'application Claude et écrit ici la clé attendue
+// (AGENTS_…), puis « FIN ». L'assistant écrit à côté (« .etat ») ce qui est réglé, sans jamais la clé.
+const GUIDE = path.join(ROOT, '.data', 'assistant-guide');
+const HEURE = 3600_000;
 
 /** Valeurs des lignes « CLE=valeur » de .env (les lignes commentées sont ignorées). */
 export function lireValeurs(texte) {
@@ -203,6 +207,67 @@ export async function verifierEtape(etape, valeur, { env = {}, fetch = globalThi
   }
 }
 
+// ── Mode guidé ─────────────────────────────────────────────────────────────────────────────────
+
+/** Clé attendue par Claude (ou « FIN »), ou null si Claude ne guide pas : fichier absent, ou oublié depuis plus de 3 h. */
+export function lireGuide({ fichier = GUIDE, maintenant = Date.now() } = {}) {
+  try {
+    if (maintenant - statSync(fichier).mtimeMs > 3 * HEURE) return null;
+    return readFileSync(fichier, 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Claude prépare chaque clé dans son navigateur ; le fondateur clique « Copier ». Seule une valeur copiée APRÈS le début
+ * de l'étape attendue, et au format de cette étape, est envoyée au service pour vérification : rien d'autre du
+ * presse-papiers ne sort de l'ordinateur. Rend l'état de chaque clé (« ok » ou « refusée : … »), jamais la clé.
+ * @param {{ etapes: any[], lireGuide: () => string | null, lire: () => string, vider: () => void,
+ *   enregistrer: (valeurs: Record<string, string>) => void, lireEnv: () => Record<string, string>,
+ *   ecrireEtat: (etat: Record<string, string>) => void, log: (ligne: string) => void,
+ *   attendre: (ms: number) => Promise<unknown>, fetch?: any, maintenant?: () => number, delaiMax?: number }} options
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function guider({
+  etapes: liste, lireGuide: guide, lire, vider, enregistrer: ranger, lireEnv, ecrireEtat, log, attendre,
+  fetch = globalThis.fetch, maintenant = Date.now, delaiMax = 2 * HEURE,
+}) {
+  /** @type {Record<string, string>} */
+  const etat = {};
+  ecrireEtat(etat);
+  const fin = maintenant() + delaiMax;
+  let attendue = null;
+  let deja = '';
+  while (maintenant() < fin) {
+    const cle = guide();
+    if (cle === null || cle === 'FIN') break;
+    const etape = liste.find((item) => item.cle === cle);
+    if (cle !== attendue) {
+      attendue = cle;
+      deja = lire();
+      if (etape) log(`\n— ${etape.titre}\n  Claude prépare la clé. Quand elle s’affiche, clique « Copier ».`);
+    }
+    const valeur = etape ? lire() : '';
+    if (etape && valeur && valeur !== deja && etape.format.test(valeur)) {
+      deja = valeur;
+      const resultat = await verifierEtape(etape, valeur, { env: lireEnv(), fetch });
+      if (resultat.ok) {
+        ranger({ [etape.cle]: valeur, ...resultat.aussi });
+        vider();
+        etat[etape.cle] = 'ok';
+        log(`  ✓ Vérifiée et rangée dans .env (${masquer(valeur)})${resultat.detail ? ` : ${resultat.detail}` : ''}. Presse-papiers vidé.`);
+      } else {
+        etat[etape.cle] = `refusée : ${resultat.raison}`;
+        log(`  ✗ ${resultat.raison}`);
+      }
+      ecrireEtat(etat);
+    }
+    await attendre(700);
+  }
+  return etat;
+}
+
 // ── Assistant interactif ───────────────────────────────────────────────────────────────────────
 
 /**
@@ -256,11 +321,46 @@ function enregistrer(cles) {
 }
 
 async function main() {
+  if (lireGuide() !== null) {
+    await modeGuide();
+    return;
+  }
   const saisie = creerSaisie();
   try {
     await assistant(saisie.demander);
   } finally {
     saisie.fermer();
+  }
+}
+
+const lireEnvFichier = () => (existsSync(ENV) ? lireValeurs(readFileSync(ENV, 'utf8')) : {});
+
+async function modeGuide() {
+  console.log('\nRéglage de l’équipe d’agents d’Aumatly, avec Claude.');
+  console.log('Claude crée tes clés dans le navigateur de l’application Claude. Quand une clé s’affiche, clique « Copier » :');
+  console.log('elle est vérifiée puis rangée dans .env, sans jamais s’afficher, et le presse-papiers est vidé. Rien à taper ici.');
+  const nettoyer = () => { for (const fichier of [GUIDE, `${GUIDE}.etat`]) { try { unlinkSync(fichier); } catch { /* déjà retiré */ } } };
+  for (const signal of ['SIGINT', 'SIGHUP', 'SIGTERM']) process.on(signal, () => { nettoyer(); process.exit(130); });
+  await guider({
+    etapes: [...etapes(), ...etapesFacultatives()],
+    lireGuide: () => lireGuide(),
+    lire: lirePressePapiers,
+    vider: viderPressePapiers,
+    enregistrer,
+    lireEnv: lireEnvFichier,
+    ecrireEtat: (etat) => writeFileSync(`${GUIDE}.etat`, `${JSON.stringify(etat, null, 2)}\n`),
+    log: (ligne) => console.log(ligne),
+    attendre: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  });
+  nettoyer();
+  const env = lireEnvFichier();
+  console.log('\nBilan :');
+  for (const etape of etapes()) console.log(`  • ${etape.titre} : ${env[etape.cle] ? 'réglée' : 'à faire'}`);
+  if (await portOuvert(Number(process.env.PORT || 3000))) {
+    console.log('\nAumatly tourne déjà : dans sa fenêtre du Terminal, fais Ctrl+C, puis double-clique sur « Démarrer Aumatly » pour que l’équipe démarre.');
+  } else {
+    ouvrir(path.join(ROOT, 'Démarrer Aumatly.command'));
+    console.log('\nAumatly démarre dans une nouvelle fenêtre : les lignes [équipe] disent où en est l’équipe. Tu peux fermer celle-ci.');
   }
 }
 

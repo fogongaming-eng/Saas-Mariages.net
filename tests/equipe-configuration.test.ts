@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ecrireValeur, etapes, etapesFacultatives, lireValeurs, masquer, pageJetonGithub, verifierEtape } from '../scripts/agents/configurer-equipe.mjs';
+import { ecrireValeur, etapes, etapesFacultatives, guider, lireGuide, lireValeurs, masquer, pageJetonGithub, verifierEtape } from '../scripts/agents/configurer-equipe.mjs';
 
 const OPENROUTER = `sk-or-v1-${'a'.repeat(64)}`;
 const GEMINI = `AIza${'B'.repeat(35)}`;
@@ -131,4 +131,78 @@ test('Ollama Cloud : la clé est essayée sur l’adresse que l’équipe utilis
   assert.equal(JSON.parse(requests[0]!.body).max_tokens, 1, 'un seul mot demandé : le quota gratuit est préservé');
   const refused = async () => new Response('{"error":"unauthorized"}', { status: 401 });
   assert.equal((await verifierEtape(step('AGENTS_OLLAMA_API_KEY'), key, { env: {}, fetch: refused })).ok, false);
+});
+
+// ── Mode guidé : Claude crée les clés dans le navigateur de l'application Claude, le fondateur clique « Copier » ──────
+
+function scenario(guides: (string | null)[], copies: string[]) {
+  let tour = 0;
+  const appels: string[] = [];
+  const ranges: Record<string, string>[] = [];
+  const journal: string[] = [];
+  const etats: Record<string, string>[] = [];
+  let vide = 0;
+  const options = {
+    etapes: [...etapes({ depot: DEPOT }), ...etapesFacultatives()],
+    lireGuide: () => guides[Math.min(tour, guides.length - 1)] ?? null,
+    lire: () => copies[Math.min(tour, copies.length - 1)] ?? '',
+    vider: () => { vide += 1; },
+    enregistrer: (valeurs: Record<string, string>) => { ranges.push(valeurs); },
+    lireEnv: () => ({}),
+    ecrireEtat: (etat: Record<string, string>) => { etats.push({ ...etat }); },
+    log: (ligne: string) => { journal.push(ligne); },
+    attendre: async () => { tour += 1; },
+    fetch: async (url: string) => { appels.push(url); return new Response('{}', { status: url.includes('groq') ? 200 : 401 }); },
+  };
+  return { options, appels, ranges, journal, etats, vides: () => vide };
+}
+
+test('mode guidé : la clé copiée pour l’étape attendue est vérifiée, rangée et effacée du presse-papiers ; le reste est ignoré sans appel', async () => {
+  const groq = `gsk_${'D'.repeat(52)}`;
+  const s = scenario(
+    ['AGENTS_GROQ_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_GROQ_API_KEY', 'AGENTS_GROQ_API_KEY', 'FIN'],
+    ['texte copié avant', 'mon-mot-de-passe-perso', groq, groq, ''],
+  );
+  const etat = await guider(s.options);
+  assert.deepEqual(etat, { AGENTS_GROQ_API_KEY: 'ok' });
+  assert.deepEqual(s.appels, ['https://api.groq.com/openai/v1/models'], 'un seul appel, et seulement pour la clé au bon format');
+  assert.deepEqual(s.ranges, [{ AGENTS_GROQ_API_KEY: groq }]);
+  assert.equal(s.vides(), 1);
+  assert.deepEqual(s.etats.at(-1), { AGENTS_GROQ_API_KEY: 'ok' }, 'état lisible par Claude, sans la clé');
+  assert.ok(!s.journal.join('\n').includes(groq), 'la clé ne s’affiche jamais');
+  assert.ok(!JSON.stringify(s.etats).includes(groq));
+});
+
+test('mode guidé : une valeur déjà dans le presse-papiers avant l’étape n’est jamais envoyée', async () => {
+  const ancienne = `gsk_${'Z'.repeat(52)}`;
+  const s = scenario(['AGENTS_GROQ_API_KEY', 'AGENTS_GROQ_API_KEY', 'FIN'], [ancienne, ancienne, ancienne]);
+  assert.deepEqual(await guider(s.options), {});
+  assert.deepEqual(s.appels, []);
+});
+
+test('mode guidé : une clé refusée est signalée une fois, sans boucle d’appels', async () => {
+  const mistral = 'E'.repeat(32);
+  const s = scenario(
+    ['AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'AGENTS_MISTRAL_API_KEY', 'FIN'],
+    ['', mistral, mistral, mistral, mistral],
+  );
+  const etat = await guider(s.options);
+  assert.match(String(etat.AGENTS_MISTRAL_API_KEY), /^refusée/);
+  assert.equal(s.appels.length, 1);
+  assert.deepEqual(s.ranges, []);
+  assert.equal(s.vides(), 0);
+});
+
+test('mode guidé : fichier de guidage absent ou oublié depuis plus de 3 h → assistant normal', async () => {
+  const { mkdtempSync, writeFileSync, utimesSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dossier = mkdtempSync(join(tmpdir(), 'guide-'));
+  const fichier = join(dossier, 'assistant-guide');
+  assert.equal(lireGuide({ fichier }), null);
+  writeFileSync(fichier, 'AGENTS_GEMINI_API_KEY\n');
+  assert.equal(lireGuide({ fichier }), 'AGENTS_GEMINI_API_KEY');
+  const vieux = (Date.now() - 4 * 3600_000) / 1000;
+  utimesSync(fichier, vieux, vieux);
+  assert.equal(lireGuide({ fichier }), null);
 });

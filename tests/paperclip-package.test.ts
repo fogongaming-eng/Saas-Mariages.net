@@ -86,9 +86,9 @@ test('collaboration : se confier des tâches, partager ce qu’on sait, ne solli
   for (const rule of [/sous-tâche/i, /passage de relais/i, /mention/i, /docs\/equipe/, /en revue|in_review/i, /bloqu/i, /nouvelle fonctionnalité/i, /constitution/i]) {
     assert.match(skill, rule);
   }
-  // Paperclip (en mode local) range le commentaire d'un agent comme venant du fondateur, ce qui réveille l'agent : sans
-  // cette règle, chaque commentaire de compte rendu le réveille de nouveau, en boucle (paperclipai/paperclip#13513).
-  assert.match(skill, /PAPERCLIP_WAKE_COMMENT_ID/, 'réveillé par son propre commentaire : pas de nouveau commentaire');
+  // La version de Paperclip utilisée ne réveille pas un agent sur son propre commentaire (garde dans
+  // equipe-lancement.test.ts) : aucune consigne ne doit freiner les comptes rendus des agents pour cette raison.
+  assert.doesNotMatch(skill, /te réveille toi-même/);
   const { readFile } = await import('node:fs/promises');
   for (const name of ['MEMOIRE.md', 'DECISIONS.md', 'CARTE-DU-CODE.md']) {
     assert.ok((await readFile(`docs/equipe/${name}`, 'utf8')).length > 200, `mémoire d’équipe : ${name}`);

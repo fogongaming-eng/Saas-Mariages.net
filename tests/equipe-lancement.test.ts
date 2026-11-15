@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import {
   activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
 } from '../scripts/paperclip-import.mjs';
-import { commandePaperclip, decisionLancement, equipeEnPause } from '../scripts/agents/equipe.mjs';
+import { PAPERCLIP_PAQUET, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
 
 type Agent = {
   id: string; companyId: string; name: string; adapterType: string; status: string; lifecycleState: string;
@@ -206,6 +206,16 @@ test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip
   const asleep = decisionLancement({ env: {}, cles: ['OpenRouter'], ollama: { installe: true, joignable: false, modeles: [] }, paperclip: { joignable: true } });
   assert.equal(asleep.telecharger, false, 'Ollama éteint : rien à télécharger tant qu’il ne répond pas');
   assert.match(asleep.phrases.join('\n'), /Ollama ne répond pas/);
+});
+
+test('Paperclip épinglé dans une version qui ne réveille jamais un agent sur son propre commentaire', () => {
+  // paperclipai/paperclip#13513 (signalé en 2026.831.1) : le commentaire d'un agent le réveillait lui-même, en boucle.
+  // Vérifié dans le code de 2026.1106.0 : un commentaire écrit par une séance de l'agent assigné ne le réveille plus, et un
+  // jeton d'agent expiré ou faux est refusé au lieu d'être pris pour le fondateur. On ne redescend jamais en dessous.
+  assert.equal(versionAuMoins('paperclipai@2026.831.1', '2026.1106.0'), false);
+  assert.equal(versionAuMoins('paperclipai@2026.1106.0', '2026.1106.0'), true);
+  assert.equal(versionAuMoins('paperclipai@2027.105.2', '2026.1106.0'), true);
+  assert.equal(versionAuMoins(PAPERCLIP_PAQUET, '2026.1106.0'), true);
 });
 
 test('Paperclip démarre avec un Node assez récent, téléchargé au besoin', () => {

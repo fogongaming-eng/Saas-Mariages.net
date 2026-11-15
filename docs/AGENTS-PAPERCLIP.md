@@ -25,6 +25,12 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
      (`GITHUB_TOKEN`), où Paperclip le cherche pour cloner le dépôt privé, et le remplace s'il change.
    - En option : **OpenRouter** (`AGENTS_OPENROUTER_API_KEY`), modèles « :free » seulement, 50 requêtes par jour sans
      crédit : un appoint, plus un pilier.
+
+   **Avec Claude (mode guidé)** : Claude crée les comptes et les clés dans le navigateur de l'application Claude et écrit
+   l'étape en cours dans `.data/assistant-guide` ; l'assistant, lancé d'un double-clic, n'ouvre alors aucune page et
+   attend. Quand une clé s'affiche, le fondateur clique « Copier » : seule une valeur copiée pendant l'étape, au format de
+   cette étape, est vérifiée puis rangée ; l'avancement (sans les clés) s'écrit dans `.data/assistant-guide.etat`. Les
+   mots de passe, codes de vérification et le clic « Copier » restent au fondateur. À la fin, Aumatly démarre seul.
 2. **Ollama** installé (https://ollama.com/download). Le modèle `qwen3.5:9b` (environ 7 Go sur le disque) se
    télécharge seul au premier lancement ; `AUMATLY_MODELE_LOCAL` en choisit un autre.
 3. **Relancer « Démarrer Aumatly »** (l'assistant le propose à la fin). Les lignes `[équipe]` du Terminal disent ce qui

@@ -14,6 +14,21 @@ import { JETON_GITHUB_MANQUANT, activerEquipe, client, ecrireEtat, lireEtat, pac
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Version de Paperclip vérifiée avec ce paquet (import, réveils, vérification des agents). */
 export const PAPERCLIP_PAQUET = 'paperclipai@2026.1106.0';
+
+/**
+ * Vrai si le paquet (« nom@AAAA.MMJJ.N ») est au moins à cette version. 2026.1106.0 est le plancher : avant, le
+ * commentaire d'un agent pouvait le réveiller lui-même en boucle (paperclipai/paperclip#13513).
+ * @param {string} paquet
+ * @param {string} minimum
+ */
+export function versionAuMoins(paquet, minimum) {
+  const nombres = (texte) => String(texte).replace(/^.*@/, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const [a, b] = [nombres(paquet), nombres(minimum)];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  }
+  return true;
+}
 /** Modèle local par défaut (Mac de 16 Go et plus) ; choisi d'après la mémoire vive, AUMATLY_MODELE_LOCAL en impose un. */
 export const MODELE_LOCAL_BASE = 'qwen3.5:9b';
 /** Contexte du modèle préparé : les consignes d'un agent et ses outils dépassent le contexte par défaut d'Ollama. */
