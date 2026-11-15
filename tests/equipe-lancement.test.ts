@@ -398,6 +398,26 @@ test('Paperclip 2026.1106.0 ne montre pas l’état de vie des agents : « idle 
   assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [], 'une seule fois par version');
 });
 
+test('un Décisionnaire resté « error » après une séance ratée est réveillé : la cause a pu être corrigée depuis', async (t) => {
+  // 15 nov. 2026 : après la correction du modèle, le Décisionnaire gardait le statut « error » de sa séance ratée ; le
+  // lancement attendait qu'il soit « prêt » pour le réveiller, et il ne l'était jamais sans être réveillé.
+  const paperclip = await fakePaperclip();
+  t.after(() => paperclip.close());
+  const files = await packageFiles();
+  const { call } = client({ api: paperclip.api });
+  const first = await activerEquipe({ call, files, etat: {} });
+  for (const agent of paperclip.agents.filter((item) => item.companyId === first.societe.id)) {
+    delete (agent as Partial<typeof agent>).lifecycleState;
+    agent.status = 'idle';
+  }
+  const ceo = paperclip.agents.find((agent) => agent.companyId === first.societe.id && agent.name === 'Décisionnaire')!;
+  ceo.status = 'error';
+  paperclip.writes.length = 0;
+  const again = await activerEquipe({ call, files, etat: first.etat });
+  assert.deepEqual(paperclip.writes.filter((write) => write.endsWith('/wakeup')), [`POST /api/agents/${ceo.id}/wakeup`]);
+  assert.equal(again.etat.reveil, versionPaquet(files));
+});
+
 test('OpenCode 2 ignore le fournisseur du routeur : les agents passent sur le modèle d’Ollama qu’il voit, sans rien casser sinon', async (t) => {
   // 15 nov. 2026 : après la mise à jour automatique d'OpenCode, « Model unavailable: aumatly/cerveau » à chaque séance ;
   // OpenCode ne listait plus que ses modèles et ceux d'Ollama (dont ollama/aumatly-local:latest).

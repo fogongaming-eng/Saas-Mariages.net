@@ -441,9 +441,10 @@ export async function activerEquipe({ call, files, etat = {}, pause = false, ope
     next.pauseAumatly = false;
   }
 
-  // Le Décisionnaire est réveillé une fois par version du paquet, dès qu'il est prêt : il reprend le cap seul.
+  // Le Décisionnaire est réveillé une fois par version du paquet, dès qu'il est prêt : il reprend le cap seul. « error »
+  // n'est que l'issue de sa dernière séance (la cause a pu être corrigée depuis) : il est réveillé quand même.
   const ceo = bySlug.get('decisionnaire');
-  if (!pause && etatAgent(ceo) === 'ready' && next.reveil !== version) {
+  if (!pause && ['ready', 'error'].includes(etatAgent(ceo)) && next.reveil !== version) {
     await call('POST', `/api/agents/${enc(ceo.id)}/wakeup`, {
       source: 'on_demand', triggerDetail: 'manual', idempotencyKey: `aumatly-equipe-${version}`,
       reason: 'Équipe mise en route depuis le dépôt Aumatly : lis les signaux et la mémoire de l’équipe, puis reprends le cap.',
