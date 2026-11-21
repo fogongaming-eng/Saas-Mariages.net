@@ -186,7 +186,7 @@ test('le paquet se lit tel qu’il est : réglages YAML, en-têtes et consignes'
 });
 
 test('modèle de l’équipe recréé quand son contexte ne correspond plus (Hermes exige 64K), jamais retéléchargé', () => {
-  const ollama = { installe: true, joignable: true, modeles: ['qwen3.5:9b', 'aumatly-local:latest'], contexte: 32768 };
+  const ollama = { installe: true, joignable: true, modeles: ['qwen3.5:9b-q4_K_M', 'aumatly-local:latest'], contexte: 32768 };
   const agrandir = decisionLancement({ env: {}, cles: [], ollama, paperclip: { joignable: true }, contexte: 65536 });
   assert.equal(agrandir.creerModele, true);
   assert.equal(agrandir.telecharger, false);
@@ -194,6 +194,30 @@ test('modèle de l’équipe recréé quand son contexte ne correspond plus (Her
   assert.equal(decisionLancement({ env: {}, cles: [], ollama: { ...ollama, contexte: 65536 }, paperclip: { joignable: true }, contexte: 65536 }).creerModele, false);
   assert.equal(decisionLancement({ env: {}, cles: [], ollama: { ...ollama, contexte: null }, paperclip: { joignable: true }, contexte: 65536 }).creerModele, true, 'contexte illisible : recréé (rapide, rien à télécharger)');
   assert.equal(decisionLancement({ env: {}, cles: [], ollama, paperclip: { joignable: true } }).creerModele, false, 'sans contexte demandé : comme avant');
+});
+
+test('modèle de l’équipe refait quand son modèle de base change (MLX de 17 Go → GGUF), téléchargé une seule fois', () => {
+  // 15 nov. 2026 : « aumatly-local » avait été fait à partir de la version MLX (nvfp4) de qwen3.5:9b, 17 Go en mémoire
+  // avec 64K de contexte sur un Mac de 16 Go. La base est maintenant la version GGUF : le modèle de l'équipe est refait.
+  const base = 'qwen3.5:9b-q4_K_M';
+  const mlx = { contexte: 65536, format: 'safetensors', quantization: 'nvfp4' };
+  const gguf = { contexte: null, format: 'gguf', quantization: 'Q4_K_M' };
+  const ollama = { installe: true, joignable: true, modeles: [base, 'aumatly-local:latest'], contexte: 65536, prepare: mlx, base: gguf };
+  const refait = decisionLancement({ env: {}, cles: [], ollama, paperclip: { joignable: true }, modeleBase: base, contexte: 65536 });
+  assert.equal(refait.creerModele, true);
+  assert.equal(refait.telecharger, false);
+  assert.match(refait.phrases.join('\n'), /refait à partir de qwen3\.5:9b-q4_K_M \(gguf Q4_K_M, était safetensors nvfp4\), sans rien retélécharger/);
+
+  const pareil = decisionLancement({ env: {}, cles: [], ollama: { ...ollama, prepare: { ...gguf, contexte: 65536 } }, paperclip: { joignable: true }, modeleBase: base, contexte: 65536 });
+  assert.equal(pareil.creerModele, false, 'déjà fait à partir de la bonne base : rien à refaire');
+
+  // Base absente mais ancien modèle de l'équipe présent : la base est téléchargée, puis le modèle de l'équipe refait.
+  const absente = decisionLancement({
+    env: {}, cles: [], paperclip: { joignable: true }, modeleBase: base, contexte: 65536,
+    ollama: { installe: true, joignable: true, modeles: ['qwen3.5:9b', 'aumatly-local:latest'], contexte: 65536, prepare: mlx, base: null },
+  });
+  assert.equal(absente.telecharger, true);
+  assert.equal(absente.creerModele, true);
 });
 
 test('la version du paquet ne change qu’avec son contenu', async () => {
@@ -204,7 +228,7 @@ test('la version du paquet ne change qu’avec son contenu', async () => {
 });
 
 test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip absent, dits en phrases claires', () => {
-  const ollamaOk = { installe: true, joignable: true, modeles: ['qwen3.5:9b', 'aumatly-local:latest'] };
+  const ollamaOk = { installe: true, joignable: true, modeles: ['qwen3.5:9b-q4_K_M', 'aumatly-local:latest'] };
   assert.equal(equipeEnPause({ EQUIPE_AGENTS: 'pause' }), true);
   assert.equal(equipeEnPause({ EQUIPE_AGENTS: 'Pause ' }), true);
   assert.equal(equipeEnPause({}), false);
@@ -236,7 +260,7 @@ test('décision de lancement : pause, Ollama absent, modèle manquant, Paperclip
   const said = missing.phrases.join('\n');
   assert.match(said, /modèle installé sur ce Mac/, 'décision du fondateur : aucune clé n’est requise');
   assert.doesNotMatch(said, /Aucune clé gratuite/, 'ne pousse plus vers des quotas commerciaux');
-  assert.match(said, /qwen3\.5:9b absent : téléchargement/);
+  assert.match(said, /qwen3\.5:9b-q4_K_M absent : téléchargement/);
   assert.match(said, /Paperclip ne répond pas : démarrage/);
 
   const asleep = decisionLancement({ env: {}, cles: ['OpenRouter'], ollama: { installe: true, joignable: false, modeles: [] }, paperclip: { joignable: true } });

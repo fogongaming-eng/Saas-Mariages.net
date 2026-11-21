@@ -35,7 +35,7 @@ export function versionAuMoins(paquet, minimum) {
   return true;
 }
 /** Modèle local par défaut (Mac de 16 Go et plus) ; choisi d'après la mémoire vive, AUMATLY_MODELE_LOCAL en impose un. */
-export const MODELE_LOCAL_BASE = 'qwen3.5:9b';
+export const MODELE_LOCAL_BASE = 'qwen3.5:9b-q4_K_M';
 // Contexte du modèle préparé : contextePour (scripts/agents/moteurs.mjs), 64K dès 16 Go (Hermes refuse les outils en
 // dessous), 32K sinon ; AUMATLY_CONTEXTE_LOCAL en impose un.
 const OLLAMA = 'http://127.0.0.1:11434';
@@ -81,7 +81,9 @@ export function clesGratuites(env, config = loadConfig(DEFAULT_CONFIG)) {
 /**
  * Ce que le lancement fait pour l'équipe, et les phrases qui le disent. `contexte` : contexte voulu pour le modèle de
  * l'équipe (ollama.contexte : celui qu'il a, null s'il est illisible) ; absent, le contexte n'est pas vérifié.
- * @param {{ env: Record<string, string | undefined>, cles: string[], ollama: { installe: boolean, joignable: boolean, modeles: string[], contexte?: number | null }, paperclip: { joignable: boolean }, modeleBase?: string, contexte?: number | null }} input
+ * `ollama.prepare` et `ollama.base` : format des poids du modèle de l'équipe et de sa base (lireModele) ; s'ils
+ * diffèrent, le modèle de l'équipe a été fait à partir d'une autre base et il est refait.
+ * @param {{ env: Record<string, string | undefined>, cles: string[], ollama: { installe: boolean, joignable: boolean, modeles: string[], contexte?: number | null, prepare?: PoidsModele | null, base?: PoidsModele | null }, paperclip: { joignable: boolean }, modeleBase?: string, contexte?: number | null }} input
  */
 export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = MODELE_LOCAL_BASE, contexte = null }) {
   const phrases = [];
@@ -104,8 +106,14 @@ export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = M
   } else {
     const has = (name) => ollama.modeles.some((model) => model === name || model === `${name}:latest`);
     decision.telecharger = !has(modeleBase);
-    decision.creerModele = !has(MODELE_PREPARE);
+    // Une base téléchargée est toujours suivie du modèle de l'équipe refait à partir d'elle.
+    decision.creerModele = !has(MODELE_PREPARE) || decision.telecharger;
     if (decision.telecharger) phrases.push(`Modèle local ${modeleBase} absent : téléchargement en arrière-plan (environ 7 Go, une seule fois).`);
+    const poids = (modele) => `${modele.format} ${modele.quantization}`;
+    if (!decision.creerModele && ollama.prepare && ollama.base && poids(ollama.prepare) !== poids(ollama.base)) {
+      decision.creerModele = true;
+      phrases.push(`Modèle de l’équipe refait à partir de ${modeleBase} (${poids(ollama.base)}, était ${poids(ollama.prepare)}), sans rien retélécharger.`);
+    }
     if (!decision.creerModele && contexte && ollama.contexte !== contexte) {
       decision.creerModele = true;
       phrases.push(`Modèle de l’équipe : contexte porté à ${contexte} jetons (était ${ollama.contexte ?? 'illisible'}), sans rien retélécharger.`);
@@ -177,13 +185,20 @@ async function localModels() {
   } catch { return []; }
 }
 
-/** Contexte (num_ctx) du modèle préparé, lu chez Ollama ; null s'il est absent ou illisible. */
-async function contexteDuModele(nom = MODELE_PREPARE) {
+/** @typedef {{ contexte: number | null, format: string | null, quantization: string | null }} PoidsModele */
+
+/**
+ * Contexte (num_ctx) et format des poids d'un modèle, lus chez Ollama ; null s'il est absent ou illisible.
+ * @param {string} nom
+ * @returns {Promise<PoidsModele | null>}
+ */
+async function lireModele(nom) {
   try {
     const response = await fetch(`${OLLAMA}/api/show`, { method: 'POST', body: JSON.stringify({ model: nom }), signal: AbortSignal.timeout(4000) });
     if (!response.ok) return null;
-    const match = /num_ctx\s+(\d+)/.exec(String((await response.json()).parameters ?? ''));
-    return match ? Number(match[1]) : null;
+    const body = await response.json();
+    const match = /num_ctx\s+(\d+)/.exec(String(body.parameters ?? ''));
+    return { contexte: match ? Number(match[1]) : null, format: body.details?.format ?? null, quantization: body.details?.quantization_level ?? null };
   } catch { return null; }
 }
 
@@ -265,7 +280,8 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
     writeFileSync(join(hermesHome, 'config.yaml'), configHermes({ modele: MODELE_EQUIPE, contexte }));
   }
   const reglages = Object.fromEntries(disponibles.map((id) => [id, configMoteur(id, { modele: MODELE_EQUIPE, commande: chemins[id] ?? commandes[id] ?? id, contexte, hermesHome })]));
-  const moteursDuBanc = () => ({ ...choisirMoteurs({ essais: lireBanc().essais, disponibles, modele: MODELE_EQUIPE, contexte }), reglages });
+  // Les essais du banc valent pour un modèle de base et un contexte : un autre modèle se mesure de nouveau.
+  const moteursDuBanc = () => ({ ...choisirMoteurs({ essais: lireBanc().essais, disponibles, modele: base, contexte }), reglages });
   let moteurs = moteursDuBanc();
   const direMoteurs = () => say(`Moteur de chaque classe — ${Object.entries(moteurs.raisons).map(([classe, raison]) => `${classe} : ${raison}`).join(' ; ')}.`);
   const opencode = chemins.opencode ?? null;
@@ -297,9 +313,13 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
     for (let i = 0; i < 20 && !ollamaUp; i++) { await wait(1000); ollamaUp = await answers(`${OLLAMA}/api/tags`); }
   }
   say(`Mémoire vive : ${Math.round(memoire / GIB)} Go → ${simultanes} agent${simultanes > 1 ? 's' : ''} à la fois au plus, modèle local ${base}.`);
+  const prepare = ollamaUp ? await lireModele(MODELE_PREPARE) : null;
   const decision = decisionLancement({
     env, cles: clesGratuites(env), modeleBase: base, contexte,
-    ollama: { installe: Boolean(ollamaBin), joignable: ollamaUp, modeles: ollamaUp ? await localModels() : [], contexte: ollamaUp ? await contexteDuModele() : null },
+    ollama: {
+      installe: Boolean(ollamaBin), joignable: ollamaUp, modeles: ollamaUp ? await localModels() : [],
+      contexte: prepare?.contexte ?? null, prepare, base: ollamaUp ? await lireModele(base) : null,
+    },
     paperclip: { joignable: paperclipUp },
   });
   for (const line of decision.phrases) say(line);
@@ -354,12 +374,12 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
 
   // 5. Banc d'essai des moteurs, en arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de
   // 7 jours ; à la fin, chaque agent passe au moteur qui a le mieux réussi sa classe. AUMATLY_BANC=0 le coupe.
-  const plan = planBanc({ essais: lireBanc().essais, disponibles, modele: MODELE_EQUIPE, contexte });
+  const plan = planBanc({ essais: lireBanc().essais, disponibles, modele: base, contexte });
   if (plan.length && disponibles.length > 1 && env.AUMATLY_BANC !== '0') {
     say(`Banc d’essai des moteurs : ${plan.length} essai${plan.length > 1 ? 's' : ''} en arrière-plan, un à la fois (résultats : .data/banc-moteurs.json).`);
     const banc = lireBanc();
     void modelePret.then(() => lancerBanc({
-      call, plan, moteurs: reglages, modele: MODELE_EQUIPE, contexte, dossier: join(homedir(), '.aumatly', 'banc'), log: say,
+      call, plan, moteurs: reglages, modele: base, contexte, dossier: join(homedir(), '.aumatly', 'banc'), log: say,
       ecrire: (essai) => { banc.essais = [...banc.essais, essai].slice(-300); ecrireBanc(banc); },
     })).then(async () => {
       moteurs = moteursDuBanc();

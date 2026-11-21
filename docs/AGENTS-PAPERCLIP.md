@@ -40,7 +40,8 @@ Paperclip, à partir de la branche `plan-de-controle` (la version réelle), jama
 
 - démarre le routeur de modèles (`http://127.0.0.1:4141`, cet ordinateur seulement) ;
 - démarre Ollama s'il est installé et éteint, télécharge le modèle s'il manque, puis prépare `aumatly-local` (le même
-  modèle avec un contexte de 32 768 jetons, nécessaire aux consignes et aux outils d'un agent) ;
+  modèle avec le contexte de l'équipe : 65 536 jetons dès 16 Go, 32 768 en dessous), refait quand sa base ou son
+  contexte a changé ;
 - démarre Paperclip s'il ne répond pas, dans la version vérifiée avec ce paquet (`paperclipai@2026.1106.0`, avec un
   Node 24 téléchargé à part si celui du Mac est plus ancien) ;
 - met l'équipe en route : import la première fois, mise à jour en place quand `paperclip/aumatly/` a changé, réveils
@@ -228,18 +229,26 @@ vers chaque moteur (sinon celui du Mac, ou, pour OpenCode, celui de Paperclip).
 
 ## Limites et garde-fous
 
-**Mémoire vive (le vrai plafond d'un Mac de 16 Go).** Le modèle local `qwen3.5:9b` prend environ 8,4 Go une fois
-chargé avec un contexte de 32K, environ 1 Go de plus en 64K (contexte de l'équipe dès 16 Go, exigé par Hermes) ; s'y
-ajoutent Aumatly, Paperclip, macOS et un moteur par agent au travail. Le lancement règle donc tout
+**Mémoire vive (le vrai plafond d'un Mac de 16 Go).** Le modèle local `qwen3.5:9b-q4_K_M` prend 6,5 Go une fois
+chargé avec le contexte de 64K de l'équipe (exigé par Hermes dès 16 Go) ; mesuré le 21 nov. 2026 sur le Mac de 16 Go,
+Aumatly arrêté : 15 223 jetons lus en 109 secondes (139 par seconde), puis 15 mots par seconde écrits. S'y ajoutent
+Aumatly, Paperclip, macOS et un moteur par agent au travail. Le lancement règle donc tout
 d'après la mémoire de l'ordinateur et l'annonce dans le Terminal (`[équipe] Mémoire vive : …`) :
 
 | Mémoire vive | Agents au travail en même temps | Modèle local |
 |---|---|---|
-| 12 Go ou moins | 1 | `qwen3.5:4b` (environ 3 Go) |
-| 16 Go | 1 | `qwen3.5:9b` |
-| 24 Go | 2 | `qwen3.5:9b` |
-| 32 Go | 3 | `qwen3.5:9b` |
-| plus | 4 | `qwen3.5:9b` |
+| 12 Go ou moins | 1 | `qwen3.5:4b-q4_K_M` (environ 3 Go) |
+| 16 Go | 1 | `qwen3.5:9b-q4_K_M` |
+| 24 Go | 2 | `qwen3.5:9b-q4_K_M` |
+| 32 Go | 3 | `qwen3.5:9b-q4_K_M` |
+| plus | 4 | `qwen3.5:9b-q4_K_M` |
+
+**Version GGUF du modèle, nommée explicitement.** Mesuré le 15 nov. 2026 sur le Mac de 16 Go : `qwen3.5:9b` s'y
+installe en version MLX (nvfp4) ; avec le contexte de 64K de l'équipe, Ollama occupait 17 Go, soit plus que la mémoire
+de l'ordinateur (11,7 Go d'échange disque, plus de 5 minutes pour lire les consignes d'un agent, 11 minutes pour un pas
+de travail). La version GGUF (`-q4_K_M`) ne garde la mémoire du contexte que pour ses couches d'attention : 6,5 Go. Le lancement
+refait le modèle de l'équipe (`aumatly-local`) quand sa base a changé de format, et le banc d'essai note ses résultats
+par modèle de base : un autre modèle se mesure de nouveau.
 
 Un seul agent à la fois jusqu'à 16 Go : mesuré le 15 nov. 2026, deux agents qui se partagent le modèle local attendent
 chacun plus de 5 minutes par requête, OpenCode abandonne et recommence sans fin ; seul, un agent attend environ

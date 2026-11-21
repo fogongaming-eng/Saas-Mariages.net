@@ -648,3 +648,9 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   de l'équipe comme du banc (configuration que Paperclip fusionne à chaque séance, vérifiée avec le vrai code de son
   adaptateur), pour Codex et pour Hermes. Un agent du banc dont les réglages changent est remis à jour même si Paperclip
   masque les valeurs (empreinte notée sur l'agent).
+- 2026-11-21 — Le modèle des agents ne tenait pas dans le Mac de 16 Go : `qwen3.5:9b` s'y était installé en version MLX
+  (nvfp4), 17 Go en mémoire avec le contexte de 64K (11,7 Go d'échange disque relevés dans le Moniteur d'activité,
+  plus de 5 minutes pour lire les consignes d'un agent, 11 minutes pour un pas de travail). Base désormais nommée en
+  version GGUF : `qwen3.5:9b-q4_K_M`, mesurée à 6,5 Go en 64K, 139 jetons lus et 15 écrits par seconde. Le lancement
+  refait `aumatly-local` quand sa base change de format ; le banc note ses résultats par modèle de base. Les séances
+  d'agents ne relancent plus le routeur de modèles, qu'aucun moteur n'utilise (12 relances inutiles du 15 au 21 nov.).

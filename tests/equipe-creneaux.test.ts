@@ -9,7 +9,7 @@ import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { assurerRouteur, creneauxPour, libererCreneau, modeleLocalPour, prendreCreneau } from '../scripts/agents/creneau.mjs';
+import { creneauxPour, libererCreneau, modeleLocalPour, prendreCreneau } from '../scripts/agents/creneau.mjs';
 import { preparerCommandesMoteurs } from '../scripts/agents/moteurs.mjs';
 
 const GIB = 2 ** 30;
@@ -33,8 +33,11 @@ test('mémoire vive → agents simultanés et modèle local', () => {
   assert.equal(creneauxPour(64 * GIB), 4);
   assert.equal(creneauxPour(16 * GIB, '5'), 5, 'AUMATLY_AGENTS_SIMULTANES force le nombre');
   assert.equal(creneauxPour(16 * GIB, 'abc'), 1, 'valeur illisible : calcul normal');
-  assert.equal(modeleLocalPour(16 * GIB), 'qwen3.5:9b');
-  assert.equal(modeleLocalPour(8 * GIB), 'qwen3.5:4b', 'petit Mac : modèle plus léger');
+  // Mesuré le 15 nov. 2026 sur le Mac de 16 Go : « qwen3.5:9b » s'y installe en version MLX (nvfp4) qui occupe 17 Go
+  // avec le contexte de 64K de l'équipe (11,7 Go d'échange disque, chaque réponse en minutes). La version GGUF, nommée
+  // explicitement, garde la mémoire du contexte pour ses seules couches d'attention.
+  assert.equal(modeleLocalPour(16 * GIB), 'qwen3.5:9b-q4_K_M');
+  assert.equal(modeleLocalPour(8 * GIB), 'qwen3.5:4b-q4_K_M', 'petit Mac : modèle plus léger');
 });
 
 test('créneaux : N à la fois, un verrou laissé par un programme arrêté est repris, libérer rend la place', () => {
@@ -111,16 +114,17 @@ test('tout est pris : l’agent attend, puis démarre dès qu’un créneau se l
   assert.ok(Date.now() - started >= 2500);
 });
 
-test('routeur absent (Paperclip ouvert sans « Démarrer Aumatly ») : relancé avant que l’agent travaille', async () => {
-  // 15 nov. 2026 : deux séances du Décisionnaire ont échoué en « ECONNREFUSED » parce que le routeur n'était pas lancé.
-  let up = false;
-  let starts = 0;
-  const relance = await assurerRouteur({ verifier: async () => up, demarrer: () => { starts += 1; up = true; }, attendre: async () => {} });
-  assert.equal(relance, 'relance');
-  assert.equal(starts, 1);
-  assert.equal(await assurerRouteur({ verifier: async () => true, demarrer: () => { starts += 1; }, attendre: async () => {} }), 'deja');
-  assert.equal(starts, 1, 'déjà là : rien n’est relancé');
-  const jamais = await assurerRouteur({ verifier: async () => false, demarrer: () => { starts += 1; }, attendre: async () => {}, essais: 3 });
-  assert.equal(jamais, 'injoignable', 'pas d’attente infinie');
-  assert.equal(starts, 2, 'une seule tentative de démarrage par séance');
+test('une séance d’agent ne lance jamais le routeur de modèles, qu’aucun moteur n’utilise plus', () => {
+  // OpenCode, Hermes et Codex parlent directement à Ollama depuis le 15 nov. 2026. Du 15 au 21 nov., chaque séance du
+  // Décisionnaire relançait pourtant le routeur (12 lancements notés dans .data/routeur.log), un processus de plus en
+  // mémoire et jusqu'à 20 essais d'attente avant que l'agent travaille.
+  const dossier = mkdtempSync(join(tmpdir(), 'creneaux-'));
+  const programme = fauxOpencode(dossier, "console.log('au travail'); process.exit(0);");
+  const { AUMATLY_ROUTEUR_AUTO: reglageRetire, ...sansReglage } = process.env;
+  void reglageRetire;
+  const env = { ...sansReglage, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1', AUMATLY_ROUTEUR_PORT: '9' };
+  const result = spawnSync(process.execPath, [resolve('scripts/agents/creneau.mjs'), programme, 'run'], { encoding: 'utf8', timeout: 20_000, env });
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout.trim(), 'au travail');
+  assert.doesNotMatch(result.stderr, /[Rr]outeur/);
 });

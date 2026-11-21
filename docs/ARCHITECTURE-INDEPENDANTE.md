@@ -72,8 +72,8 @@ Licences vérifiées le 15 nov. 2026. Mémoire indicative une fois le modèle ch
 
 | Modèle | Licence | Mémoire | Où il tourne |
 |---|---|---|---|
-| `qwen3.5:9b` (modèle actuel de l'équipe) | Apache 2.0 | environ 8,4 Go en 32K, environ 9,4 Go en 64K | Mac de 16 Go (1 agent à la fois, première réponse en 2 min 30 puis quelques secondes) |
-| `qwen3.5:4b` | Apache 2.0 | environ 3 Go | ordinateurs de 12 Go ou moins |
+| `qwen3.5:9b-q4_K_M` (modèle actuel de l'équipe, version GGUF) | Apache 2.0 | 6,5 Go en 64K (mesuré le 21 nov. 2026) ; la version MLX de `qwen3.5:9b` en prenait 17 | Mac de 16 Go (1 agent à la fois, 15 000 jetons lus en moins de 2 minutes) |
+| `qwen3.5:4b-q4_K_M` | Apache 2.0 | environ 3 Go | ordinateurs de 12 Go ou moins |
 | `gpt-oss-20b` | Apache 2.0 | environ 14 Go | Mac de 32 Go, ou carte graphique de 16 Go |
 | `gpt-oss-120b` | Apache 2.0 | 65 à 80 Go | serveur à carte graphique de 80 Go |
 | DeepSeek-R1 (versions distillées) | MIT | selon la taille | raisonnement, essais |

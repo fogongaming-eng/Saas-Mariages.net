@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Garde-fou de mémoire de l'équipe d'agents. Chaque agent qui travaille lance un OpenCode (plusieurs centaines de Mo),
-// et le modèle local d'Ollama prend à lui seul environ 8 Go : au plus N agents travaillent en même temps sur cet
+// et le modèle local d'Ollama prend à lui seul 6,5 Go : au plus N agents travaillent en même temps sur cet
 // ordinateur, N choisi d'après sa mémoire vive (AUMATLY_AGENTS_SIMULTANES pour forcer).
 // Paperclip lance ce script à la place d'OpenCode : il attend un créneau libre, lance OpenCode avec les mêmes
 // arguments, rend sa sortie et son code de fin, puis libère le créneau.
@@ -30,9 +30,14 @@ export function creneauxPour(memoire = totalmem(), force = undefined) {
   return 4;
 }
 
-/** Modèle local d'Ollama pour cette mémoire vive : le 9B (environ 8,4 Go chargé) dès 16 Go, le 4B en dessous. */
+/**
+ * Modèle local d'Ollama pour cette mémoire vive : le 9B dès 16 Go, le 4B en dessous, toujours en version GGUF nommée
+ * explicitement. Mesuré le 15 nov. 2026 : sur un Mac, « qwen3.5:9b » s'installe en version MLX (nvfp4) qui occupe
+ * 17 Go avec le contexte de 64K de l'équipe ; la version GGUF ne garde la mémoire du contexte que pour ses couches
+ * d'attention.
+ */
 export function modeleLocalPour(memoire = totalmem()) {
-  return memoire / GIB >= 14 ? 'qwen3.5:9b' : 'qwen3.5:4b';
+  return memoire / GIB >= 14 ? 'qwen3.5:9b-q4_K_M' : 'qwen3.5:4b-q4_K_M';
 }
 
 function alive(pid) {
@@ -81,50 +86,6 @@ export function libererCreneau({ dossier, creneau, pid = process.pid }) {
   } catch { /* déjà libéré */ }
 }
 
-/**
- * Le routeur de modèles doit répondre avant qu'un agent travaille : Paperclip peut tourner sans « Démarrer Aumatly »
- * (15 nov. 2026 : deux séances ont échoué en « ECONNREFUSED »). S'il ne répond pas, il est relancé une fois.
- * @param {{ verifier: () => Promise<boolean>, demarrer: () => void, attendre?: (ms: number) => Promise<unknown>,
- *   essais?: number }} options
- * @returns {Promise<'deja' | 'relance' | 'injoignable'>}
- */
-export async function assurerRouteur({ verifier, demarrer, attendre = (ms) => new Promise((done) => setTimeout(done, ms)), essais = 20 }) {
-  if (await verifier()) return 'deja';
-  demarrer();
-  for (let essai = 0; essai < essais; essai++) {
-    await attendre(500);
-    if (await verifier()) return 'relance';
-  }
-  return 'injoignable';
-}
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-/** N'importe quelle réponse HTTP (même 401 si un jeton est réglé) veut dire que le routeur est là. */
-async function routeurRepond(port) {
-  try {
-    await fetch(`http://127.0.0.1:${port}/sante`, { signal: AbortSignal.timeout(1500) });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function demarrerRouteur() {
-  let sortie = 'ignore';
-  try {
-    mkdirSync(path.join(ROOT, '.data'), { recursive: true });
-    sortie = openSync(path.join(ROOT, '.data', 'routeur.log'), 'a');
-  } catch { /* sans journal */ }
-  const enfant = spawn(process.execPath, [path.join(ROOT, 'scripts', 'agents', 'routeur.mjs')], {
-    cwd: ROOT,
-    detached: true,
-    stdio: ['ignore', sortie, sortie],
-    env: { ...process.env, AUMATLY_MODELE_LOCAL: process.env.AUMATLY_MODELE_LOCAL || modeleLocalPour() },
-  });
-  enfant.unref();
-}
-
 // Appels courts de vérification (liste des modèles, version, aide) : pas de file d'attente.
 const QUICK = new Set(['models', 'version', '--version', '-v', '--help', '-h']);
 const SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP'];
@@ -149,13 +110,6 @@ async function main() {
     while ((creneau = prendreCreneau({ dossier, total })) === null) await new Promise((done) => setTimeout(done, 2000));
     // Repère horodaté dans le journal de la séance : le banc d'essai mesure le travail à partir d'ici, sans l'attente.
     console.error(`[aumatly] Créneau obtenu (${creneau + 1}/${total}).`);
-    const port = Number(process.env.AUMATLY_ROUTEUR_PORT || 4141);
-    // AUMATLY_ROUTEUR_AUTO=0 : ne jamais relancer le routeur (tests, ou routeur géré ailleurs).
-    const routeur = process.env.AUMATLY_ROUTEUR_AUTO === '0'
-      ? 'deja'
-      : await assurerRouteur({ verifier: () => routeurRepond(port), demarrer: demarrerRouteur });
-    if (routeur === 'relance') console.error('[aumatly] Routeur de modèles relancé (Aumatly n’était pas démarré).');
-    if (routeur === 'injoignable') console.error('[aumatly] Routeur de modèles injoignable : lancez « Démarrer Aumatly ».');
   }
   const release = () => { if (creneau !== null) { libererCreneau({ dossier, creneau }); creneau = null; } };
   child = spawn(command, args, { stdio: 'inherit' });
