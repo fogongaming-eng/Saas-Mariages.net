@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -66,6 +66,24 @@ test('le garde-fou lance le vrai programme avec ses arguments et rend sa sortie 
   // Repère horodaté dans le journal de la séance : le banc d'essai compte la durée à partir d'ici, pas l'attente.
   assert.match(result.stderr, /^\[aumatly\] Créneau obtenu \(1\/1\)\.$/m);
   assert.equal(prendreCreneau({ dossier, total: 1, pid: process.pid, estVivant: () => true }), 0, 'créneau libéré à la fin');
+});
+
+test('OpenCode récent sans « --dir » : le dossier passé par Paperclip devient le dossier de travail', () => {
+  // 21 nov. 2026 : OpenCode, mis à jour sur le Mac, refuse « Unrecognized flag: --dir in command opencode run » ; toutes
+  // les séances (équipe et banc) échouaient en une seconde. L'adaptateur de Paperclip passe toujours --dir ; OpenCode
+  // préfère de toute façon le PWD hérité, qui fait le même travail avec toutes ses versions.
+  const dossier = mkdtempSync(join(tmpdir(), 'creneaux-'));
+  const travail = mkdtempSync(join(tmpdir(), 'espace-agent-'));
+  const programme = fauxOpencode(dossier, 'console.log(JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), pwd: process.env.PWD }));');
+  const env = { ...process.env, AUMATLY_CRENEAUX_DIR: dossier, AUMATLY_AGENTS_SIMULTANES: '1' };
+  for (const options of [['--dir', travail], [`--dir=${travail}`]]) {
+    const result = spawnSync(process.execPath, [resolve('scripts/agents/creneau.mjs'), programme, 'run', '--format', 'json', ...options, '--model', 'ollama/aumatly-local:latest'], { encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr);
+    const vu = JSON.parse(result.stdout.trim());
+    assert.deepEqual(vu.argv, ['run', '--format', 'json', '--model', 'ollama/aumatly-local:latest']);
+    assert.equal(realpathSync(vu.cwd), realpathSync(travail));
+    assert.equal(vu.pwd, travail);
+  }
 });
 
 test('« opencode models » (vérification de Paperclip) ne fait pas la queue', () => {

@@ -86,6 +86,25 @@ export function libererCreneau({ dossier, creneau, pid = process.pid }) {
   } catch { /* déjà libéré */ }
 }
 
+/**
+ * Retire « --dir <dossier> » (ou « --dir=<dossier> ») des arguments d'OpenCode et rend ce dossier, qui devient le dossier
+ * de travail (cwd et PWD) d'OpenCode. 21 nov. 2026 : OpenCode, mis à jour, refuse « --dir » que l'adaptateur de
+ * Paperclip passe toujours ; OpenCode préfère de toute façon le PWD hérité, ce qui marche avec toutes ses versions.
+ * @param {string[]} args
+ * @returns {{ args: string[], dossier: string | null }}
+ */
+export function sansOptionDir(args) {
+  const restants = [];
+  let dossier = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--') { restants.push(...args.slice(i)); break; }
+    if (args[i] === '--dir' && i + 1 < args.length) { dossier = args[i + 1]; i++; continue; }
+    if (args[i].startsWith('--dir=')) { dossier = args[i].slice('--dir='.length); continue; }
+    restants.push(args[i]);
+  }
+  return { args: restants, dossier };
+}
+
 // Appels courts de vérification (liste des modèles, version, aide) : pas de file d'attente.
 const QUICK = new Set(['models', 'version', '--version', '-v', '--help', '-h']);
 const SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP'];
@@ -112,7 +131,13 @@ async function main() {
     console.error(`[aumatly] Créneau obtenu (${creneau + 1}/${total}).`);
   }
   const release = () => { if (creneau !== null) { libererCreneau({ dossier, creneau }); creneau = null; } };
-  child = spawn(command, args, { stdio: 'inherit' });
+  // OpenCode : le dossier de --dir devient son dossier de travail (sansOptionDir).
+  const opencode = path.basename(command).startsWith('opencode');
+  const { args: argsLances, dossier: travail } = opencode ? sansOptionDir(args) : { args, dossier: null };
+  child = spawn(command, argsLances, {
+    stdio: 'inherit',
+    ...(travail ? { cwd: travail, env: { ...process.env, PWD: travail } } : {}),
+  });
   child.on('error', (error) => {
     release();
     console.error(`OpenCode introuvable ou impossible à lancer (${command}) : ${error.message}`);

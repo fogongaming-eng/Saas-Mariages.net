@@ -657,3 +657,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-21 — Paperclip ne démarrait plus : une définition de service macOS (launchd) laissée par une autre
   installation de Paperclip, périmée et jamais chargée, faisait échouer ses vérifications de démarrage. Aumatly lance
   Paperclip au premier plan en écartant ces vérifications de service (PAPERCLIP_SERVICE_MANAGED).
+- 2026-11-21 — OpenCode, mis à jour tout seul sur le Mac, refuse l'option « --dir » que l'adaptateur de Paperclip passe
+  à chaque séance : toutes les séances OpenCode (équipe et banc) échouaient en une seconde. Le garde-fou des créneaux
+  retire l'option et donne ce dossier comme dossier de travail (cwd et PWD), ce qui marche avec toutes les versions.
