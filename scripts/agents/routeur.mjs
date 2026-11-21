@@ -407,7 +407,8 @@ export function createRouter({
       }
       if (req.method === 'GET' && url.pathname === '/sante') { sendJson(res, 200, publicState()); return; }
       if (req.method === 'GET' && (url.pathname === '/v1/models' || url.pathname === '/models')) {
-        sendJson(res, 200, { object: 'list', data: Object.keys(config.classes).map((id) => ({ id, object: 'model', owned_by: 'aumatly' })) });
+        // `name` : le nom montré dans le portail dev (Open WebUI), à côté des agents.
+        sendJson(res, 200, { object: 'list', data: Object.keys(config.classes).map((id) => ({ id, object: 'model', owned_by: 'aumatly', name: `Modèle direct — ${id}` })) });
         return;
       }
       if (req.method === 'POST' && (url.pathname === '/v1/chat/completions' || url.pathname === '/chat/completions')) {

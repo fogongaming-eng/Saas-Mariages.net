@@ -112,6 +112,37 @@ l'équipe, comme n'importe quelle tâche.
 À éviter : la discussion intégrée de Paperclip (le chat du tableau de bord) lance l'outil `claude` de l'ordinateur,
 donc l'abonnement Claude. Passez par des tâches et des commentaires, servis par l'équipe gratuite.
 
+## Portail dev : parler à l'équipe comme à ChatGPT
+
+**http://localhost:8080**, quand Aumatly est lancé (adresse rappelée dans le Terminal : « Portail dev prêt »). C'est
+Open WebUI, une interface de discussion libre, installée une fois par « Démarrer Aumatly » dans
+`~/Claude/outils/open-webui` (Python compris, environ 2 Go, sans Docker) et ouverte sur ce Mac seulement, sans compte.
+
+- **Le Décisionnaire répond par défaut.** Une discussion devient une vraie tâche Paperclip qui lui est confiée (titre
+  « Portail — … », dans le projet « Produit Aumatly ») ; chaque message suivant de la discussion est un commentaire sur
+  cette tâche, qui la rouvre si elle était fermée. Sa réponse, ses commentaires suivants et ceux des collègues qui
+  interviennent sur la tâche s'affichent dans la discussion. Ce qu'il fait en attendant (son tour, les fichiers lus,
+  les commandes) s'affiche dans sa « réflexion », repliable.
+- **Chaque agent se choisit comme un modèle** (menu en haut de la discussion) : Directrice technique, Dev web, QA… Même
+  fonctionnement, la tâche lui est confiée directement.
+- **« Équipe »** répond sans IA, tout de suite : qui travaille sur quoi, depuis quand, quelles tâches sont bloquées.
+  « Mets la développeuse web en pause », « reprends dev-web », « arrête la séance de la QA » : l'action est proposée,
+  puis faite seulement après « oui ».
+- **Modèles directs** (« Modèle direct — cerveau », « code », « rapide ») : une question sans tâche ni agent, servie par
+  le routeur de l'équipe (accélérateurs gratuits si une clé est dans `.env`, sinon le modèle de ce Mac).
+- **Fichiers** : un fichier joint dans la discussion part en entier avec la demande (borné à 30 000 caractères).
+- **Patience** : sur le Mac de 16 Go, un seul agent travaille à la fois et le modèle local met quelques minutes à
+  répondre. Au-delà de 25 minutes, la discussion le dit et donne le lien de la tâche ; la réponse arrive à votre
+  message suivant (« Régénérer » la montre aussi, sans rien renvoyer à l'agent). Le bouton stop arrête seulement le
+  suivi dans la discussion : l'agent continue sa tâche.
+
+Réglages dans `.env` : `AUMATLY_PORTAIL=0` coupe le portail, `AUMATLY_PORTAIL_WEB_PORT` change son port (8080),
+`AUMATLY_PORTAIL_PORT` celui de la passerelle (4320). Journaux : `.data/open-webui.log`, `.data/portail-passerelle.log`,
+`.data/open-webui-installation.log`. Pour le retirer : supprimer `~/Claude/outils/open-webui` (les discussions sont
+dans son dossier `donnees`). La passerelle (`scripts/agents/passerelle.mjs`) n'écoute que cet ordinateur et demande
+un jeton gardé dans `~/.aumatly/portail.json` ; Open WebUI ne reçoit aucun secret du produit. Licence d'Open WebUI :
+son nom reste affiché (« Aumatly — portail dev (Open WebUI) »), comme elle le demande.
+
 ## Comment ils avancent ensemble
 
 La compétence `aumatly-collaboration` fixe les règles communes :
@@ -176,7 +207,6 @@ demande pas ; fournisseur « auto », qui laisse Hermes suivre son dossier à pa
 test compare avec le Hermes personnel (`~/.hermes/config.yaml`), réglé sur le fournisseur « nous » sur le Mac du
 fondateur. Tant que ce fichier dit « nous », Paperclip retient les agents Hermes et le banc note leurs essais « non
 comptés » ; avec `provider: "auto"` (ou sans ligne `provider`) dans ce fichier, Hermes passe la vérification.
-
 
 **Le protocole Paperclip dans les consignes mêmes** (`scripts/agents/protocole.mjs`) : au premier banc réel, OpenCode
 avait fait le travail et vérifié les tests, mais ne savait pas fermer sa tâche ; la compétence « paperclip » (près de

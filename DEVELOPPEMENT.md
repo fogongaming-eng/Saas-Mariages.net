@@ -147,10 +147,13 @@ expliqué dans `docs/AGENTS-PAPERCLIP.md`.
 | « Une idée ? Un souci ? » (envoi, limite, suite donnée) | `lib/feedback.ts`, `components/app/feedback-dialog.tsx`, menu d'aide |
 | Réponse à un retour (agents ou fondateur) | `answerFeedback` dans `lib/admin/service.ts`, route `app/api/agents/retours/[id]/route.ts` |
 | Erreurs serveur regroupées et nettoyées | `lib/error-log.ts`, `onRequestError` dans `instrumentation.ts` |
+| Portail dev (Open WebUI sur http://localhost:8080) : installation, réglages, lancement | `scripts/agents/portail.mjs`, appelé par `lancerEquipe` (`scripts/agents/equipe.mjs`) |
+| Passerelle du portail : agents vus comme des modèles OpenAI, discussion = tâche Paperclip, « Équipe » sans IA | `scripts/agents/passerelle.mjs` |
 
 Les signaux sont la seconde porte de l'exception `team_id` de l'espace fondateur : même module, lecture seule,
 agrégats uniquement, et un jeton que seul le fondateur détient. Tests : `tests/agents.test.ts`,
-`tests/paperclip-package.test.ts`, parcours « retours » dans `e2e/parcours.spec.ts`.
+`tests/paperclip-package.test.ts`, parcours « retours » dans `e2e/parcours.spec.ts` ; portail dev :
+`tests/portail-passerelle.test.ts` (vrai serveur HTTP, flux SSE) et `tests/portail-lancement.test.ts`.
 
 ## Plan de contrôle de l'IA
 

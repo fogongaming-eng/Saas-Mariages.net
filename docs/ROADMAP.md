@@ -664,6 +664,13 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   plus noté comme un échec (« non compté », refait au lancement suivant, les autres essais du moteur reportés) ; une
   tâche par essai (Paperclip dédoublonnait les titres : Hermes avait été jugé sur la tâche d'OpenCode) ; agents du banc
   créés avec l'exécution classique de Paperclip (l'agent Codex était refusé) ; un moteur refusé n'arrête plus le banc.
+- 2026-11-21 — Portail dev (demande du fondateur, 15 nov.) : Open WebUI sur http://localhost:8080, installé par
+  « Démarrer Aumatly » dans `~/Claude/outils/open-webui` (uv vérifié par son empreinte, Python 3.12 géré par uv, sans
+  Docker), sur ce Mac seulement et sans compte. La passerelle `scripts/agents/passerelle.mjs` présente le Décisionnaire
+  (par défaut), chaque agent et l'« Équipe » comme des modèles : une discussion est une vraie tâche Paperclip, chaque
+  message un commentaire, les réponses des agents reviennent dans la discussion et leur travail s'affiche en direct ;
+  l'« Équipe » montre qui fait quoi et met en pause, relance ou arrête après « oui », sans IA. Fichiers joints passés
+  aux agents, « Régénérer » sans doublon, journaux de séance lus par pages, suivi arrêté avec le bouton stop.
 - 2026-11-21 — Banc d'essai : l'agent Hermes du banc restait « en vérification » chez Paperclip (test de son moteur en
   échec) et sa séance attendait en file plus d'une heure. Un agent retenu est désormais relancé une fois puis l'essai
   est « non compté » au bout de 12 minutes, avec la raison. Réglages Hermes complétés pour ce test (clé factice

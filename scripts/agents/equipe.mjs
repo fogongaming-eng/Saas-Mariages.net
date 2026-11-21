@@ -15,6 +15,7 @@ import {
 } from './moteurs.mjs';
 import { ecrireBanc, lancerBanc, lireBanc, planBanc } from './banc-moteurs.mjs';
 import { JETON_GITHUB_MANQUANT, activerEquipe, client, ecrireEtat, lireEtat, packageFiles } from '../paperclip-import.mjs';
+import { lancerPortail } from './portail.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Version de Paperclip vérifiée avec ce paquet (import, réveils, vérification des agents). */
@@ -241,10 +242,10 @@ async function prepareLocalModel({ base, download, say, contexte }) {
 }
 
 /** Un processus de fond qui s'arrête avec le lanceur ; sa sortie va dans un journal, pas dans le Terminal. */
-function background(name, command, args, { env, journal, garder, group = false }) {
+function background(name, command, args, { env, journal, garder, group = false, cwd = undefined }) {
   mkdirSync(dirname(journal), { recursive: true });
   const out = openSync(journal, 'a');
-  const child = spawn(command, args, { stdio: ['ignore', out, out], env, detached: group });
+  const child = spawn(command, args, { stdio: ['ignore', out, out], env, detached: group, ...(cwd ? { cwd } : {}) });
   child.on('error', () => {});
   garder({
     kill: () => {
@@ -366,6 +367,15 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   onSociete(result.societe.id);
   say(`« ${result.societe.name} » : ${result.prets}/${result.total} agents prêts (${paperclipUrl}).`);
   if (result.jetonGithub === false) say(JETON_GITHUB_MANQUANT);
+  // Portail dev (Open WebUI) : travailler avec l'équipe comme avec ChatGPT, le Décisionnaire par défaut. Installé une
+  // fois, en arrière-plan ; AUMATLY_PORTAIL=0 dans .env le coupe.
+  if (env.AUMATLY_PORTAIL !== '0') {
+    void lancerPortail({
+      env: { ...env, PAPERCLIP_API_URL: paperclipUrl, AUMATLY_ROUTEUR_PORT: String(routerPort) },
+      say: (ligne) => log(`[portail] ${ligne}`), journaux,
+      lancer: (nom, commande, args, options) => background(`portail-${nom}`, commande, args, { ...options, garder }),
+    }).catch((cause) => log(`[portail] ! ${cause instanceof Error ? cause.message : cause} (Aumatly continue sans le portail).`));
+  }
   // Dépôt de l'équipe sur la branche de son projet (Paperclip laissait le clone sur « main »).
   try {
     const reponse = await call('GET', `/api/companies/${encodeURIComponent(result.societe.id)}/projects`);

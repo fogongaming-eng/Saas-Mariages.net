@@ -175,6 +175,8 @@ test('classes, état, jeton et classe inconnue', async (t) => {
   assert.equal((await ask(router.port, 'code', {}, auth)).status, 200);
   const models = await (await fetch(`http://127.0.0.1:${router.port}/v1/models`, { headers: auth })).json();
   assert.deepEqual(models.data.map((model: { id: string }) => model.id).sort(), ['cerveau', 'code', 'rapide']);
+  // Noms montrés dans le portail dev (Open WebUI) à côté des agents.
+  assert.deepEqual(models.data.map((model: { id: string, name: string }) => model.name).sort(), ['Modèle direct — cerveau', 'Modèle direct — code', 'Modèle direct — rapide']);
   const unknown = await ask(router.port, 'inexistant', {}, auth);
   assert.equal(unknown.status, 404);
   assert.match((await unknown.json()).error.message, /inexistant/);
