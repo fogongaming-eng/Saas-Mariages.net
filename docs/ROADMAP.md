@@ -664,3 +664,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   plus noté comme un échec (« non compté », refait au lancement suivant, les autres essais du moteur reportés) ; une
   tâche par essai (Paperclip dédoublonnait les titres : Hermes avait été jugé sur la tâche d'OpenCode) ; agents du banc
   créés avec l'exécution classique de Paperclip (l'agent Codex était refusé) ; un moteur refusé n'arrête plus le banc.
+- 2026-11-21 — Banc d'essai : l'agent Hermes du banc restait « en vérification » chez Paperclip (test de son moteur en
+  échec) et sa séance attendait en file plus d'une heure. Un agent retenu est désormais relancé une fois puis l'essai
+  est « non compté » au bout de 12 minutes, avec la raison. Réglages Hermes complétés pour ce test (clé factice
+  « ollama », fournisseur « auto ») ; il bute encore sur le Hermes personnel du fondateur réglé sur « nous ».

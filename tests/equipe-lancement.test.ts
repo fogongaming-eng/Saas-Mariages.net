@@ -514,7 +514,7 @@ test('chaque agent reçoit le moteur choisi pour sa classe, une seule écriture 
   const second = await activerEquipe({ call, files, etat: first.etat, moteurs });
   assert.equal(agentDe('Décisionnaire').adapterType, 'hermes_local');
   assert.equal(agentDe('Décisionnaire').adapterConfig.model, 'aumatly-local:latest');
-  assert.deepEqual(agentDe('Décisionnaire').adapterConfig.env, { HERMES_HOME: '/a/hermes' }, 'pas les variables d’OpenCode');
+  assert.deepEqual(agentDe('Décisionnaire').adapterConfig.env, { HERMES_HOME: '/a/hermes', OPENAI_API_KEY: 'ollama' }, 'pas les variables d’OpenCode');
   assert.equal(agentDe('Dev web interface').adapterType, 'codex_local');
   assert.equal(agentDe('Dev web interface').adapterConfig.engine, 'cli');
   assert.equal(agentDe('Rédacteur').adapterType, 'opencode_local');

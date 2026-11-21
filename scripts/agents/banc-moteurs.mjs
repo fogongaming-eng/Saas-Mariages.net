@@ -209,6 +209,21 @@ const CONSIGNES_AGENT = [
 const ACTIFS = new Set(['queued', 'pending', 'starting', 'running', 'scheduled_retry', 'retrying']);
 const FERMEES = new Set(['done', 'blocked', 'cancelled']);
 
+/**
+ * Pourquoi Paperclip ne lance pas les séances de cet agent, ou null. Un agent en pause, ou gardé « en vérification »
+ * parce que le test de son moteur a échoué, laisse ses séances en file d'attente sans fin (21 nov. 2026 : l'agent Hermes
+ * du banc, plus d'une heure). Un agent « en erreur » reste lançable.
+ * @param {any} agent
+ */
+export function raisonRetenue(agent) {
+  if (!agent) return null;
+  if (agent.lifecycleError) return String(agent.lifecycleError);
+  if (agent.status === 'paused') return agent.pauseReason ? `en pause : ${agent.pauseReason}` : 'en pause';
+  if (agent.status === 'pending_approval') return 'en attente d’accord';
+  if (agent.status === 'terminated') return 'supprimé';
+  return null;
+}
+
 async function assurerSociete(call, log) {
   const societes = list(await call('GET', '/api/companies'), 'companies');
   let societe = societes.find((item) => item.name === SOCIETE_BANC && item.status !== 'archived');
@@ -325,6 +340,7 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
   let seances = [];
   let finDerniereSeance = null;
   let reveille = false;
+  let retenue = null;
   for (;;) {
     await attendre(delais.sondage);
     statut = (await call('GET', `/api/issues/${enc(issue.id)}`))?.status ?? statut;
@@ -340,6 +356,18 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
         }).catch(() => {});
       }
       if (ecoule >= delais.abandon) break;
+    } else if (seances.every((seance) => seance.status === 'queued')) {
+      // Rien n'a démarré : un agent retenu par Paperclip (en pause, vérification en échec) n'est pas attendu 90 minutes.
+      // Sa vérification est relancée une fois ; s'il est toujours retenu au délai d'abandon, l'essai s'arrête.
+      if (!reveille && ecoule >= delais.demarrage) {
+        reveille = true;
+        const etat = await call('GET', `/api/agents/${enc(agent.id)}`).catch(() => null);
+        if (raisonRetenue(etat) && etat?.lifecycleError) await call('POST', `/api/agents/${enc(agent.id)}/lifecycle/retry`, {}).catch(() => {});
+      }
+      if (ecoule >= delais.abandon) {
+        retenue = raisonRetenue(await call('GET', `/api/agents/${enc(agent.id)}`).catch(() => null));
+        if (retenue) break;
+      }
     } else if (seances.some((seance) => ACTIFS.has(seance.status))) {
       finDerniereSeance = null;
     } else {
@@ -379,6 +407,7 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
       : null;
     if (statut === 'blocked' && aTravaille) detail = `tâche bloquée par l’agent (${verification.detail})`;
     else if (statut === 'blocked' && erreur) detail = `séance en échec : ${erreur}`;
+    else if (retenue) detail = `Paperclip retient l’agent (${retenue})`;
     else if (!seances.length) {
       const etat = await call('GET', `/api/agents/${enc(agent.id)}`).catch(() => null);
       const raison = etat?.errorReason ?? etat?.lifecycleError ?? '';

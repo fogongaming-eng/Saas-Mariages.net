@@ -166,6 +166,17 @@ départ, sans aucune séance menée à son terme) est noté « non compté » : 
 autres essais attendent le prochain lancement, et il est refait alors. Chaque essai a sa propre tâche (titre avec le
 moteur et l'heure : Paperclip rend sinon la tâche ouverte de même titre), et les agents du banc sont créés avec
 l'exécution classique de Paperclip (`runner: legacy`), la seule qui accepte la commande et les options des moteurs.
+Un agent que Paperclip retient (en pause, ou gardé « en vérification » parce que le test de son moteur a échoué) n'est
+plus attendu 90 minutes : sa vérification est relancée une fois, puis l'essai est noté « non compté » au bout de
+12 minutes, avec la raison donnée par Paperclip.
+
+**Hermes et la vérification de Paperclip** (21 nov. 2026) : Paperclip ne laisse travailler un agent Hermes que si le
+test de son moteur ne signale rien. Les réglages d'Aumatly y répondent (clé factice « ollama », le modèle local n'en
+demande pas ; fournisseur « auto », qui laisse Hermes suivre son dossier à part). Reste un point hors d'Aumatly : ce
+test compare avec le Hermes personnel (`~/.hermes/config.yaml`), réglé sur le fournisseur « nous » sur le Mac du
+fondateur. Tant que ce fichier dit « nous », Paperclip retient les agents Hermes et le banc note leurs essais « non
+comptés » ; avec `provider: "auto"` (ou sans ligne `provider`) dans ce fichier, Hermes passe la vérification.
+
 
 **Le protocole Paperclip dans les consignes mêmes** (`scripts/agents/protocole.mjs`) : au premier banc réel, OpenCode
 avait fait le travail et vérifié les tests, mais ne savait pas fermer sa tâche ; la compétence « paperclip » (près de

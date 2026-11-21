@@ -47,14 +47,18 @@ test('commandes des moteurs : réglage .env d’abord, puis le PATH, puis les em
   assert.deepEqual(sansRien, { opencode: 'opencode', hermes: null, codex: null }, 'OpenCode : Paperclip a le sien');
 });
 
-test('Hermes : modèle de l’ordinateur par Ollama, dossier Hermes à part, aucune clé', () => {
+test('Hermes : modèle de l’ordinateur par Ollama, dossier Hermes à part, aucune vraie clé', () => {
   const { adapterType, adapterConfig } = configMoteur('hermes', { modele: MODELE, commande: '/b/hermes-equipe', hermesHome: '/a/hermes', contexte: 65536 });
   assert.equal(adapterType, 'hermes_local');
   assert.equal(adapterConfig.model, MODELE);
   assert.equal(adapterConfig.hermesCommand, '/b/hermes-equipe');
-  assert.deepEqual(adapterConfig.env, { HERMES_HOME: '/a/hermes' }, 'jamais le ~/.hermes du fondateur');
+  // 21 nov. 2026 : Paperclip garde un agent Hermes « en vérification » tant que le test de son moteur signale quelque
+  // chose (aucune clé, fournisseur indéterminé). La clé est le mot factice d'Ollama, qui n'en demande pas ; le
+  // fournisseur « auto » laisse Hermes suivre son dossier à part (Ollama de ce Mac), sans option --provider.
+  assert.deepEqual(adapterConfig.env, { HERMES_HOME: '/a/hermes', OPENAI_API_KEY: 'ollama' }, 'jamais le ~/.hermes du fondateur');
+  assert.equal(adapterConfig.provider, 'auto');
   assert.ok(Number(adapterConfig.timeoutSec) >= 3600, 'modèle local lent : pas de coupure à 30 minutes');
-  assert.doesNotMatch(JSON.stringify(adapterConfig), /API_KEY|openrouter|anthropic/i);
+  assert.doesNotMatch(JSON.stringify(adapterConfig), /openrouter|anthropic|nous|sk-/i);
 
   const yaml = configHermes({ modele: MODELE, contexte: 65536 });
   assert.match(yaml, /^model:\n {2}default: "aumatly-local:latest"\n {2}provider: "custom"\n {2}base_url: "http:\/\/127\.0\.0\.1:11434\/v1"\n {2}context_length: 65536$/m);

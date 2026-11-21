@@ -117,9 +117,15 @@ export function configMoteur(id, { modele, commande, contexte, hermesHome, ollam
   }
   if (id === 'hermes') {
     // Hermes coupe une séance à 30 minutes par défaut (timeoutSec 0) : trop court pour le modèle local.
+    // Paperclip garde un agent Hermes « en vérification » tant que le test de son moteur signale quelque chose (21 nov.
+    // 2026 : « aucune clé », « fournisseur indéterminé ») : la clé est le mot factice d'Ollama, qui n'en demande pas, et
+    // le fournisseur « auto » ne passe aucune option --provider, Hermes suit son dossier à part (Ollama de ce Mac).
     return {
       adapterType: 'hermes_local',
-      adapterConfig: { ...commun, timeoutSec: 7200, model: modele, hermesCommand: commande, persistSession: true, env: { HERMES_HOME: hermesHome } },
+      adapterConfig: {
+        ...commun, timeoutSec: 7200, model: modele, provider: 'auto', hermesCommand: commande, persistSession: true,
+        env: { HERMES_HOME: hermesHome, OPENAI_API_KEY: 'ollama' },
+      },
     };
   }
   if (id === 'codex') {

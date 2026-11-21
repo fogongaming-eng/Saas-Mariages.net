@@ -111,11 +111,12 @@ type Run = { runId: string; status: string; startedAt: string; finishedAt: strin
  * le travail et ferme la tâche, « oublie » fait le travail sans la fermer, « faux » se trompe et la ferme, « casse » ne
  * démarre jamais (moteur introuvable), « plante » échoue dès le début de sa séance, « reessaie » échoue puis réussit
  * quand Paperclip relance la séance 5 minutes plus tard, « bloque » travaille puis bloque lui-même sa tâche, « refuse » :
- * Paperclip refuse de créer son agent. Comme le vrai Paperclip : une tâche dont le titre est celui d'une tâche ouverte
+ * Paperclip refuse de créer son agent, « retenu » : Paperclip garde l'agent en vérification (test de son moteur en échec),
+ * ses séances restent en file d'attente. Comme le vrai Paperclip : une tâche dont le titre est celui d'une tâche ouverte
  * de moins de 48 h est dédoublonnée (la tâche existante est rendue), et un agent Codex qui garde sa commande et ses
  * options n'est accepté qu'avec l'exécution classique (« runner: legacy »).
  */
-function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante' | 'reessaie' | 'bloque' | 'refuse'>, horloge: { t: number }) {
+function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante' | 'reessaie' | 'bloque' | 'refuse' | 'retenu'>, horloge: { t: number }) {
   const societes: { id: string; name: string; status: string }[] = [];
   const agents: { id: string; companyId: string; name: string; status: string; adapterType: string; adapterConfig: Record<string, unknown>; metadata: Record<string, unknown> }[] = [];
   const issues: Issue[] = [];
@@ -130,6 +131,10 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
     const cwd = issue.assigneeAdapterOverrides!.adapterConfig!.cwd!;
     const comportement = comportements[moteur];
     if (comportement === 'casse') return;
+    if (comportement === 'retenu') {
+      runs[issue.id] = [{ runId: `run-${++n}`, status: 'queued', startedAt: '', finishedAt: null, errorCode: null }];
+      return;
+    }
     const fichiers = comportement === 'faux' ? { 'reponse.json': '{"aRelancer": [], "budgetAccepte": 0}', 'message.md': 'Salut !', 'devis.mjs': 'export const totalTTC = () => 0;\n' } : SOLUTIONS[tache]!;
     for (const [nom, contenu] of Object.entries(fichiers)) writeFileSync(join(cwd, nom), contenu);
     const debut = new Date(horloge.t).toISOString();
@@ -178,9 +183,11 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
         throw new Error(`Paperclip a refusé POST ${route} (422) : Paperclip Runner cannot honor these settings: extraArgs, command. Remove them or select Legacy runner in Advanced.`);
       }
       const casse = comportements[String(body.metadata?.aumatlyBanc)] === 'casse';
+      const retenu = comportements[String(body.metadata?.aumatlyBanc)] === 'retenu';
       const agent = {
-        id: `agent-${++n}`, companyId: m[1]!, name: body.name, status: casse ? 'error' : 'idle', adapterType: body.adapterType,
+        id: `agent-${++n}`, companyId: m[1]!, name: body.name, status: casse ? 'error' : retenu ? 'paused' : 'idle', adapterType: body.adapterType,
         adapterConfig: body.adapterConfig, metadata: body.metadata, ...(casse ? { errorReason: 'hermes: command not found' } : {}),
+        ...(retenu ? { lifecycleState: 'verifying', lifecycleError: 'Execution configuration check failed. The execution test did not pass. Open Configuration and run the agent test to inspect the failed checks.' } : {}),
       };
       agents.push(agent);
       return agent;
@@ -431,4 +438,29 @@ test('un moteur dont Paperclip refuse l’agent n’arrête pas le banc : ses es
   });
   assert.deepEqual(essais.map((e: any) => [e.moteur, e.reussi]), [['opencode', true]]);
   assert.ok(lignes.some((ligne) => /Hermes Agent.*agent impossible à préparer.*422/.test(ligne)), lignes.join('\n'));
+});
+
+test('21 nov. 2026 : un agent que Paperclip retient (vérification de son moteur en échec) n’est pas attendu 90 minutes', async () => {
+  // L'agent Hermes du banc restait « en vérification » (test de son moteur en échec) : sa séance est restée en file
+  // d'attente plus d'une heure pendant que le banc attendait.
+  const horloge = { t: Date.parse('2026-11-21T09:18:54.000Z') };
+  const paperclip = fauxPaperclip({ hermes: 'retenu', opencode: 'bon' }, horloge);
+  const moteurs = Object.fromEntries(['hermes', 'opencode'].map((id) => [id, configMoteur(id, { modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536, hermesHome: '/a/hermes' })]));
+  const lignes: string[] = [];
+  const debut = horloge.t;
+  const fins: Record<string, number> = {};
+  const essais = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'hermes', tache: 'code' }, { moteur: 'opencode', tache: 'code' }, { moteur: 'hermes', tache: 'analyse' }], moteurs,
+    modele: MODELE, contexte: 65536, dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: (essai: any) => { fins[essai.moteur] = horloge.t; },
+    attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: (ligne: string) => lignes.push(ligne),
+  });
+  assert.deepEqual(essais.map((e: any) => [e.moteur, e.compte !== false]), [['hermes', false], ['opencode', true]]);
+  assert.match(essais[0].detail, /Paperclip retient l’agent.*execution test did not pass/);
+  assert.ok(fins.hermes! - debut <= 15 * 60_000, `abandonné au bout de ${Math.round((fins.hermes! - debut) / 60_000)} min`);
+  const hermes = paperclip.agents.find((agent) => agent.metadata.aumatlyBanc === 'hermes')!;
+  assert.equal(paperclip.ecritures.filter((e) => e.route === `/api/agents/${hermes.id}/lifecycle/retry`).length, 1, 'vérification relancée une fois');
+  const tache = paperclip.issues.find((issue) => issue.identifier === essais[0].tacheId)!;
+  assert.ok(paperclip.ecritures.some((e) => e.route === `/api/heartbeat-runs/${paperclip.runs[tache.id]![0]!.runId}/cancel`), 'séance en file arrêtée');
+  assert.ok(lignes.some((ligne) => /Hermes Agent.*non compté.*Paperclip retient l’agent/.test(ligne)), lignes.join('\n'));
+  assert.equal(essais[1].reussi, true);
 });
