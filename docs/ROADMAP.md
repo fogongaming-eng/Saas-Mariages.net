@@ -654,3 +654,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   version GGUF : `qwen3.5:9b-q4_K_M`, mesurée à 6,5 Go en 64K, 139 jetons lus et 15 écrits par seconde. Le lancement
   refait `aumatly-local` quand sa base change de format ; le banc note ses résultats par modèle de base. Les séances
   d'agents ne relancent plus le routeur de modèles, qu'aucun moteur n'utilise (12 relances inutiles du 15 au 21 nov.).
+- 2026-11-21 — Paperclip ne démarrait plus : une définition de service macOS (launchd) laissée par une autre
+  installation de Paperclip, périmée et jamais chargée, faisait échouer ses vérifications de démarrage. Aumatly lance
+  Paperclip au premier plan en écartant ces vérifications de service (PAPERCLIP_SERVICE_MANAGED).

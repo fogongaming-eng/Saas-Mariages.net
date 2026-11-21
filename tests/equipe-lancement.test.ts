@@ -286,6 +286,10 @@ test('Paperclip démarre avec un Node assez récent, téléchargé au besoin', (
   assert.deepEqual(recent.args.slice(-2), ['paperclipai', 'run']);
   assert.match(recent.args.join(' '), /-p paperclipai@\d{4}\.\d+\.\d+/, 'version de Paperclip vérifiée, pas « la dernière »');
   assert.equal(commandePaperclip({ versionNode: '24.11.1', plateforme: 'win32' }).commande, 'npx.cmd');
+  // 21 nov. 2026 : une définition de service macOS de Paperclip laissée par une autre installation (périmée, jamais
+  // chargée) faisait échouer ses vérifications de démarrage (« Doctor found blocking issues ») : l'équipe ne démarrait
+  // plus. Aumatly lance Paperclip lui-même, au premier plan ; les vérifications de ce service ne le concernent pas.
+  assert.equal(recent.env.PAPERCLIP_SERVICE_MANAGED, '1');
 });
 
 test('première mise en route : import, réglages de l’équipe, ancienne équipe sous Claude archivée après coup', async (t) => {

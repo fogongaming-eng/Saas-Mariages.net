@@ -126,13 +126,19 @@ export function decisionLancement({ env, cles, ollama, paperclip, modeleBase = M
   return decision;
 }
 
-/** Commande qui lance Paperclip ; il demande Node 24.11 ou plus, téléchargé à part si l'ordinateur a plus ancien. */
+/**
+ * Commande qui lance Paperclip ; il demande Node 24.11 ou plus, téléchargé à part si l'ordinateur a plus ancien.
+ * Aumatly le lance lui-même, au premier plan : PAPERCLIP_SERVICE_MANAGED écarte les vérifications d'un service macOS
+ * (launchd) laissé par une autre installation de Paperclip. Le 21 nov. 2026, une définition périmée et jamais chargée
+ * de ce service faisait refuser le démarrage (« Doctor found blocking issues ») et l'équipe ne démarrait plus.
+ */
 export function commandePaperclip({ versionNode = process.versions.node, plateforme = platform(), paquet = PAPERCLIP_PAQUET } = {}) {
   const [major, minor] = versionNode.split('.').map(Number);
   const recent = major > 24 || (major === 24 && minor >= 11);
   return {
     commande: plateforme === 'win32' ? 'npx.cmd' : 'npx',
     args: ['--yes', ...(recent ? [] : ['-p', 'node@24']), '-p', paquet, 'paperclipai', 'run'],
+    env: { PAPERCLIP_SERVICE_MANAGED: '1' },
   };
 }
 
@@ -333,10 +339,10 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
 
   // 3. Paperclip : démarré avec la version vérifiée s'il ne répond pas ; journal dans .data/paperclip.log.
   if (decision.demarrerPaperclip) {
-    const { commande, args } = commandePaperclip();
+    const { commande, args, env: envPaperclip } = commandePaperclip();
     const opencodeDir = join(homedir(), '.opencode', 'bin');
     const child = background('paperclip', commande, args, {
-      env: { ...env, PATH: [env.PATH, existsSync(opencodeDir) ? opencodeDir : null].filter(Boolean).join(platform() === 'win32' ? ';' : ':') },
+      env: { ...env, ...envPaperclip, PATH: [env.PATH, existsSync(opencodeDir) ? opencodeDir : null].filter(Boolean).join(platform() === 'win32' ? ';' : ':') },
       journal: join(journaux, 'paperclip.log'), garder, group: platform() !== 'win32',
     });
     let exited = false;
