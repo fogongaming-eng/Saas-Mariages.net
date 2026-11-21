@@ -498,8 +498,10 @@ export function jetonPortail(chemin = ETAT_PORTAIL) {
 
 async function main() {
   const { client, lireEtat } = await import('../paperclip-import.mjs');
+  const { avecReprise } = await import('./banc-moteurs.mjs');
   const api = (process.env.PAPERCLIP_API_URL || 'http://127.0.0.1:3100').replace(/\/+$/, '');
-  const { call } = client({ api, apiKey: process.env.PAPERCLIP_API_KEY });
+  // Paperclip relancé par « Démarrer Aumatly » s'il s'arrête : les lectures attendent son retour (5 minutes au plus).
+  const call = avecReprise(client({ api, apiKey: process.env.PAPERCLIP_API_KEY }).call);
   const societeId = lireEtat().societe;
   if (!societeId) throw new Error('Équipe introuvable : lancez d’abord « Démarrer Aumatly ».');
   const projets = list(await call('GET', `/api/companies/${enc(societeId)}/projects`).catch(() => []), 'projects');

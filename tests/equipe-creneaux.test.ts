@@ -112,6 +112,17 @@ test('commande des agents : un petit script exécutable, chemins avec espaces et
   assert.ok(sansOpencode.includes(`'opencode' "$@"`), 'sans OpenCode sur le Mac : celui de Paperclip');
 });
 
+test('commande de Codex : son nom reste « codex », sinon Paperclip ne la teste pas et retient ses agents', () => {
+  // 21 nov. 2026 : Paperclip ne lance la sonde « hello » de Codex que si la commande s'appelle exactement « codex » ;
+  // sans sonde, sa vérification échoue et l'agent reste « en vérification » (essai du banc dépassé au bout de 90 min).
+  const dossier = mkdtempSync(join(tmpdir(), 'bin-'));
+  const chemins = preparerCommandesMoteurs({ dossier, racine: '/r', node: '/usr/local/bin/node', commandes: { codex: '/usr/local/bin/codex', opencode: '/o/opencode' }, simultanes: 1 });
+  assert.equal(chemins.codex, join(dossier, 'codex', 'codex'));
+  assert.equal(statSync(chemins.codex!).mode & 0o111, 0o111, 'exécutable');
+  assert.ok(readFileSync(chemins.codex!, 'utf8').includes(`'/usr/local/bin/codex' "$@"`));
+  assert.equal(chemins.opencode, join(dossier, 'opencode-equipe'), 'les autres moteurs gardent leur commande');
+});
+
 test('tout est pris : l’agent attend, puis démarre dès qu’un créneau se libère', async () => {
   const { spawn } = await import('node:child_process');
   const dossier = mkdtempSync(join(tmpdir(), 'creneaux-'));

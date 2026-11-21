@@ -4,7 +4,7 @@
 // reçoit le moteur qui réussit le mieux sa classe de travail (cerveau, code, rapide).
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const GIB = 2 ** 30;
 const shQuote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
@@ -162,7 +162,10 @@ export function preparerCommandesMoteurs({ dossier, racine, node, commandes, sim
   for (const id of Object.keys(MOTEURS)) {
     const commande = commandes[id];
     if (!commande) continue;
-    const chemin = join(dossier, `${id}-equipe`);
+    // Paperclip ne lance la sonde « hello » de Codex que si la commande s'appelle exactement « codex » ; sans sonde, sa
+    // vérification échoue et il retient l'agent (21 nov. 2026). Les autres moteurs n'en dépendent pas.
+    const chemin = id === 'codex' ? join(dossier, 'codex', 'codex') : join(dossier, `${id}-equipe`);
+    mkdirSync(dirname(chemin), { recursive: true });
     writeFileSync(chemin, [
       '#!/bin/sh',
       `# Commande des agents d’Aumatly (${MOTEURS[id].nom}), écrite par « Démarrer Aumatly » : derrière le garde-fou de mémoire.`,

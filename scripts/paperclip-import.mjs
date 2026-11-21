@@ -217,7 +217,7 @@ export function client({ api = process.env.PAPERCLIP_API_URL || 'http://localhos
     try {
       response = await fetch(`${base}${route}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
-      throw new Error(`Paperclip ne répond pas sur ${base}. Lancez-le (npx paperclipai run) puis recommencez.`);
+      throw Object.assign(new Error(`Paperclip ne répond pas sur ${base}. Lancez-le (npx paperclipai run) puis recommencez.`), { code: 'paperclip_injoignable' });
     }
     const result = await response.json().catch(() => null);
     if ((response.status === 401 || response.status === 403) && !apiKey) {

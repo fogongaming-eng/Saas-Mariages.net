@@ -675,3 +675,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   échec) et sa séance attendait en file plus d'une heure. Un agent retenu est désormais relancé une fois puis l'essai
   est « non compté » au bout de 12 minutes, avec la raison. Réglages Hermes complétés pour ce test (clé factice
   « ollama », fournisseur « auto ») ; il bute encore sur le Hermes personnel du fondateur réglé sur « nous ».
+- 2026-11-21 — Équipe résiliente : l'agent Codex du banc était retenu par Paperclip (sa sonde n'est lancée que pour
+  une commande nommée `codex`) : commande écrite en `~/.aumatly/bin/codex/codex`. Paperclip, arrêté net à 13 h 45 par
+  une erreur de son journal, est désormais relancé par le lanceur (cinq fois par heure au plus) et tourne en mode
+  production (journal écrit directement) ; le banc et la passerelle du portail attendent son retour.

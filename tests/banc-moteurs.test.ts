@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SOCIETE_BANC, TACHES, lancerBanc, planBanc } from '../scripts/agents/banc-moteurs.mjs';
+import { SOCIETE_BANC, TACHES, avecReprise, lancerBanc, planBanc } from '../scripts/agents/banc-moteurs.mjs';
 import { configMoteur } from '../scripts/agents/moteurs.mjs';
 import { PROTOCOLE_PAPERCLIP } from '../scripts/agents/protocole.mjs';
 
@@ -463,4 +463,25 @@ test('21 nov. 2026 : un agent que Paperclip retient (vérification de son moteur
   assert.ok(paperclip.ecritures.some((e) => e.route === `/api/heartbeat-runs/${paperclip.runs[tache.id]![0]!.runId}/cancel`), 'séance en file arrêtée');
   assert.ok(lignes.some((ligne) => /Hermes Agent.*non compté.*Paperclip retient l’agent/.test(ligne)), lignes.join('\n'));
   assert.equal(essais[1].reussi, true);
+});
+
+test('Paperclip redémarre pendant le banc : les lectures attendent son retour, une écriture n’est jamais rejouée', async () => {
+  const horloge = { t: 0 };
+  const injoignable = () => Object.assign(new Error('Paperclip ne répond pas sur http://localhost:3100.'), { code: 'paperclip_injoignable' });
+  let echecs = 3;
+  const appels: string[] = [];
+  const call = async (method: string, route: string) => {
+    appels.push(`${method} ${route}`);
+    if (echecs > 0) { echecs -= 1; throw injoignable(); }
+    return { ok: route };
+  };
+  const repris = avecReprise(call, { attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t });
+  assert.deepEqual(await repris('GET', '/api/issues/1'), { ok: '/api/issues/1' });
+  assert.equal(appels.length, 4);
+  echecs = 1;
+  await assert.rejects(repris('POST', '/api/companies/x/issues', {}), /ne répond pas/, 'une création n’est pas rejouée');
+  echecs = 1000;
+  horloge.t = 0;
+  await assert.rejects(repris('GET', '/api/issues/1'), /ne répond pas/);
+  assert.ok(horloge.t >= 5 * 60_000 && horloge.t <= 6 * 60_000, `abandon après ${horloge.t / 60_000} min`);
 });

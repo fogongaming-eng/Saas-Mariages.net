@@ -210,6 +210,26 @@ const ACTIFS = new Set(['queued', 'pending', 'starting', 'running', 'scheduled_r
 const FERMEES = new Set(['done', 'blocked', 'cancelled']);
 
 /**
+ * Accès à Paperclip qui attend son retour quand il redémarre (relancé par « Démarrer Aumatly » s'il s'arrête) : une
+ * lecture est refaite toutes les 5 secondes, 5 minutes au plus. Une écriture n'est jamais rejouée (elle a pu passer).
+ * @param {(method: string, route: string, body?: unknown) => Promise<any>} call
+ * @param {{ attendre?: (ms: number) => Promise<unknown>, maintenant?: () => number, delai?: number }} [options]
+ */
+export function avecReprise(call, { attendre = (ms) => new Promise((done) => setTimeout(done, ms)), maintenant = () => Date.now(), delai = 5 * 60_000 } = {}) {
+  return async (method, route, body) => {
+    const debut = maintenant();
+    for (;;) {
+      try {
+        return await call(method, route, body);
+      } catch (cause) {
+        if (method !== 'GET' || cause?.code !== 'paperclip_injoignable' || maintenant() - debut >= delai) throw cause;
+        await attendre(5_000);
+      }
+    }
+  };
+}
+
+/**
  * Pourquoi Paperclip ne lance pas les séances de cet agent, ou null. Un agent en pause, ou gardé « en vérification »
  * parce que le test de son moteur a échoué, laisse ses séances en file d'attente sans fin (21 nov. 2026 : l'agent Hermes
  * du banc, plus d'une heure). Un agent « en erreur » reste lançable.

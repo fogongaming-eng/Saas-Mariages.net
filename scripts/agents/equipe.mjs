@@ -13,7 +13,7 @@ import {
   MODELE_EQUIPE, MOTEURS, choisirMoteurs, configHermes, configMoteur, contextePour, moteursAutorises, moteursDisponibles,
   preparerCommandesMoteurs,
 } from './moteurs.mjs';
-import { ecrireBanc, lancerBanc, lireBanc, planBanc } from './banc-moteurs.mjs';
+import { avecReprise, ecrireBanc, lancerBanc, lireBanc, planBanc } from './banc-moteurs.mjs';
 import { JETON_GITHUB_MANQUANT, activerEquipe, client, ecrireEtat, lireEtat, packageFiles } from '../paperclip-import.mjs';
 import { lancerPortail } from './portail.mjs';
 
@@ -139,8 +139,35 @@ export function commandePaperclip({ versionNode = process.versions.node, platefo
   return {
     commande: plateforme === 'win32' ? 'npx.cmd' : 'npx',
     args: ['--yes', ...(recent ? [] : ['-p', 'node@24']), '-p', paquet, 'paperclipai', 'run'],
-    env: { PAPERCLIP_SERVICE_MANAGED: '1' },
+    // Mode production : Paperclip écrit son journal directement. Hors production, un fil à part le met en forme ; ce fil
+    // a disparu le 21 nov. 2026 (« the worker has exited ») et l'erreur suivante a arrêté Paperclip.
+    env: { PAPERCLIP_SERVICE_MANAGED: '1', NODE_ENV: 'production' },
   };
+}
+
+/**
+ * Relance un processus qui s'arrête en cours de route (Paperclip), cinq fois par heure au plus. Rend la fonction qui
+ * suit un processus lancé. À l'arrêt d'Aumatly, le lanceur quitte aussitôt : rien n'est relancé.
+ * @param {{ lancer: () => import('node:events').EventEmitter, nom: string, say: (ligne: string) => void, maintenant?: () => number, max?: number }} options
+ */
+export function surveiller({ lancer, nom, say, maintenant = () => Date.now(), max = 5 }) {
+  /** @type {number[]} */
+  const arrets = [];
+  const suivre = (enfant) => {
+    enfant.once('exit', (code, signal) => {
+      const t = maintenant();
+      while (arrets.length && t - arrets[0] > 3_600_000) arrets.shift();
+      if (arrets.length >= max) {
+        say(`! ${nom} s’est arrêté ${max} fois en une heure : il n’est plus relancé (détail dans son journal). Relancez Aumatly.`);
+        return;
+      }
+      arrets.push(t);
+      say(`! ${nom} s’est arrêté (${signal ?? `code ${code}`}) : redémarrage.`);
+      suivre(lancer());
+    });
+    return enfant;
+  };
+  return suivre;
 }
 
 const which = (name) => {
@@ -342,10 +369,11 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
   if (decision.demarrerPaperclip) {
     const { commande, args, env: envPaperclip } = commandePaperclip();
     const opencodeDir = join(homedir(), '.opencode', 'bin');
-    const child = background('paperclip', commande, args, {
+    const lancerPaperclip = () => background('paperclip', commande, args, {
       env: { ...env, ...envPaperclip, PATH: [env.PATH, existsSync(opencodeDir) ? opencodeDir : null].filter(Boolean).join(platform() === 'win32' ? ';' : ':') },
       journal: join(journaux, 'paperclip.log'), garder, group: platform() !== 'win32',
     });
+    const child = lancerPaperclip();
     let exited = false;
     child.on('exit', () => { exited = true; });
     child.on('error', () => { exited = true; });
@@ -354,6 +382,8 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
       say(`! Paperclip n’a pas démarré (détail : ${join(journaux, 'paperclip.log')}). Aumatly continue sans l’équipe ; relancez pour réessayer.`);
       return { lancee: false };
     }
+    // Arrêté en cours de route (21 nov. 2026 : arrêt net sur une erreur de son journal) : relancé, l'équipe reprend.
+    surveiller({ lancer: lancerPaperclip, nom: 'Paperclip', say })(child);
     say(`Paperclip prêt : ${paperclipUrl}`);
   }
 
@@ -395,7 +425,7 @@ export async function lancerEquipe({ env = process.env, log = console.log, garde
     say(`Banc d’essai des moteurs : ${plan.length} essai${plan.length > 1 ? 's' : ''} en arrière-plan, un à la fois (résultats : .data/banc-moteurs.json).`);
     const banc = lireBanc();
     void modelePret.then(() => lancerBanc({
-      call, plan, moteurs: reglages, modele: base, contexte, dossier: join(homedir(), '.aumatly', 'banc'), log: say,
+      call: avecReprise(call), plan, moteurs: reglages, modele: base, contexte, dossier: join(homedir(), '.aumatly', 'banc'), log: say,
       ecrire: (essai) => { banc.essais = [...banc.essais, essai].slice(-300); ecrireBanc(banc); },
     })).then(async () => {
       moteurs = moteursDuBanc();

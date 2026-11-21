@@ -13,7 +13,8 @@ import type { AddressInfo } from 'node:net';
 import {
   activerEquipe, agentsDuPaquet, client, importRequest, lireYaml, packageFiles, separerEntete, versionPaquet,
 } from '../scripts/paperclip-import.mjs';
-import { PAPERCLIP_PAQUET, alignerBrancheDepot, commandePaperclip, decisionLancement, equipeEnPause, versionAuMoins } from '../scripts/agents/equipe.mjs';
+import { PAPERCLIP_PAQUET, alignerBrancheDepot, commandePaperclip, decisionLancement, equipeEnPause, surveiller, versionAuMoins } from '../scripts/agents/equipe.mjs';
+import { EventEmitter } from 'node:events';
 import { ENV_OPENCODE, configMoteur } from '../scripts/agents/moteurs.mjs';
 
 type Agent = {
@@ -290,6 +291,29 @@ test('Paperclip démarre avec un Node assez récent, téléchargé au besoin', (
   // chargée) faisait échouer ses vérifications de démarrage (« Doctor found blocking issues ») : l'équipe ne démarrait
   // plus. Aumatly lance Paperclip lui-même, au premier plan ; les vérifications de ce service ne le concernent pas.
   assert.equal(recent.env.PAPERCLIP_SERVICE_MANAGED, '1');
+  // 21 nov. 2026 : Paperclip s'est arrêté net, son fil d'écriture du journal (mise en forme lisible) ayant disparu
+  // (« the worker has exited »). En mode production, il écrit son journal directement, sans ce fil.
+  assert.equal(recent.env.NODE_ENV, 'production');
+});
+
+test('Paperclip qui s’arrête en cours de route : relancé, cinq fois par heure au plus', () => {
+  const horloge = { t: Date.parse('2026-11-21T12:45:00Z') };
+  const lignes: string[] = [];
+  const enfants: EventEmitter[] = [];
+  const lancer = () => { const enfant = new EventEmitter(); enfants.push(enfant); return enfant; };
+  surveiller({ lancer, nom: 'Paperclip', say: (ligne: string) => lignes.push(ligne), maintenant: () => horloge.t })(lancer());
+  for (let i = 0; i < 5; i++) { horloge.t += 60_000; enfants.at(-1)!.emit('exit', 1, null); }
+  assert.equal(enfants.length, 6, 'cinq relances');
+  assert.match(lignes[0]!, /Paperclip s’est arrêté \(code 1\) : redémarrage/);
+  enfants.at(-1)!.emit('exit', 1, null);
+  assert.equal(enfants.length, 6, 'pas de sixième relance dans l’heure');
+  assert.match(lignes.at(-1)!, /5 fois en une heure.*plus relancé/);
+  // Une heure plus tard, les anciens arrêts ne comptent plus.
+  const autre: EventEmitter[] = [];
+  const lancerAutre = () => { const enfant = new EventEmitter(); autre.push(enfant); return enfant; };
+  surveiller({ lancer: lancerAutre, nom: 'Paperclip', say: () => {}, maintenant: () => horloge.t })(lancerAutre());
+  for (let i = 0; i < 5; i++) { horloge.t += 15 * 60_000; autre.at(-1)!.emit('exit', null, 'SIGKILL'); }
+  assert.equal(autre.length, 6, 'arrêts espacés d’un quart d’heure : toujours relancé');
 });
 
 test('première mise en route : import, réglages de l’équipe, ancienne équipe sous Claude archivée après coup', async (t) => {

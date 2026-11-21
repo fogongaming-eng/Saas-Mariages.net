@@ -208,6 +208,15 @@ test compare avec le Hermes personnel (`~/.hermes/config.yaml`), réglé sur le 
 fondateur. Tant que ce fichier dit « nous », Paperclip retient les agents Hermes et le banc note leurs essais « non
 comptés » ; avec `provider: "auto"` (ou sans ligne `provider`) dans ce fichier, Hermes passe la vérification.
 
+**Codex et la vérification de Paperclip** (21 nov. 2026) : Paperclip ne lance sa sonde « hello » de Codex que si la
+commande s'appelle exactement `codex` ; sans sonde, il retenait l'agent. La commande de Codex écrite par le lanceur est
+donc `~/.aumatly/bin/codex/codex` (toujours derrière le garde-fou de mémoire). Sa sonde laisse 45 secondes au modèle
+local : elle peut échouer quand un autre agent occupe le Mac ; Paperclip la refait chaque minute.
+
+**Paperclip arrêté en cours de route** : « Démarrer Aumatly » le relance (cinq fois par heure au plus) et le banc
+attend son retour au lieu de s'arrêter. Paperclip tourne en mode production : il écrit son journal directement (le 21
+nov. 2026, le fil qui mettait son journal en forme avait disparu et l'avait arrêté net).
+
 **Le protocole Paperclip dans les consignes mêmes** (`scripts/agents/protocole.mjs`) : au premier banc réel, OpenCode
 avait fait le travail et vérifié les tests, mais ne savait pas fermer sa tâche ; la compétence « paperclip » (près de
 800 lignes en anglais) est trop longue pour le modèle local, qui a inventé des commandes puis lancé `npx
