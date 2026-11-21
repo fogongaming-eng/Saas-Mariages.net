@@ -185,7 +185,7 @@ export function planBanc({ essais, disponibles, modele, contexte, maintenant = n
   const plan = [];
   for (const tache of Object.keys(TACHES)) {
     for (const moteur of disponibles) {
-      const recent = essais.some((e) => e.moteur === moteur && e.tache === tache && e.modele === modele && e.contexte === contexte
+      const recent = essais.some((e) => e.compte !== false && e.moteur === moteur && e.tache === tache && e.modele === modele && e.contexte === contexte
         && maintenant.getTime() - Date.parse(e.fin) < perimeJours * JOUR);
       if (!recent) plan.push({ moteur, tache });
     }
@@ -237,6 +237,9 @@ async function assurerAgent(call, societeId, moteur, reglage, existants) {
       runtimeConfig: { heartbeat: { enabled: false, wakeOnDemand: true, maxConcurrentRuns: 1, cooldownSec: 0 } },
       instructionsBundle: { entryFile: 'AGENTS.md', files: { 'AGENTS.md': CONSIGNES_AGENT } },
       desiredSkills: ['paperclipai/paperclip/paperclip'],
+      // Exécution classique : la seule qui accepte la commande (garde-fou des créneaux) et les options du moteur ; le
+      // 21 nov. 2026, Paperclip refusait l'agent Codex sous son exécution par défaut (« Paperclip Runner »).
+      runner: 'legacy',
       metadata: { aumatlyBanc: moteur, aumatlyReglages: empreinte },
     });
   }
@@ -292,8 +295,11 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
   // Dossier de travail posé aussi sur l'agent : au premier banc réel, la séance n'avait pas le contexte de la tâche et
   // Paperclip la faisait travailler dans le dossier de secours de l'agent.
   await call('PATCH', `/api/agents/${enc(agent.id)}`, { adapterConfig: { cwd: travail } }).catch(() => {});
+  // Titre propre à l'essai : Paperclip rend la tâche ouverte de même titre au lieu d'en créer une (21 nov. 2026 : Hermes
+  // a été jugé sur la tâche d'OpenCode, restée bloquée).
+  const horodatage = new Date(debut).toISOString().slice(0, 16).replace('T', ' ');
   const issue = await call('POST', `/api/companies/${enc(societeId)}/issues`, {
-    title: def.titre,
+    title: `${def.titre} (${MOTEURS[moteur]?.nom ?? moteur}, ${horodatage})`,
     description: [
       'Banc d’essai des moteurs d’Aumatly : mesure réelle de ton moteur sur une tâche vérifiée automatiquement.',
       '',
@@ -308,6 +314,12 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
     status: 'todo', priority: 'medium', assigneeAgentId: agent.id,
     assigneeAdapterOverrides: { adapterConfig: { cwd: travail } },
   });
+  if (issue.deduplicated) {
+    return {
+      moteur, tache, classe: def.classe, reussi: false, compte: false, dureeSec: 0, fin: new Date(maintenant()).toISOString(), modele, contexte,
+      detail: `Paperclip a rendu une tâche existante (${issue.identifier ?? issue.id}) au lieu d’en créer une`, tacheId: issue.identifier ?? issue.id, seances: 0,
+    };
+  }
 
   let statut = issue.status;
   let seances = [];
@@ -349,13 +361,24 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
   let verification;
   try { verification = def.verifier(travail); } catch (cause) { verification = { reussi: false, detail: `vérification impossible : ${cause.message}` }; }
   let detail = verification.detail;
+  // Le moteur a-t-il pu travailler ? Une séance menée à son terme, ou au moins 2 minutes de séances. Sinon (moteur
+  // introuvable, option refusée, échec dès le départ), l'essai ne dit rien de sa qualité : il n'est pas compté et il sera
+  // refait. 21 nov. 2026 : OpenCode refusait l'option --dir de Paperclip, échouait en une seconde, et Paperclip bloquait
+  // la tâche ; le banc avait noté « bloquée par l'agent ».
+  const secondesDeSeances = seances.reduce((total, seance) => {
+    const debutSeance = Date.parse(seance.startedAt ?? '');
+    const finSeance = Date.parse(seance.finishedAt ?? '');
+    return Number.isFinite(debutSeance) && Number.isFinite(finSeance) ? total + Math.max(0, (finSeance - debutSeance) / 1000) : total;
+  }, 0);
+  const aTravaille = statut === 'done' || seances.some((seance) => seance.status === 'succeeded') || secondesDeSeances >= 120;
   if (statut !== 'done') {
     const ratee = seances.filter((seance) => seance.status === 'failed' || seance.errorCode)
       .sort((a, b) => String(b.startedAt ?? b.createdAt ?? '').localeCompare(String(a.startedAt ?? a.createdAt ?? '')))[0];
     const erreur = ratee
       ? ((await call('GET', `/api/heartbeat-runs/${enc(idDe(ratee))}`).catch(() => null))?.error ?? ratee.errorCode ?? null)
       : null;
-    if (statut === 'blocked') detail = `tâche bloquée par l’agent (${verification.detail})`;
+    if (statut === 'blocked' && aTravaille) detail = `tâche bloquée par l’agent (${verification.detail})`;
+    else if (statut === 'blocked' && erreur) detail = `séance en échec : ${erreur}`;
     else if (!seances.length) {
       const etat = await call('GET', `/api/agents/${enc(agent.id)}`).catch(() => null);
       const raison = etat?.errorReason ?? etat?.lifecycleError ?? '';
@@ -364,7 +387,7 @@ async function essayer({ call, societeId, agent, moteur, tache, dossier, modele,
     else detail = FERMEES.has(statut) ? `tâche ${statut}` : maintenant() - debut >= delais.tache ? 'temps dépassé' : 'séance terminée sans fermer la tâche';
   }
   return {
-    moteur, tache, classe: def.classe, reussi: statut === 'done' && verification.reussi,
+    moteur, tache, classe: def.classe, reussi: statut === 'done' && verification.reussi, ...(aTravaille ? {} : { compte: false }),
     dureeSec: Math.round((await dureeDesSeances(call, seances)) || (maintenant() - debut) / 1000),
     fin: new Date(maintenant()).toISOString(), modele, contexte, detail,
     tacheId: issue.identifier ?? issue.id, seances: seances.length,
@@ -399,13 +422,29 @@ export async function lancerBanc({
   /** @type {Record<string, any>} */
   const agents = {};
   const essais = [];
+  // Moteurs qui n'ont pas pu travailler pendant ce banc : leurs autres essais attendent le prochain lancement.
+  const reportes = new Set();
   for (const { moteur, tache } of plan) {
-    if (!moteurs[moteur] || !TACHES[tache]) continue;
-    agents[moteur] ??= await assurerAgent(call, societe.id, moteur, moteurs[moteur], existants);
+    if (!moteurs[moteur] || !TACHES[tache] || reportes.has(moteur)) continue;
+    const nom = MOTEURS[moteur]?.nom ?? moteur;
+    if (!agents[moteur]) {
+      try {
+        agents[moteur] = await assurerAgent(call, societe.id, moteur, moteurs[moteur], existants);
+      } catch (cause) {
+        reportes.add(moteur);
+        log(`Banc d’essai — ${nom} : agent impossible à préparer (${cause instanceof Error ? cause.message : cause}) ; ses essais attendent le prochain lancement.`);
+        continue;
+      }
+    }
     const essai = await essayer({ call, societeId: societe.id, agent: agents[moteur], moteur, tache, dossier, modele, contexte, attendre, maintenant, delais });
     essais.push(essai);
     ecrire(essai);
-    log(`Banc d’essai — ${MOTEURS[moteur]?.nom ?? moteur}, ${tache} : ${essai.reussi ? 'réussi' : `échec (${essai.detail})`} en ${Math.max(1, Math.round(essai.dureeSec / 60))} min.`);
+    if (essai.compte === false) {
+      reportes.add(moteur);
+      log(`Banc d’essai — ${nom}, ${tache} : non compté, le moteur n’a pas pu travailler (${essai.detail}) ; ses essais attendent le prochain lancement.`);
+      continue;
+    }
+    log(`Banc d’essai — ${nom}, ${tache} : ${essai.reussi ? 'réussi' : `échec (${essai.detail})`} en ${Math.max(1, Math.round(essai.dureeSec / 60))} min.`);
   }
   return essais;
 }

@@ -161,7 +161,11 @@ une société Paperclip à part (« Aumatly — banc d'essai des moteurs ») : d
 sous contraintes (`rapide` : longueur, vouvoiement, aucun prix, signature). Réussir, c'est faire le travail **et**
 fermer la tâche dans Paperclip, comme un agent de l'équipe doit le faire. « Démarrer Aumatly » le lance tout seul, en
 arrière-plan et un essai à la fois, quand des résultats manquent ou ont plus de 7 jours ; résultats dans
-`.data/banc-moteurs.json`.
+`.data/banc-moteurs.json`. Un essai que le moteur n'a pas pu faire (moteur introuvable, option refusée, échec dès le
+départ, sans aucune séance menée à son terme) est noté « non compté » : il ne pèse ni pour ni contre le moteur, ses
+autres essais attendent le prochain lancement, et il est refait alors. Chaque essai a sa propre tâche (titre avec le
+moteur et l'heure : Paperclip rend sinon la tâche ouverte de même titre), et les agents du banc sont créés avec
+l'exécution classique de Paperclip (`runner: legacy`), la seule qui accepte la commande et les options des moteurs.
 
 **Le protocole Paperclip dans les consignes mêmes** (`scripts/agents/protocole.mjs`) : au premier banc réel, OpenCode
 avait fait le travail et vérifié les tests, mais ne savait pas fermer sa tâche ; la compétence « paperclip » (près de

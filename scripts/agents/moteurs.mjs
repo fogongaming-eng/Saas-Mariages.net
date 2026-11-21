@@ -220,7 +220,7 @@ export function choisirMoteurs({ essais, disponibles, modele, contexte, parDefau
     const scores = [];
     for (const moteur of disponibles) {
       const derniers = essais
-        .filter((e) => e.moteur === moteur && e.classe === classe && e.modele === modele && e.contexte === contexte)
+        .filter((e) => e.compte !== false && e.moteur === moteur && e.classe === classe && e.modele === modele && e.contexte === contexte)
         .sort((a, b) => String(b.fin).localeCompare(String(a.fin)))
         .slice(0, fenetre);
       if (!derniers.length) continue;

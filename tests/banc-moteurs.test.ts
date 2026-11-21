@@ -110,9 +110,12 @@ type Run = { runId: string; status: string; startedAt: string; finishedAt: strin
  * Paperclip en mémoire ; chaque moteur se comporte selon `comportements` quand une tâche lui est confiée : « bon » fait
  * le travail et ferme la tâche, « oublie » fait le travail sans la fermer, « faux » se trompe et la ferme, « casse » ne
  * démarre jamais (moteur introuvable), « plante » échoue dès le début de sa séance, « reessaie » échoue puis réussit
- * quand Paperclip relance la séance 5 minutes plus tard.
+ * quand Paperclip relance la séance 5 minutes plus tard, « bloque » travaille puis bloque lui-même sa tâche, « refuse » :
+ * Paperclip refuse de créer son agent. Comme le vrai Paperclip : une tâche dont le titre est celui d'une tâche ouverte
+ * de moins de 48 h est dédoublonnée (la tâche existante est rendue), et un agent Codex qui garde sa commande et ses
+ * options n'est accepté qu'avec l'exécution classique (« runner: legacy »).
  */
-function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante' | 'reessaie'>, horloge: { t: number }) {
+function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' | 'casse' | 'plante' | 'reessaie' | 'bloque' | 'refuse'>, horloge: { t: number }) {
   const societes: { id: string; name: string; status: string }[] = [];
   const agents: { id: string; companyId: string; name: string; status: string; adapterType: string; adapterConfig: Record<string, unknown>; metadata: Record<string, unknown> }[] = [];
   const issues: Issue[] = [];
@@ -123,7 +126,7 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
   const travailler = (issue: Issue) => {
     const agent = agents.find((item) => item.id === issue.assigneeAgentId)!;
     const moteur = String(agent.metadata.aumatlyBanc);
-    const tache = Object.keys(TACHES).find((cle) => TACHES[cle]!.titre === (issue as any).title)!;
+    const tache = Object.keys(TACHES).find((cle) => String((issue as any).title).startsWith(TACHES[cle]!.titre))!;
     const cwd = issue.assigneeAdapterOverrides!.adapterConfig!.cwd!;
     const comportement = comportements[moteur];
     if (comportement === 'casse') return;
@@ -151,7 +154,8 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
       { ts: debut, stream: 'stdout', chunk: '[paperclip] No project or prior session workspace was available.\n' },
       { ts: new Date(horloge.t + 100_000).toISOString(), stream: 'stderr', chunk: '[aumatly] Créneau obtenu (1/1).\n' },
     ].map((ligne) => JSON.stringify(ligne)).join('\n');
-    if (comportement !== 'oublie') issue.status = 'done';
+    if (comportement === 'bloque') issue.status = 'blocked';
+    else if (comportement !== 'oublie') issue.status = 'done';
     else issue.status = 'in_progress';
   };
   async function call(method: string, route: string, body?: any) {
@@ -166,6 +170,13 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
     if (method === 'PATCH' && /^\/api\/companies\/[^/]+$/.test(route)) return {};
     if ((m = /^\/api\/companies\/([^/]+)\/agents$/.exec(route))) {
       if (method === 'GET') return agents.filter((agent) => agent.companyId === m![1]);
+      if (comportements[String(body.metadata?.aumatlyBanc)] === 'refuse') {
+        throw new Error(`Paperclip a refusé POST ${route} (422) : agent impossible à créer`);
+      }
+      const reglages = body.adapterConfig ?? {};
+      if (body.adapterType === 'codex_local' && body.runner !== 'legacy' && (reglages.extraArgs || reglages.command)) {
+        throw new Error(`Paperclip a refusé POST ${route} (422) : Paperclip Runner cannot honor these settings: extraArgs, command. Remove them or select Legacy runner in Advanced.`);
+      }
       const casse = comportements[String(body.metadata?.aumatlyBanc)] === 'casse';
       const agent = {
         id: `agent-${++n}`, companyId: m[1]!, name: body.name, status: casse ? 'error' : 'idle', adapterType: body.adapterType,
@@ -182,6 +193,9 @@ function fauxPaperclip(comportements: Record<string, 'bon' | 'oublie' | 'faux' |
     }
     if ((m = /^\/api\/companies\/([^/]+)\/issues$/.exec(route))) {
       if (method === 'GET') return issues.filter((issue) => issue.companyId === m![1]);
+      const normal = (titre: unknown) => String(titre ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+      const ouverte = issues.find((item) => item.companyId === m![1] && !['done', 'cancelled'].includes(item.status) && normal((item as any).title) === normal(body.title));
+      if (ouverte) return { ...ouverte, deduplicated: true, deduplicationReason: 'recent_open_title' };
       const issue = { id: `issue-${++n}`, identifier: `BANC-${n}`, companyId: m[1]!, ...body };
       issues.push(issue);
       return issue;
@@ -233,6 +247,9 @@ test('banc complet : un agent par moteur dans une société à part, de vraies v
   assert.ok(paperclip.ecritures.some((e) => e.route === '/api/heartbeat-runs/seance-orpheline/cancel'), 'sa séance encore en cours est arrêtée');
   const creations = paperclip.ecritures.filter((e) => e.method === 'POST' && e.route.endsWith('/agents'));
   assert.ok(creations.every((e) => e.body.instructionsBundle.files['AGENTS.md'].includes(PROTOCOLE_PAPERCLIP)), 'même protocole Paperclip que l’équipe');
+  // 21 nov. 2026 : Paperclip refusait l'agent Codex (« Paperclip Runner cannot honor these settings: extraArgs, command ») ;
+  // le garde-fou des créneaux et le fournisseur local imposé demandent l'exécution classique, pour chaque moteur.
+  assert.ok(creations.every((e) => e.body.runner === 'legacy'), 'exécution classique de Paperclip');
   assert.deepEqual(paperclip.agents.map((agent) => [agent.metadata.aumatlyBanc, agent.adapterType]), [
     ['opencode', 'opencode_local'], ['hermes', 'hermes_local'], ['codex', 'codex_local'],
   ]);
@@ -339,6 +356,7 @@ test('une séance en échec est notée avec le message d’erreur de Paperclip',
   });
   assert.equal(essai.reussi, false);
   assert.equal(essai.detail, 'séance en échec : Model unavailable: aumatly-local:latest');
+  assert.equal(essai.compte, false, 'le moteur n’a pas pu travailler : rien à juger');
 });
 
 test('un moteur qui ne démarre jamais compte comme un échec expliqué, relancé une fois, sans bloquer les autres', async () => {
@@ -353,10 +371,64 @@ test('un moteur qui ne démarre jamais compte comme un échec expliqué, relanc�
     attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: () => {},
   });
   assert.equal(essais[0].reussi, false);
+  assert.equal(essais[0].compte, false, 'moteur introuvable : rien à juger, essai refait au prochain lancement');
   assert.match(essais[0].detail, /aucune séance lancée.*hermes: command not found/);
   const hermes = paperclip.agents.find((agent) => agent.metadata.aumatlyBanc === 'hermes')!;
   assert.equal(paperclip.ecritures.filter((e) => e.route === `/api/agents/${hermes.id}/wakeup`).length, 1, 'un seul réveil de secours');
   assert.equal(essais[1].reussi, true);
   const tache = paperclip.ecritures.filter((e) => e.route.endsWith('/issues'))[1]!;
   assert.equal(readFileSync(join(tache.body.assigneeAdapterOverrides.adapterConfig.cwd, 'devis.mjs'), 'utf8'), SOLUTIONS.code!['devis.mjs']);
+});
+
+test('21 nov. 2026 : un essai que le moteur n’a pas pu faire n’est pas compté, et ses autres essais de ce banc attendent', async () => {
+  // OpenCode, mis à jour, refusait l'option --dir : séances en échec en une seconde, puis Paperclip bloquait la tâche.
+  // Le banc avait noté « tâche bloquée par l'agent » : un faux résultat qui aurait écarté OpenCode pendant 7 jours.
+  const horloge = { t: Date.parse('2026-11-21T09:00:00.000Z') };
+  const paperclip = fauxPaperclip({ codex: 'plante', opencode: 'bon' }, horloge);
+  const moteurs = Object.fromEntries(['codex', 'opencode'].map((id) => [id, configMoteur(id, { modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536 })]));
+  const lignes: string[] = [];
+  const plan = [{ moteur: 'codex', tache: 'analyse' }, { moteur: 'opencode', tache: 'analyse' }, { moteur: 'codex', tache: 'redaction' }];
+  const essais = await lancerBanc({
+    call: paperclip.call, plan, moteurs, modele: MODELE, contexte: 65536, dossier: mkdtempSync(join(tmpdir(), 'banc-')),
+    ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: (ligne: string) => lignes.push(ligne),
+  });
+  assert.deepEqual(essais.map((e: any) => [e.moteur, e.tache, e.reussi, e.compte !== false]), [
+    ['codex', 'analyse', false, false], ['opencode', 'analyse', true, true],
+  ]);
+  assert.ok(lignes.some((ligne) => /Codex.*non compté/.test(ligne)), lignes.join('\n'));
+  assert.deepEqual(planBanc({ essais, disponibles: ['codex', 'opencode'], modele: MODELE, contexte: 65536, maintenant: new Date(horloge.t) })
+    .filter((etape) => etape.moteur === 'codex'), [
+    { moteur: 'codex', tache: 'code' }, { moteur: 'codex', tache: 'analyse' }, { moteur: 'codex', tache: 'redaction' },
+  ], 'refait au prochain lancement');
+});
+
+test('chaque essai a sa propre tâche : Paperclip rend la tâche ouverte qui porte le même titre', async () => {
+  // 21 nov. 2026 : la tâche « code » d'OpenCode était restée bloquée ; celle d'Hermes, de même titre, a été dédoublonnée
+  // et Hermes a été jugé sur la tâche d'OpenCode.
+  const horloge = { t: Date.parse('2026-11-21T09:00:00.000Z') };
+  const paperclip = fauxPaperclip({ opencode: 'bloque', hermes: 'bon' }, horloge);
+  const moteurs = Object.fromEntries(['opencode', 'hermes'].map((id) => [id, configMoteur(id, { modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536, hermesHome: '/a/hermes' })]));
+  const essais = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'opencode', tache: 'code' }, { moteur: 'hermes', tache: 'code' }], moteurs, modele: MODELE, contexte: 65536,
+    dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {}, attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: () => {},
+  });
+  assert.equal(essais[0].reussi, false);
+  assert.match(essais[0].detail, /bloquée par l’agent/);
+  assert.notEqual(essais[1].compte, false);
+  assert.equal(essais[1].reussi, true, essais[1].detail);
+  assert.notEqual(essais[1].tacheId, essais[0].tacheId, 'une tâche par essai');
+});
+
+test('un moteur dont Paperclip refuse l’agent n’arrête pas le banc : ses essais attendent le prochain lancement', async () => {
+  const horloge = { t: Date.parse('2026-11-21T09:00:00.000Z') };
+  const paperclip = fauxPaperclip({ hermes: 'refuse', opencode: 'bon' }, horloge);
+  const moteurs = Object.fromEntries(['hermes', 'opencode'].map((id) => [id, configMoteur(id, { modele: MODELE, commande: `/b/${id}-equipe`, contexte: 65536, hermesHome: '/a/hermes' })]));
+  const lignes: string[] = [];
+  const essais = await lancerBanc({
+    call: paperclip.call, plan: [{ moteur: 'hermes', tache: 'analyse' }, { moteur: 'opencode', tache: 'analyse' }, { moteur: 'hermes', tache: 'code' }], moteurs,
+    modele: MODELE, contexte: 65536, dossier: mkdtempSync(join(tmpdir(), 'banc-')), ecrire: () => {},
+    attendre: async (ms: number) => { horloge.t += ms; }, maintenant: () => horloge.t, log: (ligne: string) => lignes.push(ligne),
+  });
+  assert.deepEqual(essais.map((e: any) => [e.moteur, e.reussi]), [['opencode', true]]);
+  assert.ok(lignes.some((ligne) => /Hermes Agent.*agent impossible à préparer.*422/.test(ligne)), lignes.join('\n'));
 });

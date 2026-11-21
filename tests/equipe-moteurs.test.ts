@@ -167,3 +167,15 @@ test('le taux de réussite se calcule sur les derniers essais : un moteur qui se
   ];
   assert.equal(choisirMoteurs({ essais, disponibles: ['opencode', 'hermes'], modele: MODELE, contexte: 65536 }).choix.code, 'opencode');
 });
+
+test('un essai non compté (le moteur n’a pas pu travailler) ne pèse ni pour ni contre un moteur', () => {
+  // 21 nov. 2026 : OpenCode refusait une option de Paperclip et échouait en une seconde ; ce n'est pas sa qualité.
+  const essais = [
+    essai('opencode', 'code', false, 1, '2026-11-21T09:02:00.000Z', { compte: false }),
+    essai('opencode', 'code', true, 300, '2026-11-15T10:00:00.000Z'),
+    essai('codex', 'code', true, 100, '2026-11-21T09:05:00.000Z', { compte: false }),
+  ];
+  const { choix, raisons } = choisirMoteurs({ essais, disponibles: ['opencode', 'codex'], modele: MODELE, contexte: 65536 });
+  assert.equal(choix.code, 'opencode');
+  assert.match(raisons.code!, /OpenCode : 1\/1 réussi/);
+});

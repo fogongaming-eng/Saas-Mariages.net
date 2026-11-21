@@ -660,3 +660,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-11-21 — OpenCode, mis à jour tout seul sur le Mac, refuse l'option « --dir » que l'adaptateur de Paperclip passe
   à chaque séance : toutes les séances OpenCode (équipe et banc) échouaient en une seconde. Le garde-fou des créneaux
   retire l'option et donne ce dossier comme dossier de travail (cwd et PWD), ce qui marche avec toutes les versions.
+- 2026-11-21 — Banc d'essai fiabilisé après son premier vrai passage : un essai que le moteur n'a pas pu faire n'est
+  plus noté comme un échec (« non compté », refait au lancement suivant, les autres essais du moteur reportés) ; une
+  tâche par essai (Paperclip dédoublonnait les titres : Hermes avait été jugé sur la tâche d'OpenCode) ; agents du banc
+  créés avec l'exécution classique de Paperclip (l'agent Codex était refusé) ; un moteur refusé n'arrête plus le banc.
