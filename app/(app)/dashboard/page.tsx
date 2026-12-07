@@ -26,6 +26,8 @@ import { TaskProposals } from '@/components/app/production/task-proposals';
 import { TasksQuickCard } from '@/components/app/production/tasks-quick-card';
 import { taskProposals } from '@/lib/production/proposals';
 import { newTaskData } from '@/lib/production/new-task-data';
+import { VersPortail } from '@/components/app/vers-portail';
+import { portailOrigins } from '@/lib/network';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +46,9 @@ function delayLabel(minutes: number | null) {
 
 export default async function DashboardPage() {
   const { user, team, role } = await requireTeam();
+  // Portail unifié : l'accueil a migré dans l'interface OpenWebUI d'Aumatly (docs/ARCHITECTURE_MIGRATION_AUMATLY.md).
+  const portail = portailOrigins()[0];
+  if (portail) return <VersPortail href={`${portail}/accueil`} />;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const yearStart = new Date(Date.UTC(Number(today.slice(0, 4)), 0, 1));
   const since30 = Date.now() - 30 * 86_400_000;

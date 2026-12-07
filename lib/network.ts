@@ -33,7 +33,18 @@ export function shareableAppUrl(): string {
   return localNetworkUrls()[0] ?? base;
 }
 
-/** Origines acceptées pour se connecter : l'adresse d'Aumatly et celles de cet ordinateur sur le réseau local. */
+/**
+ * Adresse du portail unifié (porte d'entrée devant OpenWebUI, docs/ARCHITECTURE_MIGRATION_AUMATLY.md), posée par
+ * « Démarrer Aumatly » quand AUMATLY_PORTAIL_UNIFIE=1 : la connexion et les modifications y arrivent avec cette origine.
+ */
+export function portailOrigins(env: Record<string, string | undefined> = process.env): string[] {
+  const declarees = env.AUMATLY_PORTAIL_ORIGINE?.trim()
+    // Par défaut, en portail unifié : l'adresse locale de la porte d'entrée (celle que donne « Démarrer Aumatly »).
+    || (env.AUMATLY_PORTAIL_UNIFIE?.trim() === '1' ? `http://localhost:${env.AUMATLY_PORTAIL_WEB_PORT?.trim() || '8080'}` : '');
+  return declarees.split(',').map((url) => url.trim().replace(/\/$/, '')).filter((url) => /^https?:\/\/[^/\s]+$/i.test(url));
+}
+
+/** Origines acceptées pour se connecter : l'adresse d'Aumatly, celles de cet ordinateur sur le réseau local, le portail. */
 export function trustedAppOrigins(): string[] {
-  return [appBaseUrl(), ...localNetworkUrls()];
+  return [appBaseUrl(), ...localNetworkUrls(), ...portailOrigins()];
 }

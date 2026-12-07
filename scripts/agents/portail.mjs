@@ -11,6 +11,7 @@ import { homedir, platform } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PORT_PASSERELLE, jetonPortail } from './passerelle.mjs';
+import { ENTETE_EMAIL, ENTETE_NOM, PORT_ENTREE, PORT_OPENWEBUI } from '../portail/entree.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Versions vérifiées avec Aumatly : Open WebUI 0.13.4 (17 nov. 2026, Python 3.11 ou 3.12) et uv 0.13.9. */
@@ -25,6 +26,78 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const ENV_DE_BASE = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR'];
 function envDeBase(parent) {
   return Object.fromEntries(ENV_DE_BASE.filter((cle) => parent[cle] !== undefined).map((cle) => [cle, parent[cle]]));
+}
+
+/**
+ * Portail unifié (docs/ARCHITECTURE_MIGRATION_AUMATLY.md) : OpenWebUI devient l'interface d'Aumatly, derrière une porte
+ * d'entrée qui donne une seule adresse et un seul compte. Actif seulement avec AUMATLY_PORTAIL_UNIFIE=1 dans .env ;
+ * sans cette ligne, le portail dev reste exactement celui d'avant (retour arrière : retirer la ligne et relancer).
+ */
+/** @param {Record<string, string | undefined>} [env] */
+export function portailUnifie(env = process.env) {
+  return String(env.AUMATLY_PORTAIL_UNIFIE ?? '').trim() === '1';
+}
+
+/** Interface Aumatly compilée (fork d'OpenWebUI) : AUMATLY_INTERFACE_DIR, sinon <outils>/open-webui-aumatly/build. */
+export function dossierInterface(env, outils) {
+  return env.AUMATLY_INTERFACE_DIR?.trim() || join(outils, 'open-webui-aumatly', 'build');
+}
+
+/**
+ * Où la porte d'entrée joint l'application Next.js : AUMATLY_NEXT_URL, sinon le port de BASE_URL quand Aumatly tourne
+ * sur cet ordinateur (« Démarrer Aumatly » lance Next.js sur ce port), sinon 3000.
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function urlApplication(env = process.env) {
+  if (env.AUMATLY_NEXT_URL?.trim()) return env.AUMATLY_NEXT_URL.trim().replace(/\/$/, '');
+  try {
+    const base = new URL(env.BASE_URL || 'http://localhost:3000');
+    if (['localhost', '127.0.0.1'].includes(base.hostname)) return `http://127.0.0.1:${base.port || (base.protocol === 'https:' ? 443 : 80)}`;
+  } catch { /* adresse invalide : valeur par défaut */ }
+  return 'http://127.0.0.1:3000';
+}
+
+/** Première adresse de ADMIN_EMAILS : le fondateur, administrateur d'OpenWebUI et seul à voir l'équipe d'agents. */
+/** @param {Record<string, string | undefined>} [env] */
+export function emailFondateur(env = process.env) {
+  return String(env.ADMIN_EMAILS ?? '').split(',').map((adresse) => adresse.trim().toLowerCase()).find((adresse) => adresse.includes('@')) ?? null;
+}
+
+/**
+ * Réglages ajoutés à OpenWebUI en portail unifié. Comptes : ceux d'Aumatly, par l'en-tête de confiance posé par la
+ * porte d'entrée (aucun formulaire ni inscription propre à OpenWebUI). Les prestataires ont le rôle `user` : ni espace
+ * de travail, ni clés d'API, ni sous-agents, ni partage public ; aucun modèle n'est public, donc la passerelle des
+ * agents reste au fondateur. Canaux, agenda, automatisations et applications d'OpenWebUI sont coupés : Aumatly a
+ * les siens.
+ * @param {{ portEntree?: number, interfaceAumatly?: string | null }} [input]
+ */
+export function envPortailUnifie({ portEntree = PORT_ENTREE, interfaceAumatly = null } = {}) {
+  const adresse = `http://localhost:${portEntree}`;
+  const refuse = (cles) => Object.fromEntries(cles.map((cle) => [cle, 'False']));
+  return {
+    WEBUI_NAME: 'Aumatly',
+    WEBUI_URL: adresse,
+    CORS_ALLOW_ORIGIN: adresse,
+    WEBUI_AUTH: 'True',
+    // Les noms d'en-têtes HTTP ne tiennent pas compte de la casse : ce sont ceux que pose la porte d'entrée.
+    WEBUI_AUTH_TRUSTED_EMAIL_HEADER: ENTETE_EMAIL,
+    WEBUI_AUTH_TRUSTED_NAME_HEADER: ENTETE_NOM,
+    ENABLE_SIGNUP: 'False',
+    ENABLE_LOGIN_FORM: 'False',
+    DEFAULT_USER_ROLE: 'user',
+    ...refuse(['ENABLE_CHANNELS', 'ENABLE_CALENDAR', 'ENABLE_AUTOMATIONS', 'ENABLE_APPS', 'ENABLE_USER_WEBHOOKS', 'ENABLE_ADMIN_EXPORT']),
+    ...refuse([
+      'USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS', 'USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS', 'USER_PERMISSIONS_WORKSPACE_PROMPTS_ACCESS',
+      'USER_PERMISSIONS_WORKSPACE_TOOLS_ACCESS', 'USER_PERMISSIONS_WORKSPACE_SKILLS_ACCESS',
+      'USER_PERMISSIONS_FEATURES_API_KEYS', 'USER_PERMISSIONS_FEATURES_SUBAGENTS', 'USER_PERMISSIONS_FEATURES_USER_WEBHOOKS',
+      'USER_PERMISSIONS_FEATURES_CODE_INTERPRETER', 'USER_PERMISSIONS_FEATURES_WEB_SEARCH', 'USER_PERMISSIONS_FEATURES_IMAGE_GENERATION',
+      'USER_PERMISSIONS_FEATURES_VIDEO_GENERATION', 'USER_PERMISSIONS_FEATURES_CHANNELS', 'USER_PERMISSIONS_FEATURES_AUTOMATIONS',
+      'USER_PERMISSIONS_FEATURES_CALENDAR', 'USER_PERMISSIONS_CHAT_SHARE', 'USER_PERMISSIONS_CHAT_ALLOW_PUBLIC_SHARING',
+      'USER_PERMISSIONS_CHAT_ALLOW_OPEN_SHARING', 'USER_PERMISSIONS_WORKSPACE_MODELS_ALLOW_PUBLIC_SHARING',
+    ]),
+    BYPASS_MODEL_ACCESS_CONTROL: 'False',
+    ...(interfaceAumatly ? { FRONTEND_BUILD_DIR: interfaceAumatly } : {}),
+  };
 }
 
 /** Dossier des outils d'Aumatly (le même que pour Temporal) : AUMATLY_OUTILS_DIR, ~/Claude/outils ou ~/.aumatly/outils. */
@@ -223,7 +296,7 @@ async function installerOpenWebui({ dossier, outils, plateforme, arch, env, say,
 export async function lancerPortail({
   env = process.env, say = console.log, journaux, lancer, outils = dossierOutils(env), plateforme = platform(), arch = process.arch,
   jeton, trouverUv = trouverUvSurLeMac, placeLibre = placeLibreSur, telecharger = telechargerOctets, executer = executerCommande,
-  portOuvert = portOuvertSur, repond = repondSur, attendre = wait,
+  portOuvert = portOuvertSur, repond = repondSur, attendre = wait, connecterFondateur = connecterFondateurSur,
 }) {
   if (plateforme === 'win32') {
     say('Portail dev : pas encore disponible sur Windows (Mac et Linux seulement).');
@@ -254,28 +327,134 @@ export async function lancerPortail({
     if (!installe) return { adresse: null };
   }
 
-  // 3. Open WebUI sur cet ordinateur seulement.
+  // 3. Open WebUI sur cet ordinateur seulement. En portail unifié, il écoute sur un port interne, derrière la porte.
+  const unifie = portailUnifie(env);
+  const portOpenwebui = unifie ? Number(env.AUMATLY_OPENWEBUI_PORT || PORT_OPENWEBUI) : portWeb;
   const adresse = `http://localhost:${portWeb}`;
-  const sante = `http://127.0.0.1:${portWeb}/health`;
-  if (await portOuvert(portWeb)) {
-    if (await repond(sante)) { say(`Portail dev déjà ouvert : ${adresse}`); return { adresse }; }
-    say(`! Portail dev : le port ${portWeb} est occupé par un autre programme. Choisissez-en un autre avec AUMATLY_PORTAIL_WEB_PORT=8090 dans .env, puis relancez.`);
+  const sante = `http://127.0.0.1:${portOpenwebui}/health`;
+  const donnees = join(dossier, 'donnees');
+  const marqueCompte = join(donnees, 'aumatly-portail-unifie.json');
+  const journal = join(journaux, 'open-webui.log');
+  const fondateur = emailFondateur(env);
+  if (unifie && !fondateur) {
+    // Sans fondateur désigné, le premier compte venu deviendrait administrateur d'Open WebUI (et verrait les agents).
+    say('! Portail unifié : ADMIN_EMAILS est vide dans .env. Ajoutez-y votre adresse Aumatly, puis relancez : la porte reste fermée d’ici là.');
     return { adresse: null };
   }
-  mkdirSync(join(dossier, 'donnees'), { recursive: true });
-  const journal = join(journaux, 'open-webui.log');
-  lancer('open-webui', binaire, ['serve', '--host', '127.0.0.1', '--port', String(portWeb)], {
-    env: envOpenWebui({ dossier, jeton: jetonDuPortail, jetonRouteur: env.AUMATLY_ROUTEUR_TOKEN?.trim() || null, parent: env, portPasserelle, portRouteur }),
-    cwd: join(dossier, 'donnees'), journal,
-  });
-  // Premier démarrage : préparation de sa base (une à deux minutes).
-  for (let i = 0; i < 300; i++) {
-    if (await repond(sante)) {
+  if (await portOuvert(portOpenwebui)) {
+    if (!(await repond(sante))) {
+      say(`! Portail dev : le port ${portOpenwebui} est occupé par un autre programme. Choisissez-en un autre avec ${unifie ? 'AUMATLY_OPENWEBUI_PORT=8091' : 'AUMATLY_PORTAIL_WEB_PORT=8090'} dans .env, puis relancez.`);
+      return { adresse: null };
+    }
+    if (!unifie) { say(`Portail dev déjà ouvert : ${adresse}`); return { adresse }; }
+  } else {
+    mkdirSync(donnees, { recursive: true });
+    let interfaceAumatly = null;
+    if (unifie) {
+      interfaceAumatly = dossierInterface(env, outils);
+      if (!existsSync(join(interfaceAumatly, 'index.html'))) {
+        say(`! Portail unifié : interface Aumatly absente (${interfaceAumatly}) ; l'interface d'origine d'Open WebUI est affichée, avec le compte Aumatly.`);
+        interfaceAumatly = null;
+      }
+      await ajusterCompteFondateur({ dossier, sens: '--vers', fondateur, marque: marqueCompte, executer, say, journal });
+    } else if (fondateur && existsSync(marqueCompte)) {
+      // Retour au portail sans compte : l'administrateur reprend « admin@localhost », sinon Open WebUI refuserait de démarrer.
+      await ajusterCompteFondateur({ dossier, sens: '--retour', fondateur, marque: marqueCompte, executer, say, journal });
+    }
+    lancer('open-webui', binaire, ['serve', '--host', '127.0.0.1', '--port', String(portOpenwebui)], {
+      env: {
+        ...envOpenWebui({ dossier, jeton: jetonDuPortail, jetonRouteur: env.AUMATLY_ROUTEUR_TOKEN?.trim() || null, parent: env, portPasserelle, portRouteur }),
+        ...(unifie ? envPortailUnifie({ portEntree: portWeb, interfaceAumatly }) : {}),
+      },
+      cwd: donnees, journal,
+    });
+    // Premier démarrage : préparation de sa base (une à deux minutes).
+    let pret = false;
+    for (let i = 0; i < 300 && !(pret = await repond(sante)); i++) await attendre(2000);
+    if (!pret) {
+      say(`! Portail dev : Open WebUI ne répond pas encore (détail : ${journal}).`);
+      return { adresse: null };
+    }
+    if (!unifie) {
       say(`Portail dev prêt : ${adresse} — le Décisionnaire répond par défaut ; « Équipe » pour voir et piloter les agents.`);
       return { adresse };
     }
-    await attendre(2000);
   }
-  say(`! Portail dev : Open WebUI ne répond pas encore (détail : ${journal}).`);
+
+  // 4. Le fondateur ouvre sa session le premier, directement (sans la porte) : sur une base neuve, Open WebUI fait
+  //    administrateur le tout premier compte ; ce sera lui, jamais un prestataire arrivé avant. Sinon, porte fermée.
+  const role = await connecterFondateur(`http://127.0.0.1:${portOpenwebui}`, fondateur);
+  if (role !== 'admin') {
+    say(`! Portail unifié : ${fondateur} n’est pas administrateur d’Open WebUI (${role ? `rôle « ${role} »` : 'vérification impossible'}). La porte reste fermée pour ne confier l’équipe d’agents à personne d’autre ; détail : ${journal}.`);
+    return { adresse: null };
+  }
+
+  // 5. Porte d'entrée du portail unifié : une seule adresse, un seul compte (celui d'Aumatly).
+  const santePorte = `http://127.0.0.1:${portWeb}/health`;
+  if (await portOuvert(portWeb)) {
+    if (await repond(santePorte)) { say(`Portail Aumatly déjà ouvert : ${adresse}`); return { adresse }; }
+    say(`! Portail unifié : le port ${portWeb} est occupé par un autre programme. Choisissez-en un autre avec AUMATLY_PORTAIL_WEB_PORT=8090 dans .env, puis relancez.`);
+    return { adresse: null };
+  }
+  const urlNext = urlApplication(env);
+  lancer('porte', process.execPath, [join(ROOT, 'scripts', 'portail', 'entree.mjs')], {
+    env: { ...envDeBase(env), AUMATLY_PORTAIL_WEB_PORT: String(portWeb), AUMATLY_NEXT_URL: urlNext, AUMATLY_OPENWEBUI_URL: `http://127.0.0.1:${portOpenwebui}` },
+    journal: join(journaux, 'portail-porte.log'),
+  });
+  for (let i = 0; i < 20; i++) {
+    if (await repond(santePorte)) {
+      say(`Portail Aumatly prêt : ${adresse} — connexion avec le compte Aumatly ; les modules pas encore migrés s’ouvrent dans l’ancienne interface.`);
+      return { adresse };
+    }
+    await attendre(500);
+  }
+  say(`! Portail unifié : la porte d'entrée ne répond pas (détail : ${join(journaux, 'portail-porte.log')}).`);
   return { adresse: null };
+}
+
+/**
+ * Ouvre la session du fondateur dans Open WebUI par l'en-tête de confiance, sans passer par la porte (127.0.0.1).
+ * Crée son compte s'il n'existe pas encore (premier compte = administrateur), sinon simple connexion.
+ * @param {string} urlOpenwebui
+ * @param {string} fondateur
+ * @returns {Promise<string | null>} son rôle dans Open WebUI, ou null si la vérification a échoué
+ */
+async function connecterFondateurSur(urlOpenwebui, fondateur) {
+  try {
+    const reponse = await fetch(`${urlOpenwebui}/api/v1/auths/signin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [ENTETE_EMAIL]: fondateur, [ENTETE_NOM]: encodeURIComponent(fondateur.split('@')[0] ?? fondateur) },
+      body: JSON.stringify({ email: fondateur, password: '' }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!reponse.ok) return null;
+    const donnees = await reponse.json();
+    return typeof donnees?.role === 'string' ? donnees.role : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compte du fondateur dans la base d'Open WebUI (scripts/portail/compte-fondateur.py, Python d'Open WebUI) : en
+ * portail unifié, l'administrateur « admin@localhost » prend l'adresse du fondateur et garde ses discussions ; au
+ * retour, il la rend. Sauvegarde de la base avant chaque changement ; un échec est dit, jamais bloquant.
+ */
+async function ajusterCompteFondateur({ dossier, sens, fondateur, marque, executer, say, journal }) {
+  const base = join(dossier, 'donnees', 'webui.db');
+  if (!existsSync(base)) return;
+  const python = join(dossier, 'venv', 'bin', 'python');
+  const resultat = await executer(python, [join(ROOT, 'scripts', 'portail', 'compte-fondateur.py'), base, sens, fondateur], { env: envDeBase(process.env), journal });
+  const sortie = String(resultat.sortie ?? '').trim();
+  if (resultat.code !== 0) {
+    say(`! Portail unifié : compte du fondateur dans Open WebUI non ajusté (${sortie || `code ${resultat.code}`}).`);
+    return;
+  }
+  if (sens === '--vers') {
+    writeFileSync(marque, `${JSON.stringify({ fondateur, le: new Date().toISOString() })}\n`);
+    if (sortie.startsWith('fait')) say(`Portail unifié : les discussions d’Open WebUI passent au compte ${fondateur} (sauvegarde : ${sortie.slice(5)}).`);
+  } else {
+    try { unlinkSync(marque); } catch { /* déjà retirée */ }
+    if (sortie.startsWith('fait')) say(`Portail dev : Open WebUI revient sans compte (sauvegarde : ${sortie.slice(5)}).`);
+  }
 }

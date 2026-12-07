@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OPEN_WEBUI_VERSION, UV_VERSION, envOpenWebui, lancerPortail } from '../scripts/agents/portail.mjs';
+import { OPEN_WEBUI_VERSION, UV_VERSION, envOpenWebui, lancerPortail, urlApplication } from '../scripts/agents/portail.mjs';
 
 const GIB = 2 ** 30;
 
@@ -160,4 +160,118 @@ test('réglages d’Open WebUI : sans compte, agents et modèles directs, rien q
     assert.match(suggestion.content, /équipe|Aumatly/);
   }
   assert.equal(env.HOME, '/Users/axel');
+});
+
+// Portail unifié (docs/ARCHITECTURE_MIGRATION_AUMATLY.md) : actif seulement avec AUMATLY_PORTAIL_UNIFIE=1.
+function mondeUnifie({ interfacePresente = true, baseExistante = true, unifie = true, marque = false, role = 'admin' as string | null, admins = 'Fondateur@Aumatly.fr, autre@aumatly.fr' } = {}) {
+  const m = monde({ uvSurLeMac: '/opt/homebrew/bin/uv' });
+  mkdirSync(join(m.dossier, 'venv', 'bin'), { recursive: true });
+  writeFileSync(join(m.dossier, 'venv', 'bin', 'open-webui'), '#!/bin/sh\n');
+  writeFileSync(join(m.dossier, 'installation.json'), JSON.stringify({ version: OPEN_WEBUI_VERSION }));
+  mkdirSync(join(m.dossier, 'donnees'), { recursive: true });
+  if (baseExistante) writeFileSync(join(m.dossier, 'donnees', 'webui.db'), '');
+  if (marque) writeFileSync(join(m.dossier, 'donnees', 'aumatly-portail-unifie.json'), '{}');
+  const interfaceAumatly = join(m.outils, 'open-webui-aumatly', 'build');
+  if (interfacePresente) { mkdirSync(interfaceAumatly, { recursive: true }); writeFileSync(join(interfaceAumatly, 'index.html'), '<!doctype html>'); }
+  m.options.env = { ...m.options.env, ADMIN_EMAILS: admins, ...(unifie ? { AUMATLY_PORTAIL_UNIFIE: '1' } : {}) };
+  const ouverts = new Set<number>([4320]);
+  m.options.lancer = (nom: string, commande: string, args: string[], opts: { env: Record<string, string | undefined>; cwd?: string }) => {
+    m.lances.push({ nom, commande, args, env: opts.env, cwd: opts.cwd });
+    if (nom === 'open-webui') ouverts.add(Number(args.at(-1)));
+    if (nom === 'porte') ouverts.add(Number(opts.env.AUMATLY_PORTAIL_WEB_PORT));
+    return { on: () => {} };
+  };
+  m.options.portOuvert = async (port: number) => ouverts.has(port);
+  m.options.repond = async (url: string) => [...ouverts].some((port) => url.endsWith(`:${port}/health`));
+  const executes: string[][] = [];
+  m.options.executer = async (commande: string, args: string[]) => {
+    executes.push([commande, ...args]);
+    return { code: 0, sortie: 'fait /o/webui.db.avant-portail-20261128' };
+  };
+  const connexions: { url: string; email: string; porteDejaLancee: boolean }[] = [];
+  Object.assign(m.options, {
+    connecterFondateur: async (url: string, email: string) => {
+      connexions.push({ url, email, porteDejaLancee: m.lances.some((l) => l.nom === 'porte') });
+      return role;
+    },
+  });
+  return { ...m, interfaceAumatly, executes, connexions };
+}
+
+test('portail unifié : Open WebUI derrière la porte, comptes d’Aumatly, interface Aumatly, fondateur administrateur', async () => {
+  const m = mondeUnifie();
+  const resultat = await lancerPortail(m.options);
+  assert.equal(resultat.adresse, 'http://localhost:8080', 'même adresse qu’avant : le raccourci « Aumatly AI » ne change pas');
+  assert.deepEqual(m.lances.map((l) => l.nom), ['open-webui', 'porte']);
+  const owui = m.lances.find((l) => l.nom === 'open-webui')!;
+  assert.deepEqual(owui.args, ['serve', '--host', '127.0.0.1', '--port', '8081'], 'port interne, cet ordinateur seulement');
+  assert.equal(owui.env.WEBUI_AUTH, 'True');
+  assert.equal(owui.env.WEBUI_AUTH_TRUSTED_EMAIL_HEADER, 'x-aumatly-email');
+  assert.equal(owui.env.ENABLE_LOGIN_FORM, 'False', 'pas de second mot de passe');
+  assert.equal(owui.env.ENABLE_SIGNUP, 'False');
+  assert.equal(owui.env.DEFAULT_USER_ROLE, 'user', 'un prestataire n’est jamais administrateur');
+  assert.equal(owui.env.FRONTEND_BUILD_DIR, m.interfaceAumatly);
+  assert.equal(owui.env.WEBUI_NAME, 'Aumatly');
+  assert.equal(owui.env.USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS, 'False');
+  assert.equal(owui.env.USER_PERMISSIONS_FEATURES_API_KEYS, 'False');
+  assert.equal(owui.env.ENABLE_CHANNELS, 'False');
+  assert.equal(owui.env.OPENAI_API_BASE_URLS, 'http://127.0.0.1:4320/v1;http://127.0.0.1:4141/v1', 'agents et routeur inchangés');
+  assert.equal(owui.env.GOOGLE_CLIENT_SECRET, undefined, 'toujours aucun secret du produit');
+  const porte = m.lances.find((l) => l.nom === 'porte')!;
+  assert.match(porte.args[0]!, /scripts\/portail\/entree\.mjs$/);
+  assert.equal(porte.env.AUMATLY_OPENWEBUI_URL, 'http://127.0.0.1:8081');
+  assert.equal(porte.env.AUMATLY_NEXT_URL, 'http://127.0.0.1:3000');
+  assert.equal(porte.env.GOOGLE_CLIENT_SECRET, undefined);
+  assert.equal(m.executes.length, 1);
+  assert.deepEqual(m.executes[0]!.slice(-2), ['--vers', 'fondateur@aumatly.fr'], 'l’administrateur d’Open WebUI prend l’adresse du fondateur');
+  assert.ok(existsSync(join(m.dossier, 'donnees', 'aumatly-portail-unifie.json')), 'retour arrière possible : marque posée');
+  assert.deepEqual(m.connexions, [{ url: 'http://127.0.0.1:8081', email: 'fondateur@aumatly.fr', porteDejaLancee: false }], 'le fondateur ouvre sa session avant que la porte n’accepte qui que ce soit');
+  assert.ok(m.lignes.some((ligne) => /Portail Aumatly prêt : http:\/\/localhost:8080/.test(ligne)), m.lignes.join('\n'));
+});
+
+test('portail unifié sans interface compilée : interface d’origine, avec le compte Aumatly, et c’est dit', async () => {
+  const m = mondeUnifie({ interfacePresente: false });
+  assert.equal((await lancerPortail(m.options)).adresse, 'http://localhost:8080');
+  assert.equal(m.lances.find((l) => l.nom === 'open-webui')!.env.FRONTEND_BUILD_DIR, undefined);
+  assert.ok(m.lignes.some((ligne) => /interface Aumatly absente/.test(ligne)), m.lignes.join('\n'));
+});
+
+test('retour au portail sans compte : l’administrateur reprend admin@localhost, rien d’autre ne change', async () => {
+  const m = mondeUnifie({ unifie: false, marque: true });
+  assert.equal((await lancerPortail(m.options)).adresse, 'http://localhost:8080');
+  assert.deepEqual(m.executes.map((commande) => commande.slice(-2)), [['--retour', 'fondateur@aumatly.fr']]);
+  const owui = m.lances.find((l) => l.nom === 'open-webui')!;
+  assert.deepEqual(owui.args.slice(-1), ['8080']);
+  assert.equal(owui.env.WEBUI_AUTH, 'False');
+  assert.ok(!m.lances.some((l) => l.nom === 'porte'));
+  assert.ok(!existsSync(join(m.dossier, 'donnees', 'aumatly-portail-unifie.json')), 'marque retirée');
+});
+
+test('portail dev d’avant, jamais passé en unifié : aucune écriture dans la base d’Open WebUI', async () => {
+  const m = mondeUnifie({ unifie: false, marque: false });
+  await lancerPortail(m.options);
+  assert.deepEqual(m.executes, []);
+});
+
+test('portail unifié sans ADMIN_EMAILS : rien ne démarre, pour qu’aucun prestataire ne devienne administrateur', async () => {
+  const m = mondeUnifie({ admins: '' });
+  assert.equal((await lancerPortail(m.options)).adresse, null);
+  assert.deepEqual(m.lances.map((l) => l.nom), []);
+  assert.ok(m.lignes.some((ligne) => /ADMIN_EMAILS est vide/.test(ligne)), m.lignes.join('\n'));
+});
+
+test('portail unifié : si le fondateur n’est pas administrateur d’Open WebUI, la porte reste fermée', async () => {
+  for (const role of ['user', null]) {
+    const m = mondeUnifie({ role });
+    assert.equal((await lancerPortail(m.options)).adresse, null);
+    assert.ok(!m.lances.some((l) => l.nom === 'porte'), `rôle ${role} : pas de porte`);
+    assert.ok(m.lignes.some((ligne) => /La porte reste fermée/.test(ligne)), m.lignes.join('\n'));
+  }
+});
+
+test('portail unifié : la porte joint Next.js sur le port de BASE_URL quand Aumatly tourne sur ce Mac', () => {
+  assert.equal(urlApplication({}), 'http://127.0.0.1:3000');
+  assert.equal(urlApplication({ BASE_URL: 'http://localhost:3005' }), 'http://127.0.0.1:3005');
+  assert.equal(urlApplication({ BASE_URL: 'https://app.aumatly.fr' }), 'http://127.0.0.1:3000', 'adresse publique : Next.js reste sur ce Mac, port par défaut');
+  assert.equal(urlApplication({ BASE_URL: 'http://localhost:3005', AUMATLY_NEXT_URL: 'http://10.0.0.2:4000/' }), 'http://10.0.0.2:4000');
 });
