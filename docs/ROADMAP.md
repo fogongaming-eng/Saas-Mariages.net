@@ -679,3 +679,26 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   une commande nommée `codex`) : commande écrite en `~/.aumatly/bin/codex/codex`. Paperclip, arrêté net à 13 h 45 par
   une erreur de son journal, est désormais relancé par le lanceur (cinq fois par heure au plus) et tourne en mode
   production (journal écrit directement) ; le banc et la passerelle du portail attendent son retour.
+- 2026-12-07 — Portail unifié, phase 0 (`docs/ARCHITECTURE_MIGRATION_AUMATLY.md`, décision du 28 nov.) : OpenWebUI
+  devient l'interface d'Aumatly derrière une porte d'entrée (`scripts/portail/entree.mjs`, une adresse, un compte
+  Aumatly par en-tête de confiance) ; API métier `app/api/aumatly/v1` (session, accueil, demandes, statut,
+  déconnexion) sur les services existants, filtre `team_id` ; interface `~/Claude/outils/open-webui-aumatly`
+  (navigation Aumatly, Accueil, Demandes, fiche) ; agents réservés au fondateur, connecté le premier par le lanceur.
+  Derrière `AUMATLY_PORTAIL_UNIFIE=1` (retour arrière : retirer la ligne) ; validation dans
+  `docs/RAPPORT_VALIDATION_PORTAIL.md`.
+- 2026-12-07 (après-midi) — Portail unifié, correction du fondateur : écrans Aumatly reconstruits sur les vrais
+  composants d'OpenWebUI 0.13.4 (onglets de page, registre natif des éléments épinglés et section repliable de la
+  barre latérale, liste des notes, analyses et chronologie d'exécution, bulles et zone de saisie de la discussion,
+  panneau latéral des notes, onglet des réglages), thème sombre par défaut, nom et logo Aumatly. Nouvelle page
+  Supervision des agents de l'espace (`/api/aumatly/v1/supervision`, `/executions/[id]`, lecture seule, propriétaire
+  seulement, filtre `team_id`). Inventaire et licence : `docs/AUDIT_COMPOSANTS_OPENWEBUI.md`. **À trancher avant 50
+  utilisateurs sur 30 jours** : licence entreprise ou accord écrit d'Open WebUI Inc., sinon remettre leur marque.
+- 2026-12-07 (soir) — Portail unifié, finalisation demandée par le fondateur : icônes Iconoir exactes (celles de la
+  barre latérale d'OpenWebUI), palette tirée du logo (prune et or, plus de bleu), statuts discrets (glyphes des
+  statuts de dossiers d'OpenWebUI : seuls les dossiers en cours en prune, répondu, signé et perdu en gris) ; section
+  « Messagerie » (conversations avec les clients, pastille de nouveau message, aperçu, « À répondre »), lue à
+  l'ouverture (`leads.last_viewed_at`, migration 0037) ; fiche en messagerie humaine (client à gauche, vous à droite,
+  séparateurs de jour, longs messages repliés, pièces jointes ouvertes dans Gmail, devis en cartes) et panneau Profil,
+  Devis, Documents, Tâches ; page Statistiques (`/api/aumatly/v1/statistiques` : demandes par source avec la période
+  précédente, délai de première réponse, devis, signatures). L'envoi des réponses et la création des devis restent
+  dans l'ancienne fiche (rédaction automatique inchangée) : prochaine tranche à migrer.
