@@ -129,6 +129,8 @@ export const leads = pgTable(
     nextFollowUpAt: timestamp('next_follow_up_at'),
     firstResponseAt: timestamp('first_response_at'),
     lastContactAt: timestamp('last_contact_at'),
+    /** Dernière ouverture de la conversation par le prestataire (pastille « nouveau message » du portail). */
+    lastViewedAt: timestamp('last_viewed_at'),
     notes: text('notes'),
     /** Lien vers la conversation sur la plateforme (Mariages.net), lu dans l'e-mail de notification. */
     sourceUrl: varchar('source_url', { length: 500 }),

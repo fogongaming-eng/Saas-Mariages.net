@@ -107,6 +107,10 @@ export function leadRows(leads: LeadRowInput[], baseUrl: string): DataCell[][] {
 }
 
 /** Une ligne par e-mail trié, le plus récent en premier. Le contenu des e-mails reste dans Gmail. */
+/** Lien qui ouvre l'e-mail dans Gmail, dans la bonne boîte quand plusieurs comptes Google sont ouverts. */
+export const gmailLink = (mailbox: string, gmailId: string) =>
+  `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#all/${encodeURIComponent(gmailId)}`;
+
 export function mailRows(mails: MailRowInput[]): DataCell[][] {
   const at = (mail: MailRowInput) => (mail.receivedAt ?? mail.createdAt).getTime();
   return [...mails]
@@ -122,7 +126,7 @@ export function mailRows(mails: MailRowInput[]): DataCell[][] {
       { text: mail.labeled ? 'Posé' : 'À reposer' },
       text(mail.coupleName),
       mail.mailbox
-        ? { link: `https://mail.google.com/mail/?authuser=${encodeURIComponent(mail.mailbox)}#all/${encodeURIComponent(mail.gmailId)}`, label: 'Ouvrir' }
+        ? { link: gmailLink(mail.mailbox, mail.gmailId), label: 'Ouvrir' }
         : null,
     ]);
 }

@@ -43,7 +43,7 @@ function generator(cas: EvalCase, correction?: string) {
   const lead: Lead = {
     id: 1, teamId: 1, email: 'couple@example.com', phone: null, source: 'evaluation', externalId: null,
     signedAmount: null, depositReceived: false, dateConflict: cas.dateReservee, googleCalendarEventId: null, followUpCount: 0, nextFollowUpAt: null,
-    firstResponseAt: null, lastContactAt: null, notes: null, sourceUrl: null, createdAt: now, updatedAt: now,
+    firstResponseAt: null, lastContactAt: null, lastViewedAt: null, notes: null, sourceUrl: null, createdAt: now, updatedAt: now,
     ...cas.demande,
   };
   const history: Pick<LeadMessage, 'kind' | 'body' | 'createdAt'>[] = (cas.historique.length ? cas.historique : [{ kind: 'received' as const, body: cas.demande.message }])
