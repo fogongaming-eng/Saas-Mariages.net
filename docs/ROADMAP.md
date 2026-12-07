@@ -702,3 +702,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Devis, Documents, Tâches ; page Statistiques (`/api/aumatly/v1/statistiques` : demandes par source avec la période
   précédente, délai de première réponse, devis, signatures). L'envoi des réponses et la création des devis restent
   dans l'ancienne fiche (rédaction automatique inchangée) : prochaine tranche à migrer.
+- 2026-12-08 — Portail unifié, retour du fondateur : couleurs d'origine d'Open WebUI (palette du logo retirée),
+  discussions avec les clients tout en bas de la barre latérale au format exact de la liste des conversations
+  d'Open WebUI (groupes par période, aperçu au survol), sections vides masquées pour un prestataire.

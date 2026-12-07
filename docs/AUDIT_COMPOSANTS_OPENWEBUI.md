@@ -120,3 +120,17 @@ en reprenant d'abord ce qu'Open WebUI fournit :
 Bibliothèques : aucune ajoutée (Iconoir n'est pas une dépendance : seuls ses tracés sont copiés, avec la mention de
 licence en tête de chaque fichier). Framer et 21st.dev n'ont pas servi : Open WebUI avait tout ce qu'il fallait.
 
+## 6 bis. Corrections du 8 décembre (retour du fondateur)
+
+Retour : « la version précédente était meilleure pour les couleurs, la barre latérale est extrêmement mal organisée,
+ta version n'a plus rien à voir avec Open WebUI, les discussions doivent apparaître tout en bas ».
+
+| Point | Avant (partie 6) | Maintenant |
+|---|---|---|
+| Couleurs | Palette prune et or tirée du logo, partout | Couleurs d'origine d'Open WebUI, comme la version de l'après-midi du 7 : gris de l'interface, pastilles et points de non-lu d'origine. La palette prune et or est retirée ; les fichiers d'Open WebUI retouchés pour elle (`app.css`, `tailwind.css`, `utils/folders.ts`, `utils/tags.ts`, `ChatItem`, `ChannelItem`, `RecursiveFolder`, `InboxBadge`, `InboxPanel`, `ChatList`, `FolderBoard`, `FolderPlaceholder`) sont redevenus identiques à l'original, ainsi que `UsageChart.svelte` (plus d'option de couleurs) et `utils/index.ts` |
+| Discussions avec les clients | Section « Messagerie » au milieu de la barre, lignes à avatar sur deux lignes | Section « Discussions » tout en bas, à la place et au format de la liste des conversations d'Open WebUI : groupes par période (`getTimeRange` : Aujourd'hui, Hier, 7 et 30 derniers jours, mois), lignes de `ChatItem.svelte` classe pour classe (même `id`, donc mêmes tailles et marges de `app.css` ; mesures identiques vérifiées), point de non-lu d'origine, temps écoulé à droite, aperçu du dernier message et « À répondre » au survol dans la carte de `ChatHoverPreview.svelte` (`aumatly/DiscussionItem.svelte`) |
+| Organisation | Messagerie, Activité, puis Dossiers et Conversations | Comme Open WebUI : action principale, recherche, éléments épinglés, section repliable « Activité » (modules pas encore migrés), puis les listes de discussions en bas. Un prestataire n'a pas de conversation avec l'assistant ni de dossier : ces deux sections n'apparaissent que s'il en a ; le fondateur garde ses conversations avec l'équipe d'agents, en dernier |
+| Statuts | Glyphe prune pour les dossiers en cours | Glyphe gris pour tous (`FolderStatusIcon`), libellé plus foncé pour ce qui est en cours ; un échec ou un retard en simple texte rouge d'état |
+| Fiche | Vos messages en prune clair | Vos messages en gris un cran plus clair que ceux du client (gris de l'interface) |
+| Graphiques | Couleurs du logo | Couleurs d'identité d'Open WebUI (`modelColor`), comme les analyses natives |
+

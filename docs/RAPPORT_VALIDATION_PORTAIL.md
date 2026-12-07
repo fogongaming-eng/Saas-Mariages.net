@@ -11,6 +11,19 @@
 >
 > **Rien n'a encore tourné sur le Mac avec vos vrais comptes.** L'interrupteur est coupé, voir « Pour activer ».
 
+## Mise à jour du 8 déc. 2026 : couleurs d'origine, discussions en bas de la barre latérale
+
+Retour du fondateur sur la version du 7 au soir : couleurs moins bonnes qu'avant, barre latérale mal organisée,
+interface trop éloignée d'Open WebUI, discussions à mettre tout en bas. Corrigé (détail : `docs/AUDIT_COMPOSANTS_OPENWEBUI.md`,
+partie 6 bis) : couleurs d'origine d'Open WebUI (douze fichiers d'Open WebUI redevenus identiques à l'original) ;
+discussions avec les clients tout en bas, au format exact de la liste des conversations d'Open WebUI (groupes par
+période, mêmes lignes, aperçu au survol) ; sections inutiles à un prestataire masquées quand elles sont vides.
+
+Vérifié : parcours **81 contrôles sur 81** (ordre des sections de la barre latérale, ligne de discussion mesurée
+identique à une ligne de conversation native — taille de texte, hauteur, marges, arrondi, couleur —, aperçu au survol,
+aucune teinte prune restante, statuts gris, parcours réel de la pastille, fiche, statistiques, supervision, isolation,
+16 contrôles de débordement à 1440, 1024, 768 et 390 px).
+
 ## Mise à jour du 7 déc. 2026, soir : finalisation (barre latérale, statuts, conversations, statistiques)
 
 Demande du fondateur : icônes approximatives, haut de la barre latérale mal agencé, bleu hors charte, statuts trop
