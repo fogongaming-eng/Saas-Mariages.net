@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: Parametres) {
   return repondre(await detailTache(pret.contexte, pret.id));
 }
 
-/** `{ "action": "terminer" | "rouvrir" | "restaurer" }`, `{ "action": "confier", "personneId" }` ou `{ "action": "modifier", … }`. */
+/** `{ "action": "terminer" | "rouvrir" | "restaurer" }`, `{ "action": "confier", "personneId" }`, `{ "action": "temps", "duree" }`, `{ "action": "deplacer", "debut" }` ou `{ "action": "modifier", … }`. */
 export async function PATCH(request: Request, { params }: Parametres) {
   const pret = await preparer(request, params, modificationTacheSchema);
   if ('reponse' in pret) return pret.reponse;
