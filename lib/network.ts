@@ -44,6 +44,30 @@ export function portailOrigins(env: Record<string, string | undefined> = process
   return declarees.split(',').map((url) => url.trim().replace(/\/$/, '')).filter((url) => /^https?:\/\/[^/\s]+$/i.test(url));
 }
 
+/**
+ * Portail unifié : où revenir après « Continuer avec Google » lancé depuis la porte d'entrée (8 déc. 2026 : le
+ * fondateur atterrissait sur l'ancienne interface). La porte pose `x-forwarded-host` ; à défaut, l'en-tête Referer.
+ * Seule une origine déclarée du portail (portailOrigins) est rendue : jamais une adresse venue d'ailleurs.
+ */
+export function origineRetourPortail(
+  entetes: { forwardedHost?: string | null; forwardedProto?: string | null; referer?: string | null },
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const declarees = portailOrigins(env).map((url) => new URL(url).origin);
+  if (!declarees.length) return null;
+  const candidates: string[] = [];
+  const hote = entetes.forwardedHost?.split(',')[0]?.trim();
+  if (hote) candidates.push(`${entetes.forwardedProto?.split(',')[0]?.trim() || 'http'}://${hote}`);
+  if (entetes.referer) candidates.push(entetes.referer);
+  for (const candidate of candidates) {
+    try {
+      const origine = new URL(candidate).origin;
+      if (declarees.includes(origine)) return origine;
+    } catch { /* adresse invalide : candidate suivante */ }
+  }
+  return null;
+}
+
 /** Origines acceptées pour se connecter : l'adresse d'Aumatly, celles de cet ordinateur sur le réseau local, le portail. */
 export function trustedAppOrigins(): string[] {
   return [appBaseUrl(), ...localNetworkUrls(), ...portailOrigins()];

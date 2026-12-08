@@ -18,6 +18,7 @@ import {
 } from '@/lib/google/oauth';
 import { authenticateGoogleIdentity, GoogleSignInAccountError } from '@/lib/google/sign-in-account';
 import { GOOGLE_SIGN_IN_COOKIE, OAUTH_COOKIE, RETURN_PATH, appUrl, currentOwner } from '@/lib/google/session';
+import { origineRetourPortail } from '@/lib/network';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +38,12 @@ function rememberProfile(userId: number, accessToken: string) {
  * sans autre clic. Une fois la liaison complète, les connexions suivantes ne montrent plus d'écran d'autorisation.
  */
 async function finishGoogleSignIn(request: NextRequest, cookie: string) {
+  const saved = await verifyGoogleSignInCookie(cookie);
+  // Partie du portail unifié : on y revient (accueil, ou page de connexion en cas d'échec), origine revérifiée ici.
+  const portail = origineRetourPortail({ referer: saved?.retour });
+  const vers = (chemin: string) => (portail ? `${portail}${chemin}` : appUrl(chemin));
   const back = (code: string) => {
-    const response = NextResponse.redirect(appUrl(`/connexion?googleAuth=${code}`));
+    const response = NextResponse.redirect(vers(`/connexion?googleAuth=${code}`));
     response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
     return response;
   };
@@ -46,7 +51,6 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
   if (params.get('error')) return back(params.get('error') === 'access_denied' ? 'annule' : 'erreur');
   const code = params.get('code');
   const state = params.get('state');
-  const saved = await verifyGoogleSignInCookie(cookie);
   if (!code || !state || !saved || !sameText(state, saved.nonce)) return back('erreur');
   const credentials = googleCredentials();
   if (!credentials) return back('non_configure');
@@ -70,7 +74,7 @@ async function finishGoogleSignIn(request: NextRequest, cookie: string) {
       const complete = linked.some((row) => isOAuthGoogle(row.kind, row.config) && googleLinkComplete(row.config));
       if (!complete) response = await googleLinkResponse({ userId: account.user.id, teamId: account.team.id, loginHint: identity.email });
     }
-    response ??= NextResponse.redirect(appUrl('/dashboard'));
+    response ??= NextResponse.redirect(vers(portail ? '/accueil' : '/dashboard'));
     response.cookies.delete({ name: GOOGLE_SIGN_IN_COOKIE, path: '/api/google' });
     return response;
   } catch (error) {

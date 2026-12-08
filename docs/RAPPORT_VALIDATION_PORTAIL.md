@@ -9,7 +9,32 @@
 > - Chrome piloté par Playwright ;
 > - les données du compte de démonstration d'Aumatly (`SEED_DEMO=1`).
 >
-> **Rien n'a encore tourné sur le Mac avec vos vrais comptes.** L'interrupteur est coupé, voir « Pour activer ».
+> **8 déc. au matin : interrupteur activé sur le Mac du fondateur** (`AUMATLY_PORTAIL_UNIFIE=1`,
+> `ADMIN_EMAILS=fogon.gaming@gmail.com`) ; premier lancement avec ses vrais comptes à suivre, voir la mise à jour
+> ci-dessous.
+
+## Mise à jour du 8 déc. 2026, matin : portail activé, ouverture directe, listes sans sous-catégories
+
+Retour du fondateur : « cette version est bien mieux », pas de sous-catégories Aujourd'hui, Hier, 30 derniers jours ;
+Répondu et Perdu un peu plus foncés ; il ne pouvait pas voir le site (le lanceur n'ouvrait que l'ancienne interface,
+portail coupé dans `.env`). Fait :
+
+- **Activation sur le Mac** : `AUMATLY_PORTAIL_UNIFIE=1` et `ADMIN_EMAILS` (adresse confirmée par le fondateur)
+  ajoutés au `.env` ; nouvelle interface livrée dans `~/Claude/outils/open-webui-aumatly/build` (version de la nuit
+  archivée).
+- **Lanceur** (`scripts/demarrer.mjs`, `scripts/portail/demarrage.mjs`) : en portail unifié, la nouvelle interface
+  démarre avec l'application, sans attendre Paperclip ni l'équipe d'agents (qui ne la relance pas), et s'ouvre seule
+  dans le navigateur quand elle et l'application répondent ; si elle échoue, l'ancienne s'ouvre, comme avant.
+- **Connexion Google depuis le portail** : la porte d'entrée pose `x-forwarded-host` ; l'origine du portail voyage
+  signée dans le témoin de connexion et la fin de connexion y ramène (accueil, ou page de connexion en cas d'échec).
+  Seules les origines déclarées du portail sont acceptées (pas de redirection ouverte).
+- **Interface** : discussions, conversations avec l'équipe d'agents et page Demandes en une seule liste, sans
+  sous-catégories de période ; Répondu et Perdu un cran plus sombres en thème sombre (libellé et glyphe).
+
+Vérifié : parcours **86 contrôles sur 86** (5 nouveaux : listes sans sous-catégories, première discussion collée au
+titre comme dans « Activité », libellés et glyphes de Répondu et Perdu plus sombres que Signé) ; témoin de connexion
+Google vérifié de bout en bout par la porte d'entrée (origine du portail retenue par la porte, pas en accès direct, ni
+avec un en-tête forgé ; retour d'échec vers la bonne interface) ; tests unitaires du lanceur et du retour.
 
 ## Mise à jour du 8 déc. 2026 : couleurs d'origine, discussions en bas de la barre latérale
 
@@ -237,10 +262,13 @@ derrière la porte à la même adresse.
 
 ## Pour activer
 
+Fait sur le Mac du fondateur le 8 déc. 2026. Sur un autre ordinateur :
+
 1. Dans le `.env` d'Aumatly, ajoutez deux lignes :
    - `ADMIN_EMAILS=` suivi de l'adresse de votre compte Aumatly ;
    - `AUMATLY_PORTAIL_UNIFIE=1`.
-2. « Redémarrer Aumatly AI ». L'adresse ne change pas : http://localhost:8080.
-3. Connectez-vous avec votre compte Aumatly.
+2. Double-cliquez sur « Démarrer Aumatly » : la nouvelle interface s'ouvre seule sur http://localhost:8080 dès
+   qu'elle est prête (l'ancienne reste sur http://localhost:3000).
+3. Connectez-vous avec votre compte Aumatly si ce n'est pas déjà fait.
 
-Retour arrière : retirer `AUMATLY_PORTAIL_UNIFIE=1`, puis relancer.
+Retour arrière : retirer ces deux lignes, puis relancer.

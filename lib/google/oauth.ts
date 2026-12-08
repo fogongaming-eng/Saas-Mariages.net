@@ -92,6 +92,8 @@ export type GoogleSignInCookie = {
   verifier: string;
   services: GoogleService[];
   gmailHistory: 'recent' | 'all';
+  /** Portail unifié : origine de la porte d'entrée d'où part la connexion, revérifiée au retour (lib/network.ts). */
+  retour?: string;
 };
 
 export async function signOAuthCookie(payload: OAuthCookie, secret?: string): Promise<string> {
@@ -113,14 +115,14 @@ export async function signGoogleSignInCookie(payload: GoogleSignInCookie, secret
 export async function verifyGoogleSignInCookie(token: string, secret?: string): Promise<GoogleSignInCookie | null> {
   try {
     const { payload } = await jwtVerify(token, oauthSigningKey(secret ?? process.env.AUTH_SECRET), { algorithms: ['HS256'] });
-    const { nonce, verifier, services, gmailHistory } = payload as Partial<GoogleSignInCookie>;
+    const { nonce, verifier, services, gmailHistory, retour } = payload as Partial<GoogleSignInCookie>;
     if (typeof nonce !== 'string' || typeof verifier !== 'string' || !Array.isArray(services)) return null;
     if (gmailHistory !== 'recent' && gmailHistory !== 'all') return null;
     const parsedServices = parseServices(services.map(String));
     // Accept any combination of the 5 supported Google services (not just gmail)
     const validServices: GoogleService[] = ['gmail', 'calendar', 'sheets', 'docs', 'drive'];
     if (parsedServices.length !== services.length || parsedServices.some((service) => !validServices.includes(service))) return null;
-    return { nonce, verifier, services: parsedServices, gmailHistory };
+    return { nonce, verifier, services: parsedServices, gmailHistory, ...(typeof retour === 'string' ? { retour } : {}) };
   } catch {
     return null;
   }

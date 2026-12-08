@@ -12,7 +12,7 @@ import { cleTranche, execution, periodeSchema, supervision, tranches } from '@/l
 import { compterNonLues, etatConversation, listerConversations, marquerVue } from '@/lib/portail/conversations';
 import { periodeStatsSchema, statistiques } from '@/lib/portail/statistiques';
 import { planForTeam } from '@/lib/plans';
-import { portailOrigins } from '@/lib/network';
+import { origineRetourPortail, portailOrigins } from '@/lib/network';
 
 test('origines du portail : seulement des adresses http(s) complètes, sans chemin', () => {
   assert.deepEqual(portailOrigins({}), []);
@@ -24,6 +24,27 @@ test('origines du portail : seulement des adresses http(s) complètes, sans chem
   assert.deepEqual(portailOrigins({ AUMATLY_PORTAIL_UNIFIE: '1' }), ['http://localhost:8080'], 'portail unifié : adresse locale par défaut');
   assert.deepEqual(portailOrigins({ AUMATLY_PORTAIL_UNIFIE: '1', AUMATLY_PORTAIL_WEB_PORT: '8090' }), ['http://localhost:8090']);
   assert.deepEqual(portailOrigins({ AUMATLY_PORTAIL_UNIFIE: '0' }), []);
+});
+
+test('retour après « Continuer avec Google » : vers la porte d’entrée du portail, jamais vers une autre adresse', () => {
+  const unifie = { AUMATLY_PORTAIL_UNIFIE: '1' };
+  // Passé par la porte (elle pose x-forwarded-host) : retour au portail.
+  assert.equal(origineRetourPortail({ forwardedHost: 'localhost:8080', forwardedProto: 'http' }, unifie), 'http://localhost:8080');
+  // Lien ouvert directement sur Next.js depuis une page du portail : l'en-tête Referer suffit.
+  assert.equal(origineRetourPortail({ forwardedHost: 'localhost:3000', referer: 'http://localhost:8080/connexion' }, unifie), 'http://localhost:8080');
+  // Ancienne interface : pas de retour au portail.
+  assert.equal(origineRetourPortail({ forwardedHost: 'localhost:3000', referer: 'http://localhost:3000/connexion' }, unifie), null);
+  // Adresses étrangères, invalides ou absentes : rien (pas de redirection ouverte).
+  assert.equal(origineRetourPortail({ forwardedHost: 'evil.example', referer: 'https://evil.example/localhost:8080' }, unifie), null);
+  assert.equal(origineRetourPortail({ referer: 'javascript:alert(1)' }, unifie), null);
+  assert.equal(origineRetourPortail({ referer: 'pas une adresse' }, unifie), null);
+  assert.equal(origineRetourPortail({}, unifie), null);
+  // Sans portail unifié, rien ne change : connexion terminée sur l'ancienne interface.
+  assert.equal(origineRetourPortail({ forwardedHost: 'localhost:8080', referer: 'http://localhost:8080/connexion' }, {}), null);
+  // Portail publié (adresse déclarée en https) : le protocole posé par la porte compte.
+  const publie = { AUMATLY_PORTAIL_ORIGINE: 'https://app.aumatly.fr' };
+  assert.equal(origineRetourPortail({ forwardedHost: 'app.aumatly.fr', forwardedProto: 'https' }, publie), 'https://app.aumatly.fr');
+  assert.equal(origineRetourPortail({ forwardedHost: 'app.aumatly.fr', forwardedProto: 'http' }, publie), null);
 });
 
 // API du portail unifié : la base est réelle (PGlite). Chaque lecture et chaque modification restent dans l'espace

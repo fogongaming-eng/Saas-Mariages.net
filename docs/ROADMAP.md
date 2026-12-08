@@ -705,3 +705,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-12-08 — Portail unifié, retour du fondateur : couleurs d'origine d'Open WebUI (palette du logo retirée),
   discussions avec les clients tout en bas de la barre latérale au format exact de la liste des conversations
   d'Open WebUI (groupes par période, aperçu au survol), sections vides masquées pour un prestataire.
+- 2026-12-08 (matin) — Portail unifié activé sur le Mac du fondateur (`AUMATLY_PORTAIL_UNIFIE=1`, `ADMIN_EMAILS`) ;
+  « Démarrer Aumatly » lance la nouvelle interface avec l'application, sans attendre l'équipe d'agents, et l'ouvre
+  seule dans le navigateur (l'ancienne en recours) ; « Continuer avec Google » lancé depuis le portail y revient
+  (`origineRetourPortail`, origine revérifiée). Interface : listes sans sous-catégories de période, Répondu et Perdu
+  plus sombres.

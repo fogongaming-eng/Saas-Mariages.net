@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, platform, arch } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { repairExecutables } from './repare-executables.mjs';
 import { isLocalDatabaseUrl, platformPackage, startEngine } from './moteur-postgres.mjs';
 
@@ -144,6 +144,17 @@ function run(name, command, args, env = {}) {
   return child;
 }
 
+/** Programme de fond à son propre journal (.data/…), sans inonder cette fenêtre ; il s'arrête avec Aumatly. */
+function enFond(name, command, args, { env, journal, cwd } = {}) {
+  mkdirSync(dirname(journal), { recursive: true });
+  const out = openSync(journal, 'a');
+  const child = spawn(command, args, { stdio: ['ignore', out, out], env, ...(cwd ? { cwd } : {}) });
+  child.on('error', (error) => log(`[${name}] impossible à démarrer : ${error.message}`));
+  child.on('exit', (code) => { if (code && code !== 0) log(`[${name}] arrêté (code ${code}) — détail : ${journal}`); });
+  kids.push(child);
+  return child;
+}
+
 const portOpen = (port, host = '127.0.0.1') => new Promise((resolve) => {
   const socket = createConnection({ port, host });
   socket.once('connect', () => { socket.end(); resolve(true); });
@@ -166,11 +177,31 @@ run('app', process.execPath, [NEXT, 'dev', '--turbopack', '-p', String(appPort)]
 run('connecteur', process.execPath, ['connector/index.mjs']);
 log(`\nDémarrage de l’application sur ${APP}…`);
 
-// 5 bis. Équipe d'agents hors Claude (routeur de modèles, Ollama, Paperclip, mise à jour depuis paperclip/aumatly),
+// 5 bis. Portail unifié (AUMATLY_PORTAIL_UNIFIE=1 dans .env) : la nouvelle interface démarre tout de suite, sans
+// attendre l'équipe d'agents, et c'est elle qui s'ouvre dans le navigateur. Un échec est dit en clair ; l'ancienne
+// interface reste ouverte sur APP (retour arrière : retirer la ligne de .env et relancer).
+let portail = null;
+try { portail = await import('./portail/demarrage.mjs'); } catch (error) { log(`[portail] ! ${error instanceof Error ? error.message : error} (Aumatly continue avec l’ancienne interface).`); }
+const unifie = portail?.portailAuDemarrage(process.env) ?? false;
+let portailLance = Promise.resolve(null);
+if (unifie) {
+  log(`Nouvelle interface : ${portail.adressePortail(process.env)} — elle démarre avec l’application et s’ouvrira dans le navigateur dès qu’elle sera prête.`);
+  portailLance = import('./agents/portail.mjs')
+    .then(({ lancerPortail }) => lancerPortail({
+      env: portail.envPortailAuDemarrage(process.env),
+      say: (ligne) => log(`[portail] ${ligne}`),
+      journaux: join(process.cwd(), '.data'),
+      lancer: (nom, commande, args, options) => enFond(`portail-${nom}`, commande, args, options),
+    }))
+    .catch((cause) => { log(`[portail] ! ${cause instanceof Error ? cause.message : cause} (l’ancienne interface reste ouverte).`); return null; });
+}
+
+// 5 ter. Équipe d'agents hors Claude (routeur de modèles, Ollama, Paperclip, mise à jour depuis paperclip/aumatly),
 // en parallèle : un manque est dit en clair et n'arrête jamais l'application. EQUIPE_AGENTS=pause la met en pause.
+// Portail unifié déjà lancé ci-dessus : l'équipe ne le relance pas.
 import('./agents/equipe.mjs')
   .then(({ lancerEquipe }) => lancerEquipe({
-    env: process.env, log, garder: (child) => kids.push(child), journaux: join(process.cwd(), '.data'),
+    env: portail ? portail.envEquipe(process.env) : process.env, log, garder: (child) => kids.push(child), journaux: join(process.cwd(), '.data'),
     // Un PAPERCLIP_COMPANY_ID déjà posé suit la société de l'équipe (l'ancienne équipe sous Claude est archivée).
     onSociete: (id) => {
       if (!process.env.PAPERCLIP_COMPANY_ID || process.env.PAPERCLIP_COMPANY_ID === id) return;
@@ -275,10 +306,20 @@ async function appReady() {
   }
   return false;
 }
-appReady().then((ready) => {
+const appPrete = appReady();
+// Portail unifié : le navigateur s'ouvre sur la nouvelle interface quand elle et l'application répondent toutes deux ;
+// si elle n'a pas pu démarrer, sur l'ancienne (voir scripts/portail/demarrage.mjs).
+if (unifie) {
+  portail.ouvrirAuBonEndroit({ appPrete, portail: portailLance, app: APP, ouvrir: openBrowser })
+    .then((adresse) => { if (adresse && adresse !== APP) log(`\n✓ Nouvelle interface ouverte : ${adresse} (ancienne interface : ${APP}).\n`); })
+    .catch(() => {});
+}
+appPrete.then((ready) => {
   if (!ready) { log(`! L’application ne répond pas encore sur ${APP} : voir les lignes [app] ci-dessus.`); return; }
-  log(`\n✓ Aumatly est prêt : ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
-  openBrowser(APP);
+  log(unifie
+    ? `\n✓ Aumatly est prêt. Nouvelle interface : ${portail.adressePortail(process.env)} (elle s’ouvre seule dès qu’elle est prête) ; ancienne : ${APP}. Ctrl+C pour tout arrêter.\n`
+    : `\n✓ Aumatly est prêt : ${APP} (cette adresse exacte). Ctrl+C pour tout arrêter.\n`);
+  if (!unifie) openBrowser(APP);
   // Sauvegarde chiffrée du jour, vérifiée par une restauration de contrôle (seulement si la dernière a plus de 20 h).
   if (engine) {
     const backup = () => run('sauvegarde', process.execPath, [TSX, 'scripts/sauvegarde.ts', '--si-necessaire']);

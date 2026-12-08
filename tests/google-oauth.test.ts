@@ -100,6 +100,13 @@ test('cookie de connexion Google : état signé et borné (la connexion ne deman
   assert.equal(await verifyGoogleSignInCookie('pas-un-jeton', SECRET), null);
 });
 
+test('cookie de connexion Google : l’origine du portail unifié voyage signée, et seulement si c’est du texte', async () => {
+  const depuisPortail = { nonce: 'n', verifier: 'v', services: [], gmailHistory: 'recent' as const, retour: 'http://localhost:8080' };
+  assert.deepEqual(await verifyGoogleSignInCookie(await signGoogleSignInCookie(depuisPortail, SECRET), SECRET), depuisPortail);
+  const bizarre = await signGoogleSignInCookie({ nonce: 'n', verifier: 'v', services: [], gmailHistory: 'recent', retour: 42 as unknown as string }, SECRET);
+  assert.deepEqual(await verifyGoogleSignInCookie(bizarre, SECRET), { nonce: 'n', verifier: 'v', services: [], gmailHistory: 'recent' });
+});
+
 test('identité Google : exige une réponse userinfo authentifiée et une adresse vérifiée', async () => {
   const identity = await fetchGoogleIdentity('access-token', async (url, init) => {
     assert.equal(String(url), 'https://openidconnect.googleapis.com/v1/userinfo');
