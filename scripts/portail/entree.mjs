@@ -60,6 +60,7 @@ const PAGES_MIGREES = [
   [/^\/dashboard\/(?:clients|couples)\/?$/, '/clients'],
   [/^\/dashboard\/(?:clients|couples)\/(\d+)\/?$/, '/demandes/$1'],
   [/^\/dashboard\/emails\/?$/, '/emails'],
+  [/^\/dashboard\/(?:fichiers|files|bibliotheque|librairie|drive|documents-drive)\/?$/, '/fichiers'],
 ];
 
 /** Nouvelle adresse d'une page migrée (requête gardée, sans le marqueur `_rsc` de Next.js), sinon `null`. */
