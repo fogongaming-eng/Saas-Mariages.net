@@ -9,6 +9,7 @@ import { formatWeddingDate } from '@/lib/leads/render';
 import { getLeadForTeam, getLeadMessages, updateLeadStatus } from '@/lib/leads/service';
 import type { ContexteEquipe } from '@/lib/portail/acces';
 import { nonLueSql } from '@/lib/portail/conversations';
+import { outilsFiche } from '@/lib/portail/fiche';
 
 // Demandes pour le portail : mêmes lectures que les pages `/dashboard/demandes` (filtre team_id, mêmes tris, même
 // pagination), et le changement de statut passe par le service métier `updateLeadStatus` (agenda, relances).
@@ -73,7 +74,7 @@ export async function listerDemandes(teamId: number, filtre: FiltreDemandes) {
 export async function ficheDemande(teamId: number, leadId: number) {
   const lead = await getLeadForTeam(teamId, leadId);
   if (!lead) return null;
-  const [messages, devis, courriels, taches, boites] = await Promise.all([
+  const [messages, devis, courriels, taches, boites, outils] = await Promise.all([
     getLeadMessages(teamId, lead.id),
     db.select().from(quotes).where(and(eq(quotes.teamId, teamId), eq(quotes.leadId, lead.id))).orderBy(desc(quotes.createdAt)).limit(20),
     // E-mails Gmail rattachés à la demande : seuls porteurs des noms de pièces jointes enregistrés.
@@ -82,6 +83,7 @@ export async function ficheDemande(teamId: number, leadId: number) {
     db.select({ id: workTasks.id, title: workTasks.title, status: workTasks.status, kind: workTasks.kind, dueDate: workTasks.dueDate })
       .from(workTasks).where(and(eq(workTasks.teamId, teamId), eq(workTasks.leadId, lead.id), isNull(workTasks.deletedAt))).orderBy(asc(workTasks.status), asc(workTasks.dueDate)).limit(30),
     db.select({ id: destinations.id, config: destinations.config }).from(destinations).where(eq(destinations.teamId, teamId)),
+    outilsFiche(teamId, lead),
   ]);
   // Boîte Gmail de chaque e-mail : le lien ouvre le message (et ses pièces jointes) dans le bon compte Google.
   const boiteDe = new Map(boites.map((boite) => [boite.id, boite.config.email ?? null]));
@@ -130,11 +132,11 @@ export async function ficheDemande(teamId: number, leadId: number) {
     // Pièces jointes réellement enregistrées : noms de fichiers des e-mails Gmail rattachés à la demande.
     documents: courriels.flatMap((courriel) => courriel.attachments.map((nom) => ({ nom, objet: courriel.subject, date: (courriel.receivedAt ?? courriel.createdAt).toISOString(), lien: lienCourriel(courriel) }))),
     // Portée « équipe » : la tâche s'ouvre aussi quand elle est confiée à quelqu'un d'autre (comme l'ancienne fiche).
-    taches: taches.map((tache) => ({ ...tache, lien: `/dashboard/taches?portee=equipe&tache=${tache.id}` })),
+    taches: taches.map((tache) => ({ ...tache, lien: `/taches?portee=equipe&tache=${tache.id}` })),
     source: { code: lead.source, lien: lead.sourceUrl },
     relanceDue: Boolean(lead.nextFollowUpAt && lead.nextFollowUpAt <= new Date()),
-    // Ce que la fiche du portail ne fait pas encore (brouillons, devis, tâches) reste dans l'ancienne fiche.
-    ancienneFiche: `/dashboard/demandes/${lead.id}`,
+    // Écrire et envoyer la réponse, faire un devis : tout se fait dans la fiche (refonte du 8 déc. 2026).
+    outils,
   };
 }
 

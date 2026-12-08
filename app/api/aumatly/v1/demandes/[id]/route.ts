@@ -1,5 +1,7 @@
 import { contexteEquipe, erreur, identifiant, json, nonConnecte, origineAutorisee } from '@/lib/portail/acces';
 import { changementStatutSchema, changerStatut, ficheDemande } from '@/lib/portail/demandes';
+import { supprimerDemande } from '@/lib/portail/fiche';
+import { preparer, repondre } from '@/lib/portail/route';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,4 +29,11 @@ export async function PATCH(request: Request, { params }: Parametres) {
   if (!entree.success) return erreur('Statut inconnu.', 400);
   const fiche = await changerStatut(contexte, id, entree.data);
   return fiche ? json(fiche) : erreur('Demande introuvable.', 404);
+}
+
+/** Suppression d'une demande de l'espace (et de ses messages, par la base). */
+export async function DELETE(request: Request, { params }: Parametres) {
+  const pret = await preparer(request, params);
+  if ('reponse' in pret) return pret.reponse;
+  return repondre(await supprimerDemande(pret.contexte, pret.id));
 }

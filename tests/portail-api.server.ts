@@ -108,7 +108,11 @@ test('portail : demandes, fiche, statut et accueil, chaque prestataire chez soi'
     assert.ok(fiche);
     assert.equal(fiche.brouillon?.body, 'Bonjour Léa…');
     assert.deepEqual(fiche.conversation.map((message) => message.kind), ['received']);
-    assert.equal(fiche.ancienneFiche, `/dashboard/demandes/${demandesA[0]!.id}`);
+    // Plus de renvoi vers l'ancienne fiche : les outils d'écriture sont dans la fiche (refonte du 8 déc. 2026).
+    assert.equal('ancienneFiche' in fiche, false);
+    assert.equal(fiche.outils.modeSuivant, 'reponse');
+    assert.deepEqual(fiche.outils.canaux, { mariages: Boolean(demandesA[0]!.sourceUrl), email: false, messagerie: Boolean(demandesA[0]!.email) });
+    assert.ok(Array.isArray(fiche.outils.modeles) && Array.isArray(fiche.outils.catalogue));
     assert.equal(await ficheDemande(teamA.id, demandeB.id), null);
     assert.equal(await ficheDemande(teamB.id, demandesA[0]!.id), null);
   });
@@ -316,7 +320,7 @@ test('portail : conversations, fiche enrichie et statistiques, chaque espace che
     assert.equal(fiche.devis[0]?.totalCents, 240000);
     assert.equal(fiche.devis[0]?.pdf, `/api/quotes/${fiche.devis[0]?.id}/pdf`);
     assert.equal(fiche.taches[0]?.title, 'Préparer le devis');
-    assert.equal(fiche.taches[0]?.lien, `/dashboard/taches?portee=equipe&tache=${fiche.taches[0]?.id}`);
+    assert.equal(fiche.taches[0]?.lien, `/taches?portee=equipe&tache=${fiche.taches[0]?.id}`);
     assert.equal(fiche.source.lien, 'https://www.mariages.net/conversation/1');
     assert.equal(await ficheDemande(teamB.id, lea.id), null);
   });
