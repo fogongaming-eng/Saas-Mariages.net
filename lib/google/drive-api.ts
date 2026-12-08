@@ -159,6 +159,18 @@ export async function deleteDriveFile(
   await driveRequest<void>(accessToken, `files/${encodeURIComponent(fileId)}`, { method: 'DELETE' }, fetchImpl);
 }
 
+/** Met le fichier dans la corbeille de Google Drive (récupérable pendant 30 jours), au lieu de l'effacer. */
+export async function trashDriveFile(
+  accessToken: string,
+  fileId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  await driveRequest<void>(accessToken, `files/${encodeURIComponent(fileId)}?supportsAllDrives=true`, {
+    method: 'PATCH',
+    body: JSON.stringify({ trashed: true }),
+  }, fetchImpl);
+}
+
 /** Envoie un fichier dans Google Drive (envoi en une fois, quelques mégaoctets au plus). */
 export async function uploadDriveFile(
   accessToken: string,

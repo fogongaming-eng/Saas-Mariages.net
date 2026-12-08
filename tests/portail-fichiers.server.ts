@@ -63,3 +63,17 @@ test('fichiers du portail : index du Drive de l’espace, actions vérifiées, c
     assert.equal(creation.ok, false, 'sans Google, la création échoue avec un message');
   });
 });
+
+test('suppression depuis Fichiers : corbeille de Google Drive (récupérable 30 jours), jamais un effacement', async () => {
+  const { trashDriveFile } = await import('@/lib/google/drive-api');
+  const appels: { url: string; methode: string | undefined; corps: unknown }[] = [];
+  const faux = (async (url: string | URL | Request, init?: RequestInit) => {
+    appels.push({ url: String(url), methode: init?.method, corps: init?.body ? JSON.parse(String(init.body)) : null });
+    return new Response(JSON.stringify({ id: 'docMenuLea000001', trashed: true }), { status: 200 });
+  }) as typeof fetch;
+  await trashDriveFile('jeton-essai', 'docMenuLea000001', faux);
+  assert.equal(appels.length, 1);
+  assert.equal(appels[0]?.methode, 'PATCH');
+  assert.deepEqual(appels[0]?.corps, { trashed: true });
+  assert.match(appels[0]?.url ?? '', /files\/docMenuLea000001\?supportsAllDrives=true$/);
+});

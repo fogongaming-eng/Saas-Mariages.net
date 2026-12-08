@@ -8,7 +8,8 @@ import {
   renameIndexedFile, searchIndex, syncDriveIndex,
 } from '@/lib/drive/index-service';
 import { driveErrorMessage } from '@/lib/drive/messages';
-import { createDriveLibraryFile, createDriveLibraryFolder, deleteDriveLibraryFile, renameDriveLibraryFile } from '@/lib/google/drive';
+import { createDriveLibraryFile, createDriveLibraryFolder, renameDriveLibraryFile, trashDriveLibraryFile } from '@/lib/google/drive';
+import { googleSheetsForTeam } from '@/lib/google/sheets';
 import { GoogleConnectionError, googleAccessForTeam } from '@/lib/google/connection';
 
 // Fichiers dans la nouvelle interface (refonte du 8 déc. 2026, remplace /dashboard/fichiers) : le Google Drive du
@@ -100,12 +101,15 @@ export async function renommerFichier(contexte: Pick<ContexteEquipe, 'team'>, id
   }
 }
 
-/** Suppression dans Google Drive (définitive, comme l'ancienne page : pas de corbeille), à la demande du prestataire seulement. */
+/** Dans la corbeille de Google Drive (récupérable 30 jours, décision du fondateur du 8 déc. 2026), jamais effacé d'ici. */
 export async function supprimerFichier(contexte: Pick<ContexteEquipe, 'team'>, id: string): Promise<Resultat> {
   const teamId = contexte.team.id;
   if (!(await fichierDeLEspace(teamId, id))) return { ok: false, erreur: 'Ce fichier n’est pas dans votre Drive.', statut: 404 };
+  if ((await googleSheetsForTeam(teamId)).some((classeur) => classeur.spreadsheetId === id)) {
+    return { ok: false, erreur: 'Le tableur Aumatly porte vos tarifs et vos devis : il ne se supprime pas d’ici.', statut: 400 };
+  }
   try {
-    await deleteDriveLibraryFile(teamId, id);
+    await trashDriveLibraryFile(teamId, id);
     await removeIndexedFile(teamId, id);
     return { ok: true };
   } catch (cause) {

@@ -64,6 +64,12 @@ export async function deleteDriveLibraryFile(teamId: number, fileId: string) {
   return driveApi.deleteDriveFile(access.accessToken, fileId);
 }
 
+/** Corbeille de Google Drive (récupérable 30 jours) : la suppression depuis Aumatly se rattrape. */
+export async function trashDriveLibraryFile(teamId: number, fileId: string) {
+  const access = await googleAccessForTeam(teamId, 'drive').catch(() => googleAccessForTeam(teamId, 'docs'));
+  return driveApi.trashDriveFile(access.accessToken, fileId);
+}
+
 
 export type CoupleDriveFolder = {
   coupleName: string;
