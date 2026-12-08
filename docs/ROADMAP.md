@@ -717,3 +717,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   brouillon, modèles, envoi, devis du catalogue, profil, suppression, Google Agenda), nouvelle demande, tâches,
   clients, recherche de l'espace. Restent dans l'ancienne : e-mails, agenda, devis et contrats, documents,
   connexions, paramètres, aide.
+- 2026-12-08 (soir) — Refonte, suite : e-mails (`/emails` : activité, catégories, à vérifier, lecture Gmail en
+  lecture seule, requalification, actualisation) et fichiers Google Drive (`/fichiers` : dossiers, recherche, aperçu,
+  création, renommage, suppression, actualisation) et documents Google (`/documents/[id]` : écriture dans Aumatly,
+  enregistrement dans Google Docs, impression, rédaction par l'IA en direct) migrés dans la nouvelle interface, avec
+  API v1, tests PGlite et redirection des anciennes adresses. API v1 du tableur prête (tableaux, propositions,
+  modèles, classeur) ; sa page attend l'accord sur l'éditeur Univer. Plus d'interface de discussion pour personne,
+  fondateur compris.

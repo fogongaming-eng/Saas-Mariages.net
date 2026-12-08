@@ -82,9 +82,11 @@ Discussions                           conversations clients, la plus récente en
 | Devis et contrats | `/devis` | `/dashboard/tarifs`, `/dashboard/contrats` | à faire |
 | Connexions | `/connexions` | `/dashboard/automatisations` | à faire |
 | Paramètres | `/parametres` | `/dashboard/parametres`, profil, modèles, équipe, abonnement, export, journal, compte, IA | à faire |
-| E-mails | `/emails` | `/dashboard/emails` | à faire |
+| E-mails | `/emails` | `/dashboard/emails` | migré |
 | Agenda | `/agenda` | `/dashboard/agenda` | à faire |
-| Documents | `/documents` | `/dashboard/fichiers`, `/dashboard/documents`, `/dashboard/tableur` | à faire |
+| Fichiers (Google Drive) | `/fichiers` | `/dashboard/fichiers` | migré |
+| Tableur | `/tableur` | `/dashboard/tableur` | API v1 prête ; page en attente de l'accord sur l'éditeur (Univer) |
+| Documents | `/documents`, `/documents/[id]` | `/dashboard/documents`, `/dashboard/fichiers/doc/[id]` | migré |
 | Statistiques | `/statistiques` | (nouveau) | migré |
 | Supervision | `/supervision` | (nouveau) | migré |
 | Espace fondateur | `/fondateur` | `/dashboard/fondateur` | à faire |
@@ -106,9 +108,9 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   `src/lib/components/aumatly/surfaces.ts`.
 - **Éléments de chatbot retirés de l'interface** (le moteur d'IA reste) : Notes, Espace de travail (modèles,
   connaissances, prompts, outils), Playground, Automatisations et Calendrier d'Open WebUI, panneau d'administration,
-  onglets de réglages du chatbot, aide d'Open WebUI. Un prestataire n'a plus d'onglet « Nouvelle conversation », ni
-  sélecteur de modèle, ni suggestions de discussion, ni section de conversations : l'assistant de discussion reste
-  l'outil du fondateur (équipe d'agents).
+  onglets de réglages du chatbot, aide et notes de version d'Open WebUI. Plus personne, fondateur compris, n'a
+  d'onglet « Nouvelle conversation », de sélecteur de modèle, de suggestions de discussion ni de section de
+  conversations : l'adresse `/` ouvre l'accueil. Le moteur d'IA et les agents restent, appelés par les pages métier.
 - **Pages migrées** (API v1 + page + tests + redirection de l'ancienne adresse par la porte d'entrée) : fiche
   (réponse avec brouillon enregistré tout seul, rédaction par l'agent, modèles, envoi Mariages.net / e-mail /
   messagerie, réponse du client reçue ailleurs, modification du profil, nouveau devis depuis le catalogue,
@@ -117,8 +119,24 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   (annuaire, recherche, statut, import CSV ou Excel). La recherche de la barre latérale porte sur l'espace du
   prestataire (clients, devis, tâches, prestations, réglages) au lieu des conversations du chatbot.
 - **Reste dans l'ancienne interface** (liens « Activité » encore vers `/dashboard/…`, retirés à leur migration) :
-  e-mails, agenda, devis et contrats (catalogue, modèles, contrats), tableur, fichiers et documents, connexions,
-  paramètres (profil, équipe, abonnement, IA…), notifications, rapports, export, aide, espace fondateur.
+  agenda, devis et contrats (catalogue, modèles, contrats), tableur, connexions, paramètres (profil, équipe,
+  abonnement, IA…), notifications, rapports, export, aide, espace fondateur.
+- **E-mails** (`/emails`, soir) : activité des 30 derniers jours, tri par catégorie, « à vérifier », recherche,
+  lecture d'un e-mail (Gmail, lecture seule), requalification (« demande » crée la fiche, sans doublon) et
+  actualisation ; rien n'est envoyé, archivé ni supprimé dans Gmail.
+- **Fichiers** (`/fichiers`, soir) : le Google Drive de l'espace (dossiers, recherche, aperçu), création d'un
+  dossier, document ou tableur, renommage, suppression (définitive dans Google Drive, comme l'ancienne page) et
+  actualisation de l'index. Un document Google s'ouvre dans Aumatly ; un tableur s'ouvre encore dans Google, jusqu'à
+  la page Tableur.
+- **Documents** (`/documents/[id]`, soir) : un document Google du Drive de l'équipe (ou le document Aumatly relié)
+  s'ouvre et s'écrit dans Aumatly, s'enregistre dans Google Docs (le texte remplace celui du document, comme
+  l'ancienne page ; la mise en forme Google n'est pas conservée, ce qui est désormais dit à l'écran), s'imprime ou se
+  télécharge ; rédaction par l'IA en direct (modèles Devis, Contrat…, route `/api/documents/ai` tracée par
+  `runAgent`), rien n'entre dans le document sans un clic. Les boutons gras, italique et titres de l'ancien éditeur
+  ne sont pas repris : ils ne changeaient que l'affichage et n'étaient jamais enregistrés.
+- **Tableur** : l'API v1 (`/api/aumatly/v1/tableur`) reprend toute la logique de l'ancienne page (tableaux,
+  propositions, modèles, création, renommage, corbeille, ouverture et enregistrement du classeur, onglets d'Aumatly en
+  lecture seule). La page attend l'accord du fondateur pour ajouter l'éditeur Univer (libre, déjà utilisé par
+  l'ancienne interface) au build de la nouvelle.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
-  la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration) ;
-  le fondateur garde l'assistant de discussion (équipe d'agents) avec son sélecteur de modèles.
+  la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

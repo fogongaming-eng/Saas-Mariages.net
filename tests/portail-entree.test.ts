@@ -57,7 +57,10 @@ test('porte d’entrée : l’ancien accueil mène au nouveau, rien d’autre n�
   assert.equal(redirectionMigree('/dashboard/emails?categorie=demande&jour=2026-12-08'), '/emails?categorie=demande&jour=2026-12-08');
   assert.equal(redirectionMigree('/dashboard/fichiers'), '/fichiers');
   assert.equal(redirectionMigree('/dashboard/bibliotheque'), '/fichiers');
-  assert.equal(redirectionMigree('/dashboard/fichiers/doc/abc'), null, 'éditeur de document pas encore migré');
+  assert.equal(redirectionMigree('/dashboard/documents'), '/documents');
+  assert.equal(redirectionMigree('/dashboard/fichiers/doc/1AbCdEfGhIjK_-9'), '/documents/1AbCdEfGhIjK_-9');
+  assert.equal(redirectionMigree('/dashboard/fichiers/doc/abc'), null, 'identifiant invalide : pas de redirection');
+  assert.equal(redirectionMigree('/dashboard/fichiers/sheet/1AbCdEfGhIjK_-9'), null, 'tableur pas encore migré');
   assert.equal(redirectionMigree('/dashboard/tableur'), null, 'module pas encore migré');
   assert.equal(redirectionMigree('/accueil'), null);
 });
