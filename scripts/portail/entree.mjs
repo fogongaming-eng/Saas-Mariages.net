@@ -46,13 +46,29 @@ export function aiguiller(chemin) {
   return 'openwebui';
 }
 
-/** L'ancien accueil est migré : `/dashboard` mène à `/accueil` (requête gardée, sans le marqueur `_rsc` de Next.js). */
+/**
+ * Pages de l'ancienne interface déjà migrées dans la nouvelle (refonte du 8 déc. 2026) : leur ancienne adresse mène à
+ * la nouvelle page, jamais à l'ancienne. Une page s'ajoute ici quand sa version nouvelle fait tout ce que faisait
+ * l'ancienne. Les envois de formulaires (POST des actions serveur) ne sont pas concernés.
+ */
+const PAGES_MIGREES = [
+  [/^\/dashboard\/?$/, '/accueil'],
+  [/^\/dashboard\/demandes\/?$/, '/demandes'],
+  [/^\/dashboard\/demandes\/nouvelle\/?$/, '/demandes/nouvelle'],
+  [/^\/dashboard\/demandes\/(\d+)\/?$/, '/demandes/$1'],
+  [/^\/dashboard\/(?:agenda\/)?taches\/?$/, '/taches'],
+  [/^\/dashboard\/(?:clients|couples)\/?$/, '/clients'],
+  [/^\/dashboard\/(?:clients|couples)\/(\d+)\/?$/, '/demandes/$1'],
+];
+
+/** Nouvelle adresse d'une page migrée (requête gardée, sans le marqueur `_rsc` de Next.js), sinon `null`. */
 export function redirectionMigree(url) {
   const adresse = new URL(url, 'http://porte.local');
-  if (!/^\/dashboard\/?$/.test(adresse.pathname)) return null;
+  const migration = PAGES_MIGREES.find(([motif]) => motif.test(adresse.pathname));
+  if (!migration) return null;
   adresse.searchParams.delete('_rsc');
   const requete = adresse.searchParams.toString();
-  return `/accueil${requete ? `?${requete}` : ''}`;
+  return `${adresse.pathname.replace(migration[0], migration[1])}${requete ? `?${requete}` : ''}`;
 }
 
 /** Une navigation de page (on peut rediriger vers la connexion), par opposition à un appel d'API ou à un fichier. */

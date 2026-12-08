@@ -45,7 +45,16 @@ test('porte d’entrée : l’ancien accueil mène au nouveau, rien d’autre n�
   assert.equal(redirectionMigree('/dashboard'), '/accueil');
   assert.equal(redirectionMigree('/dashboard/?bienvenue=1'), '/accueil?bienvenue=1');
   assert.equal(redirectionMigree('/dashboard?_rsc=abc12'), '/accueil');
-  assert.equal(redirectionMigree('/dashboard/demandes'), null);
+  assert.equal(redirectionMigree('/dashboard/demandes'), '/demandes');
+  assert.equal(redirectionMigree('/dashboard/demandes/nouvelle'), '/demandes/nouvelle');
+  assert.equal(redirectionMigree('/dashboard/demandes/42?_rsc=x1'), '/demandes/42');
+  assert.equal(redirectionMigree('/dashboard/taches?portee=equipe&tache=7'), '/taches?portee=equipe&tache=7');
+  assert.equal(redirectionMigree('/dashboard/agenda/taches'), '/taches');
+  assert.equal(redirectionMigree('/dashboard/demandes/42/devis'), null, 'sous-page inconnue : pas de redirection devinée');
+  assert.equal(redirectionMigree('/dashboard/clients'), '/clients');
+  assert.equal(redirectionMigree('/dashboard/clients/12'), '/demandes/12', 'un client s’ouvre dans sa fiche');
+  assert.equal(redirectionMigree('/dashboard/couples/12'), '/demandes/12');
+  assert.equal(redirectionMigree('/dashboard/emails'), null, 'module pas encore migré');
   assert.equal(redirectionMigree('/accueil'), null);
 });
 

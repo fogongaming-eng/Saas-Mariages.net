@@ -1,0 +1,124 @@
+# Refonte : une seule application, Aumatly
+
+> Mission du fondateur du 8 déc. 2026 : abandonner complètement l'ancienne interface et faire d'Open WebUI le socle
+> technique et visuel d'Aumatly, sans jamais en faire le produit. Ce document tient le diagnostic, l'architecture
+> cible et l'avancement, étape par étape. Point de sauvegarde avant la refonte : branche GitHub
+> `sauvegarde/2026-12-08-avant-refonte` (commit `46fcd6d`) ; interface : étiquette `aumatly-avant-refonte-2026-12-08`
+> du fork (`eeac7fc`).
+
+## 1. Diagnostic
+
+### Les deux applications
+
+| | Ancienne interface | Nouvelle interface |
+| --- | --- | --- |
+| Code | Next.js : `app/(app)/dashboard` (47 pages, dont 9 simples redirections), composants `components/app` (9 400 lignes), actions serveur `app/(app)/dashboard/**/actions.ts` | Fork d'Open WebUI 0.13.4 (Svelte) : pages `src/lib/components/aumatly/pages`, magasins `src/lib/stores/aumatly.ts`, client d'API `src/lib/apis/aumatly` |
+| Données | Services `lib/*` appelés directement par les pages | API JSON `app/api/aumatly/v1/*` (10 routes) au-dessus des mêmes services `lib/*` |
+| Navigation | `components/app/navigation.ts` : 8 entrées, « Paramètres » à 9 onglets, « Espace fondateur » | Barre latérale d'Open WebUI : éléments épinglés, section « Activité », « Discussions » en bas |
+| Adresse | http://localhost:3000 | http://localhost:8080 (porte d'entrée `scripts/portail/entree.mjs`) |
+
+### Pourquoi on a l'impression de naviguer entre deux applications
+
+1. **La porte d'entrée sert les deux applications sous la même adresse.** Toute page `/dashboard/*` de l'ancienne
+   interface passe par la porte (`VERS_NEXT`) et s'affiche avec son propre menu, ses propres couleurs.
+2. **La nouvelle interface renvoie vers l'ancienne à 22 endroits** : les sept modules de la section « Activité »
+   (E-mails, Agenda, Tâches, Devis et contrats, Tableur, Fichiers, Espace fondateur), « Nouvelle demande »,
+   « Répondre » et « Faire un devis » (ancienne fiche), « Ouvrir dans l'ancienne interface », les tâches et les
+   notifications de l'accueil, les connexions, la fiche d'activité, l'onglet « Aumatly » des réglages.
+3. **Le compte fondateur a le rôle administrateur d'Open WebUI** : il voit l'outil de chatbot entier. L'espace de
+   travail (modèles, connaissances, prompts, outils, compétences : d'où « No models yet » et « Items you create or that
+   are shared with you will appear here »), le playground, le panneau d'administration, les réglages propres au chat
+   (interface, personnalisation, audio, conversations archivées, raccourcis, 21 onglets d'administration).
+4. **Des modules d'Open WebUI gardés parce qu'ils existaient** : Notes, recherche des conversations, menu utilisateur
+   (documentation, nouveautés, raccourcis clavier, utilisateurs actifs, statut).
+5. **Surfaces** : le thème d'origine d'Open WebUI est fait pour un chat (une colonne de messages, peu de blocs). Les
+   listes, champs de recherche, menus et panneaux d'Aumatly reposent sur le même fond que la page.
+6. **Accent** : le bleu d'Open WebUI (pastilles, compteurs, focus, liens, interrupteurs) au lieu de la couleur du logo
+   (`#5e2450`, violet prune).
+
+## 2. Architecture cible
+
+### Une seule navigation, par besoin du prestataire
+
+```
+Aumatly                               (logo, notifications)
++ Nouvelle demande                    action principale
+  Rechercher                          demandes, clients
+────────────
+  Accueil                             tableau de bord
+  Demandes                            suivi des demandes
+  Clients                             clients et prospects
+  Statistiques
+  Supervision                         propriétaire de l'espace : agents IA de l'espace
+Activité
+  E-mails · Agenda · Tâches · Devis et contrats · Documents
+  Équipe d'agents · Espace fondateur  fondateur seulement
+Discussions                           conversations clients, la plus récente en haut
+────────────
+  (compte)  Paramètres · Connexions · Aide · Déconnexion
+```
+
+### Ce qu'on garde, récupère, adapte, remplace ou retire
+
+| Élément | Décision |
+| --- | --- |
+| Barre latérale, onglets de page, menus, listes, tableaux, graphiques, cartes de fichiers, fenêtres d'Open WebUI | **Conservé** : socle de toutes les pages |
+| Logique métier de l'ancien SaaS (`lib/*` : demandes, brouillons IA, envoi, devis, tâches, clients, connexions, profil) | **Récupéré** tel quel, exposé par l'API v1 (zod, filtre par espace, tests) |
+| Pages de l'ancienne interface | **Remplacées** une à une par une page Aumatly sur les composants d'Open WebUI ; l'ancienne reste dans le code jusqu'à la fin de la migration (retour arrière), mais plus aucun lien n'y mène depuis la nouvelle interface |
+| Conversation avec l'équipe d'agents (fondateur) | **Adapté** : réservée au fondateur, présentée comme « Équipe d'agents », pas comme un catalogue de modèles |
+| Thème | **Adapté** : gris d'Open WebUI gardés, bleu remplacé par l'échelle de la couleur du logo, surfaces hiérarchisées |
+| Espace de travail, playground, panneau d'administration, réglages du chat, Notes, documentation et nouveautés d'Open WebUI | **Retiré de l'interface** (le moteur IA et ses réglages techniques restent, hors de la navigation) |
+
+### Correspondance des pages
+
+| Besoin | Page Aumatly | Remplace | Étape |
+| --- | --- | --- | --- |
+| Tableau de bord | `/accueil` | `/dashboard`, `/dashboard/rapports`, `/dashboard/notifications` | migré (rapports, notifications : à faire) |
+| Suivi des demandes | `/demandes` | `/dashboard/demandes` | migré |
+| Fiche, réponse assistée, devis | `/demandes/[id]` | `/dashboard/demandes/[id]`, `/dashboard/clients/[id]` | migré |
+| Nouvelle demande | `/demandes/nouvelle` | `/dashboard/demandes/nouvelle` | migré |
+| Clients et prospects | `/clients` (un client s'ouvre dans sa fiche `/demandes/[id]`) | `/dashboard/clients`, `/dashboard/couples` | migré |
+| Tâches | `/taches` | `/dashboard/taches`, `/dashboard/agenda/taches` | migré |
+| Devis et contrats | `/devis` | `/dashboard/tarifs`, `/dashboard/contrats` | à faire |
+| Connexions | `/connexions` | `/dashboard/automatisations` | à faire |
+| Paramètres | `/parametres` | `/dashboard/parametres`, profil, modèles, équipe, abonnement, export, journal, compte, IA | à faire |
+| E-mails | `/emails` | `/dashboard/emails` | à faire |
+| Agenda | `/agenda` | `/dashboard/agenda` | à faire |
+| Documents | `/documents` | `/dashboard/fichiers`, `/dashboard/documents`, `/dashboard/tableur` | à faire |
+| Statistiques | `/statistiques` | (nouveau) | migré |
+| Supervision | `/supervision` | (nouveau) | migré |
+| Espace fondateur | `/fondateur` | `/dashboard/fondateur` | à faire |
+| Aide | `/aide` | `/dashboard/aide` | à faire |
+
+Ordre de migration : le cœur du métier d'abord (fiche : répondre et faire un devis ; nouvelle demande ; clients ;
+tâches ; devis et contrats ; connexions ; paramètres), puis e-mails, agenda, documents, espace fondateur, aide.
+Chaque page migrée : API v1 + page + tests + redirection de l'ancienne adresse vers la nouvelle par la porte d'entrée.
+
+## 3. Avancement
+
+Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
+
+### 8 décembre 2026
+
+- **Socle visuel** : accent violet issu du logo (`#5e2450`, échelle `marque` 50–950 en oklch, teinte 338°) ; le bleu
+  d'Open WebUI (blue, sky, indigo) est redirigé vers cette échelle dans `src/tailwind.css` du fork. Surfaces graduées
+  (fond, panneaux, cartes, champs) et états (survol, choisi, focus, désactivé, chargement, erreur) dans
+  `src/lib/components/aumatly/surfaces.ts`.
+- **Éléments de chatbot retirés de l'interface** (le moteur d'IA reste) : Notes, Espace de travail (modèles,
+  connaissances, prompts, outils), Playground, Automatisations et Calendrier d'Open WebUI, panneau d'administration,
+  onglets de réglages du chatbot, aide d'Open WebUI. Un prestataire n'a plus d'onglet « Nouvelle conversation », ni
+  sélecteur de modèle, ni suggestions de discussion, ni section de conversations : l'assistant de discussion reste
+  l'outil du fondateur (équipe d'agents).
+- **Pages migrées** (API v1 + page + tests + redirection de l'ancienne adresse par la porte d'entrée) : fiche
+  (réponse avec brouillon enregistré tout seul, rédaction par l'agent, modèles, envoi Mariages.net / e-mail /
+  messagerie, réponse du client reçue ailleurs, modification du profil, nouveau devis depuis le catalogue,
+  suppression, ajout à Google Agenda), nouvelle demande (formulaire ou e-mail collé), tâches (les miennes ou
+  l'équipe, création, terminer, modifier, confier, retours, suppression avec annulation), clients et prospects
+  (annuaire, recherche, statut, import CSV ou Excel). La recherche de la barre latérale porte sur l'espace du
+  prestataire (clients, devis, tâches, prestations, réglages) au lieu des conversations du chatbot.
+- **Reste dans l'ancienne interface** (liens « Activité » encore vers `/dashboard/…`, retirés à leur migration) :
+  e-mails, agenda, devis et contrats (catalogue, modèles, contrats), tableur, fichiers et documents, connexions,
+  paramètres (profil, équipe, abonnement, IA…), notifications, rapports, export, aide, espace fondateur.
+- **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
+  la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration) ;
+  le fondateur garde l'assistant de discussion (équipe d'agents) avec son sélecteur de modèles.

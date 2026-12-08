@@ -67,6 +67,9 @@ arrêt d'urgence global (`AGENTS_DISABLED`). Les garde-fous se relâchent par pr
    `dropdown-menu.tsx` restent les versions fournies par le fondateur (animations comprises), avec trois ajouts
    seulement : icônes alignées dans les boutons, variantes d'état du badge (success, warning, muted) et badge rendu
    en `<span>`. Toute page vérifiée sur ordinateur (1366 px) et sur téléphone (390 px) sans débordement horizontal.
+   Nouvelle interface (fork Open WebUI, décision du fondateur du 8 déc. 2026) : accent issu du logo (violet
+   `#5e2450`, échelle `marque` de `src/tailwind.css`), jamais le bleu d'Open WebUI ; surfaces et états dans
+   `src/lib/components/aumatly/surfaces.ts`.
 
 
 

@@ -710,3 +710,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   seule dans le navigateur (l'ancienne en recours) ; « Continuer avec Google » lancé depuis le portail y revient
   (`origineRetourPortail`, origine revérifiée). Interface : listes sans sous-catégories de période, Répondu et Perdu
   plus sombres.
+- 2026-12-08 (après-midi) — Refonte : abandon progressif de l'ancienne interface (`docs/REFONTE_INTERFACE_AUMATLY.md`).
+  Accent violet du logo à la place du bleu d'Open WebUI ; éléments de chatbot retirés (notes, espace de travail,
+  playground, administration ; plus d'assistant ni d'onglet « Nouvelle conversation » pour un prestataire). Migrés
+  dans la nouvelle interface, avec API v1, tests PGlite et redirection des anciennes adresses : fiche (réponse,
+  brouillon, modèles, envoi, devis du catalogue, profil, suppression, Google Agenda), nouvelle demande, tâches,
+  clients, recherche de l'espace. Restent dans l'ancienne : e-mails, agenda, devis et contrats, documents,
+  connexions, paramètres, aide.
