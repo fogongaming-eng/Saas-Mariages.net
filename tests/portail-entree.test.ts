@@ -54,7 +54,8 @@ test('porte d’entrée : l’ancien accueil mène au nouveau, rien d’autre n�
   assert.equal(redirectionMigree('/dashboard/clients'), '/clients');
   assert.equal(redirectionMigree('/dashboard/clients/12'), '/demandes/12', 'un client s’ouvre dans sa fiche');
   assert.equal(redirectionMigree('/dashboard/couples/12'), '/demandes/12');
-  assert.equal(redirectionMigree('/dashboard/emails'), null, 'module pas encore migré');
+  assert.equal(redirectionMigree('/dashboard/emails?categorie=demande&jour=2026-12-08'), '/emails?categorie=demande&jour=2026-12-08');
+  assert.equal(redirectionMigree('/dashboard/tableur'), null, 'module pas encore migré');
   assert.equal(redirectionMigree('/accueil'), null);
 });
 
