@@ -54,8 +54,8 @@ test('navigateur : la nouvelle interface quand elle et l’application réponden
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.deepEqual(ouverts, [], 'portail prêt avant l’application : on attend l’application');
   finApp(true);
-  assert.equal(await attente, 'http://localhost:8080');
-  assert.deepEqual(ouverts, ['http://localhost:8080']);
+  assert.equal(await attente, 'http://localhost:8080/accueil', 'la nouvelle interface s’ouvre sur l’accueil, pas sur l’assistant');
+  assert.deepEqual(ouverts, ['http://localhost:8080/accueil']);
 });
 
 test('navigateur : portail en échec ou refusé (ADMIN_EMAILS vide) → l’ancienne interface ; application muette → rien', async () => {

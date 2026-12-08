@@ -45,14 +45,15 @@ export function envEquipe(env = process.env) {
 }
 
 /**
- * Ouvre le navigateur une seule fois, quand l'application répond : sur le portail s'il a démarré, sinon sur
- * l'ancienne interface (rien n'est perdu : elle reste là). Renvoie l'adresse ouverte, ou null.
+ * Ouvre le navigateur une seule fois, quand l'application répond : sur l'accueil du portail s'il a démarré (jamais sur
+ * la discussion de l'assistant, refonte du 8 déc. 2026), sinon sur l'ancienne interface (rien n'est perdu : elle reste
+ * là). Renvoie l'adresse ouverte, ou null.
  * @param {{ appPrete: Promise<boolean>, portail: Promise<{ adresse: string | null } | null>, app: string, ouvrir: (adresse: string) => void }} input
  */
 export async function ouvrirAuBonEndroit({ appPrete, portail, app, ouvrir }) {
   const [prete, resultat] = await Promise.all([appPrete, portail.catch(() => null)]);
   if (!prete) return null;
-  const adresse = resultat?.adresse || app;
+  const adresse = resultat?.adresse ? `${resultat.adresse.replace(/\/$/, '')}/accueil` : app;
   ouvrir(adresse);
   return adresse;
 }
