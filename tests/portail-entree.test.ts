@@ -67,6 +67,9 @@ test('porte d’entrée : l’ancien accueil mène au nouveau, rien d’autre n�
   assert.equal(redirectionMigree('/dashboard/tableur?id=../x'), '/tableur', 'identifiant invalide : la liste');
   assert.equal(redirectionMigree('/dashboard/agenda?mois=2027-06&vue=semaine&date=2027-06-12'), '/agenda?mois=2027-06&vue=semaine&date=2027-06-12');
   assert.equal(redirectionMigree('/dashboard/agenda/taches'), '/taches', 'les tâches restent à leur page');
+  assert.equal(redirectionMigree('/dashboard/tarifs'), '/devis');
+  assert.equal(redirectionMigree('/dashboard/contrats'), '/devis?onglet=contrats');
+  assert.equal(redirectionMigree('/dashboard/contrats?_rsc=1&tri=date'), '/devis?onglet=contrats&tri=date');
   assert.equal(redirectionMigree('/accueil'), null);
 });
 
@@ -166,7 +169,7 @@ test('porte d’entrée : de bout en bout avec un faux Aumatly et un faux OpenWe
 
   await t.test('comptes, API métier et anciennes pages vont à Aumatly ; l’ancien accueil au nouveau', async () => {
     assert.equal((await appeler(port, '/api/aumatly/v1/demandes', { entetes: bon })).corps, 'next:/api/aumatly/v1/demandes');
-    assert.equal((await appeler(port, '/dashboard/tarifs', { entetes: bon })).corps, 'next:/dashboard/tarifs');
+    assert.equal((await appeler(port, '/dashboard/parametres', { entetes: bon })).corps, 'next:/dashboard/parametres');
     const accueil = await appeler(port, '/dashboard', { entetes: bon });
     assert.equal(accueil.statut, 302);
     assert.equal(accueil.entetes.location, '/accueil');

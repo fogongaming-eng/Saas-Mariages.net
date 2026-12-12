@@ -66,6 +66,8 @@ const PAGES_MIGREES = [
   [/^\/dashboard\/tableur\/?$/, '/tableur'],
   [/^\/dashboard\/fichiers\/sheet\/([A-Za-z0-9_-]{10,200})\/?$/, '/tableur/$1'],
   [/^\/dashboard\/agenda\/?$/, '/agenda'],
+  [/^\/dashboard\/tarifs\/?$/, '/devis'],
+  [/^\/dashboard\/contrats\/?$/, '/devis?onglet=contrats'],
 ];
 // L'ancien Tableur ouvrait un tableau par `?id=` (et la liste par `?liste=1`) : la nouvelle page a une adresse par tableau.
 const ID_TABLEAU = /^[A-Za-z0-9_-]{10,200}$/;
@@ -84,7 +86,7 @@ export function redirectionMigree(url) {
     if (tableau && ID_TABLEAU.test(tableau)) chemin = `/tableur/${tableau}`;
   }
   const requete = adresse.searchParams.toString();
-  return `${chemin}${requete ? `?${requete}` : ''}`;
+  return `${chemin}${requete ? `${chemin.includes('?') ? '&' : '?'}${requete}` : ''}`;
 }
 
 /** Une navigation de page (on peut rediriger vers la connexion), par opposition à un appel d'API ou à un fichier. */

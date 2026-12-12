@@ -732,3 +732,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
 - 2026-12-12 — Refonte, suite : agenda migré dans la nouvelle interface (`/agenda` : vues mois, semaine et jour,
   mariages et conflits de date, dates bloquées créées et libérées, événements Google Agenda créés, modifiés et
   supprimés, anciennes adresses reprises), avec API v1 et tests PGlite.
+- 2026-12-12 — Refonte, suite : devis et contrats migrés dans la nouvelle interface (`/devis` : bibliothèque de
+  prestations créée, modifiée, dupliquée et retirée, formules, options et fichiers joints dans Google Drive, prix
+  relus dans l'onglet Tarifs ; contrats : devis préparés et signés, « Le client a signé », acompte reçu), avec API v1,
+  tests PGlite et redirection de `/dashboard/tarifs` et `/dashboard/contrats`.

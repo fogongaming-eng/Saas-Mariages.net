@@ -37,7 +37,7 @@ test('recherche du portail : résultats de l’espace seulement, liens vers la n
     assert.deepEqual(parType('client').map((r) => [r.titre, r.lien]), [['Léa et Hugo', `/demandes/${lea.id}`]]);
     assert.equal(parType('devis')[0]?.lien, `/demandes/${lea.id}`);
     assert.equal(parType('tache')[0]?.lien, `/taches?portee=equipe&tache=${tache.id}`);
-    assert.equal(parType('prestation').length, 1);
+    assert.deepEqual(parType('prestation').map((r) => r.lien), ['/devis'], 'la bibliothèque de la nouvelle page Devis et contrats');
     assert.equal(resultats.some((r) => r.titre === 'Léa et Paul'), false, 'jamais un client d’un autre espace');
   });
 

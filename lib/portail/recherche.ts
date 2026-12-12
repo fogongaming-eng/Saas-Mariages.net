@@ -51,12 +51,12 @@ export async function rechercher(contexte: Pick<ContexteEquipe, 'team' | 'user'>
       })),
       ...devis.map((d): Resultat => ({
         type: 'devis', titre: `Devis n° ${d.id}${d.client ? ` · ${d.client}` : ''}`, detail: euros(d.total),
-        lien: d.leadId ? `/demandes/${d.leadId}` : '/dashboard/tarifs', etat: d.statut,
+        lien: d.leadId ? `/demandes/${d.leadId}` : '/devis?onglet=contrats', etat: d.statut,
       })),
       ...taches.map((t): Resultat => ({
         type: 'tache', titre: t.titre, detail: null, lien: `/taches?portee=equipe&tache=${t.id}`, etat: t.statut === 'terminee' ? 'Terminée' : 'À faire',
       })),
-      ...prestations.map((p): Resultat => ({ type: 'prestation', titre: p.nom, detail: `${euros(p.prix)} / ${p.unite}`, lien: '/dashboard/tarifs' })),
+      ...prestations.map((p): Resultat => ({ type: 'prestation', titre: p.nom, detail: `${euros(p.prix)} / ${p.unite}`, lien: '/devis' })),
       ...reglages.map((r): Resultat => ({ type: 'reglage', titre: r.title, detail: r.description, lien: r.href })),
     ],
   };

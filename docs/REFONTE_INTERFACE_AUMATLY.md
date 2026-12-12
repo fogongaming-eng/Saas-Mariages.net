@@ -79,7 +79,7 @@ Discussions                           conversations clients, la plus récente en
 | Nouvelle demande | `/demandes/nouvelle` | `/dashboard/demandes/nouvelle` | migré |
 | Clients et prospects | `/clients` (un client s'ouvre dans sa fiche `/demandes/[id]`) | `/dashboard/clients`, `/dashboard/couples` | migré |
 | Tâches | `/taches` | `/dashboard/taches`, `/dashboard/agenda/taches` | migré |
-| Devis et contrats | `/devis` | `/dashboard/tarifs`, `/dashboard/contrats` | à faire |
+| Devis et contrats | `/devis` (onglets Prestations et Contrats) | `/dashboard/tarifs`, `/dashboard/contrats` | migré |
 | Connexions | `/connexions` | `/dashboard/automatisations` | à faire |
 | Paramètres | `/parametres` | `/dashboard/parametres`, profil, modèles, équipe, abonnement, export, journal, compte, IA | à faire |
 | E-mails | `/emails` | `/dashboard/emails` | migré |
@@ -119,8 +119,8 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   (annuaire, recherche, statut, import CSV ou Excel). La recherche de la barre latérale porte sur l'espace du
   prestataire (clients, devis, tâches, prestations, réglages) au lieu des conversations du chatbot.
 - **Reste dans l'ancienne interface** (liens « Activité » encore vers `/dashboard/…`, retirés à leur migration) :
-  devis et contrats (catalogue, modèles, contrats), connexions, paramètres (profil, équipe, abonnement, IA…),
-  notifications, rapports, export, aide, espace fondateur.
+  connexions, paramètres (profil, modèles de réponse, équipe, abonnement, IA…), notifications, rapports, export,
+  aide, espace fondateur.
 - **E-mails** (`/emails`, soir) : activité des 30 derniers jours, tri par catégorie, « à vérifier », recherche,
   lecture d'un e-mail (Gmail, lecture seule), requalification (« demande » crée la fiche, sans doublon) et
   actualisation ; rien n'est envoyé, archivé ni supprimé dans Gmail.
@@ -154,5 +154,11 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   ou mariage écrits dans le Google Agenda choisi (clé d'idempotence), date bloquée enregistrée dans Aumatly. Un
   événement s'ouvre dans le panneau latéral : la demande du mariage, la date à libérer, l'événement Google à modifier
   (invités et description gardés) ou supprimer. Les anciennes adresses (`?mois`, `?vue`, `?date`) sont reprises.
+- **Devis et contrats** (`/devis`, 12 déc.) : la bibliothèque de prestations (prix du prestataire, jamais de l'IA ;
+  catégories, unités, TVA, durée, quantité proposée, formules, options, conditions, images et documents envoyés
+  dans Google Drive « Aumatly › Prestations ») se crée, se modifie, se duplique et se retire (propriétaire seulement) ;
+  l'onglet Tarifs du tableur Aumatly est relu à l'ouverture. L'onglet Contrats reprend l'ancienne page : devis
+  préparés et signés, montant signé, « Le client a signé » (la demande passe signée avec le montant du devis, les
+  relances s'arrêtent) et l'acompte reçu, saisi par le prestataire. Anciennes adresses redirigées.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).
