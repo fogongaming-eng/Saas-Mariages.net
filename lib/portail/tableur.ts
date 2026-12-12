@@ -18,13 +18,15 @@ import { WorkbookConflictError, loadWorkbook, saveWorkbook, workbookModifiedTime
 import { SOURCE_LABELS } from '@/lib/sheets/sources';
 import {
   TableError, acceptProposal, createTable, createTemplate, declineProposal, deleteTemplate, listTables, listTemplates, managedTableSheetIds,
-  prefillSources, renameTable, sourceCounts, syncManagedTables, tableProposals, trashTable, type Prefill,
+  prefillSources, renameTable, sourceCounts, syncManagedTables, tableProposals, trashTable, updateTemplate, type Prefill,
 } from '@/lib/sheets/tables';
 
 // Tableur dans la nouvelle interface (refonte du 8 déc. 2026, remplace /dashboard/tableur) : les tableaux Google de
 // l'espace (le tableur Aumatly, les tableaux tenus à jour, les autres), leur création, leur renommage et leur mise à la
 // corbeille, et l'éditeur : le classeur s'ouvre ici et chaque modification est enregistrée dans Google Sheets. Les
 // onglets tenus par Aumatly restent en lecture seule. Même logique que l'ancienne page (lib/sheets, lib/google).
+// Décision du fondateur (8 déc. 2026) : aucun tableau prérempli ni ouvert d'office ; un nouveau tableau part vierge ou
+// d'un modèle (les siens, qu'il crée depuis l'éditeur, modifie et supprime, ou une source d'Aumatly au même rang).
 
 const ID_TABLEUR = /^[A-Za-z0-9_-]{10,200}$/;
 // Tableur d'essai des tests de bout en bout (E2E_FIXTURES=1 seulement), comme l'ancienne page.
@@ -42,21 +44,11 @@ function echec(cause: unknown, repli: string): string {
 export async function listerTableaux(contexte: Pick<ContexteEquipe, 'team' | 'role'>) {
   const teamId = contexte.team.id;
   const liste = await listTables(teamId);
-  if (!liste.linked) return { relie: false as const, tableaux: [], propositions: [], sources: [], modeles: [], parDefaut: null, gerer: contexte.role === 'owner', avis: liste.notice };
+  // Les modèles sont ceux de l'espace : consultables et modifiables même avant la liaison Google.
+  if (!liste.linked) return { relie: false as const, tableaux: [], propositions: [], sources: [], modeles: await listTemplates(teamId), gerer: contexte.role === 'owner', avis: liste.notice };
   const compteurs = await sourceCounts(teamId);
-  const [propositions, sources, modeles, classeurs] = await Promise.all([
-    tableProposals(teamId, compteurs), prefillSources(teamId, compteurs), listTemplates(teamId), googleSheetsForTeam(teamId),
-  ]);
-  return {
-    relie: true as const,
-    tableaux: liste.tables,
-    propositions,
-    sources,
-    modeles,
-    parDefaut: classeurs[0]?.spreadsheetId ?? null,
-    gerer: contexte.role === 'owner',
-    avis: liste.notice,
-  };
+  const [propositions, sources, modeles] = await Promise.all([tableProposals(teamId, compteurs), prefillSources(teamId, compteurs), listTemplates(teamId)]);
+  return { relie: true as const, tableaux: liste.tables, propositions, sources, modeles, gerer: contexte.role === 'owner', avis: liste.notice };
 }
 
 /** Le classeur prêt pour l'éditeur (format Univer), après une mise à jour rapide des onglets tenus par Aumatly. */
@@ -90,6 +82,8 @@ export const enregistrementSchema = z.object({
   snapshot: z.custom<UniverWorkbook>((valeur) => typeof valeur === 'object' && valeur !== null && Array.isArray((valeur as UniverWorkbook).sheetOrder)),
   formulas: z.record(z.string(), z.array(z.array(z.string()))).default({}),
   empreinte: z.string().max(64).nullable().optional(),
+  // Aperçu seulement : l'empreinte du contenu affiché à l'ouverture, sans rien envoyer à Google (repère de l'éditeur).
+  apercu: z.boolean().optional(),
 });
 
 const empreinteDe = (feuilles: unknown) => createHash('sha256').update(JSON.stringify(feuilles)).digest('hex').slice(0, 40);
@@ -103,7 +97,9 @@ export async function enregistrerTableau(contexte: Pick<ContexteEquipe, 'team'>,
   const prepare = WorkbookPayloadSchema.safeParse(payloadFromSnapshot(entree.snapshot, entree.formulas, entree.spreadsheetId, entree.revision, entree.knownSheetIds));
   if (!prepare.success) return { ok: false as const, erreur: prepare.error.issues[0]?.message ?? 'Le contenu du tableur est invalide.', statut: 400 };
   const empreinte = empreinteDe(prepare.data.sheets);
-  if (entree.empreinte && entree.empreinte === empreinte) return { ok: true as const, inchange: true, empreinte, revision: entree.revision, enregistreLe: null, onglets: [] };
+  if (entree.apercu || (entree.empreinte && entree.empreinte === empreinte)) {
+    return { ok: true as const, inchange: true, empreinte, revision: entree.revision, enregistreLe: null, onglets: [] };
+  }
   if (essai(entree.spreadsheetId)) {
     // Préparé exactement comme pour Google, sans l'envoyer.
     let suivant = 1_000;
@@ -195,6 +191,15 @@ export async function creerModele(contexte: Pick<ContexteEquipe, 'team'>, entree
     return { ok: true, modele: await createTemplate(contexte.team.id, { name: entree.nom, columns: entree.colonnes }) };
   } catch (cause) {
     return { ok: false, erreur: echec(cause, 'Le modèle n’a pas pu être enregistré.'), statut: 400 };
+  }
+}
+
+/** Modifier un modèle de l'espace (nom, colonnes), depuis la liste des modèles. */
+export async function modifierModele(contexte: Pick<ContexteEquipe, 'team'>, id: number, entree: z.infer<typeof modeleSchema>): Promise<Resultat<{ modele: { id: number; name: string; columns: string[] } }>> {
+  try {
+    return { ok: true, modele: await updateTemplate(contexte.team.id, id, { name: entree.nom, columns: entree.colonnes }) };
+  } catch (cause) {
+    return { ok: false, erreur: echec(cause, 'Le modèle n’a pas pu être modifié.'), statut: cause instanceof TableError && /n’existe plus/.test(cause.message) ? 404 : 400 };
   }
 }
 

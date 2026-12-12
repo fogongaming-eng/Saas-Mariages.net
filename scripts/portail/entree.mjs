@@ -63,7 +63,11 @@ const PAGES_MIGREES = [
   [/^\/dashboard\/(?:fichiers|files|bibliotheque|librairie|drive|documents-drive)\/?$/, '/fichiers'],
   [/^\/dashboard\/documents\/?$/, '/documents'],
   [/^\/dashboard\/fichiers\/doc\/([A-Za-z0-9_-]{10,200})\/?$/, '/documents/$1'],
+  [/^\/dashboard\/tableur\/?$/, '/tableur'],
+  [/^\/dashboard\/fichiers\/sheet\/([A-Za-z0-9_-]{10,200})\/?$/, '/tableur/$1'],
 ];
+// L'ancien Tableur ouvrait un tableau par `?id=` (et la liste par `?liste=1`) : la nouvelle page a une adresse par tableau.
+const ID_TABLEAU = /^[A-Za-z0-9_-]{10,200}$/;
 
 /** Nouvelle adresse d'une page migrée (requête gardée, sans le marqueur `_rsc` de Next.js), sinon `null`. */
 export function redirectionMigree(url) {
@@ -71,8 +75,15 @@ export function redirectionMigree(url) {
   const migration = PAGES_MIGREES.find(([motif]) => motif.test(adresse.pathname));
   if (!migration) return null;
   adresse.searchParams.delete('_rsc');
+  let chemin = adresse.pathname.replace(migration[0], migration[1]);
+  if (migration[1] === '/tableur') {
+    const tableau = adresse.searchParams.get('id');
+    adresse.searchParams.delete('id');
+    adresse.searchParams.delete('liste');
+    if (tableau && ID_TABLEAU.test(tableau)) chemin = `/tableur/${tableau}`;
+  }
   const requete = adresse.searchParams.toString();
-  return `${adresse.pathname.replace(migration[0], migration[1])}${requete ? `?${requete}` : ''}`;
+  return `${chemin}${requete ? `?${requete}` : ''}`;
 }
 
 /** Une navigation de page (on peut rediriger vers la connexion), par opposition à un appel d'API ou à un fichier. */

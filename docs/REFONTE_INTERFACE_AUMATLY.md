@@ -85,7 +85,7 @@ Discussions                           conversations clients, la plus récente en
 | E-mails | `/emails` | `/dashboard/emails` | migré |
 | Agenda | `/agenda` | `/dashboard/agenda` | à faire |
 | Fichiers (Google Drive) | `/fichiers` | `/dashboard/fichiers` | migré |
-| Tableur | `/tableur` | `/dashboard/tableur` | API v1 prête ; page en attente de l'accord sur l'éditeur (Univer) |
+| Tableur | `/tableur`, `/tableur/[id]` | `/dashboard/tableur`, `/dashboard/fichiers/sheet/[id]` | migré |
 | Documents | `/documents`, `/documents/[id]` | `/dashboard/documents`, `/dashboard/fichiers/doc/[id]` | migré |
 | Statistiques | `/statistiques` | (nouveau) | migré |
 | Supervision | `/supervision` | (nouveau) | migré |
@@ -119,24 +119,34 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   (annuaire, recherche, statut, import CSV ou Excel). La recherche de la barre latérale porte sur l'espace du
   prestataire (clients, devis, tâches, prestations, réglages) au lieu des conversations du chatbot.
 - **Reste dans l'ancienne interface** (liens « Activité » encore vers `/dashboard/…`, retirés à leur migration) :
-  agenda, devis et contrats (catalogue, modèles, contrats), tableur, connexions, paramètres (profil, équipe,
-  abonnement, IA…), notifications, rapports, export, aide, espace fondateur.
+  agenda, devis et contrats (catalogue, modèles, contrats), connexions, paramètres (profil, équipe, abonnement,
+  IA…), notifications, rapports, export, aide, espace fondateur.
 - **E-mails** (`/emails`, soir) : activité des 30 derniers jours, tri par catégorie, « à vérifier », recherche,
   lecture d'un e-mail (Gmail, lecture seule), requalification (« demande » crée la fiche, sans doublon) et
   actualisation ; rien n'est envoyé, archivé ni supprimé dans Gmail.
 - **Fichiers** (`/fichiers`, soir) : le Google Drive de l'espace (dossiers, recherche, aperçu), création d'un
-  dossier, document ou tableur, renommage, suppression (définitive dans Google Drive, comme l'ancienne page) et
-  actualisation de l'index. Un document Google s'ouvre dans Aumatly ; un tableur s'ouvre encore dans Google, jusqu'à
-  la page Tableur.
+  dossier, document ou tableur, renommage, mise à la corbeille de Google Drive (récupérable 30 jours, décision du
+  fondateur ; le tableur Aumatly, qui porte tarifs et devis, ne se supprime pas d'ici) et actualisation de l'index.
+  Un document ou un tableur Google s'ouvre dans Aumatly.
 - **Documents** (`/documents/[id]`, soir) : un document Google du Drive de l'équipe (ou le document Aumatly relié)
   s'ouvre et s'écrit dans Aumatly, s'enregistre dans Google Docs (le texte remplace celui du document, comme
   l'ancienne page ; la mise en forme Google n'est pas conservée, ce qui est désormais dit à l'écran), s'imprime ou se
   télécharge ; rédaction par l'IA en direct (modèles Devis, Contrat…, route `/api/documents/ai` tracée par
   `runAgent`), rien n'entre dans le document sans un clic. Les boutons gras, italique et titres de l'ancien éditeur
   ne sont pas repris : ils ne changeaient que l'affichage et n'étaient jamais enregistrés.
-- **Tableur** : l'API v1 (`/api/aumatly/v1/tableur`) reprend toute la logique de l'ancienne page (tableaux,
-  propositions, modèles, création, renommage, corbeille, ouverture et enregistrement du classeur, onglets d'Aumatly en
-  lecture seule). La page attend l'accord du fondateur pour ajouter l'éditeur Univer (libre, déjà utilisé par
-  l'ancienne interface) au build de la nouvelle.
+- **Tâches complètes** (soir) : « Placer » (le temps nécessaire place la tâche sur le planning), « Déplacer »
+  (nouveau créneau, avertissements d'échéance et de chevauchement), « Préparer la production » d'un devis (liste des
+  recettes proposée par l'IA sous `runAgent`, sinon une tâche par ligne du devis ; relue, confiée, envoyée) et, pour
+  la coordination, les devis signés dont les tâches restent à préparer (« Non merci »).
+- **Tableur** (`/tableur`, soir) : éditeur Univer (libre et gratuit, ajouté au build de la nouvelle interface avec
+  l'accord du fondateur du 8 déc. 2026, chargé seulement sur cette page). Décision du fondateur : aucun tableau
+  prérempli ni ouvert d'office ; la page liste les tableaux ; « Nouveau tableau » part vierge, d'un modèle de
+  l'espace ou d'une source d'Aumatly (clients, devis, prestations, tâches ; tenue à jour au choix). Dans l'éditeur,
+  menu « Enregistrement » : enregistrer maintenant, enregistrer comme modèle (colonnes de la première ligne,
+  retouchables), couleurs réelles, ouvrir dans Google Sheets. Les modèles se modifient (nom, colonnes) et se
+  suppriment depuis la liste des modèles. Enregistrement automatique dans Google Sheets (préparé côté serveur, rien
+  d'envoyé si le contenu n'a pas changé), onglets d'Aumatly en lecture seule, rechargement si le tableau change
+  ailleurs. Les propositions automatiques de l'ancienne page (« Suivi des clients »…) ne s'affichent plus : la même
+  création reste possible depuis « Nouveau tableau ».
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

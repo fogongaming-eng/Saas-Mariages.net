@@ -60,8 +60,11 @@ test('porte d’entrée : l’ancien accueil mène au nouveau, rien d’autre n�
   assert.equal(redirectionMigree('/dashboard/documents'), '/documents');
   assert.equal(redirectionMigree('/dashboard/fichiers/doc/1AbCdEfGhIjK_-9'), '/documents/1AbCdEfGhIjK_-9');
   assert.equal(redirectionMigree('/dashboard/fichiers/doc/abc'), null, 'identifiant invalide : pas de redirection');
-  assert.equal(redirectionMigree('/dashboard/fichiers/sheet/1AbCdEfGhIjK_-9'), null, 'tableur pas encore migré');
-  assert.equal(redirectionMigree('/dashboard/tableur'), null, 'module pas encore migré');
+  assert.equal(redirectionMigree('/dashboard/fichiers/sheet/1AbCdEfGhIjK_-9'), '/tableur/1AbCdEfGhIjK_-9');
+  assert.equal(redirectionMigree('/dashboard/tableur'), '/tableur', 'la liste, plus de tableau ouvert d’office');
+  assert.equal(redirectionMigree('/dashboard/tableur?liste=1'), '/tableur');
+  assert.equal(redirectionMigree('/dashboard/tableur?id=1AbCdEfGhIjK_-9'), '/tableur/1AbCdEfGhIjK_-9');
+  assert.equal(redirectionMigree('/dashboard/tableur?id=../x'), '/tableur', 'identifiant invalide : la liste');
   assert.equal(redirectionMigree('/accueil'), null);
 });
 

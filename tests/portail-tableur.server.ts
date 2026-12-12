@@ -14,7 +14,8 @@ import * as schema from '@/lib/db/schema';
 import { payloadFromSnapshot, type UniverWorkbook } from '@/lib/google/workbook';
 import { E2E_WORKBOOK_ID } from '@/lib/google/workbook-fixture';
 import {
-  corbeilleTableau, creerModele, enregistrementSchema, enregistrerTableau, listerTableaux, ouvrirTableau, repondreProposition, supprimerModele,
+  corbeilleTableau, creerModele, enregistrementSchema, enregistrerTableau, listerTableaux, modifierModele, ouvrirTableau, repondreProposition,
+  supprimerModele,
 } from '@/lib/portail/tableur';
 
 const CLASSEUR = {
@@ -39,6 +40,7 @@ test('tableur du portail : liste, ouverture, enregistrement, droits et modèles'
     const liste = await listerTableaux(proprietaire);
     assert.equal(liste.relie, false);
     assert.deepEqual(liste.tableaux, []);
+    assert.deepEqual(liste.modeles, [], 'les modèles de l’espace restent lisibles sans Google');
     const ouverture = await ouvrirTableau(proprietaire, ID);
     assert.equal(ouverture.ok, false);
     assert.equal((await ouvrirTableau(proprietaire, '../x')).ok, false, 'identifiant invalide');
@@ -50,6 +52,9 @@ test('tableur du portail : liste, ouverture, enregistrement, droits et modèles'
     const empreinte = createHash('sha256').update(JSON.stringify(feuilles)).digest('hex').slice(0, 40);
     const inchange = await enregistrerTableau(proprietaire, { ...entree, empreinte }, () => assert.fail('aucun envoi'));
     assert.equal(inchange.ok && inchange.inchange, true);
+    // Aperçu à l'ouverture : l'empreinte du contenu affiché, sans rien envoyer à Google.
+    const apercu = await enregistrerTableau(proprietaire, { ...entree, apercu: true }, () => assert.fail('aucun envoi'));
+    assert.equal(apercu.ok && apercu.empreinte, empreinte);
     const modifie = await enregistrerTableau(proprietaire, { ...entree, empreinte: 'ancienne' }, () => undefined);
     assert.equal(modifie.ok, false, 'sans Google, l’envoi échoue avec un message lisible');
     assert.equal(!modifie.ok && modifie.statut, 502);
@@ -84,6 +89,14 @@ test('tableur du portail : liste, ouverture, enregistrement, droits et modèles'
     assert.ok(cree.ok);
     const id = cree.ok ? cree.modele.id : 0;
     assert.deepEqual(cree.ok && cree.modele.columns, ['Table', 'Invité', 'Régime']);
+    // Modifier : nom et colonnes ; un autre espace ne le trouve pas ; une liste de colonnes vide est refusée.
+    const modifie = await modifierModele(proprietaire, id, { nom: 'Plan de table du dîner', colonnes: 'Table\nInvité\nRégime\nAllergies' });
+    assert.deepEqual(modifie.ok && modifie.modele, { id, name: 'Plan de table du dîner', columns: ['Table', 'Invité', 'Régime', 'Allergies'] });
+    const ailleurs = await modifierModele({ team: teamB }, id, { nom: 'Pirate', colonnes: 'X' });
+    assert.equal(!ailleurs.ok && ailleurs.statut, 404);
+    assert.equal((await modifierModele(proprietaire, id, { nom: 'Vide', colonnes: ' ; ' })).ok, false);
+    const [enBase] = await database.select().from(schema.sheetTemplates).where(eq(schema.sheetTemplates.id, id));
+    assert.equal(enBase?.name, 'Plan de table du dîner');
     await supprimerModele({ team: teamB }, id);
     assert.equal((await database.select().from(schema.sheetTemplates).where(eq(schema.sheetTemplates.id, id))).length, 1);
     await supprimerModele(proprietaire, id);

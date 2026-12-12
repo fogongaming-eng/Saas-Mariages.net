@@ -724,3 +724,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   API v1, tests PGlite et redirection des anciennes adresses. API v1 du tableur prête (tableaux, propositions,
   modèles, classeur) ; sa page attend l'accord sur l'éditeur Univer. Plus d'interface de discussion pour personne,
   fondateur compris.
+- 2026-12-08 (fin de soirée) — Refonte, suite : tâches complètes (« Placer » sur le planning, « Déplacer »,
+  « Préparer la production » d'un devis par l'IA, propositions des devis signés), tableur (`/tableur` : éditeur
+  Univer ajouté avec l'accord du fondateur ; aucun tableau prérempli ni ouvert d'office, nouveau tableau vierge ou
+  depuis un modèle, « Enregistrer comme modèle », modèles modifiables et supprimables) et corbeille de Google Drive
+  (récupérable 30 jours) pour les suppressions depuis Fichiers et le Tableur. Anciennes adresses redirigées.

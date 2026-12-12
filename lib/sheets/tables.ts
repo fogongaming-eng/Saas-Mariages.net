@@ -384,6 +384,19 @@ export async function createTemplate(teamId: number, input: { name: string; colu
   return row!;
 }
 
+/** Modifier un modèle de l'équipe (nom, colonnes) ; ceux d'un autre espace sont introuvables. */
+export async function updateTemplate(teamId: number, templateId: number, input: { name: string; columns: string }): Promise<SheetTemplate> {
+  const name = TemplateNameSchema.safeParse(input.name);
+  if (!name.success) throw new TableError(name.error.issues[0]?.message ?? 'Nom invalide.');
+  const columns = parseColumns(input.columns);
+  if (!columns.length) throw new TableError('Indiquez au moins une colonne (une par ligne, ou séparées par des virgules).');
+  const [row] = await db.update(sheetTemplates).set({ name: name.data, columns })
+    .where(and(eq(sheetTemplates.teamId, teamId), eq(sheetTemplates.id, templateId)))
+    .returning({ id: sheetTemplates.id, name: sheetTemplates.name, columns: sheetTemplates.columns });
+  if (!row) throw new TableError('Ce modèle n’existe plus.');
+  return row;
+}
+
 export async function deleteTemplate(teamId: number, templateId: number) {
   await db.delete(sheetTemplates).where(and(eq(sheetTemplates.teamId, teamId), eq(sheetTemplates.id, templateId)));
 }
