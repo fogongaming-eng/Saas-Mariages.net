@@ -160,5 +160,13 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   l'onglet Tarifs du tableur Aumatly est relu à l'ouverture. L'onglet Contrats reprend l'ancienne page : devis
   préparés et signés, montant signé, « Le client a signé » (la demande passe signée avec le montant du devis, les
   relances s'arrêtent) et l'acompte reçu, saisi par le prestataire. Anciennes adresses redirigées.
+- **Phase 2 de la mission « bibliothèque, visualisations et IA »** (12 déc., voir `docs/MISSION-BIBLIOTHEQUE-IA.md`) :
+  le bouton du haut à droite (« Assistant IA ») ouvre l'assistant dans un panneau à droite de la page, qui reste à
+  gauche (62 % par défaut, séparateur réglable, largeur gardée dans le navigateur, fermeture par le même bouton) ;
+  sans aucun modèle, le panneau le dit au lieu d'une saisie sans issue. La page affichée reste marquée dans la barre
+  latérale (épinglés, « Activité », discussions, sous-pages comprises), y compris après un clic : la barre suit la page
+  des onglets et non plus `$page.url`, que leurs changements d'adresse ne mettent pas à jour. Contrats et Accueil
+  passent au style de l'écran Analyses d'Open WebUI (chiffres en ligne ; contrats en tableau triable, vues par état,
+  états en glyphes gris, date et acompte sous le client quand la place manque). Aucune dépendance nouvelle.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

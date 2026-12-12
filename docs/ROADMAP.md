@@ -736,3 +736,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   prestations créée, modifiée, dupliquée et retirée, formules, options et fichiers joints dans Google Drive, prix
   relus dans l'onglet Tarifs ; contrats : devis préparés et signés, « Le client a signé », acompte reçu), avec API v1,
   tests PGlite et redirection de `/dashboard/tarifs` et `/dashboard/contrats`.
+- 2026-12-12 (soir) — Mission « bibliothèque, visualisations et IA » : phase 1 (audit, 52 dépôts vérifiés, plan,
+  décisions attendues du fondateur : `docs/MISSION-BIBLIOTHEQUE-IA.md`) ; phase 2 livrée dans la nouvelle interface :
+  assistant IA dans un panneau à droite (largeur réglable et gardée), page courante marquée dans la barre latérale,
+  Contrats et Accueil au style de l'écran Analyses d'Open WebUI. Aucune dépendance ni migration.
