@@ -73,7 +73,8 @@ test('devis et contrats du portail : bibliothèque, contrats, acompte', async (t
     const [lea] = await database.insert(schema.leads).values({ teamId: teamA.id, coupleName: 'Léa & Thomas', source: 'manuel', weddingDate: '2027-06-12' }).returning();
     const [chezB] = await database.insert(schema.leads).values({ teamId: teamB.id, coupleName: 'Chez B', source: 'manuel' }).returning();
     assert.ok(lea && chezB);
-    const ligne = { priceItemId: null, name: 'Menu', unit: 'par personne', quantity: 100, unitPriceCents: 9000, vatRate: 10 };
+    // Ligne saisie hors catalogue (priceItemId 0), comme les devis d'essai.
+    const ligne: schema.QuoteLine = { priceItemId: 0, name: 'Menu', unit: 'par personne', quantity: 100, unitPriceCents: 9000, vatRate: 10 };
     const [devis] = await database.insert(schema.quotes).values({
       teamId: teamA.id, leadId: lea.id, lines: [ligne], subtotalCents: 900000, taxCents: 90000, totalCents: 990000, validUntil: '2027-01-31',
     }).returning();
