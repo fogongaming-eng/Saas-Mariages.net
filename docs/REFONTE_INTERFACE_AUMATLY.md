@@ -168,5 +168,15 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   des onglets et non plus `$page.url`, que leurs changements d'adresse ne mettent pas à jour. Contrats et Accueil
   passent au style de l'écran Analyses d'Open WebUI (chiffres en ligne ; contrats en tableau triable, vues par état,
   états en glyphes gris, date et acompte sous le client quand la place manque). Aucune dépendance nouvelle.
+- **Bibliothèque** (12 déc., phase 3 de la mission, `/bibliotheque`, épinglée sous Clients) : tous les documents de
+  l'espace en un endroit, lus par `lib/portail/bibliotheque.ts` (`GET /api/aumatly/v1/bibliotheque`) : devis et contrats
+  d'Aumatly (un devis signé, ou le dernier devis d'une demande signée, est un contrat, comme l'onglet Contrats), rapports,
+  fichiers de l'index Drive (documents, tableaux, PDF, images ; factures, contrats et devis reconnus à leur nom ou à leurs
+  étiquettes, mots entiers ; client reconnu au nom du couple écrit dans le nom du fichier ; tableaux tenus par Aumatly
+  marqués « Aumatly »). Vue d'ensemble (nombre par nature, en attente, cette semaine, répartition, courbe sur douze
+  mois), filtres dans l'adresse (nature, origine, client, période, en attente), recherche sans accents ni casse dans les
+  titres, clients, résumés et le texte des fichiers, vue chronologique par mois ; chaque élément s'ouvre dans sa page
+  (fiche, document, tableau, aperçu du fichier, rapports de l'ancienne interface) ou dans Google. Lecture seule, sans
+  appel à un modèle ; 3 000 fichiers Drive au plus (les plus récents), 300 éléments affichés.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

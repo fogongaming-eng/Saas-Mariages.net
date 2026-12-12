@@ -740,3 +740,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   décisions attendues du fondateur : `docs/MISSION-BIBLIOTHEQUE-IA.md`) ; phase 2 livrée dans la nouvelle interface :
   assistant IA dans un panneau à droite (largeur réglable et gardée), page courante marquée dans la barre latérale,
   Contrats et Accueil au style de l'écran Analyses d'Open WebUI. Aucune dépendance ni migration.
+- 2026-12-12 (nuit) — Phase 3 de la mission bibliothèque et IA : page Bibliothèque de la nouvelle interface
+  (`lib/portail/bibliotheque.ts`, `GET /api/aumatly/v1/bibliotheque`) : devis, contrats, rapports et fichiers Drive
+  classés par nature, origine, client et date ; vue d'ensemble, filtres, recherche dans le texte, vue par mois. Tests :
+  nature des fichiers, filtres, isolation entre espaces. Graphe des relations à suivre.
