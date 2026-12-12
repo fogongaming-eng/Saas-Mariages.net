@@ -729,3 +729,6 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Univer ajouté avec l'accord du fondateur ; aucun tableau prérempli ni ouvert d'office, nouveau tableau vierge ou
   depuis un modèle, « Enregistrer comme modèle », modèles modifiables et supprimables) et corbeille de Google Drive
   (récupérable 30 jours) pour les suppressions depuis Fichiers et le Tableur. Anciennes adresses redirigées.
+- 2026-12-12 — Refonte, suite : agenda migré dans la nouvelle interface (`/agenda` : vues mois, semaine et jour,
+  mariages et conflits de date, dates bloquées créées et libérées, événements Google Agenda créés, modifiés et
+  supprimés, anciennes adresses reprises), avec API v1 et tests PGlite.

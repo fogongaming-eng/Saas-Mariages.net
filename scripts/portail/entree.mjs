@@ -65,6 +65,7 @@ const PAGES_MIGREES = [
   [/^\/dashboard\/fichiers\/doc\/([A-Za-z0-9_-]{10,200})\/?$/, '/documents/$1'],
   [/^\/dashboard\/tableur\/?$/, '/tableur'],
   [/^\/dashboard\/fichiers\/sheet\/([A-Za-z0-9_-]{10,200})\/?$/, '/tableur/$1'],
+  [/^\/dashboard\/agenda\/?$/, '/agenda'],
 ];
 // L'ancien Tableur ouvrait un tableau par `?id=` (et la liste par `?liste=1`) : la nouvelle page a une adresse par tableau.
 const ID_TABLEAU = /^[A-Za-z0-9_-]{10,200}$/;

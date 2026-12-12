@@ -65,7 +65,7 @@ Discussions                           conversations clients, la plus récente en
 | Barre latérale, onglets de page, menus, listes, tableaux, graphiques, cartes de fichiers, fenêtres d'Open WebUI | **Conservé** : socle de toutes les pages |
 | Logique métier de l'ancien SaaS (`lib/*` : demandes, brouillons IA, envoi, devis, tâches, clients, connexions, profil) | **Récupéré** tel quel, exposé par l'API v1 (zod, filtre par espace, tests) |
 | Pages de l'ancienne interface | **Remplacées** une à une par une page Aumatly sur les composants d'Open WebUI ; l'ancienne reste dans le code jusqu'à la fin de la migration (retour arrière), mais plus aucun lien n'y mène depuis la nouvelle interface |
-| Conversation avec l'équipe d'agents (fondateur) | **Adapté** : réservée au fondateur, présentée comme « Équipe d'agents », pas comme un catalogue de modèles |
+| Conversation avec l'équipe d'agents | **Retiré de l'interface** pour tous, fondateur compris (8 déc. 2026) : le moteur d'IA et les agents restent, appelés par les pages métier |
 | Thème | **Adapté** : gris d'Open WebUI gardés, bleu remplacé par l'échelle de la couleur du logo, surfaces hiérarchisées |
 | Espace de travail, playground, panneau d'administration, réglages du chat, Notes, documentation et nouveautés d'Open WebUI | **Retiré de l'interface** (le moteur IA et ses réglages techniques restent, hors de la navigation) |
 
@@ -83,7 +83,7 @@ Discussions                           conversations clients, la plus récente en
 | Connexions | `/connexions` | `/dashboard/automatisations` | à faire |
 | Paramètres | `/parametres` | `/dashboard/parametres`, profil, modèles, équipe, abonnement, export, journal, compte, IA | à faire |
 | E-mails | `/emails` | `/dashboard/emails` | migré |
-| Agenda | `/agenda` | `/dashboard/agenda` | à faire |
+| Agenda | `/agenda` | `/dashboard/agenda` | migré |
 | Fichiers (Google Drive) | `/fichiers` | `/dashboard/fichiers` | migré |
 | Tableur | `/tableur`, `/tableur/[id]` | `/dashboard/tableur`, `/dashboard/fichiers/sheet/[id]` | migré |
 | Documents | `/documents`, `/documents/[id]` | `/dashboard/documents`, `/dashboard/fichiers/doc/[id]` | migré |
@@ -119,8 +119,8 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   (annuaire, recherche, statut, import CSV ou Excel). La recherche de la barre latérale porte sur l'espace du
   prestataire (clients, devis, tâches, prestations, réglages) au lieu des conversations du chatbot.
 - **Reste dans l'ancienne interface** (liens « Activité » encore vers `/dashboard/…`, retirés à leur migration) :
-  agenda, devis et contrats (catalogue, modèles, contrats), connexions, paramètres (profil, équipe, abonnement,
-  IA…), notifications, rapports, export, aide, espace fondateur.
+  devis et contrats (catalogue, modèles, contrats), connexions, paramètres (profil, équipe, abonnement, IA…),
+  notifications, rapports, export, aide, espace fondateur.
 - **E-mails** (`/emails`, soir) : activité des 30 derniers jours, tri par catégorie, « à vérifier », recherche,
   lecture d'un e-mail (Gmail, lecture seule), requalification (« demande » crée la fiche, sans doublon) et
   actualisation ; rien n'est envoyé, archivé ni supprimé dans Gmail.
@@ -148,5 +148,11 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   d'envoyé si le contenu n'a pas changé), onglets d'Aumatly en lecture seule, rechargement si le tableau change
   ailleurs. Les propositions automatiques de l'ancienne page (« Suivi des clients »…) ne s'affichent plus : la même
   création reste possible depuis « Nouveau tableau ».
+- **Agenda** (`/agenda`, 12 déc.) : grille du calendrier d'Open WebUI adaptée (semaine du lundi, accent du logo) en
+  vues mois, semaine et jour ; mariages des demandes (conflits de date signalés), dates bloquées et événements de
+  chaque compte Google Agenda relié, lus chez Google à chaque affichage. Un jour se clique pour créer : rendez-vous
+  ou mariage écrits dans le Google Agenda choisi (clé d'idempotence), date bloquée enregistrée dans Aumatly. Un
+  événement s'ouvre dans le panneau latéral : la demande du mariage, la date à libérer, l'événement Google à modifier
+  (invités et description gardés) ou supprimer. Les anciennes adresses (`?mois`, `?vue`, `?date`) sont reprises.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).
