@@ -744,3 +744,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   (`lib/portail/bibliotheque.ts`, `GET /api/aumatly/v1/bibliotheque`) : devis, contrats, rapports et fichiers Drive
   classés par nature, origine, client et date ; vue d'ensemble, filtres, recherche dans le texte, vue par mois. Tests :
   nature des fichiers, filtres, isolation entre espaces. Graphe des relations à suivre.
+- 2026-12-12 (nuit) — Phase 4 de la mission bibliothèque et IA, première tranche : vue « œil » de chaque élément de la
+  Bibliothèque (`lib/portail/visualisation.ts`, `GET /api/aumatly/v1/bibliotheque/<clé>`, page `/bibliotheque/<clé>`) :
+  devis et contrats (montants du devis, répartition, repères calculés, comparaison, analyse sourcée sans IA, PDF
+  original), fichiers Drive et rapports. Tests : montants jamais recalculés, catégories, contrat, isolation, clés.

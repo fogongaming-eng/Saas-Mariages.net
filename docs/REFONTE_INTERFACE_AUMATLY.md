@@ -178,5 +178,16 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   titres, clients, résumés et le texte des fichiers, vue chronologique par mois ; chaque élément s'ouvre dans sa page
   (fiche, document, tableau, aperçu du fichier, rapports de l'ancienne interface) ou dans Google. Lecture seule, sans
   appel à un modèle ; 3 000 fichiers Drive au plus (les plus récents), 300 éléments affichés.
+- **Vue « œil »** (12 déc., phase 4, `/bibliotheque/<clé>`, œil de chaque ligne de la Bibliothèque et des Contrats) :
+  `lib/portail/visualisation.ts` (`GET /api/aumatly/v1/bibliotheque/<clé>`, clé `devis-12`, `rapport-3`, `drive-<id>`
+  ou celle de la Bibliothèque). Cadre commun : retour à la Bibliothèque avec ses filtres, onglets Visualisation, Analyse,
+  Données extraites et Original (`?vue=`). Devis et contrats : montants enregistrés du devis (jamais recalculés),
+  répartition par catégorie du catalogue ou par prestation, repères calculés (prix par invité, écart au budget,
+  validité, jours avant le mariage, acompte), comparaison avec les autres devis du client ; analyse sans IA dont chaque
+  constat dit sa source (devis, demande, saisie, calcul) ; pour un contrat, parties et échéances, et rappel que les
+  clauses ne sont pas lues (seul le document signé fait foi) ; PDF original rendu dans la page par le lecteur d'Open
+  WebUI. Fichiers Drive : métadonnées, résumé et étiquettes de l'IA signalés comme tels, début du texte, aperçu PDF ou
+  image servi par Aumatly ; aucun montant extrait. Rapports : chiffres, objectifs atteints ou non, demandes par source,
+  diagnostic, commentaire de l'IA signalé comme tel. Lecture seule, sans appel à un modèle.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).
