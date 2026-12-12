@@ -189,5 +189,17 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   WebUI. Fichiers Drive : métadonnées, résumé et étiquettes de l'IA signalés comme tels, début du texte, aperçu PDF ou
   image servi par Aumatly ; aucun montant extrait. Rapports : chiffres, objectifs atteints ou non, demandes par source,
   diagnostic, commentaire de l'IA signalé comme tel. Lecture seule, sans appel à un modèle.
+- **Chiffres de chaque espace** (12 déc., phase 4) : en tête des pages Demandes, Devis et contrats, Clients et Tâches,
+  une ligne de chiffres comme l'écran Analyses (`aumatly/ChiffresEspace.svelte`), lue par `lib/portail/chiffres-espaces.ts`
+  (`GET /api/aumatly/v1/statistiques/espace?espace=…`). 30 jours glissants, évolution face aux 30 jours d'avant, infobulle
+  de définition. Demandes : reçues, délai moyen de première réponse, en attente, à relancer (mêmes règles que la liste
+  « à faire »). Devis : envoyés (hors brouillons) et montant proposé, acceptés et refusés (demandes avec devis passées en
+  Signé ou Perdu), conversion, montant en jeu (dernier devis envoyé des demandes ouvertes). Clients : nouveaux,
+  prospects, actifs (signés, mariage à venir ou sans date), total. Tâches, selon la portée de la page : à faire, en
+  cours, en retard (échéance passée ou placée au planning après l'échéance), terminées. L'onglet Statistiques garde la
+  synthèse.
+- **PDF des devis** (12 déc.) : texte encodé en WinAnsi pour la police Helvetica (les accents, l'euro et les espaces
+  d'Intl s'affichaient « dØcembre », « ‹ », « 10/200,00 »), accents rétablis dans les libellés, statut en toutes
+  lettres, pages ajoutées au-delà de 54 lignes avec leur numéro (les prestations d'un long devis étaient coupées).
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

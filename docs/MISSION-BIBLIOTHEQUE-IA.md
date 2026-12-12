@@ -48,6 +48,6 @@ open source », https://claude.ai/artifact/7yP5JSP9fic3Tzq8k4rZj1.
 | 1 | Audit et recherche open source | — | Livrée le 12 déc. (document ci-dessus) |
 | 2 | Panneau IA à droite, page courante marquée dans la barre latérale, Contrats et Accueil au style de l'écran Analyses | Aucune | Livrée le 12 déc. |
 | 3 | Bibliothèque : index, recherche plein texte, filtres, vue d'ensemble, relations | Aucune | Index, recherche, filtres et vue d'ensemble livrés le 12 déc. ; relations (graphe) à suivre |
-| 4 | Vue « œil » par nature de document, statistiques dans chaque espace, graphiques des tableurs | Docling (facultatif) | Vue « œil » des devis, contrats, fichiers Drive et rapports livrée le 12 déc. ; statistiques par espace et graphiques des tableurs à suivre |
+| 4 | Vue « œil » par nature de document, statistiques dans chaque espace, graphiques des tableurs | Docling (facultatif) | Vue « œil » des devis, contrats, fichiers Drive et rapports, et chiffres de chaque espace (Demandes, Devis et contrats, Clients, Tâches) livrés le 12 déc. ; graphiques des tableurs à suivre |
 | 5 | Outils métier, panneau contextuel, actions confirmées, fournisseurs, serveur MCP | SDK MCP | À faire, après accord |
 | 6 | Vérification d'ensemble, GitHub, installation | — | À chaque livraison |

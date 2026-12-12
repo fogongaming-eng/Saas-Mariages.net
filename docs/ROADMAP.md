@@ -748,3 +748,7 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   Bibliothèque (`lib/portail/visualisation.ts`, `GET /api/aumatly/v1/bibliotheque/<clé>`, page `/bibliotheque/<clé>`) :
   devis et contrats (montants du devis, répartition, repères calculés, comparaison, analyse sourcée sans IA, PDF
   original), fichiers Drive et rapports. Tests : montants jamais recalculés, catégories, contrat, isolation, clés.
+- 2026-12-12 (nuit) — Phase 4, deuxième tranche : chiffres de chaque espace métier (`lib/portail/chiffres-espaces.ts`,
+  `GET /api/aumatly/v1/statistiques/espace`) en tête des pages Demandes, Devis et contrats, Clients et Tâches ; PDF des
+  devis corrigé (accents et euro en WinAnsi, pages au-delà d'une page). Tests : chiffres par espace, fenêtres,
+  portée des tâches, isolation ; encodage et pagination du PDF.
