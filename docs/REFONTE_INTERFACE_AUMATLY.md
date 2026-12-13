@@ -223,5 +223,12 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   appelle avec les témoins de la personne : la session Aumatly décide de l'espace, comme pour les pages. Les réponses
   portent des avertissements (calculs, résumés d'IA, clauses non lues) pour que le modèle ne présente pas une déduction
   comme un fait contractuel. Aucune écriture : les actions viendront comme propositions confirmées dans Aumatly.
+- **Relier un modèle à l'assistant** (13 déc., phase 5) : tant que la passerelle d'Aumatly n'a pas de modèle, le panneau
+  de l'assistant montre `aumatly/RelierModele.svelte` au lieu d'une saisie sans issue : « Se connecter à votre modèle »
+  (OpenRouter en un clic dans une petite fenêtre, ou une clé collée, vérifiée chez le fournisseur, jamais réaffichée ;
+  ce qu'un abonnement grand public permet ou non, dit sans détour) ou « Installer un modèle local » (Ollama détecté,
+  modèle conseillé selon la mémoire, téléchargement avec sa progression, modèles déjà installés et leurs outils). Seul
+  le responsable de l'installation relie ; les autres lisent à qui le demander. Sous la saisie, le modèle relié et
+  « Changer ». Une nouvelle discussion passe d'office sur le modèle « aumatly » (`Chat.svelte`).
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

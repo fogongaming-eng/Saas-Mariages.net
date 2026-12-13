@@ -71,9 +71,16 @@ export function emailFondateur(env = process.env) {
  * les siens.
  * @param {{ portEntree?: number, interfaceAumatly?: string | null }} [input]
  */
-export function envPortailUnifie({ portEntree = PORT_ENTREE, interfaceAumatly = null } = {}) {
+export function envPortailUnifie({ portEntree = PORT_ENTREE, interfaceAumatly = null, openai = null } = {}) {
   const adresse = `http://localhost:${portEntree}`;
   const refuse = (cles) => Object.fromEntries(cles.map((cle) => [cle, 'False']));
+  // Passerelle de l'assistant (décision du fondateur du 13 déc. 2026) : une connexion compatible OpenAI de plus, vers
+  // Aumatly par la porte d'entrée, avec les témoins de la personne (sa session décide de l'espace) et sans clé ; chaque
+  // échange y passe sous runAgent (trace, plafonds, arrêt d'urgence). Les connexions d'avant (agents, routeur) restent.
+  const urls = [...String(openai?.OPENAI_API_BASE_URLS ?? '').split(';').filter(Boolean), `http://127.0.0.1:${portEntree}/api/aumatly/v1/ia/v1`];
+  const cles = String(openai?.OPENAI_API_KEYS ?? '').split(';').slice(0, urls.length - 1);
+  while (cles.length < urls.length - 1) cles.push('aumatly');
+  cles.push('aumatly');
   return {
     WEBUI_NAME: 'Aumatly',
     WEBUI_URL: adresse,
@@ -96,6 +103,12 @@ export function envPortailUnifie({ portEntree = PORT_ENTREE, interfaceAumatly = 
       'USER_PERMISSIONS_CHAT_ALLOW_OPEN_SHARING', 'USER_PERMISSIONS_WORKSPACE_MODELS_ALLOW_PUBLIC_SHARING',
     ]),
     BYPASS_MODEL_ACCESS_CONTROL: 'False',
+    OPENAI_API_BASE_URLS: urls.join(';'),
+    OPENAI_API_KEYS: cles.join(';'),
+    OPENAI_API_CONFIGS: JSON.stringify({ [String(urls.length - 1)]: { enable: true, auth_type: 'none', forward_cookies: true } }),
+    DEFAULT_MODELS: 'aumatly',
+    // Titres des discussions : invisibles dans Aumatly ; sans le modèle des agents, chacun coûterait un échange.
+    ENABLE_TITLE_GENERATION: 'False',
     // Outils métier de l'assistant (décision du fondateur, 13 déc. 2026 : serveur d'outils OpenAPI, sans dépendance).
     // Open WebUI les appelle depuis son serveur, par la porte d'entrée, en transmettant les témoins de la personne :
     // Aumatly reconnaît sa session et ne répond qu'avec les données de son espace. Lecture seule, ouverts à tous.
@@ -311,6 +324,7 @@ export async function lancerPortail({
   env = process.env, say = console.log, journaux, lancer, outils = dossierOutils(env), plateforme = platform(), arch = process.arch,
   jeton, trouverUv = trouverUvSurLeMac, placeLibre = placeLibreSur, telecharger = telechargerOctets, executer = executerCommande,
   portOuvert = portOuvertSur, repond = repondSur, attendre = wait, connecterFondateur = connecterFondateurSur,
+  preparerAssistant = preparerAssistantSur,
 }) {
   if (plateforme === 'win32') {
     say('Portail dev : pas encore disponible sur Windows (Mac et Linux seulement).');
@@ -375,10 +389,11 @@ export async function lancerPortail({
       // Retour au portail sans compte : l'administrateur reprend « admin@localhost », sinon Open WebUI refuserait de démarrer.
       await ajusterCompteFondateur({ dossier, sens: '--retour', fondateur, marque: marqueCompte, executer, say, journal });
     }
+    const envBase = envOpenWebui({ dossier, jeton: jetonDuPortail, jetonRouteur: env.AUMATLY_ROUTEUR_TOKEN?.trim() || null, parent: env, portPasserelle, portRouteur });
     lancer('open-webui', binaire, ['serve', '--host', '127.0.0.1', '--port', String(portOpenwebui)], {
       env: {
-        ...envOpenWebui({ dossier, jeton: jetonDuPortail, jetonRouteur: env.AUMATLY_ROUTEUR_TOKEN?.trim() || null, parent: env, portPasserelle, portRouteur }),
-        ...(unifie ? envPortailUnifie({ portEntree: portWeb, interfaceAumatly }) : {}),
+        ...envBase,
+        ...(unifie ? envPortailUnifie({ portEntree: portWeb, interfaceAumatly, openai: envBase }) : {}),
       },
       cwd: donnees, journal,
     });
@@ -402,6 +417,11 @@ export async function lancerPortail({
     say(`! Portail unifié : ${fondateur} n’est pas administrateur d’Open WebUI (${role ? `rôle « ${role} »` : 'vérification impossible'}). La porte reste fermée pour ne confier l’équipe d’agents à personne d’autre ; détail : ${journal}.`);
     return { adresse: null };
   }
+
+  // 4 bis. Le modèle de l'assistant (passerelle d'Aumatly) ouvert à chaque compte, avec les outils d'Aumatly : sans
+  //        cette fiche, Open WebUI ne le montre qu'aux administrateurs. Un échec est dit, jamais bloquant.
+  const assistant = await preparerAssistant(`http://127.0.0.1:${portOpenwebui}`, fondateur);
+  if (assistant !== 'ok') say(`! Portail unifié : modèle de l’assistant non ouvert à tous (${assistant}) ; les prestataires verront « Reliez un modèle » jusqu’au prochain lancement.`);
 
   // 5. Porte d'entrée du portail unifié : une seule adresse, un seul compte (celui d'Aumatly).
   const santePorte = `http://127.0.0.1:${portWeb}/health`;
@@ -446,6 +466,73 @@ async function connecterFondateurSur(urlOpenwebui, fondateur) {
     return typeof donnees?.role === 'string' ? donnees.role : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Consignes de l'assistant (agent « assistant » de lib/control/runner.ts : changer ce texte, c'est augmenter son
+ * promptVersion). Open WebUI remplace {{CURRENT_DATE}}, {{CURRENT_WEEKDAY}} et {{USER_NAME}} à chaque discussion.
+ */
+export const CONSIGNES_ASSISTANT = [
+  'Tu es l’assistant d’Aumatly, le logiciel des prestataires du mariage. Nous sommes le {{CURRENT_DATE}} ({{CURRENT_WEEKDAY}}) ; tu parles avec {{USER_NAME}}.',
+  'Tu l’aides à retrouver ses documents, comparer ses devis et comprendre ses chiffres avec les outils d’Aumatly : chercher_documents, ouvrir_document, relations_document, comparer_devis et chiffres_espace. Ils ne lisent que son espace et ne modifient rien.',
+  'Règles :',
+  '- Appuie chaque réponse sur les outils ; ne devine jamais un montant, une date ou une clause.',
+  '- Les montants sont ceux enregistrés dans les devis : ne les recalcule pas, ne les arrondis pas.',
+  '- Dis ce qui est calculé par Aumatly ou rédigé par l’IA (les avertissements des outils) ; un contrat ne fait foi que signé.',
+  '- Donne le lien de chaque élément cité (champ « lien »), en lien Markdown, pour l’ouvrir d’un clic.',
+  '- Tu ne peux rien envoyer, modifier ni supprimer : indique la page d’Aumatly où le faire.',
+  '- Réponds en français, brièvement, en vouvoyant.',
+].join('\n');
+
+/**
+ * Fiche du modèle de l'assistant dans Open WebUI : lecture ouverte à tous les comptes, outils d'Aumatly par défaut,
+ * sans les outils intégrés d'Open WebUI (bases de connaissances, notes, discussions : absents d'Aumatly, ils
+ * encombreraient le choix des petits modèles locaux).
+ */
+export const FICHE_ASSISTANT = {
+  id: 'aumatly',
+  base_model_id: null,
+  name: 'Assistant Aumatly',
+  meta: {
+    description: 'L’assistant d’Aumatly : il lit votre espace par des outils en lecture seule, avec le modèle relié à Aumatly.',
+    profile_image_url: '/static/favicon.png',
+    toolIds: ['server:aumatly'],
+    capabilities: { builtin_tools: false },
+  },
+  params: { function_calling: 'native', system: CONSIGNES_ASSISTANT },
+  access_grants: [{ principal_type: 'user', principal_id: '*', permission: 'read' }],
+  is_active: true,
+};
+
+/**
+ * Ouvre le modèle de l'assistant à chaque compte : session du fondateur par l'en-tête de confiance (sans la porte),
+ * puis création de la fiche du modèle, ou mise à jour si elle existe déjà.
+ * @param {string} urlOpenwebui
+ * @param {string} fondateur
+ * @returns {Promise<string>} « ok », sinon la raison
+ */
+async function preparerAssistantSur(urlOpenwebui, fondateur) {
+  try {
+    const session = await fetch(`${urlOpenwebui}/api/v1/auths/signin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', [ENTETE_EMAIL]: fondateur, [ENTETE_NOM]: encodeURIComponent(fondateur.split('@')[0] ?? fondateur) },
+      body: JSON.stringify({ email: fondateur, password: '' }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const jeton = session.ok ? (await session.json())?.token : null;
+    if (typeof jeton !== 'string' || !jeton) return `session du fondateur refusée (${session.status})`;
+    const envoyer = (chemin) => fetch(`${urlOpenwebui}/api/v1/models/${chemin}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${jeton}` },
+      body: JSON.stringify(FICHE_ASSISTANT),
+      signal: AbortSignal.timeout(15_000),
+    });
+    let reponse = await envoyer('create');
+    if (reponse.status === 401) reponse = await envoyer('model/update');
+    return reponse.ok ? 'ok' : `réponse ${reponse.status}`;
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause);
   }
 }
 

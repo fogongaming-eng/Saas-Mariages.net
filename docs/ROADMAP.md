@@ -764,3 +764,16 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   personne transmis : chaque appel est fait avec sa session et filtré sur son espace) ; l'interface l'offre dans chaque
   discussion. Tests : document OpenAPI, entrées validées, montants repris tels quels, isolation, déclaration du lanceur ;
   essai de bout en bout avec un modèle d'essai qui appelle un outil par Open WebUI.
+- 2026-12-13 — Phase 5, deuxième tranche : connexion de l'assistant à un modèle (décision du fondateur : l'assistant
+  propose d'emblée de se connecter au modèle de la personne ou d'installer un modèle local). Fournisseurs
+  préconfigurés (`lib/assistant-ia/connexion.ts`) : OpenRouter en un clic (OAuth PKCE officiel), clés d'OpenAI,
+  d'Anthropic, de Google (Gemini), de Mistral, service compatible OpenAI ; abonnements grand public dits sans détour ;
+  jamais de mot de passe. Modèle local (`lib/assistant-ia/local.ts`) : Ollama détecté, modèles installés et leurs outils,
+  modèle conseillé selon la mémoire téléchargé par l'API d'Ollama. Connexion pour l'installation, écrite dans `.env` par
+  son responsable (`AUMATLY_ASSISTANT_*`), sinon l'IA des tâches. Passerelle compatible OpenAI
+  (`/api/aumatly/v1/ia/v1`, `lib/assistant-ia/passerelle.ts`) : chaque échange sous `runAgent` (agent `assistant`, L0 :
+  trace, plafonds du jour, arrêt d'urgence, coût annoncé par OpenRouter), flux relayé tel quel, session de la personne
+  transmise par Open WebUI. Lanceur : connexion à la passerelle, fiche du modèle « Assistant Aumatly » ouverte à tous
+  (outils d'Aumatly, consignes datées, sans les outils intégrés d'Open WebUI). Tests : fournisseurs, choix du modèle,
+  écriture de `.env` sans rendre la clé, refus clairs, Ollama, PKCE, flux, trace, plafonds, arrêt, isolation ; essai
+  de bout en bout avec un service compatible puis un modèle local d'essai.

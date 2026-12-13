@@ -25,6 +25,7 @@ export const LIBELLES_AGENTS: Record<string, string> = {
   mise_en_place: 'Mise en place',
   production: 'Production',
   assistance: 'Assistance',
+  assistant: 'Assistant IA',
 };
 
 export const LIBELLES_ESCALADES: Record<string, string> = { client_mecontent: 'Client mécontent' };

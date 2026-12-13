@@ -31,6 +31,10 @@ export const AGENT_DEFINITIONS = {
   // L0 (7 nov. 2026) : répond aux questions d'aide à partir des seuls articles du centre d'aide ; n'agit sur rien, et
   // passe la main à l'équipe Aumatly (demande d'assistance) quand les articles ne suffisent pas.
   assistance: { name: 'assistance', role: 'Répond aux questions d’aide à partir des articles du centre d’aide ; n’agit sur rien.', maxAutonomy: 'L0', promptVersion: 1 },
+  // L0 (13 déc. 2026) : l'assistant IA du portail (Open WebUI) converse avec la personne par le modèle qu'elle a relié ;
+  // il lit l'espace par les outils métier en lecture seule (lib/portail/outils-ia.ts) et n'agit sur rien. Chaque échange
+  // avec le modèle passe par la passerelle d'Aumatly (lib/assistant-ia/passerelle.ts), donc par runAgent.
+  assistant: { name: 'assistant', role: 'Converse avec la personne dans le portail et lit son espace par des outils en lecture seule ; n’agit sur rien.', maxAutonomy: 'L0', promptVersion: 1 },
 } as const satisfies Record<string, AgentDefinition>;
 export type AgentName = keyof typeof AGENT_DEFINITIONS;
 
@@ -75,7 +79,12 @@ export interface ControlStore {
   createEscalation(e: { teamId: number; agentId: number; runId: number; reasonCode: string; priority: Severity; entityType?: string; entityId?: number; context: Record<string, unknown> }): Promise<void>;
 }
 
-export type LlmUsage = { provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic' | 'none'; model: string; inputTokens?: number; outputTokens?: number };
+export type LlmUsage = {
+  provider: 'gemini' | 'xai' | 'ollama' | 'vllm' | 'anthropic' | 'openai' | 'openrouter' | 'compatible' | 'none';
+  model: string; inputTokens?: number; outputTokens?: number;
+  /** Coût annoncé par le fournisseur lui-même (OpenRouter), en centimes USD : il prime sur le calcul. */
+  costCents?: number;
+};
 
 export type RunContext = {
   runId: number;
@@ -101,8 +110,13 @@ export type RunResult<T> =
   | { status: 'duplicate'; runId: number; previousStatus: RunStatus }
   | { status: 'failed'; runId: number; error: string };
 
-/** Coût mesuré en centimes USD. Ollama et vLLM auto-hébergés n'ont pas de coût d'API ; Gemini et Grok sont payés à l'usage. */
+/**
+ * Coût mesuré en centimes USD. Ollama et vLLM auto-hébergés n'ont pas de coût d'API ; Gemini et Grok sont payés à l'usage
+ * (tarifs publics) ; Claude selon ses tarifs déclarés ; OpenRouter annonce lui-même le coût. Sans tarif connu (OpenAI,
+ * Mistral, service compatible), l'appel est compté : le plafond d'appels du jour s'applique.
+ */
 export function costCents(usage: LlmUsage | null, env: Record<string, string | undefined> = process.env): number {
+  if (usage && typeof usage.costCents === 'number' && Number.isFinite(usage.costCents) && usage.costCents >= 0) return Math.ceil(usage.costCents);
   if (usage && (usage.provider === 'gemini' || usage.provider === 'xai')) {
     const price = cloudPriceCents(usage.provider, usage.model, env);
     return Math.ceil(((usage.inputTokens ?? 0) * price.input + (usage.outputTokens ?? 0) * price.output) / 1_000_000);

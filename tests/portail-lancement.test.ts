@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OPEN_WEBUI_VERSION, UV_VERSION, envOpenWebui, lancerPortail, urlApplication } from '../scripts/agents/portail.mjs';
+import { FICHE_ASSISTANT, OPEN_WEBUI_VERSION, UV_VERSION, envOpenWebui, lancerPortail, urlApplication } from '../scripts/agents/portail.mjs';
 
 const GIB = 2 ** 30;
 
@@ -163,7 +163,7 @@ test('réglages d’Open WebUI : sans compte, agents et modèles directs, rien q
 });
 
 // Portail unifié (docs/ARCHITECTURE_MIGRATION_AUMATLY.md) : actif seulement avec AUMATLY_PORTAIL_UNIFIE=1.
-function mondeUnifie({ interfacePresente = true, baseExistante = true, unifie = true, marque = false, role = 'admin' as string | null, admins = 'Fondateur@Aumatly.fr, autre@aumatly.fr' } = {}) {
+function mondeUnifie({ interfacePresente = true, baseExistante = true, unifie = true, marque = false, role = 'admin' as string | null, admins = 'Fondateur@Aumatly.fr, autre@aumatly.fr', assistantPret = 'ok' } = {}) {
   const m = monde({ uvSurLeMac: '/opt/homebrew/bin/uv' });
   mkdirSync(join(m.dossier, 'venv', 'bin'), { recursive: true });
   writeFileSync(join(m.dossier, 'venv', 'bin', 'open-webui'), '#!/bin/sh\n');
@@ -189,13 +189,18 @@ function mondeUnifie({ interfacePresente = true, baseExistante = true, unifie = 
     return { code: 0, sortie: 'fait /o/webui.db.avant-portail-20261128' };
   };
   const connexions: { url: string; email: string; porteDejaLancee: boolean }[] = [];
+  const assistants: { url: string; email: string; porteDejaLancee: boolean }[] = [];
   Object.assign(m.options, {
     connecterFondateur: async (url: string, email: string) => {
       connexions.push({ url, email, porteDejaLancee: m.lances.some((l) => l.nom === 'porte') });
       return role;
     },
+    preparerAssistant: async (url: string, email: string) => {
+      assistants.push({ url, email, porteDejaLancee: m.lances.some((l) => l.nom === 'porte') });
+      return assistantPret;
+    },
   });
-  return { ...m, interfaceAumatly, executes, connexions };
+  return { ...m, interfaceAumatly, executes, connexions, assistants };
 }
 
 test('portail unifié : Open WebUI derrière la porte, comptes d’Aumatly, interface Aumatly, fondateur administrateur', async () => {
@@ -215,7 +220,19 @@ test('portail unifié : Open WebUI derrière la porte, comptes d’Aumatly, inte
   assert.equal(owui.env.USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS, 'False');
   assert.equal(owui.env.USER_PERMISSIONS_FEATURES_API_KEYS, 'False');
   assert.equal(owui.env.ENABLE_CHANNELS, 'False');
-  assert.equal(owui.env.OPENAI_API_BASE_URLS, 'http://127.0.0.1:4320/v1;http://127.0.0.1:4141/v1', 'agents et routeur inchangés');
+  assert.equal(
+    owui.env.OPENAI_API_BASE_URLS,
+    'http://127.0.0.1:4320/v1;http://127.0.0.1:4141/v1;http://127.0.0.1:8080/api/aumatly/v1/ia/v1',
+    'agents et routeur inchangés, puis la passerelle de l’assistant par la porte d’entrée',
+  );
+  const cles = owui.env.OPENAI_API_KEYS!.split(';');
+  assert.equal(cles.length, 3);
+  assert.equal(cles[2], 'aumatly', 'aucun secret pour la passerelle : la session de la personne suffit');
+  const configs = JSON.parse(owui.env.OPENAI_API_CONFIGS!) as Record<string, { enable: boolean; auth_type: string; forward_cookies: boolean }>;
+  assert.deepEqual(configs, { 2: { enable: true, auth_type: 'none', forward_cookies: true } }, 'témoins de la personne transmis, sans clé');
+  assert.equal(owui.env.DEFAULT_MODELS, 'aumatly', 'l’assistant converse par sa passerelle');
+  assert.equal(owui.env.ENABLE_TITLE_GENERATION, 'False', 'pas d’échange payé pour des titres invisibles');
+  assert.deepEqual(m.assistants, [{ url: 'http://127.0.0.1:8081', email: 'fondateur@aumatly.fr', porteDejaLancee: false }], 'modèle de l’assistant ouvert à tous avant d’ouvrir la porte');
   const outils = JSON.parse(owui.env.TOOL_SERVER_CONNECTIONS!) as { type: string; url: string; path: string; auth_type: string; key: string; forward_cookies: boolean; info: { id: string }; config: { enable: boolean; access_grants: unknown[] } }[];
   assert.equal(outils.length, 1, 'un seul serveur d’outils : celui d’Aumatly');
   assert.deepEqual(
@@ -235,6 +252,24 @@ test('portail unifié : Open WebUI derrière la porte, comptes d’Aumatly, inte
   assert.ok(existsSync(join(m.dossier, 'donnees', 'aumatly-portail-unifie.json')), 'retour arrière possible : marque posée');
   assert.deepEqual(m.connexions, [{ url: 'http://127.0.0.1:8081', email: 'fondateur@aumatly.fr', porteDejaLancee: false }], 'le fondateur ouvre sa session avant que la porte n’accepte qui que ce soit');
   assert.ok(m.lignes.some((ligne) => /Portail Aumatly prêt : http:\/\/localhost:8080/.test(ligne)), m.lignes.join('\n'));
+});
+
+test('portail unifié : si le modèle de l’assistant ne peut être ouvert à tous, c’est dit, et la porte s’ouvre quand même', async () => {
+  const m = mondeUnifie({ assistantPret: 'réponse 500' });
+  assert.equal((await lancerPortail(m.options)).adresse, 'http://localhost:8080');
+  assert.ok(m.lignes.some((ligne) => /modèle de l’assistant non ouvert à tous \(réponse 500\)/.test(ligne)), m.lignes.join('\n'));
+});
+
+test('fiche du modèle de l’assistant : lecture ouverte à tous, outils d’Aumatly, sans modèle de base', () => {
+  assert.equal(FICHE_ASSISTANT.id, 'aumatly');
+  assert.equal(FICHE_ASSISTANT.base_model_id, null, 'la fiche habille le modèle de la passerelle, sans en créer un autre');
+  assert.deepEqual(FICHE_ASSISTANT.meta.toolIds, ['server:aumatly']);
+  assert.deepEqual(FICHE_ASSISTANT.access_grants, [{ principal_type: 'user', principal_id: '*', permission: 'read' }]);
+  assert.deepEqual(FICHE_ASSISTANT.meta.capabilities, { builtin_tools: false }, 'sans les outils intégrés d’Open WebUI');
+  assert.equal(FICHE_ASSISTANT.params.function_calling, 'native');
+  for (const consigne of ['{{CURRENT_DATE}}', 'ne devine jamais un montant', 'ne les recalcule pas', 'ne fait foi que signé', 'rien envoyer, modifier ni supprimer']) {
+    assert.ok(FICHE_ASSISTANT.params.system.includes(consigne), consigne);
+  }
 });
 
 test('portail unifié sans interface compilée : interface d’origine, avec le compte Aumatly, et c’est dit', async () => {
