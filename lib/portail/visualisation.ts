@@ -6,7 +6,7 @@ import { db } from '@/lib/db/drizzle';
 import { driveItems, leads, priceItems, quotes, reports, teams, type LeadStatus, type QuoteStatus } from '@/lib/db/schema';
 import type { ContexteEquipe } from '@/lib/portail/acces';
 import type { Resultat } from '@/lib/portail/fiche';
-import { natureFichier, replier, type Nature } from '@/lib/portail/bibliotheque';
+import { natureFichier, reconnaisseurDeCouple, type Nature } from '@/lib/portail/bibliotheque';
 import { previewable } from '@/lib/drive/preview';
 
 // Vue « œil » d'un élément de la bibliothèque (mission du 12 déc. 2026, phase 4). Tout vient des données d'Aumatly :
@@ -27,7 +27,6 @@ const joursJusqua = (jour: string, maintenant = new Date()) => {
   const aujourdhui = Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate());
   return Math.round((Date.parse(`${jour}T00:00:00Z`) - aujourdhui) / JOUR);
 };
-const compact = (texte: string) => replier(texte).replace(/[^a-z0-9]/g, '');
 
 export type VueDevis = {
   sorte: 'devis';
@@ -221,11 +220,7 @@ export async function visualiser(contexte: Pick<ContexteEquipe, 'team'>, cle: st
     .where(and(eq(driveItems.teamId, teamId), eq(driveItems.googleId, id), eq(driveItems.trashed, false))).limit(1);
   const nature = fichier ? natureFichier({ kind: fichier.kind, name: fichier.name, aiTags: fichier.aiTags ?? [] }) : null;
   if (!fichier || !nature) return introuvable;
-  const nom = compact(fichier.name);
-  const couple = (await db.select({ id: leads.id, nom: leads.coupleName }).from(leads).where(eq(leads.teamId, teamId)))
-    .map((demande) => ({ ...demande, cle: compact(demande.nom) }))
-    .filter((demande) => demande.cle.length >= 6 && nom.includes(demande.cle))
-    .sort((a, b) => b.cle.length - a.cle.length)[0];
+  const couple = reconnaisseurDeCouple(await db.select({ id: leads.id, nom: leads.coupleName }).from(leads).where(eq(leads.teamId, teamId)))(fichier.name);
   const lien = encodeURIComponent(fichier.googleId);
   return {
     ok: true,

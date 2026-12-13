@@ -752,3 +752,8 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   `GET /api/aumatly/v1/statistiques/espace`) en tête des pages Demandes, Devis et contrats, Clients et Tâches ; PDF des
   devis corrigé (accents et euro en WinAnsi, pages au-delà d'une page). Tests : chiffres par espace, fenêtres,
   portée des tâches, isolation ; encodage et pagination du PDF.
+- 2026-12-13 — Mission bibliothèque et IA, fin de la phase 3 : relations d'un élément (`lib/portail/relations.ts`,
+  `GET /api/aumatly/v1/bibliotheque/<clé>/relations`, onglet Relations de la vue « œil » avec une petite carte) :
+  client, dossier, rétroliens du numéro de devis ou du nom de fichier, tâches et e-mails du client. Reconnaissance du
+  client par son nom partagée entre bibliothèque, vue « œil » et relations. Tests : contrat, fichier par son dossier,
+  rétroliens, dédoublonnage, isolation, clés.

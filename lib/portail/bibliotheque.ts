@@ -57,7 +57,22 @@ const JOUR = 86_400_000;
 /** Texte sans accents ni majuscules, pour chercher et comparer. */
 export const replier = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr-FR');
 /** Lettres et chiffres seulement : « Léa & Thomas » et « lea_thomas » se rejoignent. */
-const compact = (texte: string) => replier(texte).replace(/[^a-z0-9]/g, '');
+export const compact = (texte: string) => replier(texte).replace(/[^a-z0-9]/g, '');
+
+/**
+ * Client d'un fichier ou d'un dossier : un nom de couple (6 lettres et chiffres au moins) écrit dans son nom ; le plus
+ * long l'emporte (« Léa & Thomas Martin » avant « Léa & Thomas »). Bibliothèque, vue « œil » et relations.
+ */
+export function reconnaisseurDeCouple<T extends { nom: string }>(demandes: T[]): (nom: string) => T | null {
+  const couples = demandes
+    .map((demande) => ({ demande, cle: compact(demande.nom) }))
+    .filter((couple) => couple.cle.length >= 6)
+    .sort((a, b) => b.cle.length - a.cle.length);
+  return (nom: string) => {
+    const texte = compact(nom);
+    return couples.find((couple) => texte.includes(couple.cle))?.demande ?? null;
+  };
+}
 
 // Mots entiers (séparés par autre chose qu'une lettre) : « devise » n'est pas un devis, « refacturation » pas une facture.
 const MOTS: [Nature, RegExp][] = [
@@ -129,15 +144,8 @@ export async function listerBibliotheque(contexte: Pick<ContexteEquipe, 'team'>,
   ]);
 
   const demandeDe = new Map(demandes.map((demande) => [demande.id, demande]));
-  // Client d'un fichier : un nom de couple (6 lettres et chiffres au moins) écrit dans le nom du fichier.
-  const couples = demandes
-    .map((demande) => ({ id: demande.id, nom: demande.nom, cle: compact(demande.nom) }))
-    .filter((couple) => couple.cle.length >= 6)
-    .sort((a, b) => b.cle.length - a.cle.length);
-  const coupleDuNom = (nom: string) => {
-    const texte = compact(nom);
-    return couples.find((couple) => texte.includes(couple.cle)) ?? null;
-  };
+  // Client d'un fichier : un nom de couple écrit dans le nom du fichier.
+  const coupleDuNom = reconnaisseurDeCouple(demandes);
 
   // Un devis signé, ou le dernier devis d'une demande signée, est un contrat (comme l'onglet Contrats).
   const dernierDevis = new Set<number>();

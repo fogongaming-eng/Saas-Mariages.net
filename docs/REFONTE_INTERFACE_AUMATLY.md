@@ -201,5 +201,14 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
 - **PDF des devis** (12 déc.) : texte encodé en WinAnsi pour la police Helvetica (les accents, l'euro et les espaces
   d'Intl s'affichaient « dØcembre », « ‹ », « 10/200,00 »), accents rétablis dans les libellés, statut en toutes
   lettres, pages ajoutées au-delà de 54 lignes avec leur numéro (les prestations d'un long devis étaient coupées).
+- **Relations** (13 déc., onglet Relations de la vue « œil » d'un devis, d'un contrat ou d'un fichier) :
+  `lib/portail/relations.ts` (`GET /api/aumatly/v1/bibliotheque/<clé>/relations`). Le client (demande du devis, ou nom
+  de couple dans le nom du fichier ou de son dossier), ses autres devis et contrats, ses fichiers, ses tâches et
+  e-mails ; pour un fichier, les autres fichiers de son dossier (hors racine de Mon Drive) ; les rétroliens : documents
+  Drive et e-mails qui citent le numéro du devis (`DEV-<espace>-<n>`, celui du PDF, sans confondre `DEV-1-2` et
+  `DEV-1-23`) ou le nom du fichier (8 caractères au moins). Chaque élément une fois, dans le premier groupe qui le cite.
+  Une petite carte (l'élément au centre, 16 relations au plus, groupes pris tour à tour, cliquables) quand la place le
+  permet, puis les listes. La table `drive_links` n'est encore remplie par aucun code : pas de liens wiki à montrer. Pas
+  de graphe global de l'espace : illisible au-delà de quelques dizaines d'éléments. Sans IA.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).
