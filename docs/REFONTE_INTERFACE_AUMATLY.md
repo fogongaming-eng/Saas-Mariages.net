@@ -210,5 +210,18 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   Une petite carte (l'élément au centre, 16 relations au plus, groupes pris tour à tour, cliquables) quand la place le
   permet, puis les listes. La table `drive_links` n'est encore remplie par aucun code : pas de liens wiki à montrer. Pas
   de graphe global de l'espace : illisible au-delà de quelques dizaines d'éléments. Sans IA.
+- **Graphique d'un tableau** (12 déc., phase 4) : bouton « Graphique » de la page d'un tableur (`?graphique=1` l'ouvre
+  d'emblée, depuis la vue « œil » d'un tableau Google). Colonne des libellés, colonne des valeurs, calcul (somme,
+  moyenne, nombre de lignes) et filtre au choix ; chiffres en ligne et répartition en barres comme l'écran Analyses ;
+  lignes de total écartées pour ne pas compter deux fois. Calcul pur sur l'onglet affiché
+  (`aumatly/graphiqueTableau.ts`), sans IA ni dépendance.
+- **Outils de l'assistant** (13 déc., phase 5) : les outils métier d'Aumatly sont un serveur d'outils OpenAPI déclaré
+  par le lanceur du portail (`TOOL_SERVER_CONNECTIONS`, identifiant `aumatly`) et offert par défaut dans chaque
+  discussion (`Chat.svelte`, retirable par le menu des intégrations). Cinq outils en lecture seule
+  (`lib/portail/outils-ia.ts`) : chercher dans la bibliothèque, ouvrir un élément (vue « œil »), ses relations,
+  comparer 2 à 5 devis (montants repris tels quels, écarts seulement soustraits), chiffres d'un espace. Open WebUI les
+  appelle avec les témoins de la personne : la session Aumatly décide de l'espace, comme pour les pages. Les réponses
+  portent des avertissements (calculs, résumés d'IA, clauses non lues) pour que le modèle ne présente pas une déduction
+  comme un fait contractuel. Aucune écriture : les actions viendront comme propositions confirmées dans Aumatly.
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
   la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).

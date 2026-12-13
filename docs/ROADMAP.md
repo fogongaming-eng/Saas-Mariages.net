@@ -757,3 +757,10 @@ préparée dans la messagerie du prestataire ; jamais depuis sa boîte Gmail, qu
   client, dossier, rétroliens du numéro de devis ou du nom de fichier, tâches et e-mails du client. Reconnaissance du
   client par son nom partagée entre bibliothèque, vue « œil » et relations. Tests : contrat, fichier par son dossier,
   rétroliens, dédoublonnage, isolation, clés.
+- 2026-12-13 — Phase 5, première tranche : outils métier de l'assistant, en lecture seule, comme serveur d'outils
+  OpenAPI d'Open WebUI, sans dépendance (`lib/portail/outils-ia.ts`, `GET /api/aumatly/v1/outils/openapi.json`,
+  `POST /api/aumatly/v1/outils/<nom>`) : chercher dans la bibliothèque, ouvrir un élément, ses relations, comparer de 2
+  à 5 devis, chiffres d'un espace. Le lanceur du portail déclare le serveur (`TOOL_SERVER_CONNECTIONS`, témoins de la
+  personne transmis : chaque appel est fait avec sa session et filtré sur son espace) ; l'interface l'offre dans chaque
+  discussion. Tests : document OpenAPI, entrées validées, montants repris tels quels, isolation, déclaration du lanceur ;
+  essai de bout en bout avec un modèle d'essai qui appelle un outil par Open WebUI.

@@ -96,6 +96,20 @@ export function envPortailUnifie({ portEntree = PORT_ENTREE, interfaceAumatly = 
       'USER_PERMISSIONS_CHAT_ALLOW_OPEN_SHARING', 'USER_PERMISSIONS_WORKSPACE_MODELS_ALLOW_PUBLIC_SHARING',
     ]),
     BYPASS_MODEL_ACCESS_CONTROL: 'False',
+    // Outils métier de l'assistant (décision du fondateur, 13 déc. 2026 : serveur d'outils OpenAPI, sans dépendance).
+    // Open WebUI les appelle depuis son serveur, par la porte d'entrée, en transmettant les témoins de la personne :
+    // Aumatly reconnaît sa session et ne répond qu'avec les données de son espace. Lecture seule, ouverts à tous.
+    TOOL_SERVER_CONNECTIONS: JSON.stringify([{
+      type: 'openapi',
+      url: `http://127.0.0.1:${portEntree}/api/aumatly/v1/outils`,
+      path: 'openapi.json',
+      spec_type: 'url',
+      auth_type: 'none',
+      key: '',
+      forward_cookies: true,
+      info: { id: 'aumatly', name: 'Aumatly', description: 'Outils métier d’Aumatly : bibliothèque, devis, relations, chiffres (lecture seule).' },
+      config: { enable: true, access_grants: [{ principal_type: 'user', principal_id: '*', permission: 'read' }] },
+    }]),
     ...(interfaceAumatly ? { FRONTEND_BUILD_DIR: interfaceAumatly } : {}),
   };
 }

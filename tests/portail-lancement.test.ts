@@ -216,6 +216,14 @@ test('portail unifié : Open WebUI derrière la porte, comptes d’Aumatly, inte
   assert.equal(owui.env.USER_PERMISSIONS_FEATURES_API_KEYS, 'False');
   assert.equal(owui.env.ENABLE_CHANNELS, 'False');
   assert.equal(owui.env.OPENAI_API_BASE_URLS, 'http://127.0.0.1:4320/v1;http://127.0.0.1:4141/v1', 'agents et routeur inchangés');
+  const outils = JSON.parse(owui.env.TOOL_SERVER_CONNECTIONS!) as { type: string; url: string; path: string; auth_type: string; key: string; forward_cookies: boolean; info: { id: string }; config: { enable: boolean; access_grants: unknown[] } }[];
+  assert.equal(outils.length, 1, 'un seul serveur d’outils : celui d’Aumatly');
+  assert.deepEqual(
+    [outils[0]!.type, outils[0]!.url, outils[0]!.path, outils[0]!.auth_type, outils[0]!.key, outils[0]!.forward_cookies, outils[0]!.info.id, outils[0]!.config.enable],
+    ['openapi', 'http://127.0.0.1:8080/api/aumatly/v1/outils', 'openapi.json', 'none', '', true, 'aumatly', true],
+    'par la porte d’entrée, avec les témoins de la personne, sans clé ni secret',
+  );
+  assert.deepEqual(outils[0]!.config.access_grants, [{ principal_type: 'user', principal_id: '*', permission: 'read' }], 'ouverts à chaque compte');
   assert.equal(owui.env.GOOGLE_CLIENT_SECRET, undefined, 'toujours aucun secret du produit');
   const porte = m.lances.find((l) => l.nom === 'porte')!;
   assert.match(porte.args[0]!, /scripts\/portail\/entree\.mjs$/);
