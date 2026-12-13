@@ -231,4 +231,6 @@ Mis à jour à chaque étape (voir aussi `docs/ROADMAP.md`).
   le responsable de l'installation relie ; les autres lisent à qui le demander. Sous la saisie, le modèle relié et
   « Changer ». Une nouvelle discussion passe d'office sur le modèle « aumatly » (`Chat.svelte`).
 - **Limites connues** : la conversation d'Open WebUI reste chargée (masquée) derrière les pages d'un prestataire ;
-  la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration).
+  la cloche de notifications est celle d'Open WebUI (les notifications d'Aumatly y arriveront avec leur migration) ;
+  sous 768 px de large (téléphone), Open WebUI n'ouvre pas de panneau à côté de la page : le bouton « Assistant IA »
+  n'y est pas proposé, l'assistant reste à rendre accessible en plein écran sur téléphone.
